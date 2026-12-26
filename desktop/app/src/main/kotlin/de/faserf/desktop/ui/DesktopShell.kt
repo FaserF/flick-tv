@@ -75,6 +75,7 @@ fun DesktopShell(
             val palette = LocalFaserfPalette.current
             var sidebarExpanded by remember { mutableStateOf(true) }
             var showSetupWizard by remember { mutableStateOf(false) }
+            var showShortcutsModal by remember { mutableStateOf(false) }
             var setupDismissed by remember { mutableStateOf(false) }
             val backStack = remember { mutableStateListOf<DesktopRoute>() }
             val forwardStack = remember { mutableStateListOf<DesktopRoute>() }
@@ -167,6 +168,7 @@ fun DesktopShell(
                                 else -> controller.toggleCastSheet(false)
                             }
                             "openSearch" -> controller.toggleQuickSearch(true)
+                            "openShortcuts" -> showShortcutsModal = !showShortcutsModal
                             "openSettings" -> controller.navigate(DesktopRoute.SETTINGS)
                             "toggleTvMode" -> controller.toggleForceTvMode()
                             "toggleCast" -> controller.toggleCastSheet(!state.showCastSheet)
@@ -289,6 +291,15 @@ fun DesktopShell(
                             showSetupWizard = false
                             setupDismissed = true
                         },
+                    )
+                }
+
+                if (showShortcutsModal) {
+                    de.faserf.desktop.shell.FaserfShortcutsModal(
+                        title = "Keyboard Shortcuts",
+                        subtitle = "Global, Navigation & Media controls",
+                        entries = de.faserf.desktop.windows.WindowsNativeCoordinator.SHORTCUT_ENTRIES,
+                        onDismiss = { showShortcutsModal = false },
                     )
                 }
 

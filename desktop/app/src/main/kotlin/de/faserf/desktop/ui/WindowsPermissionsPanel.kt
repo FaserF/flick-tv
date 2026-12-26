@@ -183,6 +183,41 @@ fun WindowsPermissionsPanel(
             if (feedback.isNotBlank()) {
                 Text(feedback, color = DesktopColors.AccentSecondary, style = MaterialTheme.typography.bodySmall)
             }
+
+            // Centralized Windows 11 Native Capabilities (v11.3.0)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "Global Hotkeys & Native Integrations",
+                    color = DesktopColors.TextPrimary,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    "Hermes: Ctrl+Alt+H · Palette: Ctrl+Alt+Space · Play/Pause: Ctrl+Alt+P · Continuity: Ctrl+Alt+V",
+                    color = DesktopColors.TextMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        val exe = ProcessHandle.current().info().command().orElse("")
+                        val ok = if (exe.isNotBlank()) {
+                            de.faserf.desktop.windows.WindowsFileAndProtocolRegistrar.registerDefaultMediaAssociations(
+                                appName = LauncherWindowsSupport.APP_LABEL,
+                                progIdPrefix = LauncherWindowsSupport.APP_NAME,
+                                executablePath = exe,
+                            ) > 0
+                        } else false
+                        feedback = if (ok) "Media file associations registered (.m3u8, .flac, .mp3, .mp4, .mkv)." else "File associations require Windows host."
+                    }) {
+                        Text("Register Media Associations")
+                    }
+                    OutlinedButton(onClick = {
+                        val res = de.faserf.desktop.omnidesk.OmniDeskWinRtClient().verifyWindowsHello("Test Windows Hello gate")
+                        feedback = "Windows Hello: ${if (res.verified) "Verified" else res.status}"
+                    }) {
+                        Text("Test Windows Hello")
+                    }
+                }
+            }
         }
     }
 }

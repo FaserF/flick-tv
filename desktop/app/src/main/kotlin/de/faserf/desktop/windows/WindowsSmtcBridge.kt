@@ -34,19 +34,23 @@ class WindowsSmtcBridge(
     private val onStop: () -> Unit = {},
     private val onSeekMs: (Long) -> Unit = {},
     private val isWindows: Boolean = System.getProperty("os.name").orEmpty().startsWith("Windows"),
+    private val onPublishRemote: ((SmtcMetadata) -> Unit)? = null,
 ) {
     private val _metadata = MutableStateFlow(SmtcMetadata())
     val metadata: StateFlow<SmtcMetadata> = _metadata.asStateFlow()
 
     fun publish(meta: SmtcMetadata) {
         _metadata.value = meta
+        onPublishRemote?.invoke(meta)
         if (isWindows) {
             DesktopLog.d(TAG) { "SMTC update: [${meta.status}] ${meta.title} — ${meta.artist}" }
         }
     }
 
     fun clear() {
-        _metadata.value = SmtcMetadata(status = SmtcPlaybackStatus.CLOSED)
+        val closed = SmtcMetadata(status = SmtcPlaybackStatus.CLOSED)
+        _metadata.value = closed
+        onPublishRemote?.invoke(closed)
     }
 
     /** Handles an OS / hardware media key or SMTC button command. */

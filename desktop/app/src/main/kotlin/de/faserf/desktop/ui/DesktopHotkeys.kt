@@ -54,6 +54,7 @@ internal fun keyToName(key: Key): String? = when (key) {
     Key.X -> "X"
     Key.Z -> "Z"
     Key.Tab -> "TAB"
+    Key.Slash -> "SLASH"
     Key.F11 -> "F11"
     else -> null
 }
@@ -65,6 +66,7 @@ fun resolveHotkeyAction(combo: String, config: DesktopHotkeyConfig): String? {
     val norm = combo.trim().uppercase()
     return when (norm) {
         "F11" -> "toggleFullscreen"
+        "CTRL+SLASH", "SHIFT+SLASH" -> "openShortcuts"
         "ALT+LEFT" -> "navBack"
         "ALT+RIGHT" -> "navForward"
         config.playPause.uppercase() -> "playPause"

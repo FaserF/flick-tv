@@ -22,6 +22,8 @@ import de.faserf.desktop.ui.toPanelCallbacks
 import de.faserf.desktop.ui.toPanelState
 import de.faserf.desktop.windows.DesktopSystemTray
 import de.faserf.desktop.windows.LauncherWindowsSupport
+import de.faserf.desktop.windows.WindowsNativeCoordinator
+import de.faserf.desktop.windows.WindowsSingleInstanceIpc
 import de.faserf.desktop.windows.WindowsToastBridge
 import de.faserf.wallpaperstyle.MaterialYouThemeMode
 import dev.composedcomp.DirectCompositionCloseReason
@@ -89,6 +91,45 @@ fun main(args: Array<String>) {
     }
 
     val controller = DesktopAppController()
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val appWindow = AppWindow(initialTitle = "Smart Home Launcher")
+    val singleInstanceIpc = WindowsSingleInstanceIpc(
+        dataDir = DesktopCache.dataDirectory(),
+        appKey = "smarthome-launcher",
+        onForwardArgs = { forwarded ->
+            appWindow.show()
+            val link = forwarded.firstOrNull { it.contains("://") }
+            if (link != null && !handleNotificationDeepLink(link, controller, appScope)) {
+                controller.start(initialDeepLink = link)
+            }
+        },
+    )
+    if (!singleInstanceIpc.acquireOrForward(args.toList())) {
+        DesktopLog.i("Main") { "Forwarded launch arguments to running instance; exiting." }
+        singleInstanceIpc.close()
+        return
+    }
+    val nativeCoordinator = WindowsNativeCoordinator(
+        onOpenHermes = {
+            controller.navigate(DesktopRoute.HERMES_CHAT)
+            appWindow.show()
+        },
+        onOpenCommandPalette = {
+            controller.toggleQuickSearch(true)
+            appWindow.show()
+        },
+        onPlayPause = { controller.togglePause() },
+        onContinuityPull = {
+            controller.universalHandoff.pullToHere()
+            appWindow.show()
+        },
+        onSessionLock = {
+            if (controller.state.value.playback != null) controller.togglePause()
+        },
+        onClipboardSequenceChanged = {
+            appScope.launch { controller.phoneLink.pullClipboard() }
+        },
+    )
     val remoteAgent = DesktopRemoteAgentController(
         dataDir = DesktopCache.dataDirectory(),
         initialPreset = controller.state.value.preferences.activePreset,
@@ -100,7 +141,6 @@ fun main(args: Array<String>) {
             )
         },
     ).also { DesktopRemoteAgentController.activeInstance = it }
-    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val spotifyConnect = de.faserf.desktop.audio.DesktopSpotifyConnectReceiver(
         dataDir = DesktopCache.dataDirectory().toFile(),
         deviceNameProvider = { "Smart Home Launcher PC" },
@@ -114,7 +154,6 @@ fun main(args: Array<String>) {
             handler = dispatcher::dispatchRaw,
         )
     }
-    val appWindow = AppWindow(initialTitle = "Smart Home Launcher")
     val tray = DesktopSystemTray(
         onShowWindow = { appWindow.show() },
         onOpenPhoneLink = {
@@ -178,6 +217,7 @@ fun main(args: Array<String>) {
             LaunchedEffect(cli.link) {
                 controlServer?.start()
                 remoteAgent.start()
+                nativeCoordinator.start()
                 val installed = tray.install()
                 controller.onTrayNotification = { title, body ->
                     val prefs = controller.state.value.preferences
@@ -212,6 +252,8 @@ fun main(args: Array<String>) {
             }
             DisposableEffect(Unit) {
                 onDispose {
+                    nativeCoordinator.close()
+                    singleInstanceIpc.close()
                     spotifyConnect.stop()
                     controlServer?.close()
                     remoteAgent.close()
@@ -233,6 +275,8 @@ fun main(args: Array<String>) {
         }
     } finally {
         runCatching { appScope.cancel() }
+        runCatching { nativeCoordinator.close() }
+        runCatching { singleInstanceIpc.close() }
         runCatching { spotifyConnect.stop() }
         runCatching { controlServer?.close() }
         runCatching { remoteAgent.close() }
