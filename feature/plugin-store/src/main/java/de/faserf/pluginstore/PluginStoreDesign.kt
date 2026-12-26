@@ -8,11 +8,11 @@ import de.faserf.common.M3ExpressiveTokens
  * Shared visual tokens for the SmartHome Launcher Plugin Store & AI Plugin Studio.
  */
 internal object PluginStoreDesign {
-    val SurfaceBase = Color(0xFF040A16)
-    val SurfaceElevated = Color(0xFF0C1526)
-    val CardFill = Color(0x66111B2E)
+    val SurfaceBase = M3ExpressiveTokens.SurfaceBase
+    val SurfaceElevated = M3ExpressiveTokens.SurfaceContainerLow
+    val CardFill = M3ExpressiveTokens.GlassFill
     val CardBorder = M3ExpressiveTokens.GlassHairline
-    val PillFill = Color(0x4D0F172A)
+    val PillFill = M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.30f)
 
     val AccentPrimary = M3ExpressiveTokens.AccentPrimary
     val AccentSecondary = M3ExpressiveTokens.AccentSecondary

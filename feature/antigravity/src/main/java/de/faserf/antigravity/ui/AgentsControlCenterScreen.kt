@@ -188,7 +188,7 @@ fun AgentsControlCenterScreen(
                 FaserfSubtleStatusBanner(
                     icon = Icons.Rounded.AutoAwesome,
                     text = toast,
-                    accentColor = Color(0xFF10B981),
+                    accentColor = MaterialTheme.colorScheme.secondary,
                     actionLabel = "OK",
                     onAction = { controller.clearToast() },
                 )

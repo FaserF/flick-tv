@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.*
 import de.faserf.ecosystem.ha.HaLiveEntity
 import de.faserf.common.M3ExpressiveTokens
@@ -72,8 +73,8 @@ internal fun HaEntityTile(
         onLongClick = onLongClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (isOn) lampColor.copy(alpha = 0.28f) else Color(0x5C0F172A),
-            focusedContainerColor = if (isOn) lampColor.copy(alpha = 0.42f) else Color(0x991E293B),
+            containerColor = if (isOn) lampColor.copy(alpha = 0.28f) else M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.36f),
+            focusedContainerColor = if (isOn) lampColor.copy(alpha = 0.42f) else M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.60f),
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, if (isOn) lampColor.copy(alpha = 0.72f) else M3ExpressiveTokens.GlassHairline), shape = RoundedCornerShape(18.dp)),
@@ -110,10 +111,10 @@ internal fun HaEntityTile(
                 }
                 if (isLight && isOn) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(24.dp).clip(CircleShape).background(Color(0x40000000)).clickable { onAdjustBrightness(-10) }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(24.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.25f)).clickable { onAdjustBrightness(-10) }, contentAlignment = Alignment.Center) {
                             Icon(Icons.Default.Remove, "Dim light", tint = Color.White, modifier = Modifier.size(14.dp))
                         }
-                        Box(Modifier.size(24.dp).clip(CircleShape).background(Color(0x40000000)).clickable { onAdjustBrightness(10) }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(24.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.25f)).clickable { onAdjustBrightness(10) }, contentAlignment = Alignment.Center) {
                             Icon(Icons.Default.Add, "Brighten light", tint = Color.White, modifier = Modifier.size(14.dp))
                         }
                     }
@@ -128,8 +129,8 @@ internal fun HaActionPill(icon: ImageVector, label: String, onClick: () -> Unit)
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-        colors = ClickableSurfaceDefaults.colors(Color(0x440F172A), Color.White, Color.White, M3ExpressiveTokens.SurfaceBase),
-        border = ClickableSurfaceDefaults.border(Border(BorderStroke(1.dp, Color(0x33FFFFFF)), shape = RoundedCornerShape(999.dp))),
+        colors = ClickableSurfaceDefaults.colors(M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.27f), M3Theme.colorScheme.onSurface, M3Theme.colorScheme.inverseSurface, M3Theme.colorScheme.inverseOnSurface),
+        border = ClickableSurfaceDefaults.border(Border(BorderStroke(1.dp, M3Theme.colorScheme.outlineVariant), shape = RoundedCornerShape(999.dp))),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

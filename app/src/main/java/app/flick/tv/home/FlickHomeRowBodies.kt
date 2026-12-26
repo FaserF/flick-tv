@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -124,7 +125,7 @@ internal fun YourAppsChannelBody(
                         focusedScale = rowStyle.cardFocusedScale,
                         focusedBorderColor = Color.White,
                         focusedBorderWidth = 2.5.dp,
-                        focusedGlowColor = Color(0x6638BDF8),
+                        focusedGlowColor = M3Theme.colorScheme.primary.copy(alpha = 0.40f),
                         focusedGlowElevation = 14.dp,
                         modifier = ctx.homeFocus("all-apps", visibleApps.isEmpty() && !showGutter, true, "your_apps", visibleApps.size).width(appWidth).aspectRatio(16f / 9f),
                     ) {

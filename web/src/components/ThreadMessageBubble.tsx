@@ -43,19 +43,19 @@ export function ThreadMessageBubble({
       <div
         className={`max-w-[85%] rounded-2xl border px-4 py-3 text-sm ${
           isUser
-            ? "border-sky-400/30 bg-sky-500/20 text-sky-50"
+            ? "border-accent/30 bg-accent-soft text-text"
             : "border-border bg-surface/80 text-text"
         }`}
       >
         <div className="mb-1 flex items-center gap-2 text-[11px] text-text-muted">
           <span>{isUser ? "Du" : "Hermes"}</span>
           {(msg.occurrence_count ?? 1) > 1 && (
-            <span className="rounded-full bg-amber-500/20 px-2 py-0.5 font-medium text-warn">
+            <span className="rounded-full bg-warn-soft px-2 py-0.5 font-medium text-warn">
               ×{msg.occurrence_count}
             </span>
           )}
           {msg.resolved_by && (
-            <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-ok">
+            <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-ok-soft px-2 py-0.5 text-ok">
               <Check className="h-3 w-3" />
               {msg.resolved_by}
             </span>
@@ -88,7 +88,7 @@ export function ThreadMessageBubble({
         )}
 
         {pendingConfirm && (
-          <div className="mt-2 flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
+          <div className="mt-2 flex items-center gap-2 rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-xs text-warn">
             <ShieldAlert className="h-4 w-4 text-warn" />
             <span>Aktion bestätigen?</span>
             <button
@@ -96,7 +96,7 @@ export function ThreadMessageBubble({
               onClick={() => onConfirm(msg, pendingConfirm.actionId, pendingConfirm.token)}
               aria-label="Confirm action"
               title="Confirm action"
-              className="ml-auto rounded-lg bg-emerald-500 px-2.5 py-1 font-medium text-on-accent hover:bg-emerald-400"
+              className="ml-auto rounded-lg bg-ok px-2.5 py-1 font-medium text-on-accent hover:bg-ok/90"
             >
               ✅ Ja
             </button>
@@ -134,7 +134,7 @@ export function ThreadMessageBubble({
                   onClick={() => onAction(msg, act)}
                   aria-label={act.label}
                   title={act.label}
-                  className="rounded-full border border-sky-400/25 bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-accent-text hover:bg-sky-500/25"
+                  className="rounded-full border border-accent/25 bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent-text hover:bg-accent/25"
                 >
                   {act.label}
                 </button>

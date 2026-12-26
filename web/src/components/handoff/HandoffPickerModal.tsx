@@ -230,14 +230,14 @@ export function HandoffPickerModal({
 
         <div className="space-y-4 overflow-y-auto p-5">
           {statusMsg && (
-            <div role="status" className="flex items-center gap-2 rounded-xl border border-sky-400/30 bg-sky-500/10 px-3 py-2 text-xs text-accent-text">
+            <div role="status" className="flex items-center gap-2 rounded-xl border border-accent/30 bg-accent-soft px-3 py-2 text-xs text-accent-text">
               <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{statusMsg}</span>
             </div>
           )}
 
           {pairingTarget && (
-            <form onSubmit={(e) => void handlePairSubmit(e)} className="space-y-2 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3">
+            <form onSubmit={(e) => void handlePairSubmit(e)} className="space-y-2 rounded-xl border border-warn/30 bg-warn-soft p-3">
               <div className="flex items-center gap-2 text-xs font-semibold text-warn">
                 <KeyRound className="h-4 w-4" aria-hidden="true" />
                 <span>
@@ -253,7 +253,7 @@ export function HandoffPickerModal({
                   placeholder={pairingTarget.kind === "airplay" ? "PIN" : "Matter Setup Code"}
                   className="flex-1 rounded-xl border border-border bg-bg px-3 py-1.5 font-mono text-xs text-text"
                 />
-                <button type="submit" className="rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-semibold text-on-accent">
+                <button type="submit" className="rounded-xl bg-warn px-3 py-1.5 text-xs font-semibold text-on-accent">
                   {t("handoff.pair_submit")}
                 </button>
               </div>
@@ -271,13 +271,13 @@ export function HandoffPickerModal({
                     key={`pull_${dev.id}`}
                     type="button"
                     onClick={() => void onPull(dev.id).then((r) => r.ok && onClose())}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface/60 px-3 py-2 text-left text-xs hover:border-sky-400/40"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface/60 px-3 py-2 text-left text-xs hover:border-accent/40"
                   >
                     <div className="min-w-0">
                       <div className="truncate font-medium text-text">{dev.name}</div>
                       <div className="truncate text-[11px] text-text-muted">{dev.active_title ?? dev.active_app}</div>
                     </div>
-                    <ArrowDownToLine className="h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
+                    <ArrowDownToLine className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
                   </button>
                 ))}
               </div>
@@ -290,9 +290,9 @@ export function HandoffPickerModal({
                 type="checkbox"
                 checked={togetherEnabled}
                 onChange={(e) => setTogetherEnabled(e.target.checked)}
-                className="accent-violet-400"
+                className="accent-info"
               />
-              <Users className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+              <Users className="h-3.5 w-3.5 text-info" aria-hidden="true" />
               <span>{t("handoff.together_toggle")}</span>
             </label>
             {togetherEnabled && (
@@ -328,7 +328,7 @@ export function HandoffPickerModal({
                               aria-label={`${t("handoff.multi_room")}: ${group.name}`}
                               checked={multiRoomIds.includes(group.best_target_id)}
                               onChange={() => toggleMultiRoom(group.best_target_id)}
-                              className="accent-sky-400"
+                              className="accent-accent"
                             />
                           )}
                           <div className="min-w-0">
@@ -354,7 +354,7 @@ export function HandoffPickerModal({
                           <button
                             type="button"
                             onClick={() => void sendToGroup(group)}
-                            className="inline-flex items-center gap-1 rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-sky-400"
+                            className="inline-flex items-center gap-1 rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent-hover"
                           >
                             <Send className="h-3.5 w-3.5" aria-hidden="true" />
                             {t("handoff.send")}
@@ -378,7 +378,7 @@ export function HandoffPickerModal({
                                 }
                                 className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
                                   selected
-                                    ? "bg-sky-500/25 text-accent-text ring-1 ring-sky-400/40"
+                                    ? "bg-accent-soft text-accent-text ring-1 ring-accent/40"
                                     : "border border-border bg-bg/70 text-text-muted hover:bg-surface-2"
                                 }`}
                               >
@@ -407,12 +407,12 @@ export function HandoffPickerModal({
               void handleFile(e.dataTransfer.files?.[0]);
             }}
             className={`space-y-2 rounded-xl border border-dashed p-3 transition ${
-              dragActive ? "border-sky-400 bg-sky-500/10" : "border-border-strong bg-zinc-900/40"
+              dragActive ? "border-accent bg-accent-soft" : "border-border-strong bg-surface/40"
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted">
               <span className="inline-flex items-center gap-1.5 font-medium">
-                <UploadCloud className="h-4 w-4 text-sky-400" aria-hidden="true" />
+                <UploadCloud className="h-4 w-4 text-accent-text" aria-hidden="true" />
                 {t("handoff.drop_title")}
               </span>
               <label className="cursor-pointer rounded-lg border border-border bg-bg px-2.5 py-1 text-[11px] text-text hover:bg-surface-2">
@@ -430,7 +430,7 @@ export function HandoffPickerModal({
                 value={dropText}
                 onChange={(e) => setDropText(e.target.value)}
                 placeholder={t("handoff.drop_placeholder")}
-                className="flex-1 rounded-xl border border-border bg-bg/70 px-3 py-1.5 text-xs text-text placeholder-zinc-500"
+                className="flex-1 rounded-xl border border-border bg-bg/70 px-3 py-1.5 text-xs text-text placeholder-text-subtle"
               />
             </div>
             {uploadedFile && <div className="text-[11px] text-ok">{uploadedFile.name}</div>}

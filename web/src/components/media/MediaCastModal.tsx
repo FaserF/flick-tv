@@ -68,14 +68,14 @@ export function MediaCastModal() {
       aria-modal="true"
       aria-labelledby={titleId}
       onClick={() => mp.setCastModalOpen(false)}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--faserf-overlay,rgba(0,0,0,0.6))] p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 backdrop-blur-sm"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-lg space-y-4 rounded-2xl border border-[var(--faserf-border-strong)] bg-[var(--faserf-surface)] p-5 text-xs text-[var(--faserf-text)] shadow-2xl"
       >
         <div className="flex items-center justify-between">
-          <h3 id={titleId} className="flex items-center gap-2 text-sm font-semibold"><Cast className="h-4 w-4 text-emerald-400" /> Cast, AirPlay &amp; Device Pairing</h3>
+          <h3 id={titleId} className="flex items-center gap-2 text-sm font-semibold"><Cast className="h-4 w-4 text-ok" /> Cast, AirPlay &amp; Device Pairing</h3>
           <button type="button" onClick={() => mp.setCastModalOpen(false)} aria-label="Close cast modal" className="rounded p-1 hover:bg-[var(--faserf-surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--faserf-accent)]"><X className="h-4 w-4" /></button>
         </div>
 
@@ -113,13 +113,13 @@ export function MediaCastModal() {
               placeholder="Enter TV code (e.g. ABCD-1234)"
               className="flex-1 rounded-lg border border-border bg-overlay/60 px-2.5 py-1.5 font-mono text-xs"
             />
-            <button type="button" onClick={() => void handleApproveTv()} className="rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-on-accent">
+            <button type="button" onClick={() => void handleApproveTv()} className="rounded-lg bg-ok px-3 py-1.5 font-semibold text-on-accent">
               Approve
             </button>
           </div>
         </div>
 
-        {feedback && <div role="status" className="rounded-lg bg-emerald-500/10 px-3 py-2 text-ok">{feedback}</div>}
+        {feedback && <div role="status" className="rounded-lg bg-ok-soft px-3 py-2 text-ok">{feedback}</div>}
       </div>
     </div>,
     document.body,

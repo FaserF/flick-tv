@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -162,15 +163,18 @@ internal fun AllAppsDrawer(
     }
 
     val tileWidth = 142.dp
+    val bgTop = M3Theme.colorScheme.surfaceContainerLow
+    val bgMid = M3Theme.colorScheme.background
+    val bgBottom = M3Theme.colorScheme.surfaceContainerLowest
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0xFF060A14))
+            .background(bgMid)
             .background(
                 Brush.verticalGradient(
-                    0.0f to Color(0xFF0D1729),
-                    0.35f to Color(0xFF060A14),
-                    1.0f to Color(0xFF04070F),
+                    0.0f to bgTop,
+                    0.35f to bgMid,
+                    1.0f to bgBottom,
                 ),
             )
             .pointerInput(Unit) { detectTapGestures(onTap = {}) },
@@ -198,7 +202,7 @@ internal fun AllAppsDrawer(
                     Text(
                         "Long-press OK on any tile to pin, move, inspect, or uninstall.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xCCCBD5E1),
+                        color = M3Theme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text(
@@ -230,13 +234,13 @@ internal fun AllAppsDrawer(
                             .onFocusChanged { chipFocused = it.isFocused },
                         shape = ClickableSurfaceDefaults.shape(CircleShape),
                         colors = ClickableSurfaceDefaults.colors(
-                            containerColor = if (active) Color(0x33FFFFFF) else Color(0x18FFFFFF),
-                            contentColor = if (active) Color.White else Color(0xCCE2E8F0),
-                            focusedContainerColor = Color(0xF2FFFFFF),
-                            focusedContentColor = M3ExpressiveTokens.SurfaceBase,
+                            containerColor = if (active) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.09f),
+                            contentColor = if (active) M3Theme.colorScheme.onSurface else M3Theme.colorScheme.onSurface.copy(alpha = 0.80f),
+                            focusedContainerColor = M3Theme.colorScheme.inverseSurface.copy(alpha = 0.95f),
+                            focusedContentColor = M3Theme.colorScheme.inverseOnSurface,
                         ),
                         border = ClickableSurfaceDefaults.border(
-                            border = if (active) Border(BorderStroke(1.dp, Color(0x70FFFFFF)), shape = CircleShape) else Border.None,
+                            border = if (active) Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.44f)), shape = CircleShape) else Border.None,
                             focusedBorder = Border.None,
                         ),
                         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
@@ -423,10 +427,10 @@ private fun TvAllAppsTile(
                         .align(Alignment.TopEnd)
                         .padding(6.dp)
                         .size(18.dp)
-                        .background(Color(0xDD38BDF8), CircleShape),
+                        .background(M3Theme.colorScheme.primary.copy(alpha = 0.87f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Default.PushPin, "Pinned", tint = M3ExpressiveTokens.SurfaceBase, modifier = Modifier.size(11.dp))
+                    Icon(Icons.Default.PushPin, "Pinned", tint = M3Theme.colorScheme.onPrimary, modifier = Modifier.size(11.dp))
                 }
             }
         }

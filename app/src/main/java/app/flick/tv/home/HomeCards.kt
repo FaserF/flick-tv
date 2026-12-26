@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -118,7 +119,7 @@ internal fun AppCard(
             focusedScale = focusedScale,
             focusedBorderColor = Color.White,
             focusedBorderWidth = 2.5.dp,
-            focusedGlowColor = Color(0x6638BDF8),
+            focusedGlowColor = M3Theme.colorScheme.primary.copy(alpha = 0.40f),
             focusedGlowElevation = 14.dp,
             modifier = modifier
                 .width(tileWidth)
@@ -219,7 +220,7 @@ internal fun ContinueCard(
         focusedScale = focusedScale,
         focusedBorderColor = Color.White,
         focusedBorderWidth = 2.5.dp,
-        focusedGlowColor = Color(0x6638BDF8),
+        focusedGlowColor = M3Theme.colorScheme.primary.copy(alpha = 0.40f),
         focusedGlowElevation = 14.dp,
         modifier = modifier
             .width(cardWidth)
@@ -354,7 +355,7 @@ internal fun ContinueCard(
         }
         Box(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.64f).background(
-                Brush.verticalGradient(listOf(Color.Transparent, Color(0xEC020617))),
+                Brush.verticalGradient(listOf(Color.Transparent, M3Theme.colorScheme.scrim.copy(alpha = 0.93f))),
             ),
         )
         Box(
@@ -362,11 +363,11 @@ internal fun ContinueCard(
                 .align(Alignment.TopStart)
                 .padding(7.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .background(Color(0xA6020617))
-                .border(0.5.dp, Color(0x40FFFFFF), RoundedCornerShape(999.dp))
+                .background(M3Theme.colorScheme.surfaceContainerLowest.copy(alpha = 0.65f))
+                .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(999.dp))
                 .padding(horizontal = 7.dp, vertical = 2.dp),
         ) {
-            Text(sourceLabel, color = Color(0xFFF1F5F9), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(sourceLabel, color = M3Theme.colorScheme.onSurface, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
         ratings?.takeIf { it.hasAny }?.let { r ->
             Row(
@@ -374,8 +375,8 @@ internal fun ContinueCard(
                     .align(Alignment.TopEnd)
                     .padding(6.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xC2020617))
-                    .border(0.5.dp, Color(0x38FFFFFF), RoundedCornerShape(999.dp))
+                    .background(M3Theme.colorScheme.surfaceContainerLowest.copy(alpha = 0.76f))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(999.dp))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -390,7 +391,7 @@ internal fun ContinueCard(
                     Text("🍿 ${r.rtAudience}", color = FaserfDarkColors.Warn, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
                 if (r.year.isNotBlank()) {
-                    Text(r.year, color = FaserfDarkColors.Text, fontSize = 8.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    Text(r.year, color = M3Theme.colorScheme.onSurface, fontSize = 8.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
                 if (r.qualityTag.isNotBlank()) {
                     Text(r.qualityTag, color = FaserfDarkColors.Info, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -459,7 +460,7 @@ internal fun SmartFeedCardTile(
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = M3ExpressiveTokens.GlassFill,
-            focusedContainerColor = Color(0x881E293B),
+            focusedContainerColor = M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.53f),
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, accent.copy(alpha = 0.30f)), shape = RoundedCornerShape(16.dp)),

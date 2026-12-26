@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -288,7 +289,7 @@ private fun HeroSpotlightCard(
         )
         Box(
             modifier = Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(listOf(Color(0xEE0A0D14), Color(0x880A0D14), Color.Transparent)),
+                Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.scrim.copy(alpha = 0.93f), MaterialTheme.colorScheme.scrim.copy(alpha = 0.53f), Color.Transparent)),
             ),
         )
         Column(
@@ -298,7 +299,7 @@ private fun HeroSpotlightCard(
             Text(item.seriesName?.takeIf { it.isNotBlank() } ?: item.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             CinemaBadgeRow(item.badges)
             item.overview?.let {
-                Text(it, color = Color(0xDDFFFFFF), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(it, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.87f), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(2.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

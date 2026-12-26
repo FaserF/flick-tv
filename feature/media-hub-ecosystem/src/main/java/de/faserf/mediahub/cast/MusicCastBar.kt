@@ -86,8 +86,8 @@ fun MusicCastBar(
         is CastSessionState.PairingRequired -> Triple("Pair ${s.receiverName} · Code ${s.verificationCode}", FaserfDarkColors.Warn, false)
         is CastSessionState.Connecting -> Triple("Connecting…", M3ExpressiveTokens.OnSurfaceSubtle, false)
         is CastSessionState.Handshaking -> Triple("Handshaking…", M3ExpressiveTokens.OnSurfaceSubtle, false)
-        is CastSessionState.Refused -> Triple("Refused: ${s.reason}", Color(0xFFEF4444), false)
-        is CastSessionState.Error -> Triple("Cast error: ${s.message}", Color(0xFFEF4444), false)
+        is CastSessionState.Refused -> Triple("Refused: ${s.reason}", M3ExpressiveTokens.AccentDanger, false)
+        is CastSessionState.Error -> Triple("Cast error: ${s.message}", M3ExpressiveTokens.AccentDanger, false)
         CastSessionState.Disconnected -> return
     }
 
@@ -96,7 +96,7 @@ fun MusicCastBar(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xE60B1221))
+            .background(M3ExpressiveTokens.SurfaceBase.copy(alpha = 0.90f))
             .border(1.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
             .padding(horizontal = 14.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -153,8 +153,8 @@ fun MusicCastPickerDialog(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xF5141822))
-            .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(20.dp))
+            .background(M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.96f))
+            .border(1.dp, Color.White.copy(alpha = 0.27f), RoundedCornerShape(20.dp))
             .padding(18.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

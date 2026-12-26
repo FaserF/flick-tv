@@ -101,7 +101,7 @@ internal fun MusicHeroSpotlight(
             .fillMaxWidth()
             .height(142.dp)
             .clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(Color(0xDD0B1221), Color(0xCC1E1B4B))))
+            .background(Brush.linearGradient(listOf(M3ExpressiveTokens.SurfaceBase.copy(alpha = 0.87f), M3ExpressiveTokens.SurfaceContainerHigh.copy(alpha = 0.80f))))
             .border(1.dp, accent.copy(alpha = 0.32f), RoundedCornerShape(22.dp)),
     ) {
         if (!item?.artworkUrl.isNullOrBlank()) {
@@ -129,7 +129,7 @@ internal fun MusicHeroSpotlight(
         }
         Box(
             Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(listOf(Color(0xF5020617), Color(0xD20B1221), Color(0x5A020617))),
+                Brush.horizontalGradient(listOf(M3ExpressiveTokens.SurfaceBase.copy(alpha = 0.96f), M3ExpressiveTokens.SurfaceBase.copy(alpha = 0.82f), M3ExpressiveTokens.SurfaceBase.copy(alpha = 0.35f))),
             ),
         )
         Row(
@@ -147,8 +147,8 @@ internal fun MusicHeroSpotlight(
                         Text(
                             moodBadge.uppercase(), color = FaserfDarkColors.Text, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                             modifier = Modifier
-                                .background(Color(0x551E293B), RoundedCornerShape(999.dp))
-                                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(999.dp))
+                                .background(M3ExpressiveTokens.SurfaceContainer.copy(alpha = 0.33f), RoundedCornerShape(999.dp))
+                                .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(999.dp))
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                         )
                     }
@@ -170,12 +170,12 @@ internal fun MusicHeroSpotlight(
                 HeroCtaButton("Play Mix", Icons.Default.PlayArrow, accent, M3ExpressiveTokens.SurfaceBase) {
                     if (item != null) onPlayMix(item) else onGenerateMoodMix()
                 }
-                HeroCtaButton("Search in Hub", Icons.Default.Search, Color(0x88141822), Color.White) {
+                HeroCtaButton("Search in Hub", Icons.Default.Search, M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.53f), Color.White) {
                     if (item != null) onSearchNative(item) else onGenerateMoodMix()
                 }
                 HeroCtaButton(
                     if (isGenerating) "Mixing…" else "Generate Mood Mix",
-                    Icons.Default.AutoAwesome, Color(0x881E1B4B), FaserfDarkColors.Text, onGenerateMoodMix,
+                    Icons.Default.AutoAwesome, M3ExpressiveTokens.SurfaceContainerHigh.copy(alpha = 0.53f), FaserfDarkColors.Text, onGenerateMoodMix,
                 )
             }
         }
@@ -199,7 +199,7 @@ private fun HeroCtaButton(
             focusedContainerColor = FaserfTvTokens.FocusFill, focusedContentColor = FaserfTvTokens.FocusInverseText,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x33FFFFFF)), shape = RoundedCornerShape(10.dp)),
+            border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)), shape = RoundedCornerShape(10.dp)),
             focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, Color.White), shape = RoundedCornerShape(10.dp)),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),

@@ -211,7 +211,7 @@ export function HermesView({ onHandoff }: { onHandoff?: (payload: UniversalHando
                 aria-current={active ? "true" : undefined}
                 className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition ${
                   active
-                    ? "bg-sky-500/20 text-accent-text border border-sky-400/30"
+                    ? "bg-accent-soft text-accent-text border border-accent/30"
                     : "border border-transparent text-text-muted hover:bg-surface-2/70"
                 }`}
               >
@@ -223,7 +223,7 @@ export function HermesView({ onHandoff }: { onHandoff?: (payload: UniversalHando
                     </span>
                   )}
                   {(th.unread_count ?? 0) > 0 && (
-                    <span className="rounded-full bg-sky-500 px-1.5 text-[10px] font-bold text-on-accent">
+                    <span className="rounded-full bg-accent px-1.5 text-[10px] font-bold text-on-accent">
                       {th.unread_count}
                     </span>
                   )}
@@ -235,11 +235,11 @@ export function HermesView({ onHandoff }: { onHandoff?: (payload: UniversalHando
 
         <section className="flex min-h-[420px] flex-col rounded-2xl border border-border bg-surface/50 p-4">
           {activeThread?.pinned_card && (
-            <div className="mb-3 flex items-start gap-2 rounded-xl border border-sky-400/20 bg-sky-950/30 px-3 py-2 text-xs text-accent-text">
+            <div className="mb-3 flex items-start gap-2 rounded-xl border border-accent/20 bg-accent-soft px-3 py-2 text-xs text-accent-text">
               <Pin className="mt-0.5 h-3.5 w-3.5 text-accent-text" />
               <div>
                 <div className="font-semibold">{activeThread.pinned_card.title}</div>
-                {activeThread.pinned_card.lead && <div className="text-sky-200/80">{activeThread.pinned_card.lead}</div>}
+                {activeThread.pinned_card.lead && <div className="text-accent-text">{activeThread.pinned_card.lead}</div>}
               </div>
             </div>
           )}
@@ -262,9 +262,9 @@ export function HermesView({ onHandoff }: { onHandoff?: (payload: UniversalHando
             ))}
             {draftStream && (
               <div className="flex justify-start">
-                <div className="max-w-[85%] rounded-2xl border border-sky-400/20 bg-sky-950/30 px-4 py-3 text-sm text-accent-text whitespace-pre-wrap">
+                <div className="max-w-[85%] rounded-2xl border border-accent/20 bg-accent-soft px-4 py-3 text-sm text-accent-text whitespace-pre-wrap">
                   {draftStream}
-                  <span className="ml-1 inline-block h-3 w-1.5 animate-pulse bg-sky-300 align-middle" />
+                  <span className="ml-1 inline-block h-3 w-1.5 animate-pulse bg-accent align-middle" />
                 </div>
               </div>
             )}
@@ -275,14 +275,14 @@ export function HermesView({ onHandoff }: { onHandoff?: (payload: UniversalHando
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder={t("hermes.chat_placeholder")}
-              className="flex-1 rounded-xl border border-border bg-bg/70 px-4 py-2.5 text-sm text-text placeholder-zinc-500 focus:border-sky-400/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--faserf-accent)]"
+              className="flex-1 rounded-xl border border-border bg-bg/70 px-4 py-2.5 text-sm text-text placeholder-text-subtle focus:border-accent/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--faserf-accent)]"
             />
             <button
               type="submit"
               disabled={sending}
               aria-label={t("hermes.send")}
               title={t("hermes.send")}
-              className="flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-medium text-on-accent hover:bg-sky-400 disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
               <span>{t("hermes.send")}</span>

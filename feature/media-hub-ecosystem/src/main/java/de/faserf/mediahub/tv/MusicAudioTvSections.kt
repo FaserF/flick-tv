@@ -74,8 +74,8 @@ internal fun TrackCard(track: PlaybackTrack, onClick: () -> Unit) {
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0x77141822), contentColor = Color.White,
-            focusedContainerColor = Color(0xDD1E293B), focusedContentColor = Color.White,
+            containerColor = M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.47f), contentColor = Color.White,
+            focusedContainerColor = M3ExpressiveTokens.SurfaceContainerHigh.copy(alpha = 0.87f), focusedContentColor = Color.White,
         ),
         border = ClickableSurfaceDefaults.border(
             focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, FaserfTvTokens.FocusFill), shape = RoundedCornerShape(16.dp)),
@@ -131,11 +131,11 @@ internal fun MusicRecCard(item: MusicRecItem, onFocused: () -> Unit = {}, onClic
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0x88141822), contentColor = Color.White,
-            focusedContainerColor = Color(0xDD1E293B), focusedContentColor = Color.White,
+            containerColor = M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.53f), contentColor = Color.White,
+            focusedContainerColor = M3ExpressiveTokens.SurfaceContainerHigh.copy(alpha = 0.87f), focusedContentColor = Color.White,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x22FFFFFF)), shape = RoundedCornerShape(16.dp)),
+            border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.13f)), shape = RoundedCornerShape(16.dp)),
             focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, accent), shape = RoundedCornerShape(16.dp)),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
@@ -179,7 +179,7 @@ internal fun ActionChip(label: String, selected: Boolean = false, onClick: () ->
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) M3ExpressiveTokens.AccentPrimary else Color(0x661C1C22),
+            containerColor = if (selected) M3ExpressiveTokens.AccentPrimary else M3ExpressiveTokens.SurfaceContainer.copy(alpha = 0.40f),
             contentColor = if (selected) M3ExpressiveTokens.SurfaceBase else Color.White,
             focusedContainerColor = FaserfTvTokens.FocusFill, focusedContentColor = FaserfTvTokens.FocusInverseText,
         ),
@@ -197,12 +197,12 @@ internal fun MoodChipRow(activeMood: String, isGenerating: Boolean, onSelectMood
                 onClick = { onSelectMood(mood) },
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                 colors = ClickableSurfaceDefaults.colors(
-                    containerColor = if (selected) M3ExpressiveTokens.AccentTertiary else Color(0x66141822),
+                    containerColor = if (selected) M3ExpressiveTokens.AccentTertiary else M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.40f),
                     contentColor = if (selected) M3ExpressiveTokens.SurfaceBase else FaserfDarkColors.Text,
                     focusedContainerColor = FaserfTvTokens.FocusFill, focusedContentColor = FaserfTvTokens.FocusInverseText,
                 ),
                 border = ClickableSurfaceDefaults.border(
-                    border = Border(BorderStroke(1.dp, if (selected) Color(0xFFC4B5FD) else M3ExpressiveTokens.GlassHairline), shape = RoundedCornerShape(999.dp)),
+                    border = Border(BorderStroke(1.dp, if (selected) M3ExpressiveTokens.AccentTertiary else M3ExpressiveTokens.GlassHairline), shape = RoundedCornerShape(999.dp)),
                     focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, Color.White), shape = RoundedCornerShape(999.dp)),
                 ),
             ) {
@@ -218,8 +218,8 @@ internal fun MoodChipRow(activeMood: String, isGenerating: Boolean, onSelectMood
 @Composable
 internal fun PairMediaHubBanner(catalogError: String, onOpenQrLogin: () -> Unit, onRetry: () -> Unit) {
     val isAuthError = catalogError.contains("401")
-    val tint = if (isAuthError) Color(0xFFFCD34D) else Color(0xFFFCA5A5)
-    val bg = if (isAuthError) Color(0x26F59E0B) else Color(0x26EF4444)
+    val tint = if (isAuthError) M3ExpressiveTokens.AccentWarning else M3ExpressiveTokens.AccentDanger
+    val bg = if (isAuthError) M3ExpressiveTokens.AccentWarning.copy(alpha = 0.15f) else M3ExpressiveTokens.AccentDanger.copy(alpha = 0.15f)
     val msg = if (isAuthError) "Pair Media Hub — AI picks remain active below" else catalogError
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bg)
@@ -244,7 +244,7 @@ private fun RecShelfHeader(title: String, badge: String, count: Int) {
         if (badge.isNotBlank()) {
             Text(
                 badge.uppercase(), color = FaserfDarkColors.Info, fontSize = 9.5.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.background(Color(0x3338BDF8), RoundedCornerShape(999.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
+                modifier = Modifier.background(M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.20f), RoundedCornerShape(999.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
             )
         }
         Text("$count", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp)
@@ -359,7 +359,7 @@ internal fun SearchSection(
     var query by remember { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(340.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x991E293B)).padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Box(Modifier.width(340.dp).clip(RoundedCornerShape(12.dp)).background(M3ExpressiveTokens.SurfaceContainer.copy(alpha = 0.60f)).padding(horizontal = 14.dp, vertical = 10.dp)) {
                 BasicTextField(
                     value = query, onValueChange = { query = it }, singleLine = true,
                     textStyle = TextStyle(color = Color.White, fontSize = 14.sp),

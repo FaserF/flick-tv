@@ -113,7 +113,7 @@ export function WindowsLocalToolsTab({ agent, disabled = false }: WindowsLocalTo
       {offline && (
         <div
           role="status"
-          className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-warn"
+          className="flex flex-wrap items-center gap-2 rounded-2xl border border-warn/30 bg-warn-soft px-4 py-3 text-xs text-warn"
         >
           <MonitorOff className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="font-semibold">{t("switchcraft.requires_windows_app")}</span>
@@ -158,7 +158,7 @@ export function WindowsLocalToolsTab({ agent, disabled = false }: WindowsLocalTo
                   type="button"
                   disabled={blocked || running === tool.id}
                   onClick={() => void handleRun(tool)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Play className="h-3 w-3" aria-hidden="true" />
                   {running === tool.id ? t("common.loading") : t("switchcraft.run")}
@@ -167,7 +167,7 @@ export function WindowsLocalToolsTab({ agent, disabled = false }: WindowsLocalTo
               {res && (
                 <pre
                   className={`max-h-32 overflow-auto rounded-lg p-2 font-mono text-[10px] ${
-                    res.ok ? "bg-emerald-500/10 text-ok" : "bg-rose-500/10 text-err"
+                    res.ok ? "bg-ok-soft text-ok" : "bg-err-soft text-err"
                   }`}
                 >
                   {formattedOutput}

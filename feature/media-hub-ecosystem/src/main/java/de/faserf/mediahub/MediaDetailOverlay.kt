@@ -120,7 +120,7 @@ fun MediaDetailOverlay(
     val runtimeMin = if (item.runtimeMin > 0) item.runtimeMin else (enriched?.runtimeMin ?: 0)
     val quality = item.qualityTag.ifBlank { enriched?.qualityTag.orEmpty() }
 
-    Box(Modifier.fillMaxSize().background(Color(0xF5020617))) {
+    Box(Modifier.fillMaxSize().background(M3ExpressiveTokens.SurfaceBase.copy(alpha = 0.96f))) {
         if (item.heroImageUrl.isNotBlank()) {
             val heroCtx = LocalContext.current
             AsyncImage(
@@ -133,14 +133,14 @@ fun MediaDetailOverlay(
         Box(
             Modifier.fillMaxSize().background(
                 Brush.horizontalGradient(
-                    listOf(Color(0xFA020617), Color(0xDC020617), Color(0x78020617)),
+                    listOf(M3ExpressiveTokens.SurfaceBase.copy(alpha = 0.98f), M3ExpressiveTokens.SurfaceBase.copy(alpha = 0.86f), M3ExpressiveTokens.SurfaceBase.copy(alpha = 0.47f)),
                 ),
             ),
         )
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    listOf(Color(0x88020617), Color.Transparent, Color(0xEE020617)),
+                    listOf(M3ExpressiveTokens.SurfaceBase.copy(alpha = 0.53f), Color.Transparent, M3ExpressiveTokens.SurfaceBase.copy(alpha = 0.93f)),
                 ),
             ),
         )
@@ -175,7 +175,7 @@ fun MediaDetailOverlay(
                         }
                         MetaPill(provider.badge, bg, if (provider == MediaProvider.SEERR) M3ExpressiveTokens.SurfaceBase else Color.White)
                     }
-                    if (quality.isNotBlank()) MetaPill(quality, Color(0x33FFFFFF), FaserfDarkColors.Info)
+                    if (quality.isNotBlank()) MetaPill(quality, Color.White.copy(alpha = 0.20f), FaserfDarkColors.Info)
                 }
 
                 Text(
@@ -203,7 +203,7 @@ fun MediaDetailOverlay(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (imdb.isNotBlank()) MetaPill("★ IMDb $imdb", Color(0x33F5C518), Color(0xFFFDE047))
                         if (rt.isNotBlank()) MetaPill("🍅 RT $rt", Color(0x33FB7185), Color(0xFFFDA4AF))
-                        if (tmdb.isNotBlank()) MetaPill("TMDb $tmdb", Color(0x3338BDF8), FaserfDarkColors.Info)
+                        if (tmdb.isNotBlank()) MetaPill("TMDb $tmdb", M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.20f), FaserfDarkColors.Info)
                     }
                 }
 
@@ -333,7 +333,7 @@ fun MediaDetailOverlay(
                         .width(210.dp)
                         .aspectRatio(2f / 3f)
                         .clip(RoundedCornerShape(18.dp))
-                        .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(18.dp)),
+                        .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(18.dp)),
                 )
             }
         }
@@ -366,13 +366,13 @@ private fun DetailActionButton(
         modifier = modifier,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (primary) Color.White else Color(0x661E293B),
+            containerColor = if (primary) Color.White else M3ExpressiveTokens.SurfaceContainer.copy(alpha = 0.40f),
             contentColor = if (primary) M3ExpressiveTokens.SurfaceBase else Color.White,
             focusedContainerColor = if (primary) M3ExpressiveTokens.AccentPrimary else Color.White,
             focusedContentColor = M3ExpressiveTokens.SurfaceBase,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x38FFFFFF)), shape = RoundedCornerShape(999.dp)),
+            border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)), shape = RoundedCornerShape(999.dp)),
             focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(999.dp)),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),

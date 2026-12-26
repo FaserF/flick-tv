@@ -104,7 +104,7 @@ export function MediaHubSettingsSection() {
                   onClick={() => setAppearance({ animationIntensity: level })}
                   className={`min-h-[34px] rounded-full px-3.5 font-semibold capitalize transition ${
                     appearance.animationIntensity === level
-                      ? "bg-[var(--faserf-accent)] text-white"
+                      ? "bg-[var(--faserf-accent)] text-on-accent"
                       : "bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
                   }`}
                 >
@@ -144,7 +144,7 @@ export function MediaHubSettingsSection() {
 
       <section className="space-y-3 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 text-xs backdrop-blur-xl">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--faserf-text)]">
-          <Server className="h-4 w-4 text-sky-400" /> Media Hub Audio &amp; Server System
+          <Server className="h-4 w-4 text-accent-text" /> Media Hub Audio &amp; Server System
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="space-y-1">
@@ -181,7 +181,7 @@ export function MediaHubSettingsSection() {
           <label className="flex items-center gap-2"><input type="checkbox" checked={pureMusicMode} onChange={(e) => setPureMusicMode(e.target.checked)} /> Pure Music (filter videos)</label>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => void saveServerPrefs()} className="min-h-[38px] rounded-full bg-[var(--faserf-accent)] px-4 font-semibold text-white hover:brightness-110">
+          <button type="button" onClick={() => void saveServerPrefs()} className="min-h-[38px] rounded-full bg-[var(--faserf-accent)] px-4 font-semibold text-on-accent hover:brightness-110">
             Save Media Settings
           </button>
           <button type="button" onClick={() => void syncNow()} className="min-h-[38px] rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-4 text-[var(--faserf-text)] hover:bg-[var(--faserf-glass-surface-3)]">

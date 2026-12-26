@@ -113,7 +113,7 @@ export function ShareableScorecard({
         <canvas ref={canvasRef} width={440} height={360} className="w-full rounded-xl border border-border" />
         {notice && <p className="text-xs text-accent-text">{notice}</p>}
         <div className="flex gap-2">
-          <button type="button" onClick={handleDownload} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-sky-500 py-2 text-xs font-semibold text-on-accent hover:bg-sky-400">
+          <button type="button" onClick={handleDownload} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent py-2 text-xs font-semibold text-on-accent hover:bg-accent-hover">
             <Download className="h-3.5 w-3.5" /> Export PNG
           </button>
           <button type="button" onClick={() => void handleShare()} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-border bg-bg/70 py-2 text-xs font-semibold text-text hover:bg-surface-2">

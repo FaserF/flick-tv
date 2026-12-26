@@ -167,7 +167,7 @@ export function PartyDecksPanel({
         <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={t("nexscore.cat_party")}>
           {PARTY_DECK_DEFINITIONS.map((d) => (
             <button key={d.id} role="tab" type="button" aria-selected={deckId === d.id} onClick={() => setDeckId(d.id)}
-              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${deckId === d.id ? "bg-sky-500/20 text-accent-text ring-1 ring-sky-400/40" : "border border-border bg-surface/60 text-text-muted hover:text-text"}`}>
+              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${deckId === d.id ? "bg-accent-soft text-accent-text ring-1 ring-accent/40" : "border border-border bg-surface/60 text-text-muted hover:text-text"}`}>
               {d.title} {d.adultOnly ? "18+" : ""}
             </button>
           ))}
@@ -204,24 +204,24 @@ export function PartyDecksPanel({
         )}
         <button type="button" onClick={handleShuffle} className="inline-flex items-center gap-1 rounded-lg border border-border bg-bg/70 px-2.5 py-1 text-text"><Shuffle className="h-3.5 w-3.5" /> Shuffle</button>
         {deckData?.hydration && (
-          <button type="button" onClick={() => setShowHydration((v) => !v)} className="ml-auto inline-flex items-center gap-1 rounded-lg bg-cyan-500/20 px-2.5 py-1 font-medium text-accent-text"><Droplets className="h-3.5 w-3.5" /> Hydration</button>
+          <button type="button" onClick={() => setShowHydration((v) => !v)} className="ml-auto inline-flex items-center gap-1 rounded-lg bg-accent-soft px-2.5 py-1 font-medium text-accent-text"><Droplets className="h-3.5 w-3.5" /> Hydration</button>
         )}
       </div>
 
       {requiresGate ? (
-        <div className="space-y-3 rounded-2xl border border-rose-500/35 bg-rose-500/10 p-6 text-center">
+        <div className="space-y-3 rounded-2xl border border-err/35 bg-err-soft p-6 text-center">
           <ShieldAlert className="mx-auto h-7 w-7 text-err" aria-hidden="true" />
           <p className="text-sm font-semibold text-text">{t("nexscore.adult_gate_title")}</p>
           <p className="text-xs text-text-muted">{t("nexscore.adult_gate_hint")}</p>
-          <button type="button" onClick={enableAdultMode} className="rounded-xl bg-rose-500 px-4 py-2 text-xs font-semibold text-on-accent hover:bg-rose-400">
+          <button type="button" onClick={enableAdultMode} className="rounded-xl bg-err px-4 py-2 text-xs font-semibold text-on-accent hover:bg-err/90">
             {t("nexscore.adult_confirm")}
           </button>
         </div>
       ) : showHydration && deckData?.hydration ? (
-        <div className="space-y-3 rounded-2xl border border-cyan-400/40 bg-cyan-500/15 p-6 text-center">
+        <div className="space-y-3 rounded-2xl border border-accent/40 bg-accent-soft p-6 text-center">
           <div className="text-3xl">{deckData.hydration.emoji ?? "💧"}</div>
           <p className="text-base font-semibold text-text">{effectiveLang === "de" ? deckData.hydration.de : deckData.hydration.en}</p>
-          <button type="button" onClick={() => setShowHydration(false)} className="rounded-xl bg-cyan-500 px-4 py-2 text-xs font-semibold text-on-accent">Back to Deck</button>
+          <button type="button" onClick={() => setShowHydration(false)} className="rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-on-accent">Back to Deck</button>
         </div>
       ) : loading ? (
         <div className="rounded-2xl border border-border bg-surface/50 p-6 text-center text-xs text-text-muted">{t("common.loading")}</div>
@@ -231,9 +231,9 @@ export function PartyDecksPanel({
         <div className="space-y-4 rounded-2xl border border-border bg-surface/60 p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="rounded bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-accent-text">{currentCard.category}</span>
-              {currentCard.isVirus && <span className="rounded bg-violet-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase text-accent-text">Virus Card</span>}
-              {typeof currentCard.sips === "number" && currentCard.sips > 0 && <span className="rounded bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-warn">{currentCard.sips} sips</span>}
+              <span className="rounded bg-accent-soft px-2 py-0.5 text-[10px] font-semibold uppercase text-accent-text">{currentCard.category}</span>
+              {currentCard.isVirus && <span className="rounded bg-info-soft px-2 py-0.5 text-[10px] font-semibold uppercase text-accent-text">Virus Card</span>}
+              {typeof currentCard.sips === "number" && currentCard.sips > 0 && <span className="rounded bg-warn-soft px-2 py-0.5 text-[10px] font-semibold text-warn">{currentCard.sips} sips</span>}
             </div>
             <span className="font-mono text-text-muted">{safeCursor + 1} / {filteredCards.length}</span>
           </div>
@@ -245,7 +245,7 @@ export function PartyDecksPanel({
             <p className="text-xs text-text-muted">{effectiveLang === "de" ? currentCard.explanationDe ?? currentCard.explanationEn : currentCard.explanationEn ?? currentCard.explanationDe}</p>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={handleNext} className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-on-accent hover:bg-sky-400">Next Card</button>
+            <button type="button" onClick={handleNext} className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-on-accent hover:bg-accent-hover">Next Card</button>
             <button type="button" onClick={handleUndo} disabled={history.length === 0} className="inline-flex items-center gap-1 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text disabled:opacity-40"><Undo2 className="h-3.5 w-3.5" /> Undo</button>
             {ttsEnabled && (
               <button type="button" onClick={speakCurrent} className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text hover:bg-surface-2"><Volume2 className="h-3.5 w-3.5" /> {t("nexscore.tts_read")}</button>
@@ -258,12 +258,12 @@ export function PartyDecksPanel({
       )}
 
       {viruses.length > 0 && (
-        <div className="space-y-1.5 rounded-2xl border border-violet-400/35 bg-violet-500/10 p-3 text-xs">
+        <div className="space-y-1.5 rounded-2xl border border-info/35 bg-info-soft p-3 text-xs">
           <div className="flex items-center gap-1.5 font-semibold text-text"><Bug className="h-3.5 w-3.5" /> Active Viruses ({viruses.length})</div>
           {viruses.map((v) => (
             <div key={v.id} className="flex items-center justify-between gap-2 rounded-lg bg-bg/60 px-2.5 py-1.5">
               <span className="text-text">{v.text}</span>
-              <button type="button" onClick={() => setViruses((list) => list.filter((x) => x.id !== v.id))} className="shrink-0 rounded bg-emerald-500/20 px-2 py-0.5 font-semibold text-ok">Cure</button>
+              <button type="button" onClick={() => setViruses((list) => list.filter((x) => x.id !== v.id))} className="shrink-0 rounded bg-ok-soft px-2 py-0.5 font-semibold text-ok">Cure</button>
             </div>
           ))}
         </div>
@@ -285,7 +285,7 @@ export function PartyDecksPanel({
                 <div className="flex items-center gap-1">
                   <button type="button" aria-label={`Minus sip ${p.name}`} onClick={() => setSips((s) => ({ ...s, [p.id]: Math.max(0, (s[p.id] ?? 0) - 1) }))} className="h-5 w-5 rounded border border-border text-text-muted">-</button>
                   <span className="w-5 text-center font-mono font-bold text-warn">{sips[p.id] ?? 0}</span>
-                  <button type="button" aria-label={`Plus sip ${p.name}`} onClick={() => setSips((s) => ({ ...s, [p.id]: (s[p.id] ?? 0) + 1 }))} className="h-5 w-5 rounded bg-amber-500/20 font-bold text-warn">+</button>
+                  <button type="button" aria-label={`Plus sip ${p.name}`} onClick={() => setSips((s) => ({ ...s, [p.id]: (s[p.id] ?? 0) + 1 }))} className="h-5 w-5 rounded bg-warn-soft font-bold text-warn">+</button>
                 </div>
               </div>
             ))}
@@ -309,7 +309,7 @@ export function PartyDecksPanel({
                 <div className="flex items-center gap-1">
                   <button type="button" aria-label={`Minus point ${p.name}`} onClick={() => setWayScores((s) => ({ ...s, [p.id]: Math.max(0, (s[p.id] ?? 0) - 1) }))} className="h-5 w-5 rounded border border-border text-text-muted">-</button>
                   <span className="w-5 text-center font-mono font-bold text-ok">{wayScores[p.id] ?? 0}</span>
-                  <button type="button" aria-label={`Plus point ${p.name}`} onClick={() => setWayScores((s) => ({ ...s, [p.id]: (s[p.id] ?? 0) + 1 }))} className="h-5 w-5 rounded bg-emerald-500/20 font-bold text-ok">+</button>
+                  <button type="button" aria-label={`Plus point ${p.name}`} onClick={() => setWayScores((s) => ({ ...s, [p.id]: (s[p.id] ?? 0) + 1 }))} className="h-5 w-5 rounded bg-ok-soft font-bold text-ok">+</button>
                 </div>
               </div>
             ))}

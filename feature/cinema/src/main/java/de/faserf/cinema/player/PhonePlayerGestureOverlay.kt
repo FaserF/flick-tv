@@ -37,6 +37,7 @@ import de.faserf.designsystem.player.ProTrackOption
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -183,7 +184,7 @@ fun PhonePlayerGestureOverlay(
             Surface(
                 modifier = Modifier.align(Alignment.Center),
                 shape = RoundedCornerShape(14.dp),
-                color = Color(0xCC000000),
+                color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.80f),
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -234,14 +235,14 @@ fun PhonePlayerGestureOverlay(
                 onClick = { callbacks.onToggleScreenLock(false) },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp),
                 shape = RoundedCornerShape(999.dp),
-                color = Color(0xCC0F172A),
+                color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.80f),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(Icons.Rounded.LockOpen, contentDescription = null, tint = Color(0xFF93C5FD), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.LockOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.cinema_screen_locked), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
             }
@@ -257,7 +258,7 @@ fun PhonePlayerGestureOverlay(
 
         if (state.isOsdVisible && !state.isInPip) {
             Row(
-                modifier = Modifier.fillMaxWidth().background(Color(0x88000000)).padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.53f)).padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = callbacks.onClose) { Icon(Icons.Rounded.Close, "Close", tint = Color.White) }
@@ -271,17 +272,17 @@ fun PhonePlayerGestureOverlay(
                     }
                 }
                 IconButton(onClick = { callbacks.onToggleScreenLock(true) }) { Icon(Icons.Rounded.Lock, stringResource(R.string.cinema_lock_screen), tint = Color.White) }
-                IconButton(onClick = callbacks.onStartTogether) { Icon(Icons.Rounded.Groups, "Together Mode", tint = Color(0xFF7DD3FC)) }
+                IconButton(onClick = callbacks.onStartTogether) { Icon(Icons.Rounded.Groups, "Together Mode", tint = MaterialTheme.colorScheme.primary) }
                 IconButton(onClick = callbacks.onCastCurrent) { Icon(Icons.Rounded.Cast, "Cast / Handoff", tint = Color.White) }
                 IconButton(onClick = { showSplitTracks = !showSplitTracks }) {
-                    Icon(Icons.Rounded.Subtitles, "Audio & Subtitles", tint = if (showSplitTracks) Color(0xFF38BDF8) else Color.White)
+                    Icon(Icons.Rounded.Subtitles, "Audio & Subtitles", tint = if (showSplitTracks) MaterialTheme.colorScheme.primary else Color.White)
                 }
                 IconButton(onClick = { showSheet = true }) { Icon(Icons.Rounded.Tune, "Controls", tint = Color.White) }
                 IconButton(onClick = callbacks.onEnterPip) { Icon(Icons.Rounded.PictureInPictureAlt, "PiP", tint = Color.White) }
             }
 
             Column(
-                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0x99000000)).padding(14.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.60f)).padding(14.dp),
             ) {
                 if (!state.isLive && state.durationMs > 0L) {
                     Box(modifier = Modifier.fillMaxWidth()) {
@@ -294,12 +295,13 @@ fun PhonePlayerGestureOverlay(
                             },
                         )
                         if (state.chapters.isNotEmpty()) {
+                            val chapterMarkerColor = MaterialTheme.colorScheme.tertiary
                             Canvas(modifier = Modifier.fillMaxWidth().height(4.dp).align(Alignment.Center).padding(horizontal = 10.dp)) {
                                 for (ch in state.chapters) {
                                     val frac = (ch.startPositionMs.toFloat() / state.durationMs.toFloat()).coerceIn(0f, 1f)
                                     if (frac in 0.01f..0.99f) {
                                         val x = size.width * frac
-                                        drawLine(Color(0xFFFFD54F), Offset(x, 0f), Offset(x, size.height), strokeWidth = 3f)
+                                        drawLine(chapterMarkerColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 3f)
                                     }
                                 }
                             }
@@ -322,12 +324,12 @@ fun PhonePlayerGestureOverlay(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         CinemaTrackAndSyncHelper.formatEndsAtTime(System.currentTimeMillis(), state.positionMs, state.durationMs, state.speed)?.let { endsAt ->
-                            Text(stringResource(R.string.cinema_ends_at, endsAt), color = Color(0xFFBFDBFE), fontSize = 11.sp)
+                            Text(stringResource(R.string.cinema_ends_at, endsAt), color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
                         }
-                        state.sleepTimerRemainingMin?.let { Text("${it}m", color = Color(0xFF90CAF9), fontSize = 11.sp) }
+                        state.sleepTimerRemainingMin?.let { Text("${it}m", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp) }
                         Text(
                             state.zoomPreset.label,
-                            color = Color(0xFF90CAF9),
+                            color = MaterialTheme.colorScheme.primary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 6.dp).pointerInput(state.zoomPreset) {
@@ -344,7 +346,7 @@ fun PhonePlayerGestureOverlay(
 
         if (showSplitTracks && !state.isInPip) {
             Box(
-                modifier = Modifier.fillMaxSize().background(Color(0x99000000)).padding(16.dp),
+                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.60f)).padding(16.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 ProSplitTrackSheet(

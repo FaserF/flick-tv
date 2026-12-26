@@ -243,7 +243,7 @@ export function PluginsSyncView({
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${
               synced
-                ? "bg-emerald-500/15 text-ok ring-1 ring-emerald-400/30"
+                ? "bg-ok-soft text-ok ring-1 ring-ok/30"
                 : "bg-surface-2 text-text-muted ring-1 ring-border"
             }`}
           >
@@ -254,7 +254,7 @@ export function PluginsSyncView({
             type="button"
             disabled={busy}
             onClick={() => void handleSyncNow()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-2 text-xs font-semibold text-on-accent hover:bg-sky-400 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3 py-2 text-xs font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${busy ? "faserf-nonlinear-spin" : ""}`} aria-hidden="true" />
             {busy ? t("plugins.syncing") : t("plugins.sync_now")}
@@ -285,9 +285,9 @@ export function PluginsSyncView({
           onChange={(e) => setRepoUrl(e.target.value)}
           placeholder={t("plugins.install_placeholder")}
           aria-label={t("plugins.install_title")}
-          className="min-w-[220px] flex-1 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text placeholder-zinc-500"
+          className="min-w-[220px] flex-1 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text placeholder-text-subtle"
         />
-        <button type="submit" disabled={busy || !repoUrl.trim()} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-on-accent hover:bg-emerald-400 disabled:opacity-50">
+        <button type="submit" disabled={busy || !repoUrl.trim()} className="inline-flex items-center gap-1.5 rounded-xl bg-ok px-3.5 py-2 text-xs font-semibold text-on-accent hover:bg-ok/90 disabled:opacity-50">
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
           {t("plugins.install_button")}
         </button>
@@ -295,7 +295,7 @@ export function PluginsSyncView({
           {t("plugins.check_updates")}
         </button>
         {pendingUpdatesCount > 0 && (
-          <button type="button" disabled={busy} onClick={() => void handleUpdateAll()} className="rounded-xl bg-amber-500 px-3 py-2 text-xs font-semibold text-on-accent hover:bg-amber-400">
+          <button type="button" disabled={busy} onClick={() => void handleUpdateAll()} className="rounded-xl bg-warn px-3 py-2 text-xs font-semibold text-on-accent hover:bg-warn/90">
             {t("plugins.update_all")}
           </button>
         )}
@@ -309,7 +309,7 @@ export function PluginsSyncView({
             aria-pressed={filter === f.id}
             onClick={() => setFilter(f.id)}
             className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${
-              filter === f.id ? "bg-sky-500/20 text-accent-text ring-1 ring-sky-400/40" : "border border-border bg-surface/60 text-text-muted hover:text-text"
+              filter === f.id ? "bg-accent-soft text-accent-text ring-1 ring-accent/40" : "border border-border bg-surface/60 text-text-muted hover:text-text"
             }`}
           >
             {t(f.key)}
@@ -373,7 +373,7 @@ export function PluginsSyncView({
       />
 
       {editing && (
-        <form onSubmit={(e) => void saveOptions(e)} className="rounded-2xl border border-sky-400/30 bg-bg/90 p-5 space-y-3">
+        <form onSubmit={(e) => void saveOptions(e)} className="rounded-2xl border border-accent/30 bg-bg/90 p-5 space-y-3">
           <h2 className="text-sm font-semibold text-text">{editing.name} · {t("plugins.options")}</h2>
           {(editing.schema?.length ?? 0) === 0 ? (
             <p className="text-xs text-text-muted">{t("plugins.options_empty")}</p>
@@ -393,7 +393,7 @@ export function PluginsSyncView({
             </div>
           )}
           <div className="flex gap-2">
-            <button type="submit" className="rounded-xl bg-sky-500 px-3.5 py-2 text-xs font-semibold text-on-accent hover:bg-sky-400">{t("plugins.options_save")}</button>
+            <button type="submit" className="rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-on-accent hover:bg-accent-hover">{t("plugins.options_save")}</button>
             <button type="button" onClick={() => setEditing(null)} className="rounded-xl border border-border bg-surface px-3.5 py-2 text-xs text-text hover:bg-surface-2">{t("plugins.options_cancel")}</button>
           </div>
         </form>

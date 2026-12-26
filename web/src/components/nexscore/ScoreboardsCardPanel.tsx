@@ -222,7 +222,7 @@ export function ScoreboardsCardPanel({
               </div>
             ))}
           </div>
-          <button type="button" onClick={recordWizard} className="rounded-xl bg-sky-500 px-3.5 py-2 font-semibold text-on-accent">Record Wizard Round</button>
+          <button type="button" onClick={recordWizard} className="rounded-xl bg-accent px-3.5 py-2 font-semibold text-on-accent">Record Wizard Round</button>
         </div>
       )}
 
@@ -258,7 +258,7 @@ export function ScoreboardsCardPanel({
               </div>
             ))}
           </div>
-          <button type="button" onClick={recordSchafkopf} className="rounded-xl bg-sky-500 px-3.5 py-2 font-semibold text-on-accent">Apply Hand (Zero-Sum)</button>
+          <button type="button" onClick={recordSchafkopf} className="rounded-xl bg-accent px-3.5 py-2 font-semibold text-on-accent">Apply Hand (Zero-Sum)</button>
         </div>
       )}
 
@@ -284,7 +284,7 @@ export function ScoreboardsCardPanel({
               );
             })}
           </div>
-          <button type="button" onClick={recordArschloch} className="rounded-xl bg-sky-500 px-3.5 py-2 font-semibold text-on-accent">Record Ranks</button>
+          <button type="button" onClick={recordArschloch} className="rounded-xl bg-accent px-3.5 py-2 font-semibold text-on-accent">Record Ranks</button>
         </div>
       )}
 
@@ -298,7 +298,7 @@ export function ScoreboardsCardPanel({
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {roster.map((p) => (
               <div key={p.id} className="space-y-1.5 rounded-xl border border-border bg-bg/60 p-2.5">
-                <div className="flex items-center justify-between"><span className="font-semibold text-text">{p.name}</span><span className="rounded bg-sky-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent-text">Phase {phases[p.id] ?? 1}/{maxPhase}</span></div>
+                <div className="flex items-center justify-between"><span className="font-semibold text-text">{p.name}</span><span className="rounded bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent-text">Phase {phases[p.id] ?? 1}/{maxPhase}</span></div>
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-lg font-bold text-text">{totals[p.id] ?? 0} pts</span>
                   <input type="number" min={0} aria-label={`${p.name} card points`} value={p10Pts[p.id] ?? 0} onChange={(e) => setP10Pts((x) => ({ ...x, [p.id]: Number(e.target.value) }))} className="ml-auto w-16 rounded border border-border bg-bg px-1.5 py-1 font-mono text-text" />
@@ -307,7 +307,7 @@ export function ScoreboardsCardPanel({
               </div>
             ))}
           </div>
-          <button type="button" onClick={recordPhase10} className="rounded-xl bg-sky-500 px-3.5 py-2 font-semibold text-on-accent">Record Phase 10 Round</button>
+          <button type="button" onClick={recordPhase10} className="rounded-xl bg-accent px-3.5 py-2 font-semibold text-on-accent">Record Phase 10 Round</button>
         </div>
       )}
 
@@ -322,7 +322,7 @@ export function ScoreboardsCardPanel({
               </div>
             ))}
           </div>
-          <button type="button" onClick={recordRomme} className="rounded-xl bg-sky-500 px-3.5 py-2 font-semibold text-on-accent">Record Rommé Round</button>
+          <button type="button" onClick={recordRomme} className="rounded-xl bg-accent px-3.5 py-2 font-semibold text-on-accent">Record Rommé Round</button>
         </div>
       )}
 

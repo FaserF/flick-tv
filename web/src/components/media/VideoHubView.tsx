@@ -300,7 +300,7 @@ export function VideoHubView({ initialItems, initialSettings }: VideoHubViewProp
               type="button"
               onClick={() => setSubTab(id)}
               className={`flex items-center gap-1 rounded-xl px-2.5 py-1.5 font-medium transition ${
-                subTab === id ? "bg-emerald-500 text-on-accent" : "bg-surface-2 text-text-muted hover:bg-surface-3 hover:text-text"
+                subTab === id ? "bg-ok text-on-accent" : "bg-surface-2 text-text-muted hover:bg-surface-3 hover:text-text"
               }`}
             >
               <Icon className="h-3.5 w-3.5" /> {label}
@@ -309,7 +309,7 @@ export function VideoHubView({ initialItems, initialSettings }: VideoHubViewProp
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className={`flex items-center gap-1 rounded-full border px-2.5 py-1 ${authStatus?.authenticated ? "border-emerald-500/30 bg-emerald-500/10 text-ok" : "border-border bg-surface-2 text-text-muted"}`}>
+          <span className={`flex items-center gap-1 rounded-full border px-2.5 py-1 ${authStatus?.authenticated ? "border-ok/30 bg-ok-soft text-ok" : "border-border bg-surface-2 text-text-muted"}`}>
             <KeyRound className="h-3 w-3" />
             {authStatus?.authenticated ? authStatus.account_name || "YouTube Synced" : "Guest"}
           </span>
@@ -324,7 +324,7 @@ export function VideoHubView({ initialItems, initialSettings }: VideoHubViewProp
         </div>
       </div>
 
-      {notice && <div role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs text-ok">{notice}</div>}
+      {notice && <div role="status" className="rounded-xl border border-ok/30 bg-ok-soft px-3 py-1.5 text-xs text-ok">{notice}</div>}
 
       {activeVideo && (
         <VideoPlayerPanel
@@ -367,9 +367,9 @@ export function VideoHubView({ initialItems, initialSettings }: VideoHubViewProp
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search videos, channels, lectures..."
-            className="flex-1 rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs text-text placeholder-[var(--faserf-text-subtle)] focus:border-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--faserf-accent)]"
+            className="flex-1 rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs text-text placeholder-[var(--faserf-text-subtle)] focus:border-ok focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--faserf-accent)]"
           />
-          <button type="submit" className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-on-accent">Search</button>
+          <button type="submit" className="rounded-xl bg-ok px-4 py-2 text-xs font-semibold text-on-accent">Search</button>
         </form>
       )}
 
@@ -396,7 +396,7 @@ export function VideoHubView({ initialItems, initialSettings }: VideoHubViewProp
                   }, b.position_sec)}
                   className="flex items-center gap-2 text-left hover:text-ok"
                 >
-                  <span className="font-mono text-emerald-400">{formatDurationSec(b.position_sec)}</span>
+                  <span className="font-mono text-ok">{formatDurationSec(b.position_sec)}</span>
                   <span className="font-medium text-text">{b.label}</span>
                   {b.video_title && <span className="text-text-muted">· {b.video_title}</span>}
                 </button>

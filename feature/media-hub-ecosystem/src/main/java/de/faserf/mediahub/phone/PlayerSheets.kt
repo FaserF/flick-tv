@@ -55,7 +55,7 @@ private fun BottomGlassModal(title: String, onClose: () -> Unit, content: @Compo
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0x99020617))
+            .background(M3ExpressiveTokens.SurfaceBase.copy(alpha = 0.60f))
             .clickable(onClick = onClose),
         contentAlignment = Alignment.BottomCenter,
     ) {
@@ -115,7 +115,7 @@ fun AudioLabSheet(controller: FaserfPlaybackController, onClose: () -> Unit) {
                 )
             }
         }
-        Text("Speed: ${"%.2f".format(ui.playbackSpeed)}x  •  Sleep: ${ui.sleepTimerMinutes}m", color = Color(0xCCCBD5E1), fontSize = 13.sp)
+        Text("Speed: ${"%.2f".format(ui.playbackSpeed)}x  •  Sleep: ${ui.sleepTimerMinutes}m", color = M3ExpressiveTokens.OnSurfaceMuted.copy(alpha = 0.80f), fontSize = 13.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(0.85f, 1.0f, 1.15f, 1.25f).forEach { sp ->
                 Text(
@@ -169,7 +169,7 @@ fun PhoneQueueSheet(controller: FaserfPlaybackController, onClose: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (track.id == ui.track?.id) Color(0x3338BDF8) else M3ExpressiveTokens.SurfaceContainerHigh)
+                        .background(if (track.id == ui.track?.id) M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.20f) else M3ExpressiveTokens.SurfaceContainerHigh)
                         .clickable { controller.playTrack(track, ui.queue) }
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -185,7 +185,7 @@ fun PhoneQueueSheet(controller: FaserfPlaybackController, onClose: () -> Unit) {
                     if (idx < ui.queue.lastIndex) {
                         Icon(Icons.Default.ArrowDownward, "Move down", tint = Color.White, modifier = Modifier.clickable { controller.reorderQueue(idx, idx + 1) })
                     }
-                    Icon(Icons.Default.DeleteOutline, "Remove", tint = Color(0xFFFCA5A5), modifier = Modifier.clickable { controller.removeFromQueue(idx) })
+                    Icon(Icons.Default.DeleteOutline, "Remove", tint = M3ExpressiveTokens.AccentDanger, modifier = Modifier.clickable { controller.removeFromQueue(idx) })
                 }
             }
         }
@@ -206,7 +206,7 @@ fun TogetherRoomSheet(controller: FaserfPlaybackController, onClose: () -> Unit)
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0x3322C55E))
+                    .background(M3ExpressiveTokens.AccentPositive.copy(alpha = 0.20f))
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -219,12 +219,12 @@ fun TogetherRoomSheet(controller: FaserfPlaybackController, onClose: () -> Unit)
                         fontWeight = FontWeight.SemiBold,
                     )
                     if (ui.togetherLastReaction.isNotBlank()) {
-                        Text("Latest reaction: ${ui.togetherLastReaction}", color = Color(0xFFBBF7D0), fontSize = 11.sp)
+                        Text("Latest reaction: ${ui.togetherLastReaction}", color = M3ExpressiveTokens.AccentPositive, fontSize = 11.sp)
                     }
                 }
                 Text(
                     "Leave",
-                    color = Color(0xFFFCA5A5),
+                    color = M3ExpressiveTokens.AccentDanger,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable { controller.leaveTogetherRoom() }.padding(horizontal = 8.dp, vertical = 4.dp),

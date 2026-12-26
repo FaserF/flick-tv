@@ -41,7 +41,7 @@ fun PrivateDnsTileSettingsCard(
     val effectiveHost = tileController.effectiveHostname()
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF151F33)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
         shape = RoundedCornerShape(14.dp),
         modifier = modifier.fillMaxWidth(),
@@ -58,7 +58,7 @@ fun PrivateDnsTileSettingsCard(
             )
             Text(
                 text = stringResource(R.string.pdns_tile_settings_desc),
-                color = Color(0xFF94A3B8),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )
             FlowRow(
@@ -105,7 +105,7 @@ fun PrivateDnsTileSettingsCard(
                 } else {
                     stringResource(R.string.pdns_tile_no_host)
                 },
-                color = Color(0xFF7DD3FC),
+                color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodySmall,
             )
             OutlinedButton(
@@ -123,7 +123,7 @@ private fun tileModeOption(mode: PrivateDnsTileMode, labelRes: Int): Pair<Privat
 
 @Composable
 private fun tileChipColors() = FilterChipDefaults.filterChipColors(
-    selectedContainerColor = Color(0xFF163547),
-    selectedLabelColor = Color(0xFF7DD3FC),
-    labelColor = Color(0xFFCBD5E1),
+    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
 )

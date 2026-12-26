@@ -151,7 +151,7 @@ export function GuestSessionQueueAndSearch({
                           type="button"
                           aria-label={`Remove ${item.title}`}
                           onClick={() => onRemove(item.id)}
-                          className="rounded-lg p-1.5 text-text-subtle hover:bg-red-500/10 hover:text-err"
+                          className="rounded-lg p-1.5 text-text-subtle hover:bg-err-soft hover:text-err"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>

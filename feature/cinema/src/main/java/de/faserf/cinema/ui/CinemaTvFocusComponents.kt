@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -100,7 +101,7 @@ fun CinemaTvPosterCard(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .height(48.dp)
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xD80A0D14)))),
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.scrim.copy(alpha = 0.85f)))),
                 )
                 if (!topBadge.isNullOrBlank()) {
                     Text(
@@ -112,7 +113,7 @@ fun CinemaTvPosterCard(
                             .align(Alignment.TopEnd)
                             .padding(6.dp)
                             .clip(RoundedCornerShape(6.dp))
-                            .background(if (topBadge.contains("DV", true)) CinemaColors.BadgeDv else Color(0xCC111622))
+                            .background(if (topBadge.contains("DV", true)) CinemaColors.BadgeDv else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.80f))
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
@@ -126,31 +127,31 @@ fun CinemaTvPosterCard(
                         if (ratingText != null) {
                             Text(
                                 text = ratingText,
-                                color = Color(0xFFFDE047),
+                                color = MaterialTheme.colorScheme.tertiary,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(0xC20A0D14))
+                                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.76f))
                                     .padding(horizontal = 5.dp, vertical = 2.dp),
                             )
                         }
                         if (criticText != null) {
                             Text(
                                 text = criticText,
-                                color = Color(0xFFFCA5A5),
+                                color = MaterialTheme.colorScheme.error,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(0xC20A0D14))
+                                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.76f))
                                     .padding(horizontal = 5.dp, vertical = 2.dp),
                             )
                         }
                     }
                 }
                 if (progress > 0.01f) {
-                    Box(modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color(0x44FFFFFF))) {
+                    Box(modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.27f))) {
                         Box(modifier = Modifier.fillMaxWidth(progress).fillMaxHeight().background(CinemaColors.Accent))
                     }
                 }
@@ -189,13 +190,13 @@ fun CinemaTvActionChip(
         modifier = modifier,
         shape = ClickableSurfaceDefaults.shape(CircleShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) CinemaColors.Accent else Color(0x551E293B),
-            contentColor = if (selected) Color(0xFF020617) else CinemaColors.TextPrimary,
+            containerColor = if (selected) CinemaColors.Accent else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.33f),
+            contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else CinemaColors.TextPrimary,
             focusedContainerColor = Color.White,
-            focusedContentColor = Color(0xFF020617),
+            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, if (selected) CinemaColors.Accent else Color(0x33FFFFFF)), shape = CircleShape),
+            border = Border(BorderStroke(1.dp, if (selected) CinemaColors.Accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.20f)), shape = CircleShape),
             focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = CircleShape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
@@ -222,13 +223,13 @@ fun CinemaTvButton(
         modifier = modifier,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (primary) CinemaColors.Accent else Color(0x661E293B),
-            contentColor = if (primary) Color(0xFF020617) else Color.White,
+            containerColor = if (primary) CinemaColors.Accent else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.40f),
+            contentColor = if (primary) MaterialTheme.colorScheme.onPrimary else Color.White,
             focusedContainerColor = Color.White,
-            focusedContentColor = Color(0xFF020617),
+            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x38FFFFFF)), shape = RoundedCornerShape(999.dp)),
+            border = Border(BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f)), shape = RoundedCornerShape(999.dp)),
             focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(999.dp)),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),

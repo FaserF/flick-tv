@@ -14,7 +14,7 @@ interface ConfettiDot {
   color: string;
 }
 
-const CONFETTI_COLORS = ["bg-pink-500", "bg-cyan-400", "bg-yellow-400", "bg-emerald-400", "bg-purple-500", "bg-rose-500"];
+const CONFETTI_COLORS = ["bg-err", "bg-accent", "bg-warn", "bg-ok", "bg-info", "bg-accent-hover"];
 
 const CELEBRATION_CSS = `
 @keyframes nx-lvl-pulse { 0%, 100% { transform: scale(1) rotate(-2deg); } 50% { transform: scale(1.06) rotate(2deg); } }
@@ -110,16 +110,16 @@ export function GameEndCelebrationModal({
       )}
 
       <div
-        className="relative z-10 flex w-full max-w-md flex-col items-center space-y-4 rounded-3xl border border-sky-400/40 bg-surface p-6 text-center shadow-2xl"
+        className="relative z-10 flex w-full max-w-md flex-col items-center space-y-4 rounded-3xl border border-accent/40 bg-surface p-6 text-center shadow-2xl"
         style={reduced ? undefined : { animation: "nx-lvl-rise 0.35s ease-out forwards" }}
       >
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-accent-text">
+        <div className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-accent-text">
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
           {leveledUp ? "Level Up!" : gameTitle}
         </div>
 
         <div
-          className="flex h-28 w-28 flex-col items-center justify-center rounded-full bg-gradient-to-tr from-pink-500 via-purple-600 to-cyan-400 p-1"
+          className="flex h-28 w-28 flex-col items-center justify-center rounded-full bg-gradient-to-tr from-err via-info to-accent p-1"
           style={reduced ? undefined : { animation: "nx-lvl-pulse 2.2s infinite" }}
         >
           <div className="flex h-full w-full flex-col items-center justify-center rounded-full bg-surface">
@@ -141,7 +141,7 @@ export function GameEndCelebrationModal({
           </div>
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-surface-2">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-sky-500 via-purple-500 to-emerald-400 transition-all duration-700"
+              className="h-full rounded-full bg-gradient-to-r from-accent via-info to-ok transition-all duration-700"
               style={{ width: `${fillPct}%` }}
             />
           </div>
@@ -155,7 +155,7 @@ export function GameEndCelebrationModal({
         </div>
 
         {award.unlocked_achievements.length > 0 && (
-          <div className="w-full space-y-1 rounded-2xl border border-amber-400/35 bg-amber-500/10 p-2.5 text-left text-xs">
+          <div className="w-full space-y-1 rounded-2xl border border-warn/35 bg-warn-soft p-2.5 text-left text-xs">
             <div className="flex items-center gap-1 font-semibold text-warn"><Award className="h-3.5 w-3.5" /> Unlocked Achievements</div>
             {award.unlocked_achievements.map((a) => (
               <div key={a.id} className="flex justify-between text-[11px]">
@@ -167,7 +167,7 @@ export function GameEndCelebrationModal({
         )}
 
         {award.completed_quests.length > 0 && (
-          <div className="w-full space-y-1 rounded-2xl border border-emerald-400/35 bg-emerald-500/10 p-2.5 text-left text-xs">
+          <div className="w-full space-y-1 rounded-2xl border border-ok/35 bg-ok-soft p-2.5 text-left text-xs">
             <div className="flex items-center gap-1 font-semibold text-ok"><CheckCircle2 className="h-3.5 w-3.5" /> Quests Complete</div>
             {award.completed_quests.map((q) => (
               <div key={q.id} className="flex justify-between text-[11px]">
@@ -185,7 +185,7 @@ export function GameEndCelebrationModal({
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-sky-500 py-2.5 text-xs font-bold uppercase tracking-wide text-on-accent hover:bg-sky-400"
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl bg-accent py-2.5 text-xs font-bold uppercase tracking-wide text-on-accent hover:bg-accent-hover"
         >
           <Trophy className="h-4 w-4" aria-hidden="true" />
           Claim XP &amp; Continue

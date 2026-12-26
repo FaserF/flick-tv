@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -100,21 +101,21 @@ fun HomeChannelsManagerOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xD8040812))
+            .background(M3Theme.colorScheme.scrim.copy(alpha = 0.85f))
             .padding(horizontal = 40.dp, vertical = 28.dp),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xF00B1324))
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp)),
+                .background(M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.94f))
+                .border(1.dp, M3Theme.colorScheme.outlineVariant, RoundedCornerShape(24.dp)),
         ) {
             // Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0x660F172A))
+                    .background(M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.40f))
                     .padding(horizontal = 22.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -122,7 +123,7 @@ fun HomeChannelsManagerOverlay(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Tv, null, tint = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.size(22.dp))
                     Column {
-                        Text("Home Channels & Categories", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Home Channels & Categories", color = M3Theme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                         Text("Reorder, hide, resize or add custom categories — Projectivy style", color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 11.sp)
                     }
                 }
@@ -152,7 +153,7 @@ fun HomeChannelsManagerOverlay(
                     modifier = Modifier
                         .width(340.dp)
                         .fillMaxHeight()
-                        .background(Color(0x44070C18))
+                        .background(M3Theme.colorScheme.surfaceContainerLow.copy(alpha = 0.27f))
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -167,7 +168,7 @@ fun HomeChannelsManagerOverlay(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0x881E293B))
+                                .background(M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.53f))
                                 .padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
@@ -211,10 +212,10 @@ fun HomeChannelsManagerOverlay(
                                 onClick = { selectedId = ch.id },
                                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
                                 colors = ClickableSurfaceDefaults.colors(
-                                    containerColor = if (isSelected) M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.22f) else Color(0x441E293B),
-                                    contentColor = Color.White,
-                                    focusedContainerColor = Color(0x6638BDF8),
-                                    focusedContentColor = Color.White,
+                                    containerColor = if (isSelected) M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.22f) else M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.27f),
+                                    contentColor = M3Theme.colorScheme.onSurface,
+                                    focusedContainerColor = M3Theme.colorScheme.primary.copy(alpha = 0.40f),
+                                    focusedContentColor = M3Theme.colorScheme.onSurface,
                                 ),
                                 border = ClickableSurfaceDefaults.border(
                                     border = Border(
@@ -255,13 +256,13 @@ fun HomeChannelsManagerOverlay(
                                         modifier = Modifier
                                             .size(24.dp)
                                             .clip(CircleShape)
-                                            .background(if (ch.visible) Color(0x3322C55E) else Color(0x3394A3B8)),
+                                            .background(if (ch.visible) M3ExpressiveTokens.AccentPositive.copy(alpha = 0.20f) else M3Theme.colorScheme.onSurfaceVariant.copy(alpha = 0.20f)),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
                                             imageVector = if (ch.visible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
                                             contentDescription = if (ch.visible) "Visible" else "Hidden",
-                                            tint = if (ch.visible) Color(0xFF4ADE80) else Color(0xFF94A3B8),
+                                            tint = if (ch.visible) M3ExpressiveTokens.AccentPositive else M3Theme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(14.dp),
                                         )
                                     }

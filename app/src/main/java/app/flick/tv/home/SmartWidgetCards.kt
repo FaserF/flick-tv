@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -63,7 +64,7 @@ internal fun WidgetCardShell(
     val shape = RoundedCornerShape(radius)
     val bgBrush = Brush.linearGradient(
         listOf(
-            Color(0xAD0B1221),
+            M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.68f),
             accent.copy(alpha = 0.14f),
         ),
     )
@@ -94,11 +95,11 @@ internal fun WidgetCardShell(
             shape = ClickableSurfaceDefaults.shape(shape),
             colors = ClickableSurfaceDefaults.colors(
                 containerColor = Color.Transparent,
-                focusedContainerColor = Color(0x22FFFFFF),
+                focusedContainerColor = M3Theme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f),
             ),
             border = ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(1.dp, Color(0x26FFFFFF)), shape = shape),
-                focusedBorder = Border(BorderStroke(2.2.dp, Color.White), shape = shape),
+                border = Border(BorderStroke(1.dp, M3Theme.colorScheme.outlineVariant), shape = shape),
+                focusedBorder = Border(BorderStroke(2.2.dp, M3Theme.colorScheme.onSurface), shape = shape),
             ),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
             modifier = Modifier.fillMaxWidth(),
@@ -179,11 +180,11 @@ internal fun AtAGlanceHeroWidget(
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                 )
-                Text(dateLabel, color = Color(0xCCCBD5E1), fontSize = 13.sp, maxLines = 1)
+                Text(dateLabel, color = M3Theme.colorScheme.onSurfaceVariant, fontSize = 13.sp, maxLines = 1)
             }
             if (weatherCard != null) {
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Icon(Icons.Default.WbSunny, null, tint = Color(0xFFFDE047), modifier = Modifier.size(22.dp))
+                    Icon(Icons.Default.WbSunny, null, tint = FaserfDarkColors.Warn, modifier = Modifier.size(22.dp))
                     Text(
                         weatherCard.title.substringBefore("•").trim().ifBlank { weatherCard.title },
                         color = Color.White,
@@ -199,7 +200,7 @@ internal fun AtAGlanceHeroWidget(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0x55020617))
+                    .background(M3Theme.colorScheme.surfaceContainerLowest.copy(alpha = 0.33f))
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -246,7 +247,7 @@ internal fun CalendarSmartWidget(
     onClick: () -> Unit,
     customizeBar: (@Composable () -> Unit)?,
 ) {
-    val accent = Color(0xFFA78BFA)
+    val accent = M3Theme.colorScheme.tertiary
     WidgetCardShell(accent = accent, isPhone = isPhone, onClick = onClick, customizeBar = customizeBar) {
         WidgetBadgePill(stringResource(R.string.widget_calendar_badge), Icons.Default.CalendarMonth, accent)
         Text(
@@ -381,7 +382,7 @@ internal fun WidgetCustomizeBar(
     ) {
         WidgetActionChip(
             label = stringResource(if (isPinned) R.string.widget_unpin else R.string.widget_pin),
-            accent = if (isPinned) Color(0xFFFDE047) else M3ExpressiveTokens.OnSurfaceSubtle,
+            accent = if (isPinned) FaserfDarkColors.Warn else M3ExpressiveTokens.OnSurfaceSubtle,
             icon = Icons.Default.PushPin,
             onClick = onTogglePin,
         )

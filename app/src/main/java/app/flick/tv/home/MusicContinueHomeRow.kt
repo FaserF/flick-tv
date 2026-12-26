@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -71,13 +72,13 @@ internal fun MusicContinueHomeRow(
                 modifier = itemModifier(idx, track).width(cardWidth),
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
                 colors = ClickableSurfaceDefaults.colors(
-                    containerColor = Color(0x88141822),
-                    contentColor = Color.White,
-                    focusedContainerColor = Color(0xDD1E293B),
-                    focusedContentColor = Color.White,
+                    containerColor = M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.53f),
+                    contentColor = M3Theme.colorScheme.onSurface,
+                    focusedContainerColor = M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.87f),
+                    focusedContentColor = M3Theme.colorScheme.onSurface,
                 ),
                 border = ClickableSurfaceDefaults.border(
-                    border = Border(BorderStroke(1.dp, Color(0x22FFFFFF)), shape = RoundedCornerShape(14.dp)),
+                    border = Border(BorderStroke(1.dp, M3Theme.colorScheme.outlineVariant), shape = RoundedCornerShape(14.dp)),
                     focusedBorder = Border(BorderStroke(2.5.dp, Color.White), shape = RoundedCornerShape(14.dp)),
                 ),
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),

@@ -128,7 +128,7 @@ export function AnalyzerTab({ disabled = false, result, onAnalyzed }: AnalyzerTa
           void handleFile(e.dataTransfer.files?.[0]);
         }}
         className={`flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed p-8 text-center transition ${
-          dragging ? "border-sky-400 bg-sky-500/10" : "border-border bg-surface/40"
+          dragging ? "border-accent bg-accent-soft" : "border-border bg-surface/40"
         } ${disabled ? "opacity-60" : ""}`}
       >
         <FileUp className="h-8 w-8 text-accent-text" aria-hidden="true" />
@@ -149,7 +149,7 @@ export function AnalyzerTab({ disabled = false, result, onAnalyzed }: AnalyzerTa
           type="button"
           disabled={disabled || busy}
           onClick={() => inputRef.current?.click()}
-          className="rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-on-accent hover:bg-sky-400 disabled:opacity-50"
+          className="rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50"
         >
           {busy ? t("common.loading") : t("switchcraft.analyzer_pick_file")}
         </button>
@@ -168,7 +168,7 @@ export function AnalyzerTab({ disabled = false, result, onAnalyzed }: AnalyzerTa
                 </p>
               )}
             </div>
-            <span className="rounded bg-sky-500/15 px-2 py-0.5 font-mono text-xs font-semibold text-accent-text">
+            <span className="rounded bg-accent-soft px-2 py-0.5 font-mono text-xs font-semibold text-accent-text">
               {result.engine}
             </span>
           </div>
@@ -230,8 +230,8 @@ export function AnalyzerTab({ disabled = false, result, onAnalyzed }: AnalyzerTa
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium ${
                   (result.osv_vulns ?? 0) > 0
-                    ? "bg-rose-500/15 text-err ring-1 ring-rose-400/30"
-                    : "bg-emerald-500/15 text-ok ring-1 ring-emerald-400/30"
+                    ? "bg-err-soft text-err ring-1 ring-err/30"
+                    : "bg-ok-soft text-ok ring-1 ring-ok/30"
                 }`}
               >
                 {(result.osv_vulns ?? 0) > 0 ? (
@@ -247,8 +247,8 @@ export function AnalyzerTab({ disabled = false, result, onAnalyzed }: AnalyzerTa
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium ${
                   (result.vt_detections ?? 0) > 0
-                    ? "bg-amber-500/15 text-warn ring-1 ring-amber-400/30"
-                    : "bg-emerald-500/15 text-ok ring-1 ring-emerald-400/30"
+                    ? "bg-warn-soft text-warn ring-1 ring-warn/30"
+                    : "bg-ok-soft text-ok ring-1 ring-ok/30"
                 }`}
               >
                 VT: {result.vt_status}

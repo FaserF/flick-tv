@@ -60,7 +60,7 @@ export function WavyProgress({
         const ratio = idx / bars.length;
         const played = ratio <= clamped;
         const seg = segments.find((s) => ratio >= s.startRatio && ratio <= s.endRatio);
-        const bg = seg ? seg.color ?? "#f59e0b" : played ? "var(--faserf-accent)" : "rgba(255,255,255,0.22)";
+        const bg = seg ? seg.color ?? "var(--faserf-warn)" : played ? "var(--faserf-accent)" : "var(--faserf-border-strong)";
         return (
           <span
             key={idx}
@@ -75,7 +75,7 @@ export function WavyProgress({
         );
       })}
       <div
-        className="pointer-events-none absolute top-0 bottom-0 w-0.5 -translate-x-1/2 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]"
+        className="pointer-events-none absolute top-0 bottom-0 w-0.5 -translate-x-1/2 rounded-full bg-text shadow-2"
         style={{ left: `${pct}%` }}
       />
     </div>

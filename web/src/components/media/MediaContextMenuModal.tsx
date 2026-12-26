@@ -51,7 +51,7 @@ export function MediaContextMenuModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--faserf-overlay,rgba(0,0,0,0.6))] p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -79,7 +79,7 @@ export function MediaContextMenuModal({
           }}
           className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-[var(--faserf-surface-2)]"
         >
-          <Play className="h-4 w-4 text-emerald-400" /> Play from Beginning
+          <Play className="h-4 w-4 text-ok" /> Play from Beginning
         </button>
 
         {onToggleWatched && (
@@ -92,7 +92,7 @@ export function MediaContextMenuModal({
               }}
               className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-[var(--faserf-surface-2)]"
             >
-              <Check className="h-4 w-4 text-sky-400" /> Mark as Watched
+              <Check className="h-4 w-4 text-accent-text" /> Mark as Watched
             </button>
             <button
               type="button"
@@ -102,7 +102,7 @@ export function MediaContextMenuModal({
               }}
               className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-[var(--faserf-surface-2)]"
             >
-              <RotateCcw className="h-4 w-4 text-amber-400" /> Mark as Unwatched
+              <RotateCcw className="h-4 w-4 text-warn" /> Mark as Unwatched
             </button>
           </>
         )}

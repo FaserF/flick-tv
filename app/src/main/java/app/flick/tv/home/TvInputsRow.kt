@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -384,7 +385,7 @@ internal fun TvInputsRow(
                 focusedScale = focusedScale,
                 focusedBorderColor = Color.White,
                 focusedBorderWidth = 2.5.dp,
-                focusedGlowColor = Color(0x6638BDF8),
+                focusedGlowColor = M3Theme.colorScheme.primary.copy(alpha = 0.40f),
                 focusedGlowElevation = 14.dp,
                 modifier = itemModifier(index, input)
                     .width(tileWidth)

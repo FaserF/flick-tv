@@ -35,7 +35,7 @@ function activityIcon(kind: LiveActivityKind) {
     case "download":
       return <Download className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />;
     case "media":
-      return <Disc3 className="h-3.5 w-3.5 text-violet-300" aria-hidden="true" />;
+      return <Disc3 className="h-3.5 w-3.5 text-info" aria-hidden="true" />;
     case "hermes":
       return <Bot className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />;
     case "call":
@@ -96,10 +96,10 @@ export function ContinuityDockBar({
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ${
-              connected ? "bg-emerald-500/15 text-ok" : "bg-surface-2/80 text-text-muted"
+              connected ? "bg-ok-soft text-ok" : "bg-surface-2/80 text-text-muted"
             }`}
           >
-            <span className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-emerald-400" : "bg-zinc-500"}`} />
+            <span className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-ok" : "bg-text-subtle"}`} />
             {connected ? t("handoff.dock_live") : t("handoff.dock_offline")}
           </span>
           <button
@@ -151,7 +151,7 @@ export function ContinuityDockBar({
                   title={t("handoff.co_use")}
                   aria-label={`${t("handoff.co_use")}: ${act.title}`}
                   onClick={() => onCoUseActivity(act)}
-                  className="rounded-lg p-1 text-text-muted hover:bg-surface-2 hover:text-violet-300"
+                  className="rounded-lg p-1 text-text-muted hover:bg-surface-2 hover:text-info"
                 >
                   <Users className="h-3 w-3" aria-hidden="true" />
                 </button>
@@ -166,7 +166,7 @@ export function ContinuityDockBar({
           onClick={() => setDrawerOpen((v) => !v)}
           className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface/80 px-3 py-1.5 text-xs font-medium text-text hover:bg-surface-2"
         >
-          <Clipboard className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+          <Clipboard className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
           <span>{t("handoff.clipboard_title")}</span>
           <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-text-muted">
             {clipboardEntries.length}
@@ -182,11 +182,11 @@ export function ContinuityDockBar({
                 value={clipInput}
                 onChange={(e) => setClipInput(e.target.value)}
                 placeholder={t("handoff.clipboard_placeholder")}
-                className="flex-1 rounded-xl border border-border bg-surface/80 px-3 py-1.5 text-xs text-text placeholder-zinc-500"
+                className="flex-1 rounded-xl border border-border bg-surface/80 px-3 py-1.5 text-xs text-text placeholder-text-subtle"
               />
               <button
                 type="submit"
-                className="rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-sky-400"
+                className="rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent-hover"
               >
                 {t("handoff.clipboard_add")}
               </button>
@@ -203,7 +203,7 @@ export function ContinuityDockBar({
           </div>
 
           {filterWarning && (
-            <div role="alert" className="flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-warn">
+            <div role="alert" className="flex items-center gap-2 rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-xs text-warn">
               <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{t("handoff.privacy_blocked", { reason: filterWarning })}</span>
             </div>
@@ -232,7 +232,7 @@ export function ContinuityDockBar({
                       className="rounded-lg p-1 text-text-muted hover:bg-surface-2 hover:text-accent-text"
                     >
                       {lastCopiedId === entry.id ? (
-                        <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                        <Check className="h-3.5 w-3.5 text-ok" aria-hidden="true" />
                       ) : (
                         <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                       )}

@@ -114,7 +114,7 @@ internal fun BoardHeader(
             }
         }
         IconButton(onClick = onCast) {
-            Icon(Icons.Rounded.Cast, contentDescription = "Cast departures board", tint = Color(0xFF7DD3FC))
+            Icon(Icons.Rounded.Cast, contentDescription = "Cast departures board", tint = MaterialTheme.colorScheme.primary)
         }
     }
 }

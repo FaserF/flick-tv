@@ -44,7 +44,7 @@ fun TvAudioLabParityRow(controller: FaserfPlaybackController, modifier: Modifier
                 modifier = Modifier
                     .faserfFocus(RoundedCornerShape(10.dp))
                     .clip(RoundedCornerShape(10.dp))
-                    .background(if (sel) Color(0xFF1ED760) else M3ExpressiveTokens.SurfaceContainerHigh)
+                    .background(if (sel) M3ExpressiveTokens.AccentPositive else M3ExpressiveTokens.SurfaceContainerHigh)
                     .clickable { controller.setSleepTimerMinutes(mins) }
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             )
@@ -56,7 +56,7 @@ fun TvAudioLabParityRow(controller: FaserfPlaybackController, modifier: Modifier
             modifier = Modifier
                 .faserfFocus(RoundedCornerShape(10.dp))
                 .clip(RoundedCornerShape(10.dp))
-                .background(if (ui.audioLab.vocalSuppress) Color(0xFF0EA5E9) else M3ExpressiveTokens.SurfaceContainerHigh)
+                .background(if (ui.audioLab.vocalSuppress) M3ExpressiveTokens.AccentPrimary else M3ExpressiveTokens.SurfaceContainerHigh)
                 .clickable { controller.updateAudioLab { it.copy(vocalSuppress = !it.vocalSuppress) } }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         )
@@ -67,18 +67,18 @@ fun TvAudioLabParityRow(controller: FaserfPlaybackController, modifier: Modifier
             modifier = Modifier
                 .faserfFocus(RoundedCornerShape(10.dp))
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFF334155))
+                .background(M3ExpressiveTokens.SurfaceContainerHigh)
                 .clickable { controller.setAbLoopPoint(clear = true) }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         )
         Text(
             "Clear Queue",
-            color = Color(0xFFFDA4AF),
+            color = M3ExpressiveTokens.AccentDanger,
             fontSize = 12.sp,
             modifier = Modifier
                 .faserfFocus(RoundedCornerShape(10.dp))
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFF3F1D2E))
+                .background(M3ExpressiveTokens.AccentDanger.copy(alpha = 0.22f))
                 .clickable { controller.clearPlaybackQueue() }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         )

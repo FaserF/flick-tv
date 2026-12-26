@@ -125,19 +125,19 @@ fun ImmersiveMiniPlayer(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(track.title.ifBlank { "Now Playing" }, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(track.artist, color = Color(0xCCCBD5E1), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.artist, color = M3ExpressiveTokens.OnSurfaceMuted.copy(alpha = 0.80f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 BeatReactiveBars(isPlaying = ui.isPlaying, color = M3ExpressiveTokens.AccentPrimary)
                 if (onCastClick != null) {
                     Box(
-                        modifier = Modifier.size(34.dp).clip(CircleShape).background(Color(0x26FFFFFF)).clickable(onClick = onCastClick),
+                        modifier = Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.15f)).clickable(onClick = onCastClick),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Icons.Default.Cast, "Cast to device", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
                 Box(
-                    modifier = Modifier.size(38.dp).clip(CircleShape).background(Color(0x33FFFFFF)).clickable { controller.togglePlayPause() },
+                    modifier = Modifier.size(38.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.20f)).clickable { controller.togglePlayPause() },
                     contentAlignment = Alignment.Center,
                 ) {
                     GlyphSwap(ui.isPlaying) { playing ->

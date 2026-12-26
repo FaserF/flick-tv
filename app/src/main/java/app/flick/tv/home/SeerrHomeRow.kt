@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.Text
 import app.flick.tv.ui.components.TvFocusSurface
 import app.flick.tv.ui.components.horizontalFadingEdges
@@ -138,7 +139,7 @@ private fun SeerrHomeCard(
         focusedScale = focusedScale,
         focusedBorderColor = Color.White,
         focusedBorderWidth = 2.5.dp,
-        focusedGlowColor = Color(0x66FBBF24),
+        focusedGlowColor = FaserfDarkColors.Warn.copy(alpha = 0.40f),
         focusedGlowElevation = 14.dp,
         modifier = modifier
             .width(cardWidth)
@@ -153,7 +154,7 @@ private fun SeerrHomeCard(
         )
         Box(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.62f).background(
-                Brush.verticalGradient(listOf(Color.Transparent, Color(0xEA020617))),
+                Brush.verticalGradient(listOf(Color.Transparent, M3Theme.colorScheme.scrim.copy(alpha = 0.92f))),
             ),
         )
         Row(
@@ -182,14 +183,14 @@ private fun SeerrHomeCard(
                     .align(Alignment.TopEnd)
                     .padding(6.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xC2020617))
-                    .border(0.5.dp, Color(0x38FFFFFF), RoundedCornerShape(999.dp))
+                    .background(M3Theme.colorScheme.surfaceContainerLowest.copy(alpha = 0.76f))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(999.dp))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (item.rating.isNotBlank()) Text("★ ${item.rating}", color = Color(0xFFF5C518), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                if (item.year.isNotBlank()) Text(item.year, color = FaserfDarkColors.Text, fontSize = 7.5.sp, maxLines = 1)
+                if (item.year.isNotBlank()) Text(item.year, color = M3Theme.colorScheme.onSurface, fontSize = 7.5.sp, maxLines = 1)
             }
         }
         Column(
@@ -206,7 +207,7 @@ private fun SeerrHomeCard(
                 Text(
                     androidx.compose.ui.res.stringResource(app.flick.tv.R.string.evening_seerr_hint),
                     maxLines = 1,
-                    color = Color(0x99FDE68A),
+                    color = FaserfDarkColors.Warn.copy(alpha = 0.65f),
                     fontSize = 7.2.sp,
                 )
             }
@@ -217,12 +218,12 @@ private fun SeerrHomeCard(
                     .align(Alignment.BottomEnd)
                     .padding(bottom = 26.dp, end = 6.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0x990F172A))
-                    .border(0.5.dp, Color(0x40FFFFFF), RoundedCornerShape(999.dp)),
+                    .background(M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.60f))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(999.dp)),
             ) {
                 Text(
                     "✕",
-                    color = Color(0xFFE2E8F0),
+                    color = M3Theme.colorScheme.onSurface,
                     fontSize = 8.sp,
                     modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
                 )

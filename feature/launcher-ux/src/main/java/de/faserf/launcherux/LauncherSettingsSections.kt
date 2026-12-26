@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
+import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import de.faserf.common.DeviceCopy
@@ -270,7 +271,7 @@ internal fun OsSettingRow(title: String, detail: String, icon: ImageVector, onCl
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
-        colors = ClickableSurfaceDefaults.colors(Color(0x441E293B), Color.White, Color(0xFF38BDF8), Color(0xFF020617)),
+        colors = ClickableSurfaceDefaults.colors(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.27f), Color.White, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.015f),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -287,12 +288,12 @@ internal fun OsSettingRow(title: String, detail: String, icon: ImageVector, onCl
 @Composable
 internal fun OsStatusPill(label: String, value: String, ok: Boolean) {
     Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x331E293B)).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.20f)).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(9.dp).background(if (ok) Color(0xFF22C55E) else Color(0xFFF59E0B), CircleShape))
-        Text(label, color = Color(0xFF94A3B8), fontSize = 13.sp, modifier = Modifier.width(190.dp))
+        Box(Modifier.size(9.dp).background(if (ok) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.tertiary, CircleShape))
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.width(190.dp))
         Text(value, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
 }

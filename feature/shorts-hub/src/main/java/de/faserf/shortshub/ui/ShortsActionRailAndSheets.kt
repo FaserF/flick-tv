@@ -85,7 +85,7 @@ fun ShortsActionRail(
         )
         RailAction(
             icon = Icons.Rounded.ThumbDown,
-            tint = if (isDisliked) Color(0xFF94A3B8) else Color.White,
+            tint = if (isDisliked) MaterialTheme.colorScheme.onSurfaceVariant else Color.White,
             label = "",
             onClick = onDislike,
         )
@@ -99,13 +99,13 @@ fun ShortsActionRail(
         }
         RailAction(
             icon = if (isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-            tint = if (isSaved) Color(0xFFFBBF24) else Color.White,
+            tint = if (isSaved) MaterialTheme.colorScheme.tertiary else Color.White,
             label = "",
             onClick = onSave,
         )
         RailAction(icon = Icons.Rounded.Share, tint = Color.White, label = "", onClick = onShare)
         if (item.provider == ShortProvider.YOUTUBE && onOpenInMusic != null) {
-            RailAction(icon = Icons.Rounded.MusicNote, tint = Color(0xFF34D399), label = "", onClick = onOpenInMusic)
+            RailAction(icon = Icons.Rounded.MusicNote, tint = MaterialTheme.colorScheme.secondary, label = "", onClick = onOpenInMusic)
         }
         IconButton(onClick = { menuOpen = true }) {
             Icon(Icons.Rounded.MoreVert, contentDescription = "More", tint = Color.White)
@@ -165,7 +165,7 @@ fun ShortsCommentsSheet(
     isLoading: Boolean,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color(0xFF151924)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(stringResource(R.string.shorts_comments), style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(10.dp))

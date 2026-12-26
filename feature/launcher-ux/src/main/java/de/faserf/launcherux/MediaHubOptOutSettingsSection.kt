@@ -45,6 +45,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
+import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import de.faserf.common.EcosystemConfigStore
@@ -140,8 +141,8 @@ private fun OmniRouteUrlDialog(initialUrl: String, onDismiss: () -> Unit, onSave
     var draft by remember { mutableStateOf(initialUrl) }
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            modifier = Modifier.fillMaxWidth().background(Color(0xFF0F172A), RoundedCornerShape(16.dp))
-                .border(1.dp, Color(0x5538BDF8), RoundedCornerShape(16.dp)).padding(20.dp),
+            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background, RoundedCornerShape(16.dp))
+                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.33f), RoundedCornerShape(16.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.ux_omniroute_url), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -150,11 +151,11 @@ private fun OmniRouteUrlDialog(initialUrl: String, onDismiss: () -> Unit, onSave
                 onValueChange = { draft = it },
                 singleLine = true,
                 textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
-                cursorBrush = SolidColor(Color(0xFF38BDF8)),
-                modifier = Modifier.fillMaxWidth().background(Color(0xFF1E293B), RoundedCornerShape(10.dp)).padding(12.dp),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp)).padding(12.dp),
                 decorationBox = { inner ->
                     Box {
-                        if (draft.isEmpty()) Text(stringResource(R.string.ux_omniroute_hint), color = Color(0x8894A3B8), fontSize = 14.sp)
+                        if (draft.isEmpty()) Text(stringResource(R.string.ux_omniroute_hint), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.53f), fontSize = 14.sp)
                         inner()
                     }
                 },
@@ -173,10 +174,10 @@ private fun MediaHubDialogBtn(label: String, primary: Boolean = false, onClick: 
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (primary) Color(0xFF38BDF8) else Color(0xFF1E293B),
-            contentColor = if (primary) Color(0xFF020617) else Color.White,
+            containerColor = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = if (primary) MaterialTheme.colorScheme.onPrimary else Color.White,
             focusedContainerColor = Color.White,
-            focusedContentColor = Color(0xFF020617),
+            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
         ),
     ) { Text(label, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium) }
 }
@@ -197,10 +198,10 @@ private fun MediaHubToggleRow(title: String, detail: String, icon: ImageVector, 
         modifier = Modifier.fillMaxWidth(),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0x441E293B),
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.27f),
             contentColor = Color.White,
-            focusedContainerColor = Color(0xFF38BDF8),
-            focusedContentColor = Color(0xFF020617),
+            focusedContainerColor = MaterialTheme.colorScheme.primary,
+            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.015f),
     ) {

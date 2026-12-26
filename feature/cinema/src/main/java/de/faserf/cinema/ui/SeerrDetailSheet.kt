@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -88,7 +89,7 @@ fun SeerrDetailSheet(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color(0xF5020617))) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.96f))) {
         val heroUrl = item.backdropUrl ?: item.posterUrl
         if (!heroUrl.isNullOrBlank()) {
             AsyncImage(
@@ -98,7 +99,7 @@ fun SeerrDetailSheet(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        Box(modifier = Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFA020617), Color(0xDC020617), Color(0x70020617)))))
+        Box(modifier = Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.scrim.copy(alpha = 0.98f), MaterialTheme.colorScheme.scrim.copy(alpha = 0.86f), MaterialTheme.colorScheme.scrim.copy(alpha = 0.44f)))))
 
         Row(
             modifier = Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 48.dp),
@@ -108,14 +109,14 @@ fun SeerrDetailSheet(
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text = if (isTv) "SEERR · SERIES" else "SEERR · MOVIE",
-                    color = Color(0xFF020617),
+                    color = MaterialTheme.colorScheme.onTertiary,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xFFF59E0B)).padding(horizontal = 9.dp, vertical = 3.dp),
+                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(MaterialTheme.colorScheme.tertiary).padding(horizontal = 9.dp, vertical = 3.dp),
                 )
                 Text(item.title, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 item.overview?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, color = Color(0xFFE2E8F0), fontSize = 14.sp, lineHeight = 20.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
+                    Text(it, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
                 }
 
                 if (!match.isInLibrary && item.mediaType != SeerrMediaType.PERSON) {

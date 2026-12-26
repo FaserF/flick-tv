@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -157,7 +158,7 @@ internal fun SmartFeedNoticeCard(
     onOpen: () -> Unit,
     onSnooze: (() -> Unit)? = null,
 ) {
-    val accent = if (isCalendar) Color(0xFFA78BFA) else Color(0xFFFB7185)
+    val accent = if (isCalendar) M3Theme.colorScheme.tertiary else M3Theme.colorScheme.error
     val icon = if (isCalendar) Icons.Rounded.CalendarMonth else Icons.Rounded.WarningAmber
     ExpressiveNoticeShell(
         accent = accent,
@@ -209,15 +210,15 @@ private fun ExpressiveNoticeShell(
     val shape = RoundedCornerShape(20.dp)
     val fillBrush = Brush.verticalGradient(
         colors = if (isUrgent) {
-            listOf(Color(0x52FB7185), Color(0x381E293B))
+            listOf(M3Theme.colorScheme.error.copy(alpha = 0.32f), M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.22f))
         } else {
-            listOf(Color(0x38FFFFFF), Color(0x220F172A))
+            listOf(M3Theme.colorScheme.surfaceContainerHighest.copy(alpha = 0.32f), M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.14f))
         },
     )
     val borderColor = when {
-        hasFocusWithin -> Color.White.copy(alpha = 0.88f)
+        hasFocusWithin -> M3Theme.colorScheme.onSurface.copy(alpha = 0.88f)
         isUrgent -> accent.copy(alpha = 0.56f)
-        else -> Color.White.copy(alpha = 0.14f)
+        else -> M3Theme.colorScheme.outlineVariant
     }
 
     Column(
@@ -306,7 +307,7 @@ private fun ExpressiveNoticeShell(
         if (body.isNotBlank()) {
             Text(
                 body,
-                color = Color(0xFFE2E8F0).copy(alpha = 0.84f),
+                color = M3Theme.colorScheme.onSurface.copy(alpha = 0.84f),
                 fontSize = 12.5.sp,
                 lineHeight = 17.sp,
                 maxLines = 3,
@@ -355,10 +356,10 @@ internal fun DrawerActionChip(
         modifier = modifier.height(34.dp),
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (primary) accent.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.11f),
-            contentColor = Color.White,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color(0xFF070C18),
+            containerColor = if (primary) accent.copy(alpha = 0.28f) else M3Theme.colorScheme.onSurface.copy(alpha = 0.11f),
+            contentColor = M3Theme.colorScheme.onSurface,
+            focusedContainerColor = M3Theme.colorScheme.inverseSurface,
+            focusedContentColor = M3Theme.colorScheme.inverseOnSurface,
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(
@@ -399,9 +400,9 @@ internal fun DrawerFilterChip(
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = bg,
-            contentColor = Color.White,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color(0xFF070C18),
+            contentColor = M3Theme.colorScheme.onSurface,
+            focusedContainerColor = M3Theme.colorScheme.inverseSurface,
+            focusedContentColor = M3Theme.colorScheme.inverseOnSurface,
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, border), shape = shape),
@@ -476,10 +477,10 @@ internal fun DrawerIconCircleButton(
         modifier = modifier.size(38.dp),
         shape = ClickableSurfaceDefaults.shape(CircleShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.White.copy(alpha = 0.12f),
-            contentColor = Color.White,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color(0xFF070C18),
+            containerColor = M3Theme.colorScheme.onSurface.copy(alpha = 0.12f),
+            contentColor = M3Theme.colorScheme.onSurface,
+            focusedContainerColor = M3Theme.colorScheme.inverseSurface,
+            focusedContentColor = M3Theme.colorScheme.inverseOnSurface,
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)), shape = CircleShape),

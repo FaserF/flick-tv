@@ -80,7 +80,7 @@ export function CinemaEveningSection({
                 onClick={() => onPresetChange(preset.id)}
                 className={`min-h-[34px] rounded-full px-3.5 text-xs font-semibold transition ${
                   active
-                    ? "bg-[var(--faserf-accent)] text-white"
+                    ? "bg-[var(--faserf-accent)] text-on-accent"
                     : "border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
                 }`}
               >
@@ -267,7 +267,7 @@ export function CinemaEveningSection({
               onClick={() => onToggleIncludeWatched(!Boolean(newsletterPrefs.includeWatchedOrInProgress))}
               className={`min-w-[54px] rounded-full px-3 py-1 text-xs font-semibold transition disabled:opacity-50 ${
                 newsletterPrefs.includeWatchedOrInProgress
-                  ? "bg-emerald-500/20 text-ok ring-1 ring-emerald-400/30"
+                  ? "bg-ok-soft text-ok ring-1 ring-ok/30"
                   : "bg-[var(--faserf-glass-surface-3)] text-[var(--faserf-text-muted)]"
               }`}
             >

@@ -319,7 +319,7 @@ export function NexScoreView({ optInDisabled = false, onEnablePlugin, onHandoff 
           <button type="button" onClick={() => setHelpOpen(true)} aria-label="Rules, Audio & Backup" className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs font-medium text-text hover:bg-surface">
             <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" /> Rules
           </button>
-          <span data-nexscore-online={status.online ? "true" : "false"} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${status.online ? "bg-emerald-500/15 text-ok ring-1 ring-emerald-400/30" : "bg-surface-2 text-text-muted ring-1 ring-border"}`}>
+          <span data-nexscore-online={status.online ? "true" : "false"} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${status.online ? "bg-ok-soft text-ok ring-1 ring-ok/30" : "bg-surface-2 text-text-muted ring-1 ring-border"}`}>
             {status.online ? <Wifi className="h-3.5 w-3.5" aria-hidden="true" /> : <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />}
             {status.online ? t("common.online") : t("common.offline")}
           </span>
@@ -328,19 +328,19 @@ export function NexScoreView({ optInDisabled = false, onEnablePlugin, onHandoff 
       </div>
 
       {liveRoomNotice && !optInDisabled && (
-        <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs text-ok">{liveRoomNotice}</div>
+        <div className="rounded-xl border border-ok/30 bg-ok-soft px-3 py-1.5 text-xs text-ok">{liveRoomNotice}</div>
       )}
 
       {optInDisabled ? (
-        <div data-opt-in-banner="true" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-violet-400/40 bg-violet-500/10 p-6">
+        <div data-opt-in-banner="true" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-info/40 bg-info-soft p-6">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="rounded bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-accent-text">{t("plugins.opt_in_badge")}</span>
+              <span className="rounded bg-info-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase text-accent-text">{t("plugins.opt_in_badge")}</span>
               <span className="text-sm font-semibold text-text">{t("nexscore.opt_in_title")}</span>
             </div>
             <p className="text-xs text-text-muted">{t("nexscore.opt_in_hint")}</p>
           </div>
-          <button type="button" disabled={enabling} onClick={() => void handleEnable()} className="rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-on-accent hover:bg-sky-400 disabled:opacity-50">
+          <button type="button" disabled={enabling} onClick={() => void handleEnable()} className="rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50">
             {enabling ? t("common.loading") : t("nexscore.enable_button")}
           </button>
         </div>
@@ -358,7 +358,7 @@ export function NexScoreView({ optInDisabled = false, onEnablePlugin, onHandoff 
               ["multiplayer", t("nexscore.tab_multiplayer")],
             ] as const).map(([id, label]) => (
               <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => setTab(id)}
-                className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${tab === id ? "bg-sky-500/20 text-accent-text ring-1 ring-sky-400/40" : "border border-border bg-surface/60 text-text-muted hover:text-text"}`}>
+                className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${tab === id ? "bg-accent-soft text-accent-text ring-1 ring-accent/40" : "border border-border bg-surface/60 text-text-muted hover:text-text"}`}>
                 {id === "gamification" && <Award className="h-3.5 w-3.5" aria-hidden="true" />}
                 {label}
               </button>
@@ -375,7 +375,7 @@ export function NexScoreView({ optInDisabled = false, onEnablePlugin, onHandoff 
                 {favorites.slice(0, 4).map((fid) => {
                   const g = NEXSCORE_CATALOG.find((x) => x.id === fid);
                   return g ? (
-                    <button key={fid} type="button" onClick={() => openCatalogEntry(g)} className="inline-flex items-center gap-1 rounded-xl border border-amber-400/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-warn">
+                    <button key={fid} type="button" onClick={() => openCatalogEntry(g)} className="inline-flex items-center gap-1 rounded-xl border border-warn/40 bg-warn-soft px-2.5 py-1 text-[11px] font-medium text-warn">
                       <Star className="h-3 w-3 fill-current" aria-hidden="true" /> {g.title.replace(" (Digital + Bots)", "")}
                     </button>
                   ) : null;
@@ -402,7 +402,7 @@ export function NexScoreView({ optInDisabled = false, onEnablePlugin, onHandoff 
                 {categories.map((cat) => (
                   <button key={cat.id} type="button" aria-pressed={activeCategory === cat.id}
                     onClick={() => { setActiveCategory(cat.id); if (cat.id === "scoreboard") setSelectedScoreboard("volleyball"); if (cat.id === "digital") setSelectedDigital("wizard"); if (cat.id === "party_deck") setSelectedDeck("sipdeck"); }}
-                    className={`rounded-2xl border p-3 text-left transition ${activeCategory === cat.id ? "border-sky-400/50 bg-sky-500/15 text-text" : "border-border bg-surface/50 text-text-muted hover:text-text"}`}>
+                    className={`rounded-2xl border p-3 text-left transition ${activeCategory === cat.id ? "border-accent/50 bg-accent-soft text-text" : "border-border bg-surface/50 text-text-muted hover:text-text"}`}>
                     <div className="text-xs font-semibold">{cat.label}</div>
                     <div className="mt-0.5 text-[11px] text-text-muted">{cat.count}</div>
                   </button>

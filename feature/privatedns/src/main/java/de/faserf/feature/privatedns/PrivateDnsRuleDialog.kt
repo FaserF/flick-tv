@@ -152,7 +152,7 @@ fun PrivateDnsRuleDialog(
         dismissButton = {
             if (existingRule != null && onDelete != null) {
                 TextButton(onClick = { onDelete(existingRule) }) {
-                    Text(stringResource(R.string.pdns_delete), color = Color(0xFFF87171))
+                    Text(stringResource(R.string.pdns_delete), color = MaterialTheme.colorScheme.error)
                 }
             }
             TextButton(onClick = onDismiss) {

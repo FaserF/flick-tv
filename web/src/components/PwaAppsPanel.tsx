@@ -48,7 +48,7 @@ export function PwaAppsPanel({
             <button
               type="button"
               onClick={onEnableOrReinstall}
-              className="rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-sky-400"
+              className="rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent-hover"
             >
               {installed ? t("plugins.toggle_enable") : t("plugins.reinstall")}
             </button>
@@ -114,7 +114,7 @@ export function PwaAppsPanel({
             onClick={() => handleSelectTemplate(tpl)}
             className={`rounded-xl px-2.5 py-1.5 text-xs font-medium transition ${
               selectedTemplate?.id === tpl.id
-                ? "bg-sky-500/20 text-accent-text ring-1 ring-sky-400/40"
+                ? "bg-accent-soft text-accent-text ring-1 ring-accent/40"
                 : "border border-border bg-bg/60 text-text-muted hover:text-text"
             }`}
           >
@@ -130,7 +130,7 @@ export function PwaAppsPanel({
           onChange={(e) => setName(e.target.value)}
           placeholder={t("plugins.pwa_name_placeholder")}
           aria-label={t("plugins.pwa_name_placeholder")}
-          className="min-w-[140px] rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text placeholder-zinc-500"
+          className="min-w-[140px] rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text placeholder-text-subtle"
         />
         <input
           value={url}
@@ -140,11 +140,11 @@ export function PwaAppsPanel({
           }}
           placeholder={selectedTemplate?.placeholderUrl ?? t("plugins.pwa_url_placeholder")}
           aria-label={t("plugins.pwa_url_placeholder")}
-          className="min-w-[220px] flex-1 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text placeholder-zinc-500"
+          className="min-w-[220px] flex-1 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text placeholder-text-subtle"
         />
         <button
           type="submit"
-          className="inline-flex items-center gap-1 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-on-accent hover:bg-emerald-400"
+          className="inline-flex items-center gap-1 rounded-xl bg-ok px-3.5 py-2 text-xs font-semibold text-on-accent hover:bg-ok/90"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           {t("plugins.pwa_add")}
@@ -171,7 +171,7 @@ export function PwaAppsPanel({
                 <button
                   type="button"
                   onClick={() => setLaunched(app)}
-                  className="rounded-lg bg-sky-500/20 px-2.5 py-1 text-xs font-medium text-accent-text hover:bg-sky-500/30"
+                  className="rounded-lg bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent-text hover:bg-accent/30"
                 >
                   {t("plugins.pwa_launch")}
                 </button>
@@ -188,7 +188,7 @@ export function PwaAppsPanel({
                   type="button"
                   onClick={() => handleRemove(app.id)}
                   aria-label={t("plugins.pwa_remove")}
-                  className="rounded-lg border border-rose-500/25 bg-rose-950/40 p-1 text-err hover:bg-rose-900/50"
+                  className="rounded-lg border border-err/25 bg-err-soft p-1 text-err hover:bg-err/25"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>

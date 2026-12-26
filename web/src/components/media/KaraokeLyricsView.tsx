@@ -80,7 +80,7 @@ export function KaraokeLyricsView({
               onClick={() => selectStyle(mode)}
               className={`rounded-full px-2.5 py-0.5 capitalize transition ${
                 effectiveStyle === mode
-                  ? "bg-[var(--faserf-accent)] font-semibold text-white"
+                  ? "bg-[var(--faserf-accent)] font-semibold text-on-accent"
                   : "text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
               }`}
             >

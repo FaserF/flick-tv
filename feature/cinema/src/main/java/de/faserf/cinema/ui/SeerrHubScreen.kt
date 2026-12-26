@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import de.faserf.designsystem.components.FaserfGlassSearchBar
 import androidx.compose.runtime.Composable
@@ -319,7 +320,7 @@ private fun SeerrTvCard(match: SeerrAvailabilityMatch, onClick: () -> Unit) {
         item.mediaType == SeerrMediaType.TV -> "SERIES"
         else -> "REQUEST"
     }
-    val badgeBg = if (match.isInLibrary) Color(0xFF10B981) else Color(0xFFF59E0B)
+    val badgeBg = if (match.isInLibrary) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.tertiary
     Surface(
         onClick = onClick,
         modifier = Modifier.width(152.dp),
@@ -339,10 +340,10 @@ private fun SeerrTvCard(match: SeerrAvailabilityMatch, onClick: () -> Unit) {
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
-                Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(0.dp)).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC0A0D14)))))
+                Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(0.dp)).background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.scrim.copy(alpha = 0.80f)))))
                 Text(
                     text = badge,
-                    color = Color(0xFF020617),
+                    color = MaterialTheme.colorScheme.onSecondary,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(6.dp)).background(badgeBg).padding(horizontal = 6.dp, vertical = 2.dp),

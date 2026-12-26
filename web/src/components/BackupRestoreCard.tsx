@@ -170,7 +170,7 @@ export function BackupRestoreCard({
             setWebAutoBackupEnabled(next);
           }}
           className={`rounded-lg px-3 py-1 text-xs font-semibold ${
-            autoEnabled ? "bg-emerald-500/20 text-ok ring-1 ring-emerald-400/30" : "bg-surface-2 text-text-muted"
+            autoEnabled ? "bg-ok-soft text-ok ring-1 ring-ok/30" : "bg-surface-2 text-text-muted"
           }`}
         >
           {autoEnabled ? "24h Auto ON" : "24h Auto OFF"}
@@ -211,7 +211,7 @@ export function BackupRestoreCard({
         <button
           type="button"
           onClick={handleUploadNow}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-2 text-xs font-semibold text-on-accent hover:bg-sky-400"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3 py-2 text-xs font-semibold text-on-accent hover:bg-accent-hover"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           Back Up Now
@@ -228,7 +228,7 @@ export function BackupRestoreCard({
       </div>
 
       {pendingDoc && diff && (
-        <div className="space-y-2 rounded-2xl border border-sky-400/30 bg-bg/70 p-3">
+        <div className="space-y-2 rounded-2xl border border-accent/30 bg-bg/70 p-3">
           <p className="text-xs font-medium text-text">
             Preview: {diff.platform} · {diff.sectionSummaries.map((s) => s.label).join(" · ") || "no changes"}
           </p>
@@ -248,7 +248,7 @@ export function BackupRestoreCard({
             <button
               type="button"
               onClick={handleApply}
-              className="rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-on-accent"
+              className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent"
             >
               Apply Restore
             </button>
@@ -277,7 +277,7 @@ export function BackupRestoreCard({
               <button
                 type="button"
                 onClick={() => void handleRestoreLatest(d.device_id)}
-                className="text-sky-400 hover:underline"
+                className="text-accent-text hover:underline"
               >
                 Load latest
               </button>
@@ -286,7 +286,7 @@ export function BackupRestoreCard({
         </div>
       )}
 
-      {status && <p className="text-xs text-sky-400">{status}</p>}
+      {status && <p className="text-xs text-accent-text">{status}</p>}
     </section>
   );
 }

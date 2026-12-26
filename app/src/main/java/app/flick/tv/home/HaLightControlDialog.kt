@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -95,18 +96,18 @@ internal fun HaLightControlDialog(
 ) {
     val isOn = visual?.isOn ?: (target.state == "on")
     val bri = visual?.brightnessPct ?: if (isOn) 50 else 0
-    val swatch = if (isOn) (visual?.composeColor ?: Color(0xFFFFCE96)) else Color(0xFF334155)
-    val accentBorder = if (isOn) swatch.copy(alpha = 0.7f) else Color(0x4438BDF8)
+    val swatch = if (isOn) (visual?.composeColor ?: Color(0xFFFFCE96)) else M3Theme.colorScheme.surfaceContainerHighest
+    val accentBorder = if (isOn) swatch.copy(alpha = 0.7f) else M3Theme.colorScheme.primary.copy(alpha = 0.27f)
 
     Box(
-        modifier = Modifier.fillMaxSize().background(Color(0xC2020617)),
+        modifier = Modifier.fillMaxSize().background(M3Theme.colorScheme.scrim.copy(alpha = 0.76f)),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth(0.68f)
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xF20F172A))
+                .background(M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f))
                 .border(1.5.dp, accentBorder, RoundedCornerShape(24.dp))
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -161,10 +162,10 @@ internal fun HaLightControlDialog(
                             onClick = { onSetPreset(preset.rgb, preset.kelvin) },
                             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                             colors = ClickableSurfaceDefaults.colors(
-                                containerColor = Color(0x661E293B),
-                                contentColor = Color.White,
-                                focusedContainerColor = Color.White,
-                                focusedContentColor = M3ExpressiveTokens.SurfaceBase,
+                                containerColor = M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.40f),
+                                contentColor = M3Theme.colorScheme.onSurface,
+                                focusedContainerColor = M3Theme.colorScheme.inverseSurface,
+                                focusedContentColor = M3Theme.colorScheme.inverseOnSurface,
                             ),
                             border = ClickableSurfaceDefaults.border(
                                 border = Border(BorderStroke(1.dp, preset.swatch.copy(alpha = 0.7f)), shape = RoundedCornerShape(999.dp)),
@@ -213,13 +214,13 @@ private fun DialogChip(label: String, highlighted: Boolean, onClick: () -> Unit)
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (highlighted) Color(0xCC38BDF8) else Color(0x551E293B),
-            contentColor = if (highlighted) M3ExpressiveTokens.SurfaceBase else Color.White,
-            focusedContainerColor = Color.White,
-            focusedContentColor = M3ExpressiveTokens.SurfaceBase,
+            containerColor = if (highlighted) M3Theme.colorScheme.primary.copy(alpha = 0.80f) else M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.33f),
+            contentColor = if (highlighted) M3Theme.colorScheme.onPrimary else M3Theme.colorScheme.onSurface,
+            focusedContainerColor = M3Theme.colorScheme.inverseSurface,
+            focusedContentColor = M3Theme.colorScheme.inverseOnSurface,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x33FFFFFF)), shape = RoundedCornerShape(999.dp)),
+            border = Border(BorderStroke(1.dp, M3Theme.colorScheme.outlineVariant), shape = RoundedCornerShape(999.dp)),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
     ) {
@@ -233,13 +234,13 @@ private fun DialogPill(icon: ImageVector, label: String, onClick: () -> Unit) {
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0x551E293B),
-            contentColor = Color.White,
-            focusedContainerColor = Color.White,
-            focusedContentColor = M3ExpressiveTokens.SurfaceBase,
+            containerColor = M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.33f),
+            contentColor = M3Theme.colorScheme.onSurface,
+            focusedContainerColor = M3Theme.colorScheme.inverseSurface,
+            focusedContentColor = M3Theme.colorScheme.inverseOnSurface,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x33FFFFFF)), shape = RoundedCornerShape(999.dp)),
+            border = Border(BorderStroke(1.dp, M3Theme.colorScheme.outlineVariant), shape = RoundedCornerShape(999.dp)),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
     ) {

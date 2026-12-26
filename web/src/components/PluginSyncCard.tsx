@@ -20,8 +20,8 @@ const PLATFORM_LABELS: Record<PluginPlatformId, string> = {
 };
 
 const CAP_STYLES: Record<PluginPlatformCapability, string> = {
-  native: "bg-emerald-500/15 text-ok ring-1 ring-emerald-400/30",
-  remote_relay: "bg-sky-500/15 text-accent-text ring-1 ring-sky-400/30",
+  native: "bg-ok-soft text-ok ring-1 ring-ok/30",
+  remote_relay: "bg-accent-soft text-accent-text ring-1 ring-accent/30",
   unsupported: "bg-surface-2 text-text-subtle ring-1 ring-border",
 };
 
@@ -78,11 +78,11 @@ export function PluginSyncCard({
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="truncate text-sm font-semibold text-text">{p.name}</span>
             <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-text-muted">v{p.version}</span>
-            <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] uppercase text-accent-text">
+            <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[10px] uppercase text-accent-text">
               {formatPluginKindLabel(p.kind) ?? p.category}
             </span>
             {optIn && (
-              <span className="rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-medium text-violet-300 ring-1 ring-violet-400/30">
+              <span className="rounded bg-info-soft px-1.5 py-0.5 text-[10px] font-medium text-info ring-1 ring-info/30">
                 {t("plugins.opt_in_badge")}
               </span>
             )}
@@ -92,7 +92,7 @@ export function PluginSyncCard({
               </span>
             )}
             {coreProtected && (
-              <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-warn ring-1 ring-amber-400/30">
+              <span className="inline-flex items-center gap-1 rounded bg-warn-soft px-1.5 py-0.5 text-[10px] font-medium text-warn ring-1 ring-warn/30">
                 <Lock className="h-3 w-3" aria-hidden="true" />
                 {t("plugins.core_os_badge")}
               </span>
@@ -108,9 +108,9 @@ export function PluginSyncCard({
                   key={plat}
                   className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
                     relay
-                      ? "bg-sky-500/10 text-accent-text ring-1 ring-sky-400/20"
+                      ? "bg-accent-soft text-accent-text ring-1 ring-accent/20"
                       : supported
-                        ? "bg-emerald-500/10 text-ok ring-1 ring-emerald-400/20"
+                        ? "bg-ok-soft text-ok ring-1 ring-ok/20"
                         : "bg-surface-2 text-text-subtle line-through"
                   }`}
                 >
@@ -132,7 +132,7 @@ export function PluginSyncCard({
             onClick={() => onToggle(p)}
             aria-pressed={p.enabled}
             className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
-              p.enabled ? "bg-emerald-500/20 text-ok ring-1 ring-emerald-400/30" : "bg-surface-2 text-text-muted"
+              p.enabled ? "bg-ok-soft text-ok ring-1 ring-ok/30" : "bg-surface-2 text-text-muted"
             }`}
           >
             {p.enabled ? t("common.enabled") : t("common.disabled")}
@@ -144,7 +144,7 @@ export function PluginSyncCard({
           <button
             type="button"
             onClick={onOpenSwitchCraft}
-            className="inline-flex items-center gap-1 rounded-xl bg-sky-500/20 px-3 py-1.5 text-xs font-semibold text-accent-text ring-1 ring-sky-400/30 hover:bg-sky-500/30"
+            className="inline-flex items-center gap-1 rounded-xl bg-accent-soft px-3 py-1.5 text-xs font-semibold text-accent-text ring-1 ring-accent/30 hover:bg-accent/30"
           >
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             {t("plugins.open_switchcraft")}
@@ -154,7 +154,7 @@ export function PluginSyncCard({
           <button
             type="button"
             onClick={onOpenNexScore}
-            className="inline-flex items-center gap-1 rounded-xl bg-sky-500/20 px-3 py-1.5 text-xs font-semibold text-accent-text ring-1 ring-sky-400/30 hover:bg-sky-500/30"
+            className="inline-flex items-center gap-1 rounded-xl bg-accent-soft px-3 py-1.5 text-xs font-semibold text-accent-text ring-1 ring-accent/30 hover:bg-accent/30"
           >
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             {t("plugins.open_nexscore")}
@@ -164,7 +164,7 @@ export function PluginSyncCard({
           <button
             type="button"
             onClick={() => onUpgrade(p)}
-            className="inline-flex items-center gap-1 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-amber-400"
+            className="inline-flex items-center gap-1 rounded-xl bg-warn px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-warn/90"
           >
             <ArrowUpCircle className="h-3.5 w-3.5" aria-hidden="true" />
             {t("plugins.upgrade", { version: p.pending_update.version })}
@@ -182,7 +182,7 @@ export function PluginSyncCard({
           <button
             type="button"
             onClick={() => onUninstall(p)}
-            className="inline-flex items-center gap-1 rounded-xl border border-rose-500/25 bg-rose-950/40 px-3 py-1.5 text-xs text-err hover:bg-rose-900/50"
+            className="inline-flex items-center gap-1 rounded-xl border border-err/25 bg-err-soft px-3 py-1.5 text-xs text-err hover:bg-err/25"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             {t("plugins.uninstall")}
@@ -192,7 +192,7 @@ export function PluginSyncCard({
           <button
             type="button"
             onClick={() => onReinstall(p.id)}
-            className="inline-flex items-center gap-1 rounded-xl bg-sky-500/20 px-3 py-1.5 text-xs font-semibold text-accent-text ring-1 ring-sky-400/30 hover:bg-sky-500/30"
+            className="inline-flex items-center gap-1 rounded-xl bg-accent-soft px-3 py-1.5 text-xs font-semibold text-accent-text ring-1 ring-accent/30 hover:bg-accent/30"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             {t("plugins.reinstall")}

@@ -43,7 +43,7 @@ fun GeminiLauncherBar(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .background(Color(0xE6151F33))
+            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.90f))
             .clickable { onOpenSearch() }
             .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -52,13 +52,13 @@ fun GeminiLauncherBar(
         Icon(
             Icons.Rounded.AutoAwesome,
             contentDescription = null,
-            tint = Color(0xFF60A5FA),
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(20.dp),
         )
         Text(
             text = stringResource(R.string.pai_search_hint),
             style = MaterialTheme.typography.bodyMedium,
-            color = Color(0xFF94A3B8),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
@@ -67,21 +67,21 @@ fun GeminiLauncherBar(
             Icon(
                 Icons.Rounded.Mic,
                 contentDescription = stringResource(R.string.pai_gemini_voice),
-                tint = Color(0xFFF8FAFC),
+                tint = MaterialTheme.colorScheme.onSurface,
             )
         }
         IconButton(onClick = { GeminiAppBridge.launch(context, GeminiLaunchAction.LIVE) }) {
             Icon(
                 Icons.Rounded.GraphicEq,
                 contentDescription = stringResource(R.string.pai_gemini_live),
-                tint = Color(0xFF38BDF8),
+                tint = MaterialTheme.colorScheme.primary,
             )
         }
         IconButton(onClick = { GeminiAppBridge.launch(context, GeminiLaunchAction.CAMERA_LENS) }) {
             Icon(
                 Icons.Rounded.CameraAlt,
                 contentDescription = stringResource(R.string.pai_gemini_camera),
-                tint = Color(0xFFF8FAFC),
+                tint = MaterialTheme.colorScheme.onSurface,
             )
         }
     }

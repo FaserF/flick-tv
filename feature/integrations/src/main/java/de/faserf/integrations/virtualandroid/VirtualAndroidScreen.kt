@@ -125,7 +125,7 @@ fun VirtualAndroidScreen(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(Color(0xFF0A0F1A))
+                .background(MaterialTheme.colorScheme.background)
                 .padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -134,17 +134,17 @@ fun VirtualAndroidScreen(
                 Text(
                     "Enable Virtual Android and set your server URL in Settings → Servers.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFF94A3B8),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
         return
     }
 
-    Box(modifier = modifier.fillMaxSize().background(Color(0xFF0A0F1A))) {
+    Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(modifier = Modifier.fillMaxSize()) {
             AnimatedVisibility(visible = !fullscreen) {
-                Surface(tonalElevation = 3.dp, color = Color(0xFF0F172A)) {
+                Surface(tonalElevation = 3.dp, color = MaterialTheme.colorScheme.background) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -159,9 +159,9 @@ fun VirtualAndroidScreen(
                                 .clip(CircleShape)
                                 .background(
                                     when (status?.adbConnected) {
-                                        true -> Color(0xFF22C55E)
-                                        false -> Color(0xFFEF4444)
-                                        null -> Color(0xFFF59E0B)
+                                        true -> MaterialTheme.colorScheme.secondary
+                                        false -> MaterialTheme.colorScheme.error
+                                        null -> MaterialTheme.colorScheme.tertiary
                                     },
                                 ),
                         )
@@ -176,7 +176,7 @@ fun VirtualAndroidScreen(
                             Text(
                                 text = status?.foregroundLabel?.ifBlank { "Online" } ?: "PWA",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF94A3B8),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -184,7 +184,7 @@ fun VirtualAndroidScreen(
                         if (mailBadge != null && onOpenMailHub != null) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (mailBadge!!.keepaliveAlert) Color(0xFF7F1D1D) else Color(0xFF1E293B),
+                                color = if (mailBadge!!.keepaliveAlert) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = Modifier.clickable { onOpenMailHub() },
                             ) {
                                 Row(
@@ -282,7 +282,7 @@ fun VirtualAndroidScreen(
                     .padding(12.dp)
                     .clickable { fullscreen = false },
                 shape = CircleShape,
-                color = Color(0xAA0F172A),
+                color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.67f),
             ) {
                 Icon(
                     Icons.Rounded.FullscreenExit,

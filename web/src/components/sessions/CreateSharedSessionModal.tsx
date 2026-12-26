@@ -172,7 +172,7 @@ export function CreateSharedSessionModal({
 
         <div className="flex-1 overflow-y-auto p-5">
           {error && (
-            <div role="alert" className="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-err">
+            <div role="alert" className="mb-4 rounded-2xl border border-err/30 bg-err-soft px-3 py-2 text-xs text-err">
               {error}
             </div>
           )}

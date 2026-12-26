@@ -75,7 +75,7 @@ fun MusicCollectionDetailView(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF172033), Color(0xFF060913))))
+            .background(Brush.verticalGradient(listOf(M3ExpressiveTokens.SurfaceContainer, M3ExpressiveTokens.SurfaceBase)))
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -146,7 +146,7 @@ fun MusicCollectionDetailView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (isPlayingThis) Color(0x3338BDF8) else FaserfDarkColors.Surface2)
+                        .background(if (isPlayingThis) M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.20f) else FaserfDarkColors.Surface2)
                         .clickable { onPlayTrack(track, collection.tracks) }
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,

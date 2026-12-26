@@ -128,10 +128,10 @@ export function OverviewView({
               <img
                 src={track.artwork}
                 alt={track.title}
-                className="h-20 w-20 shrink-0 rounded-2xl object-cover shadow-[0_14px_32px_rgba(0,0,0,0.36)] sm:h-24 sm:w-24"
+                className="h-20 w-20 shrink-0 rounded-2xl object-cover shadow-3 sm:h-24 sm:w-24"
               />
             ) : (
-              <div className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[var(--faserf-accent)] to-purple-700 text-white shadow-[0_14px_32px_rgba(0,0,0,0.3)] sm:h-24 sm:w-24">
+              <div className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[var(--faserf-accent)] to-info text-on-accent shadow-3 sm:h-24 sm:w-24">
                 <Disc3 className="h-10 w-10" />
               </div>
             )}
@@ -180,7 +180,7 @@ export function OverviewView({
             title={a.label}
             className="group flex w-44 shrink-0 flex-col justify-between gap-4 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-4 text-left backdrop-blur-xl transition hover:-translate-y-0.5 hover:bg-[var(--faserf-glass-surface-2)] sm:w-48"
           >
-            <div className={`grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br ${a.tint} shadow-[0_8px_20px_rgba(0,0,0,0.25)] transition-transform group-hover:scale-105`}>
+            <div className={`grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br ${a.tint} shadow-2 transition-transform group-hover:scale-105`}>
               {a.icon}
             </div>
             <div>

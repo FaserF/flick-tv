@@ -33,12 +33,12 @@ export function SettingsPluginCards({
       <section className="space-y-3 rounded-[24px] bg-[var(--faserf-settings-card)] p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
-            <Puzzle className="h-4 w-4 text-sky-400" aria-hidden="true" />
+            <Puzzle className="h-4 w-4 text-accent-text" aria-hidden="true" />
             {t("settings.plugin_sync_title")}
           </h2>
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
-              syncSummary.synced ? "bg-emerald-500/15 text-ok" : "bg-surface-2 text-text-muted"
+              syncSummary.synced ? "bg-ok-soft text-ok" : "bg-surface-2 text-text-muted"
             }`}
           >
             {syncSummary.synced ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -56,7 +56,7 @@ export function SettingsPluginCards({
             type="button"
             disabled={syncing}
             onClick={onSyncNow}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3.5 py-2 text-xs font-semibold text-on-accent hover:bg-sky-400 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "faserf-nonlinear-spin" : ""}`} aria-hidden="true" />
             {syncing ? t("plugins.syncing") : t("plugins.sync_now")}
@@ -95,7 +95,7 @@ export function SettingsPluginCards({
                   onClick={() => onToggleFeature(id)}
                   className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
                     on
-                      ? "bg-emerald-500/20 text-ok ring-1 ring-emerald-400/30"
+                      ? "bg-ok-soft text-ok ring-1 ring-ok/30"
                       : "bg-surface-2 text-text-muted hover:text-text"
                   }`}
                 >

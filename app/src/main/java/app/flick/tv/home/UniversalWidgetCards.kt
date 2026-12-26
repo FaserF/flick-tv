@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.Text
 import app.flick.tv.R
 import de.faserf.common.EcosystemConfigStore
@@ -301,7 +302,7 @@ fun UniversalWidgetsGrid(
                         SmartWidgetId.OPENWRT -> RenderLiveIntegrationCard(
                             id = id,
                             live = liveCards[id],
-                            fallbackAccent = Color(0xFF60A5FA),
+                            fallbackAccent = M3Theme.colorScheme.primary,
                             german = german,
                             isPhone = isPhone,
                             onClick = {
@@ -327,7 +328,7 @@ fun UniversalWidgetsGrid(
                         SmartWidgetId.AEGIS_BOT -> RenderLiveIntegrationCard(
                             id = id,
                             live = liveCards[id],
-                            fallbackAccent = Color(0xFFF87171),
+                            fallbackAccent = M3Theme.colorScheme.error,
                             german = german,
                             isPhone = isPhone,
                             onClick = {
@@ -434,7 +435,7 @@ private fun DbfDeparturesBentoWidget(
 
     Column(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(if (isPhone) 20.dp else 18.dp))
-            .background(Color(0xD9151F33)).clickable { onClick() }.padding(horizontal = 16.dp, vertical = 14.dp),
+            .background(M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)).clickable { onClick() }.padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {

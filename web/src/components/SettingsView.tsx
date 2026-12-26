@@ -378,7 +378,7 @@ export function SettingsView({
                 onClick={() => onHideUnavailableChange?.(!hideUnavailableFeatures)}
                 className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
                   hideUnavailableFeatures
-                    ? "bg-emerald-500/20 text-ok ring-1 ring-emerald-400/30"
+                    ? "bg-ok-soft text-ok ring-1 ring-ok/30"
                     : "bg-surface-2 text-text-muted hover:text-text"
                 }`}
               >

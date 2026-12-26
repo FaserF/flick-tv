@@ -30,6 +30,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,7 +80,7 @@ fun MusicArtistDetailView(
     onOpenSimilarArtist: (String) -> Unit,
     onBack: () -> Unit,
     isTv: Boolean = false,
-    accentColor: Color = Color(0xFF10B981),
+    accentColor: Color = MaterialTheme.colorScheme.secondary,
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onBack)
@@ -120,7 +121,7 @@ fun MusicArtistDetailView(
                     }
                     Box(
                         Modifier.fillMaxSize().background(
-                            Brush.verticalGradient(listOf(Color(0x55070B14), Color(0xEE070B14))),
+                            Brush.verticalGradient(listOf(MaterialTheme.colorScheme.scrim.copy(alpha = 0.33f), MaterialTheme.colorScheme.scrim.copy(alpha = 0.93f))),
                         ),
                     )
                     IconButton(
@@ -129,7 +130,7 @@ fun MusicArtistDetailView(
                             .align(Alignment.TopStart)
                             .padding(if (isTv) 20.dp else 12.dp)
                             .size(44.dp)
-                            .background(Color(0x88070B14), CircleShape)
+                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.53f), CircleShape)
                             .let { if (isTv) it.faserfFocus(CircleShape) else it },
                     ) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White)
@@ -159,7 +160,7 @@ fun MusicArtistDetailView(
                             Button(
                                 onClick = { artist.topTracks.firstOrNull()?.let { onPlayTrack(it, artist.topTracks) } },
                                 shape = RoundedCornerShape(999.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color(0xFF070B14)),
+                                colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = MaterialTheme.colorScheme.onSecondary),
                                 modifier = Modifier.let { if (isTv) it.faserfFocus(RoundedCornerShape(999.dp), accent = Color.White) else it },
                             ) {
                                 Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(18.dp))

@@ -18,7 +18,7 @@ export function AgyShowcaseCard({ onOpen }: { onOpen?: () => void }) {
             <button
               type="button"
               onClick={onOpen}
-              className="mt-2 inline-flex items-center rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+              className="mt-2 inline-flex items-center rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:opacity-90"
             >
               Open Antigravity
             </button>

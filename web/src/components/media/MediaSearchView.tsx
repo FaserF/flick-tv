@@ -44,7 +44,7 @@ export function MediaSearchView({ onOpenCollection }: { onOpenCollection: (item:
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search tracks, albums, artists, playlists..."
-          className="w-full rounded-xl border border-border bg-surface-2/70 py-2 pl-9 pr-3 text-sm text-text placeholder-zinc-500 focus:border-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--faserf-accent)]"
+          className="w-full rounded-xl border border-border bg-surface-2/70 py-2 pl-9 pr-3 text-sm text-text placeholder-text-subtle focus:border-ok focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--faserf-accent)]"
         />
       </div>
 
@@ -54,7 +54,7 @@ export function MediaSearchView({ onOpenCollection }: { onOpenCollection: (item:
             key={t}
             type="button"
             onClick={() => setItemType(t)}
-            className={`rounded-full px-2.5 py-1 capitalize ${itemType === t ? "bg-emerald-500 text-on-accent font-medium" : "bg-surface-2 text-text"}`}
+            className={`rounded-full px-2.5 py-1 capitalize ${itemType === t ? "bg-ok text-on-accent font-medium" : "bg-surface-2 text-text"}`}
           >
             {t}
           </button>
@@ -104,7 +104,7 @@ export function MediaSearchView({ onOpenCollection }: { onOpenCollection: (item:
                 <div className="truncate text-text-muted">{item.artist} · {item.provider ?? "catalog"}</div>
               </div>
             </button>
-            <button type="button" onClick={() => void mp.playTrack(item, items)} className="rounded-lg bg-emerald-500 p-1.5 text-on-accent" aria-label={`Play ${item.title}`}>
+            <button type="button" onClick={() => void mp.playTrack(item, items)} className="rounded-lg bg-ok p-1.5 text-on-accent" aria-label={`Play ${item.title}`}>
               <Play className="h-3.5 w-3.5" />
             </button>
             <button type="button" onClick={() => mp.enqueueTrack(item)} className="rounded-lg bg-surface-2 p-1.5 text-text" aria-label={`Queue ${item.title}`}>

@@ -75,30 +75,30 @@ fun LauncherThreeWayPrompt(
     val defaultFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { defaultFocus.requestFocus() } }
 
-    Box(Modifier.fillMaxSize().background(Color(0xDD020617)), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.87f)), contentAlignment = Alignment.Center) {
         Column(
             modifier = Modifier
                 .width(760.dp)
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xEE0F172A))
-                .border(1.dp, Color(0x3338BDF8), RoundedCornerShape(24.dp))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.93f))
+                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.20f), RoundedCornerShape(24.dp))
                 .padding(32.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Smart Home Launcher", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.ux_choose_destination), color = Color(0xFF94A3B8), fontSize = 14.sp)
+                Text(stringResource(R.string.ux_choose_destination), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                ThreeWayTileCard(Icons.Default.Tv, "Android Settings", "TV system, display & network", Color(0xFF38BDF8), Modifier.weight(1f).focusRequester(defaultFocus), onSystemSettings)
-                ThreeWayTileCard(Icons.Default.SmartToy, "Hermes Agent", "Inspector, vitals & screensaver", Color(0xFF2DD4BF), Modifier.weight(1f), onHermesAgent)
-                ThreeWayTileCard(Icons.Default.Settings, "Launcher Settings", "Layout, MQTT & backups", Color(0xFF818CF8), Modifier.weight(1f), onLauncherSettings)
+                ThreeWayTileCard(Icons.Default.Tv, "Android Settings", "TV system, display & network", MaterialTheme.colorScheme.primary, Modifier.weight(1f).focusRequester(defaultFocus), onSystemSettings)
+                ThreeWayTileCard(Icons.Default.SmartToy, "Hermes Agent", "Inspector, vitals & screensaver", MaterialTheme.colorScheme.secondary, Modifier.weight(1f), onHermesAgent)
+                ThreeWayTileCard(Icons.Default.Settings, "Launcher Settings", "Layout, MQTT & backups", MaterialTheme.colorScheme.tertiary, Modifier.weight(1f), onLauncherSettings)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Surface(
                     onClick = onDismiss,
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                    colors = ClickableSurfaceDefaults.colors(Color(0x441E293B), Color(0xFFE2E8F0), Color.White, Color(0xFF020617)),
+                    colors = ClickableSurfaceDefaults.colors(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.27f), MaterialTheme.colorScheme.onSurface, Color.White, MaterialTheme.colorScheme.onPrimary),
                 ) {
                     Text(stringResource(R.string.ux_close), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                 }
@@ -120,9 +120,9 @@ private fun ThreeWayTileCard(
         onClick = onClick,
         modifier = modifier.height(156.dp),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xAA1E293B), focusedContainerColor = accent.copy(alpha = 0.2f)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.67f), focusedContainerColor = accent.copy(alpha = 0.2f)),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Color(0x22FFFFFF)), shape = RoundedCornerShape(18.dp)),
+            border = Border(BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.13f)), shape = RoundedCornerShape(18.dp)),
             focusedBorder = Border(BorderStroke(2.5.dp, accent), shape = RoundedCornerShape(18.dp)),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
@@ -133,7 +133,7 @@ private fun ThreeWayTileCard(
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, color = Color(0xFF94A3B8), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -170,7 +170,7 @@ fun LauncherSettingsHub(
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.horizontalGradient(listOf(Color(0xFF040914), Color(0xFF07111F), Color(0xFF020617))))
+            .background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onPrimary)))
             .padding(horizontal = 36.dp, vertical = 22.dp),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
@@ -183,10 +183,10 @@ fun LauncherSettingsHub(
                     modifier = Modifier.fillMaxWidth(),
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = if (active) Color(0x3338BDF8) else Color.Transparent,
-                        contentColor = if (active) Color(0xFF38BDF8) else Color(0xFFCBD5E1),
-                        focusedContainerColor = Color(0xFF38BDF8),
-                        focusedContentColor = Color(0xFF020617),
+                        containerColor = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f) else Color.Transparent,
+                        contentColor = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        focusedContainerColor = MaterialTheme.colorScheme.primary,
+                        focusedContentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                 ) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -200,7 +200,7 @@ fun LauncherSettingsHub(
                 onClick = onBack,
                 modifier = Modifier.fillMaxWidth(),
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
-                colors = ClickableSurfaceDefaults.colors(Color(0x441E293B), Color(0xFFE2E8F0), Color.White, Color(0xFF020617)),
+                colors = ClickableSurfaceDefaults.colors(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.27f), MaterialTheme.colorScheme.onSurface, Color.White, MaterialTheme.colorScheme.onPrimary),
             ) {
                 Text(stringResource(R.string.ux_back_to_launcher), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
             }
@@ -211,14 +211,14 @@ fun LauncherSettingsHub(
                 .weight(1f)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color(0x880F172A))
-                .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.53f))
+                .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.13f), RoundedCornerShape(20.dp))
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(selected.label, style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.SemiBold)
-                if (notice.isNotBlank()) Text(notice, color = Color(0xFF38BDF8), fontSize = 12.sp)
+                if (notice.isNotBlank()) Text(notice, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
             }
             AnimatedContent(
                 targetState = selected,

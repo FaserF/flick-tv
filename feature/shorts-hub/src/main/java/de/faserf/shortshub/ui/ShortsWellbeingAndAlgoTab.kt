@@ -46,7 +46,7 @@ fun ShortsWellbeingAndAlgoTab(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0A0C12))
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -63,7 +63,7 @@ fun ShortsWellbeingAndAlgoTab(
             }
             state.usage.pendingPolicyChange?.let { pending ->
                 val minsLeft = ((pending.effectiveAtMs - System.currentTimeMillis()).coerceAtLeast(0L)) / 60_000L
-                Text("Commitment Lock: loosening scheduled in ${minsLeft}m", color = Color(0xFFFBBF24), fontSize = 12.sp)
+                Text("Commitment Lock: loosening scheduled in ${minsLeft}m", color = MaterialTheme.colorScheme.tertiary, fontSize = 12.sp)
                 TextButton(onClick = { controller.cancelPendingPolicyChange() }) { Text("Cancel pending change") }
             }
         }
@@ -133,7 +133,7 @@ fun ShortsWellbeingAndAlgoTab(
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth().background(Color(0xFF151924), RoundedCornerShape(18.dp)).padding(14.dp),
+        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(18.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)

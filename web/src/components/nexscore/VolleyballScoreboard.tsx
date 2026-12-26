@@ -42,7 +42,10 @@ function VectorSignaturePad({
     if (!ctx) return;
     ctx.beginPath();
     ctx.moveTo(pt[0], pt[1]);
-    ctx.strokeStyle = "#38bdf8";
+    const accent = typeof window !== "undefined"
+      ? window.getComputedStyle(document.documentElement).getPropertyValue("--faserf-accent").trim()
+      : "";
+    ctx.strokeStyle = accent || "oklch(0.72 0.14 235)";
     ctx.lineWidth = 2;
     ctx.lineCap = "round";
   };
@@ -184,7 +187,7 @@ export function VolleyballScoreboard({
               key={preset} type="button" aria-pressed={match.preset === preset}
               onClick={() => switchPreset(preset)}
               className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                match.preset === preset ? "bg-sky-500/20 text-accent-text ring-1 ring-sky-400/40" : "border border-border bg-surface/60 text-text-muted hover:text-text"
+                match.preset === preset ? "bg-accent-soft text-accent-text ring-1 ring-accent/40" : "border border-border bg-surface/60 text-text-muted hover:text-text"
               }`}
             >
               {VOLLEYBALL_RULES[preset].label}
@@ -197,14 +200,14 @@ export function VolleyballScoreboard({
           <button type="button" onClick={() => setSignalsOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-bg/70 px-3 py-1.5 text-xs font-medium text-text hover:bg-surface-2">
             <Hand className="h-3.5 w-3.5" aria-hidden="true" /> {t("nexscore.hand_signals")} (14)
           </button>
-          <button type="button" disabled={exporting} onClick={() => void handleExportPdf()} className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-sky-400 disabled:opacity-50">
+          <button type="button" disabled={exporting} onClick={() => void handleExportPdf()} className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50">
             <FileDown className="h-3.5 w-3.5" aria-hidden="true" /> {exporting ? t("common.loading") : t("nexscore.export_pdf")}
           </button>
           <button type="button" onClick={() => switchPreset(match.preset)} aria-label="Reset match" className="rounded-xl border border-border bg-bg/70 p-1.5 text-text-muted hover:text-text">
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
           {!winner && (
-            <button type="button" onClick={() => commit(finishMatchEarly(match))} className="rounded-xl border border-amber-400/35 bg-amber-500/15 px-2.5 py-1.5 text-[11px] font-medium text-warn">
+            <button type="button" onClick={() => commit(finishMatchEarly(match))} className="rounded-xl border border-warn/35 bg-warn-soft px-2.5 py-1.5 text-[11px] font-medium text-warn">
               End Early
             </button>
           )}
@@ -232,13 +235,13 @@ export function VolleyballScoreboard({
       </div>
 
       {sideSwitch.switchNow && (
-        <div data-side-switch="true" className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-warn">
+        <div data-side-switch="true" className="flex items-center gap-2 rounded-xl border border-warn/40 bg-warn-soft px-3 py-2 text-xs font-semibold text-warn">
           <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{sideSwitch.reason}</span>
-          <button type="button" onClick={() => commit({ ...match, sidesSwapped: !match.sidesSwapped })} className="ml-auto rounded-lg bg-amber-500/20 px-2 py-1 text-[11px] hover:bg-amber-500/30">Swap Courts</button>
+          <button type="button" onClick={() => commit({ ...match, sidesSwapped: !match.sidesSwapped })} className="ml-auto rounded-lg bg-warn-soft px-2 py-1 text-[11px] hover:bg-warn/30">Swap Courts</button>
         </div>
       )}
-      {pdfNotice && <div className="rounded-xl border border-sky-400/30 bg-sky-500/10 px-3 py-2 text-xs text-accent-text">{pdfNotice}</div>}
+      {pdfNotice && <div className="rounded-xl border border-accent/30 bg-accent-soft px-3 py-2 text-xs text-accent-text">{pdfNotice}</div>}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {(["A", "B"] as const).map((side) => {
@@ -253,14 +256,14 @@ export function VolleyballScoreboard({
                 <input value={name} aria-label={`Team ${side} name`}
                   onChange={(e) => setMatch((m) => (isA ? { ...m, teamA: e.target.value } : { ...m, teamB: e.target.value }))}
                   className="min-w-0 flex-1 rounded-lg border border-border bg-bg/70 px-2.5 py-1 text-sm font-semibold text-text" />
-                {match.serving === side && <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-ok">SERVE</span>}
+                {match.serving === side && <span className="rounded-full bg-ok-soft px-2 py-0.5 text-[10px] font-semibold text-ok">SERVE</span>}
               </div>
               <div className="flex items-end justify-between">
                 <div><div className="text-[11px] uppercase text-text-muted">Points</div><div className="font-mono text-4xl font-bold text-text">{pts}</div></div>
                 <div className="text-right"><div className="text-[11px] uppercase text-text-muted">Sets ({rules.playAllSets ? "3×25" : `${rules.setsToWin} to win`})</div><div className="font-mono text-2xl font-semibold text-accent-text">{sets}</div></div>
               </div>
               <div className="flex gap-2">
-                <button type="button" onClick={() => addPoint(side)} className="flex-1 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-semibold text-on-accent hover:bg-emerald-400">+1 {name}</button>
+                <button type="button" onClick={() => addPoint(side)} className="flex-1 rounded-xl bg-ok px-3 py-2 text-xs font-semibold text-on-accent hover:bg-ok/90">+1 {name}</button>
                 <button type="button" disabled={to >= rules.maxTimeoutsPerSet} onClick={() => takeTimeout(side)} className="rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text-muted hover:text-text disabled:opacity-40">
                   TO {to}/{rules.maxTimeoutsPerSet}
                 </button>
@@ -276,9 +279,9 @@ export function VolleyballScoreboard({
           {match.setHistory.map((s, idx) => (
             <span key={idx} className="rounded-lg border border-border bg-bg/70 px-2 py-0.5 font-mono text-text">S{idx + 1}: {s.a}–{s.b}</span>
           ))}
-          {winner && <span className="rounded-lg bg-emerald-500/20 px-2 py-0.5 font-semibold text-ok">Winner: {winner}</span>}
+          {winner && <span className="rounded-lg bg-ok-soft px-2 py-0.5 font-semibold text-ok">Winner: {winner}</span>}
           {winner && onRecordResult && (
-            <button type="button" onClick={() => onRecordResult({ [match.teamA]: match.setsA, [match.teamB]: match.setsB })} className="ml-auto rounded-lg bg-sky-500/20 px-2.5 py-1 font-semibold text-accent-text">
+            <button type="button" onClick={() => onRecordResult({ [match.teamA]: match.setsA, [match.teamB]: match.setsB })} className="ml-auto rounded-lg bg-accent-soft px-2.5 py-1 font-semibold text-accent-text">
               Save Match ({winner})
             </button>
           )}

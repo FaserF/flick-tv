@@ -211,7 +211,7 @@ export function IntuneExchangeTab({ disabled = false }: { disabled?: boolean }) 
           <form onSubmit={(e) => void handleUploadApp(e)} className="flex flex-wrap gap-1.5">
             <input value={uploadName} onChange={(e) => setUploadName(e.target.value)} disabled={disabled} placeholder="App display name" className={`min-w-[120px] flex-1 ${inputCls}`} />
             <input type="file" aria-label="Upload Intune package" disabled={disabled} onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)} className="text-[11px] text-text-muted max-w-[180px]" />
-            <button type="submit" disabled={disabled || busy || !uploadFile} className="inline-flex items-center gap-1 rounded-lg bg-sky-500 px-2.5 py-1.5 text-xs font-semibold text-on-accent disabled:opacity-50">
+            <button type="submit" disabled={disabled || busy || !uploadFile} className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-semibold text-on-accent disabled:opacity-50">
               <Upload className="h-3 w-3" aria-hidden="true" />
               Upload
             </button>
@@ -250,14 +250,14 @@ export function IntuneExchangeTab({ disabled = false }: { disabled?: boolean }) 
           <h3 className="text-xs font-semibold text-text">{t("switchcraft.entra_groups")} ({groups.length})</h3>
           <form onSubmit={(e) => void handleCreateGroup(e)} className="flex gap-1.5">
             <input value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} disabled={disabled} placeholder="New group name" className={`flex-1 ${inputCls}`} />
-            <button type="submit" disabled={disabled || busy || !newGroupName.trim()} className="inline-flex items-center gap-1 rounded-lg bg-sky-500 px-2.5 py-1.5 text-xs font-semibold text-on-accent disabled:opacity-50">
+            <button type="submit" disabled={disabled || busy || !newGroupName.trim()} className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-semibold text-on-accent disabled:opacity-50">
               <Plus className="h-3 w-3" aria-hidden="true" />
               {t("switchcraft.add")}
             </button>
           </form>
           <ul className="space-y-1 text-xs">
             {groups.map((g) => (
-              <li key={g.id} className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 ${selectedGroupId === g.id ? "border-sky-400/50 bg-sky-500/10" : "border-border bg-bg/60"}`}>
+              <li key={g.id} className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 ${selectedGroupId === g.id ? "border-accent/50 bg-accent-soft" : "border-border bg-bg/60"}`}>
                 <button type="button" onClick={() => void handleSelectGroup(g.id)} className="min-w-0 flex-1 truncate text-left font-medium text-text">
                   {g.display_name} <span className="text-[10px] text-text-muted">({g.member_count ?? 0})</span>
                 </button>
@@ -318,7 +318,7 @@ export function IntuneExchangeTab({ disabled = false }: { disabled?: boolean }) 
             {mailAction === "set_oof" && (
               <input value={oofMessage} onChange={(e) => setOofMessage(e.target.value)} disabled={disabled} placeholder="Out-of-office reply message" className={`w-full ${inputCls}`} />
             )}
-            <button type="submit" disabled={disabled || busy} className="rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-on-accent disabled:opacity-50">
+            <button type="submit" disabled={disabled || busy} className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent disabled:opacity-50">
               Run Exchange Action
             </button>
           </form>

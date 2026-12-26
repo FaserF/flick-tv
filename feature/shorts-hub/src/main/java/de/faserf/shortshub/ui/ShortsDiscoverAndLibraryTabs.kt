@@ -52,7 +52,7 @@ fun ShortsDiscoverTab(
     var query by remember(state.searchQuery) { mutableStateOf(state.searchQuery) }
     val quickTopics = listOf("tech", "kotlin", "cooking", "science", "music", "fitness")
 
-    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0A0C12)).padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
         Text(stringResource(R.string.shorts_tab_discover), style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(
@@ -88,7 +88,7 @@ fun ShortsLibraryTab(
     var mode by remember { mutableStateOf("saved") }
     val list = if (mode == "saved") state.savedItems else state.historyItems
 
-    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0A0C12)).padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(stringResource(R.string.shorts_tab_saved), style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Bold)
             if (mode == "history" && state.historyItems.isNotEmpty()) {
@@ -121,7 +121,7 @@ private fun ShortListRow(item: ShortItem, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF151924), RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(12.dp),
     ) {

@@ -332,13 +332,13 @@ fun HermesAgentScreen(
                     Text(stringResource(R.string.hermes_ai_title), style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
                     if (busy) Text(stringResource(R.string.hermes_updating), color = FaserfDarkColors.Info, fontSize = 11.sp)
                 }
-                Text(stringResource(R.string.hermes_overview_sub), color = Color(0xCCCBD5E1), fontSize = 12.sp)
+                Text(stringResource(R.string.hermes_overview_sub), color = M3ExpressiveTokens.OnSurfaceMuted.copy(alpha = 0.80f), fontSize = 12.sp)
             }
             Surface(
                 onClick = onOpenSettings,
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x440F172A), contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
-                border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.dp, Color(0x33FFFFFF)), shape = RoundedCornerShape(999.dp))),
+                colors = ClickableSurfaceDefaults.colors(containerColor = M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.27f), contentColor = Color.White, focusedContainerColor = Color.White, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
+                border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)), shape = RoundedCornerShape(999.dp))),
             ) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Default.Settings, null, modifier = Modifier.size(16.dp))
@@ -353,7 +353,7 @@ fun HermesAgentScreen(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(Color(0x550F172A))
+                        .background(M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.33f))
                         .border(1.dp, M3ExpressiveTokens.GlassHairline, RoundedCornerShape(999.dp))
                         .padding(horizontal = 11.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -374,7 +374,7 @@ fun HermesAgentScreen(
                     modifier = if (idx == 0) Modifier.focusRequester(entryFocus) else Modifier,
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = Color(0x660F172A),
+                        containerColor = M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.40f),
                         contentColor = Color.White,
                         focusedContainerColor = cmd.accent,
                         focusedContentColor = M3ExpressiveTokens.SurfaceBase,
@@ -407,7 +407,7 @@ fun HermesAgentScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Color(0x700F172A))
+                        .background(M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.44f))
                         .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
                         .padding(horizontal = 20.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -452,7 +452,7 @@ private fun CompactVitalCard(icon: ImageVector, label: String, value: String, pr
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0x550F172A))
+            .background(M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.33f))
             .border(1.dp, M3ExpressiveTokens.GlassHairline, RoundedCornerShape(14.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),

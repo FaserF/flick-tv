@@ -32,7 +32,7 @@ export function MediaCollectionView({ item, onBack }: { item: MediaTrack; onBack
         {item.artwork ? (
           <img src={item.artwork} alt="" className="h-32 w-32 rounded-2xl object-cover shadow-lg" />
         ) : (
-          <div className="flex h-32 w-32 items-center justify-center rounded-2xl bg-emerald-500/20 text-ok">
+          <div className="flex h-32 w-32 items-center justify-center rounded-2xl bg-ok-soft text-ok">
             <Disc3 className="h-12 w-12" />
           </div>
         )}
@@ -41,7 +41,7 @@ export function MediaCollectionView({ item, onBack }: { item: MediaTrack; onBack
           <h2 className="text-2xl font-bold text-text">{item.title}</h2>
           <p className="text-sm text-text-muted">{item.artist}</p>
           <div className="flex gap-2">
-            <button type="button" onClick={() => tracks[0] && void mp.playTrack(tracks[0], tracks)} className="flex items-center gap-1.5 rounded-full bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-on-accent">
+            <button type="button" onClick={() => tracks[0] && void mp.playTrack(tracks[0], tracks)} className="flex items-center gap-1.5 rounded-full bg-ok px-4 py-1.5 text-xs font-semibold text-on-accent">
               <Play className="h-3.5 w-3.5" /> Play All
             </button>
             <button type="button" onClick={playShuffle} className="flex items-center gap-1.5 rounded-full bg-surface-2 px-4 py-1.5 text-xs font-medium text-text">

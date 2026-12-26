@@ -101,17 +101,17 @@ export function GamificationPanel({
   return (
     <div className="space-y-4">
       {/* Hero Career Card */}
-      <div className="rounded-2xl border border-sky-400/35 bg-surface/60 p-4">
+      <div className="rounded-2xl border border-accent/35 bg-surface/60 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-14 w-14 flex-col items-center justify-center rounded-2xl bg-gradient-to-tr from-sky-500 to-violet-500 text-on-accent shadow-md">
+            <div className="flex h-14 w-14 flex-col items-center justify-center rounded-2xl bg-gradient-to-tr from-accent to-info text-on-accent shadow-md">
               <span className="text-[9px] font-semibold uppercase opacity-90">LVL</span>
               <span className="font-mono text-xl font-black leading-none">{profile.level}</span>
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-bold text-text">{profile.display_name}</h2>
-                <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-accent-text">{titleLabel}</span>
+                <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent-text">{titleLabel}</span>
                 <span className="rounded-full border border-border bg-bg/60 px-2 py-0.5 text-[10px] text-text-muted">{frameLabel}</span>
               </div>
               <p className="text-xs text-text-muted">
@@ -121,10 +121,10 @@ export function GamificationPanel({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-xs">
-            <span className="inline-flex items-center gap-1 rounded-xl bg-amber-500/15 px-2.5 py-1 font-semibold text-warn">
+            <span className="inline-flex items-center gap-1 rounded-xl bg-warn-soft px-2.5 py-1 font-semibold text-warn">
               <Flame className="h-3.5 w-3.5" aria-hidden="true" /> {profile.play_streak.current}d play
             </span>
-            <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-500/15 px-2.5 py-1 font-semibold text-ok">
+            <span className="inline-flex items-center gap-1 rounded-xl bg-ok-soft px-2.5 py-1 font-semibold text-ok">
               <Trophy className="h-3.5 w-3.5" aria-hidden="true" /> {profile.win_streak.current} win streak
             </span>
           </div>
@@ -137,7 +137,7 @@ export function GamificationPanel({
           </div>
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-surface-2">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-sky-500 via-violet-500 to-emerald-400 transition-all"
+              className="h-full rounded-full bg-gradient-to-r from-accent via-info to-ok transition-all"
               style={{ width: `${profile.level_progress.progress_pct}%` }}
             />
           </div>
@@ -197,7 +197,7 @@ export function GamificationPanel({
               </div>
               <p className="text-[11px] text-text-muted">{q.description} ({q.current_value}/{q.target_value})</p>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
-                <div className="h-full rounded-full bg-emerald-400" style={{ width: `${q.progress_pct}%` }} />
+                <div className="h-full rounded-full bg-ok" style={{ width: `${q.progress_pct}%` }} />
               </div>
             </div>
           ))}
@@ -247,7 +247,7 @@ export function GamificationPanel({
                 type="button"
                 aria-selected={lbMode === m.id}
                 onClick={() => setLbMode(m.id)}
-                className={`rounded-lg px-2.5 py-1 font-semibold ${lbMode === m.id ? "bg-sky-500/20 text-accent-text ring-1 ring-sky-400/40" : "border border-border bg-bg/60 text-text-muted"}`}
+                className={`rounded-lg px-2.5 py-1 font-semibold ${lbMode === m.id ? "bg-accent-soft text-accent-text ring-1 ring-accent/40" : "border border-border bg-bg/60 text-text-muted"}`}
               >
                 {m.label}
               </button>
@@ -272,7 +272,7 @@ export function GamificationPanel({
         ) : (
           <div className="space-y-1">
             {leaderboard?.rankings.map((row) => (
-              <div key={row.player_id} className={`flex items-center justify-between rounded-xl border px-3 py-2 ${row.is_me ? "border-sky-400/50 bg-sky-500/10" : "border-border bg-bg/60"}`}>
+              <div key={row.player_id} className={`flex items-center justify-between rounded-xl border px-3 py-2 ${row.is_me ? "border-accent/50 bg-accent-soft" : "border-border bg-bg/60"}`}>
                 <div className="flex items-center gap-2">
                   <span className="font-mono font-bold text-text-muted">#{row.rank}</span>
                   <span className="font-semibold text-text">{row.display_name}</span>
@@ -299,7 +299,7 @@ export function GamificationPanel({
                 type="button"
                 aria-pressed={statusFilter === s}
                 onClick={() => setStatusFilter(s)}
-                className={`rounded-lg px-2 py-1 capitalize ${statusFilter === s ? "bg-sky-500/20 text-accent-text" : "border border-border bg-bg/60 text-text-muted"}`}
+                className={`rounded-lg px-2 py-1 capitalize ${statusFilter === s ? "bg-accent-soft text-accent-text" : "border border-border bg-bg/60 text-text-muted"}`}
               >
                 {s}
               </button>
@@ -314,7 +314,7 @@ export function GamificationPanel({
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {filteredAchievements.map((a) => (
-            <div key={a.id} className={`space-y-1 rounded-xl border p-2.5 ${a.unlocked ? "border-amber-400/45 bg-amber-500/10" : "border-border bg-bg/60 opacity-85"}`}>
+            <div key={a.id} className={`space-y-1 rounded-xl border p-2.5 ${a.unlocked ? "border-warn/45 bg-warn-soft" : "border-border bg-bg/60 opacity-85"}`}>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-text">{a.secret && !a.unlocked ? "Secret Achievement" : a.title}</span>
                 <span className="rounded bg-surface-2 px-1.5 py-0.5 text-[10px] text-text-muted">{a.rarity}</span>

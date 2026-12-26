@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -40,7 +41,7 @@ internal fun IntegrationBentoWidgetCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(if (isPhone) 20.dp else 18.dp))
-            .background(Color(0xD9151F33))
+            .background(M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f))
             .clickable { onClick() }
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),

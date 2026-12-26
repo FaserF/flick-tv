@@ -144,7 +144,7 @@ export function DeviceMeshConnectPanel({
                   : "border-border bg-surface text-text hover:bg-surface-2"
               } ${dev.online ? "" : "opacity-45"}`}
             >
-              <span className={`h-2 w-2 rounded-full ${dev.online ? "bg-emerald-400" : "bg-zinc-500"}`} />
+              <span className={`h-2 w-2 rounded-full ${dev.online ? "bg-ok" : "bg-text-subtle"}`} />
               {platformIcon(dev.platform)}
               <span className="font-medium">{dev.isLocal ? `${dev.name} (This)` : dev.name}</span>
             </button>

@@ -76,7 +76,7 @@ fun PixelAppSuggestionsRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xB3151F33))
+            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.70f))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -87,13 +87,13 @@ fun PixelAppSuggestionsRow(
             Icon(
                 Icons.Rounded.AutoAwesome,
                 contentDescription = null,
-                tint = Color(0xFF38BDF8),
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(14.dp),
             )
             Text(
                 text = stringResource(R.string.pai_suggestions_title),
                 style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFFCBD5E1),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Row(
@@ -146,13 +146,13 @@ fun PixelAppSuggestionsRow(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF1E293B)),
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
                                 text = label.take(1).uppercase(),
-                                color = Color(0xFF38BDF8),
+                                color = MaterialTheme.colorScheme.primary,
                                 style = MaterialTheme.typography.titleSmall,
                             )
                         }

@@ -136,11 +136,11 @@ fun PrivateDnsScreen(
 
     FaserfGlassAmbientStage(
         modifier = modifier.fillMaxSize(),
-        accentPrimary = Color(0xFF38BDF8),
+        accentPrimary = MaterialTheme.colorScheme.primary,
     ) {
         FaserfVirtualAppShell(
             title = stringResource(R.string.pdns_title),
-            accentColor = Color(0xFF38BDF8),
+            accentColor = MaterialTheme.colorScheme.primary,
             isTv = isTv,
             onBack = { onBack?.invoke() },
             transparentBackground = true,
@@ -151,7 +151,7 @@ fun PrivateDnsScreen(
                         UniversalHandoffPayload(kind = HandoffContentKind.VIRTUAL_APP, title = "Private DNS", virtualAppId = "privatedns", virtualAppRoute = "faserf-app://privatedns", virtualAppStateJson = stateJson),
                         "Private DNS",
                     )
-                }) { Icon(Icons.Rounded.Cast, contentDescription = "Handoff Private DNS", tint = Color(0xFF7DD3FC)) }
+                }) { Icon(Icons.Rounded.Cast, contentDescription = "Handoff Private DNS", tint = MaterialTheme.colorScheme.primary) }
             },
         ) {
             LazyColumn(
@@ -160,7 +160,7 @@ fun PrivateDnsScreen(
             ) {
                 item {
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF151F33)),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                         border = dnsCardBorder(),
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -168,11 +168,11 @@ fun PrivateDnsScreen(
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 text = "${state.displayLabel()} • ${state.elevationTier.name}",
-                                color = Color(0xFFCBD5E1),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                     if (statusMsg.isNotBlank()) {
-                        Text(text = statusMsg, color = Color(0xFF38BDF8), style = MaterialTheme.typography.bodySmall)
+                        Text(text = statusMsg, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(
@@ -196,7 +196,7 @@ fun PrivateDnsScreen(
                     if (state.elevationTier == PrivateDnsElevationTier.UNPRIVILEGED) {
                         Text(
                             text = stringResource(R.string.pdns_elevation_needed),
-                            color = Color(0xFFFBBF24),
+                            color = MaterialTheme.colorScheme.tertiary,
                             style = MaterialTheme.typography.bodySmall,
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -247,8 +247,8 @@ fun PrivateDnsScreen(
             val isActive = state.mode == PrivateDnsMode.HOSTNAME &&
                 state.hostname.equals(profile.hostname, ignoreCase = true)
             Card(
-                colors = CardDefaults.cardColors(containerColor = if (isActive) Color(0xFF163547) else Color(0xFF151F33)),
-                border = dnsCardBorder(if (isActive) Color(0x6638BDF8) else Color.White.copy(alpha = 0.10f)),
+                colors = CardDefaults.cardColors(containerColor = if (isActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer),
+                border = dnsCardBorder(if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.40f) else Color.White.copy(alpha = 0.10f)),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -259,7 +259,7 @@ fun PrivateDnsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(profile.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text(profile.hostname, color = Color(0xFF94A3B8), style = MaterialTheme.typography.bodySmall)
+                        Text(profile.hostname, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(
                         checked = profile.includeInCycle,
@@ -285,7 +285,7 @@ fun PrivateDnsScreen(
                             Icon(
                                 Icons.Rounded.Delete,
                                 contentDescription = stringResource(R.string.pdns_delete),
-                                tint = Color(0xFFF87171),
+                                tint = MaterialTheme.colorScheme.error,
                             )
                         }
                     }
@@ -295,7 +295,7 @@ fun PrivateDnsScreen(
 
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF151F33)),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                 border = dnsCardBorder(),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -377,7 +377,7 @@ fun PrivateDnsScreen(
                 FaserfEmptyStateCard(
                     title = stringResource(R.string.pdns_rule_empty),
                     icon = Icons.Rounded.Dns,
-                    accentColor = Color(0xFF38BDF8),
+                    accentColor = MaterialTheme.colorScheme.primary,
                     actionLabel = stringResource(R.string.pdns_rule_add),
                     onAction = {
                         editingRule = null
@@ -389,7 +389,7 @@ fun PrivateDnsScreen(
         } else {
             items(rules, key = { it.id }) { rule ->
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF151F33)),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                     border = dnsCardBorder(),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -405,19 +405,19 @@ fun PrivateDnsScreen(
                             val patternPart = if (rule.ssidPattern.isNotBlank()) " (${rule.ssidPattern})" else ""
                             Text(
                                 text = "$condDesc$patternPart → $targetDesc",
-                                color = Color(0xFF94A3B8),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
                         IconButton(onClick = { editingRule = rule; showRuleDialog = true }) {
-                            Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.pdns_rule_edit), tint = Color(0xFF38BDF8))
+                            Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.pdns_rule_edit), tint = MaterialTheme.colorScheme.primary)
                         }
                         IconButton(onClick = {
                             val updated = rules.filterNot { it.id == rule.id }
                             controller.store.saveRules(updated)
                             rules = updated
                         }) {
-                            Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.pdns_delete), tint = Color(0xFFF87171))
+                            Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.pdns_delete), tint = MaterialTheme.colorScheme.error)
                         }
                         Switch(
                             checked = rule.enabled,
@@ -442,17 +442,17 @@ private fun dnsGlassFieldColors() = OutlinedTextFieldDefaults.colors(
     unfocusedTextColor = Color.White,
     focusedContainerColor = Color.White.copy(alpha = 0.08f),
     unfocusedContainerColor = Color.White.copy(alpha = 0.05f),
-    focusedBorderColor = Color(0xFF38BDF8),
+    focusedBorderColor = MaterialTheme.colorScheme.primary,
     unfocusedBorderColor = Color.White.copy(alpha = 0.22f),
-    focusedLabelColor = Color(0xFF38BDF8),
-    unfocusedLabelColor = Color(0xFF94A3B8),
-    cursorColor = Color(0xFF38BDF8),
+    focusedLabelColor = MaterialTheme.colorScheme.primary,
+    unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    cursorColor = MaterialTheme.colorScheme.primary,
 )
 
 @Composable
 private fun dnsPrimaryButtonColors() = ButtonDefaults.buttonColors(
-    containerColor = Color(0xFF38BDF8),
-    contentColor = Color(0xFF0B1221),
+    containerColor = MaterialTheme.colorScheme.primary,
+    contentColor = MaterialTheme.colorScheme.onPrimary,
     disabledContainerColor = Color.White.copy(alpha = 0.12f),
     disabledContentColor = Color.White.copy(alpha = 0.45f),
 )

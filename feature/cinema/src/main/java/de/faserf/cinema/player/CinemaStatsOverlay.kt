@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -34,13 +35,13 @@ fun CinemaStatsOverlay(
         modifier = modifier
             .widthIn(min = 240.dp, max = 330.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xCC0A0E17))
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.80f))
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Text(
             text = "${stringResource(R.string.cinema_stats_for_nerds)} · $engineLabel",
-            color = Color(0xFF7CB7FF),
+            color = MaterialTheme.colorScheme.primary,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
         )
@@ -59,7 +60,7 @@ fun CinemaStatsOverlay(
 @Composable
 private fun StatLine(key: String, value: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(key, color = Color(0xFF94A3B8), fontSize = 10.5.sp, fontFamily = FontFamily.Monospace)
+        Text(key, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace)
         Text(value, color = Color.White, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium)
     }
 }

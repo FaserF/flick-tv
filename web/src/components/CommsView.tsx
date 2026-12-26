@@ -243,10 +243,10 @@ export function CommsView({
         <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
-              <MessageSquare className="h-4 w-4 text-sky-400" aria-hidden="true" />
+              <MessageSquare className="h-4 w-4 text-accent-text" aria-hidden="true" />
               {t("comms.telegram")}
             </h2>
-            {statusNote && <span className="text-xs text-emerald-400">{statusNote}</span>}
+            {statusNote && <span className="text-xs text-ok">{statusNote}</span>}
           </div>
 
           <div className="flex flex-wrap gap-1.5">
@@ -260,7 +260,7 @@ export function CommsView({
                   aria-pressed={active}
                   className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${
                     active
-                      ? "bg-sky-500/20 text-accent-text ring-1 ring-sky-400/40"
+                      ? "bg-accent-soft text-accent-text ring-1 ring-accent/40"
                       : "border border-border bg-bg/60 text-text-muted hover:bg-surface-2"
                   }`}
                 >
@@ -288,13 +288,13 @@ export function CommsView({
               value={quickMsg}
               onChange={(e) => setQuickMsg(e.target.value)}
               placeholder={t("comms.telegram_placeholder")}
-              className="flex-1 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text placeholder-zinc-500 focus:border-sky-400/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+              className="flex-1 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text placeholder-text-subtle focus:border-accent/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             />
             <button
               type="submit"
               disabled={sending || !quickMsg.trim()}
               aria-label={t("comms.telegram_send")}
-              className="inline-flex items-center gap-1 rounded-xl bg-sky-500 px-3 py-2 text-xs font-semibold text-on-accent hover:bg-sky-400 disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-xl bg-accent px-3 py-2 text-xs font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("comms.telegram_send")}</span>
@@ -305,7 +305,7 @@ export function CommsView({
         <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
-              <Bell className="h-4 w-4 text-amber-400" aria-hidden="true" />
+              <Bell className="h-4 w-4 text-warn" aria-hidden="true" />
               {t("comms.notifications")}
             </h2>
             <span className="text-xs text-text-muted">{notifications.length}</span>
@@ -387,7 +387,7 @@ export function CommsView({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-2">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
-            <PhoneCall className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+            <PhoneCall className="h-4 w-4 text-ok" aria-hidden="true" />
             {t("comms.calls")}
           </h2>
           {!callsEnabled ? (
@@ -398,7 +398,7 @@ export function CommsView({
             <div className="space-y-1.5">
               <p className="text-xs font-medium text-ok">{t("comms.calls_pending", { count: calls.length })}</p>
               {calls.map((c) => (
-                <div key={c.id} className="rounded-xl border border-emerald-400/20 bg-emerald-950/30 px-3 py-2 text-xs text-emerald-100">
+                <div key={c.id} className="rounded-xl border border-ok/20 bg-ok-soft px-3 py-2 text-xs text-ok">
                   {c.caller ?? c.id} {c.reason ? `· ${c.reason}` : ""}
                 </div>
               ))}
@@ -409,10 +409,10 @@ export function CommsView({
         <section className="lg:col-span-2 rounded-2xl border border-border bg-surface/50 p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
-              <Webhook className="h-4 w-4 text-violet-400" aria-hidden="true" />
+              <Webhook className="h-4 w-4 text-info" aria-hidden="true" />
               {t("comms.webhooks")}
             </h2>
-            <span className={`text-xs font-medium ${webhooksEnabled ? "text-emerald-400" : "text-text-subtle"}`}>
+            <span className={`text-xs font-medium ${webhooksEnabled ? "text-ok" : "text-text-subtle"}`}>
               {webhooksEnabled ? t("comms.webhooks_active") : t("comms.webhooks_disabled")}
             </span>
           </div>

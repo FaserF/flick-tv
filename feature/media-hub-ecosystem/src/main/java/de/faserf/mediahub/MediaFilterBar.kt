@@ -60,14 +60,14 @@ fun MediaFilterBar(
                 modifier = if (idx == 0 && firstItemFocus != null) Modifier.focusRequester(firstItemFocus) else Modifier,
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                 colors = ClickableSurfaceDefaults.colors(
-                    containerColor = if (isActive) Color.White else Color(0x550F172A),
+                    containerColor = if (isActive) Color.White else M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.33f),
                     contentColor = if (isActive) M3ExpressiveTokens.SurfaceBase else FaserfDarkColors.Text,
                     focusedContainerColor = Color.White,
                     focusedContentColor = M3ExpressiveTokens.SurfaceBase,
                 ),
                 border = ClickableSurfaceDefaults.border(
                     border = Border(
-                        BorderStroke(1.dp, if (isActive) Color.White else Color(0x33FFFFFF)),
+                        BorderStroke(1.dp, if (isActive) Color.White else Color.White.copy(alpha = 0.20f)),
                         shape = RoundedCornerShape(999.dp),
                     ),
                     focusedBorder = Border(BorderStroke(2.dp, M3ExpressiveTokens.AccentPrimary), shape = RoundedCornerShape(999.dp)),

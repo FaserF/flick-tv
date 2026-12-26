@@ -181,7 +181,7 @@ private fun MathChallengeCard(spec: FrictionChallengeSpec, onPassed: () -> Unit,
             modifier = Modifier.fillMaxWidth(),
         )
         if (feedback.isNotBlank()) {
-            Text(feedback, color = Color(0xFFFB7185), fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+            Text(feedback, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -230,14 +230,14 @@ private fun PatienceHoldCard(spec: FrictionChallengeSpec, onPassed: () -> Unit, 
         subtitle = "Stay present and tap checkpoints quickly. Missing one resets the timer.",
     ) {
         LinearProgressIndicator(progress = { session.progressFraction }, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
-        if (resets > 0) Text("Resets: $resets", color = Color(0xFFFB7185), fontSize = 12.sp)
+        if (resets > 0) Text("Resets: $resets", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
         if (checkpointActive) {
             Button(
                 onClick = {
                     session.acknowledgeCheckpoint()
                     checkpointActive = false
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34D399)),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
             ) {
                 Text("Confirm I'm still here (${session.checkpointRemainingSec()}s)")
@@ -253,7 +253,7 @@ private fun GateScaffold(title: String, subtitle: String, content: @Composable (
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xF50A0C12))
+            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.96f))
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -261,7 +261,7 @@ private fun GateScaffold(title: String, subtitle: String, content: @Composable (
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF151924), RoundedCornerShape(24.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(24.dp))
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

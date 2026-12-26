@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -158,7 +159,7 @@ fun NowPlayingPill(
                 .widthIn(min = 190.dp, max = 340.dp)
                 .faserfSpatialShadow(shape = RoundedCornerShape(999.dp), elevated = true)
                 .clip(RoundedCornerShape(999.dp))
-                .background(Color(0xC80F172A))
+                .background(M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f))
                 .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(999.dp)),
         ) {
             Row(
@@ -370,8 +371,8 @@ fun NowPlayingSubBar(
                 .widthIn(min = 340.dp, max = 680.dp)
                 .height(40.dp)
                 .clip(capsuleShape)
-                .background(Color(0x66FFFFFF).copy(alpha = 0.08f))
-                .background(Color(0xA608101E))
+                .background(M3Theme.colorScheme.onSurface.copy(alpha = 0.08f))
+                .background(M3Theme.colorScheme.surfaceContainerLowest.copy(alpha = 0.65f))
                 .border(1.dp, Color.White.copy(alpha = 0.16f), capsuleShape),
         ) {
             Row(

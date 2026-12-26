@@ -188,7 +188,7 @@ export function WebPhoneLinkPanel() {
     <section className="space-y-4 rounded-2xl border border-border bg-surface/60 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-text">
-          <Smartphone className="h-5 w-5 text-sky-400" aria-hidden="true" />
+          <Smartphone className="h-5 w-5 text-accent-text" aria-hidden="true" />
           <h2 className="text-base font-semibold">Phone Link & Remote Screen</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -236,7 +236,7 @@ export function WebPhoneLinkPanel() {
               if (id === "files") void loadFiles();
             }}
             className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
-              tab === id ? "bg-sky-500/20 text-accent-text ring-1 ring-sky-400/40" : "bg-bg text-text-muted hover:text-text"
+              tab === id ? "bg-accent-soft text-accent-text ring-1 ring-accent/40" : "bg-bg text-text-muted hover:text-text"
             }`}
           >
             {label}
@@ -272,7 +272,7 @@ export function WebPhoneLinkPanel() {
                 void sendMobileSms(deviceId, smsTo, smsBody).then((r) => setStatus(r.ok ? "SMS sent" : r.error || "Failed"));
                 setSmsBody("");
               }}
-              className="inline-flex items-center gap-1 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-medium text-on-accent"
+              className="inline-flex items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-on-accent"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" /> Send SMS
             </button>
@@ -355,7 +355,7 @@ export function WebPhoneLinkPanel() {
                         void replyMobileNotification(deviceId, key, txt);
                         setReplyDrafts((p) => ({ ...p, [key]: "" }));
                       }}
-                      className="rounded bg-sky-500 px-2.5 py-1 font-medium text-on-accent"
+                      className="rounded bg-accent px-2.5 py-1 font-medium text-on-accent"
                     >
                       Reply
                     </button>
@@ -385,7 +385,7 @@ export function WebPhoneLinkPanel() {
         <div className="space-y-2">
           {files.map((f) => (
             <div key={f.name} className="flex items-center justify-between rounded-xl border border-border bg-bg/60 px-3 py-2 text-xs text-text">
-              <span className="inline-flex items-center gap-2"><Folder className="h-3.5 w-3.5 text-sky-400" /> {f.name}</span>
+              <span className="inline-flex items-center gap-2"><Folder className="h-3.5 w-3.5 text-accent-text" /> {f.name}</span>
               <span className="text-text-subtle">{Math.round((f.size ?? 0) / 1024)} KB</span>
             </div>
           ))}
@@ -395,7 +395,7 @@ export function WebPhoneLinkPanel() {
       {tab === "screen" && (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => void toggleStream()} className="inline-flex items-center gap-1 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-medium text-on-accent">
+            <button type="button" onClick={() => void toggleStream()} className="inline-flex items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-on-accent">
               <Monitor className="h-3.5 w-3.5" aria-hidden="true" /> {sessionId ? "Stop Stream" : "Start Screen Stream"}
             </button>
             <button type="button" onClick={() => deviceId && void sendRemoteInput(deviceId, "ui_press_back")} className="rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-text">Back</button>
@@ -408,7 +408,7 @@ export function WebPhoneLinkPanel() {
                 type="button"
                 aria-label="Live remote screen (press Enter or Space to tap center, or click to tap coordinates)"
                 onClick={handleScreenClick}
-                className="cursor-crosshair rounded-lg p-0 border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                className="cursor-crosshair rounded-lg p-0 border-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <img src={frameSrc} alt="Live remote screen" className="block max-h-[420px] rounded-lg" />
               </button>

@@ -235,7 +235,7 @@ export function UpdatesHubPanel() {
                     <button
                       type="button"
                       onClick={() => void handleInstall(item)}
-                      className="rounded-lg bg-amber-500 px-2.5 py-1 font-semibold text-on-accent hover:bg-amber-400"
+                      className="rounded-lg bg-warn px-2.5 py-1 font-semibold text-on-accent hover:bg-warn/90"
                     >
                       Update
                     </button>

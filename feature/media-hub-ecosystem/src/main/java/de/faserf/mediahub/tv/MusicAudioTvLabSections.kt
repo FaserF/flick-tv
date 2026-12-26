@@ -66,7 +66,7 @@ internal fun ExtensionsSection(ui: NativePlayerUiState, controller: FaserfPlayba
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(ui.extensions, key = { it.id }) { ext ->
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x66141822)).padding(14.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.40f)).padding(14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column {

@@ -39,7 +39,7 @@ export function MediaRightDrawer() {
               key={tab.id}
               type="button"
               onClick={() => mp.openDrawer(tab.id)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium ${mp.drawerTab === tab.id ? "bg-emerald-500 text-on-accent" : "text-text-muted hover:bg-surface-2"}`}
+              className={`rounded-lg px-2.5 py-1 text-xs font-medium ${mp.drawerTab === tab.id ? "bg-ok text-on-accent" : "text-text-muted hover:bg-surface-2"}`}
             >
               {tab.label}
             </button>
@@ -58,14 +58,14 @@ export function MediaRightDrawer() {
               <button type="button" onClick={mp.clearQueue} className="rounded-md bg-surface-2/70 px-2 py-1 hover:bg-surface-3/80">Clear Queue</button>
             </div>
             {mp.queue.map((track, idx) => (
-              <div key={`${track.id}-${idx}`} className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs ${idx === mp.queueIndex ? "border-emerald-500/40 bg-emerald-500/10" : "border-border bg-surface-2/70"}`}>
+              <div key={`${track.id}-${idx}`} className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs ${idx === mp.queueIndex ? "border-ok/40 bg-ok-soft" : "border-border bg-surface-2/70"}`}>
                 <button type="button" onClick={() => void mp.playTrack(track)} className="min-w-0 flex-1 text-left">
                   <div className="truncate font-semibold text-text">{track.title}</div>
                   <div className="truncate text-text-muted">{track.artist}</div>
                 </button>
                 <button type="button" aria-label="Move up" disabled={idx === 0} onClick={() => mp.reorderQueue(idx, idx - 1)} className="rounded p-1 hover:bg-surface-2 disabled:opacity-30"><ArrowUp className="h-3.5 w-3.5" /></button>
                 <button type="button" aria-label="Move down" disabled={idx === mp.queue.length - 1} onClick={() => mp.reorderQueue(idx, idx + 1)} className="rounded p-1 hover:bg-surface-2 disabled:opacity-30"><ArrowDown className="h-3.5 w-3.5" /></button>
-                <button type="button" aria-label="Remove track" onClick={() => mp.removeQueueItem(idx)} className="rounded p-1 text-err hover:bg-rose-500/15"><Trash2 className="h-3.5 w-3.5" /></button>
+                <button type="button" aria-label="Remove track" onClick={() => mp.removeQueueItem(idx)} className="rounded p-1 text-err hover:bg-err-soft"><Trash2 className="h-3.5 w-3.5" /></button>
               </div>
             ))}
             <QueueHistoryDrawerSection onApplyQueue={(tracks) => { if (tracks[0]) void mp.playTrack(tracks[0], tracks); }} />

@@ -33,10 +33,10 @@ const CAPABILITY_LABELS: Record<CapabilityId, string> = {
 };
 
 const STATE_BADGE: Record<string, string> = {
-  granted: "bg-emerald-500/20 text-ok ring-1 ring-emerald-400/30",
-  supported: "bg-sky-500/20 text-sky-300 ring-1 ring-sky-400/30",
-  prompt: "bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/30",
-  denied: "bg-rose-500/20 text-rose-300 ring-1 ring-rose-400/30",
+  granted: "bg-ok-soft text-ok ring-1 ring-ok/30",
+  supported: "bg-accent-soft text-accent-text ring-1 ring-accent/30",
+  prompt: "bg-warn-soft text-warn ring-1 ring-warn/30",
+  denied: "bg-err-soft text-err ring-1 ring-err/30",
   unsupported: "bg-surface-2 text-text-muted",
 };
 
@@ -128,7 +128,7 @@ export function PermissionsCapabilitiesPanel() {
                 <button
                   type="button"
                   onClick={() => void handleRequest(cap.id)}
-                  className="rounded-lg bg-[var(--faserf-accent)] px-2.5 py-1 text-[10px] font-semibold text-white hover:brightness-110"
+                  className="rounded-lg bg-[var(--faserf-accent)] px-2.5 py-1 text-[10px] font-semibold text-on-accent hover:brightness-110"
                 >
                   Enable
                 </button>
@@ -189,14 +189,14 @@ export function PermissionsCapabilitiesPanel() {
           <button
             type="button"
             onClick={handleClearQueue}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-300 ring-1 ring-amber-400/30"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-warn-soft px-3 py-1.5 text-xs font-semibold text-warn ring-1 ring-warn/30"
           >
             Discard {queued.length} Queued Action(s)
           </button>
         )}
       </div>
 
-      {feedback && <p className="text-xs text-sky-300">{feedback}</p>}
+      {feedback && <p className="text-xs text-accent-text">{feedback}</p>}
     </section>
   );
 }

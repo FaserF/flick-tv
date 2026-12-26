@@ -205,7 +205,7 @@ export function GuestSessionJoinView({ shareToken }: { shareToken: string }) {
 
       <main className="mx-auto max-w-4xl space-y-5 px-4 py-6">
         {error && (
-          <div role="alert" className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-err">
+          <div role="alert" className="rounded-2xl border border-err/30 bg-err-soft px-4 py-3 text-xs text-err">
             {error}
           </div>
         )}

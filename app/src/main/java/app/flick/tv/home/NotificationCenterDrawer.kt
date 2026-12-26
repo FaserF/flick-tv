@@ -48,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import app.flick.tv.R
@@ -133,7 +134,7 @@ fun NotificationCenterDrawer(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0x78020612))
+            .background(M3Theme.colorScheme.scrim.copy(alpha = 0.47f))
             .clickable(onClick = onDismiss),
     ) {
         Column(
@@ -145,7 +146,7 @@ fun NotificationCenterDrawer(
                 .clip(sheetShape)
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xE80C1528), Color(0xE0080E1B)),
+                        listOf(M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.91f), M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.88f)),
                     ),
                 )
                 .border(1.dp, Color.White.copy(alpha = 0.14f), sheetShape)
@@ -180,7 +181,7 @@ fun NotificationCenterDrawer(
                             if (totalCount > 0) {
                                 Text(
                                     totalCount.toString(),
-                                    color = Color(0xFF070C18),
+                                    color = M3Theme.colorScheme.onPrimary,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier
@@ -329,7 +330,7 @@ fun NotificationCenterDrawer(
                             DrawerSectionHeader(
                                 label = stringResource(R.string.ui_calendar_reminders),
                                 count = calendars.size,
-                                accent = Color(0xFFA78BFA),
+                                accent = M3Theme.colorScheme.tertiary,
                             )
                         }
                         items(calendars, key = { "cal_${it.id}_${it.title}" }) { card ->

@@ -42,13 +42,13 @@ internal fun HeaderNowPlayingPill(
             onClick = onClick,
             shape = ClickableSurfaceDefaults.shape(CircleShape),
             colors = ClickableSurfaceDefaults.colors(
-                containerColor = Color(0x40FFFFFF),
+                containerColor = Color.White.copy(alpha = 0.25f),
                 contentColor = Color.White,
-                focusedContainerColor = Color(0x66FFFFFF),
+                focusedContainerColor = Color.White.copy(alpha = 0.40f),
                 focusedContentColor = Color.White,
             ),
             border = ClickableSurfaceDefaults.border(
-                border = Border(BorderStroke(0.8.dp, Color(0x33FFFFFF)), shape = CircleShape),
+                border = Border(BorderStroke(0.8.dp, Color.White.copy(alpha = 0.20f)), shape = CircleShape),
                 focusedBorder = Border(BorderStroke(1.2.dp, Color.White), shape = CircleShape),
             ),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
@@ -62,7 +62,7 @@ internal fun HeaderNowPlayingPill(
                 Icon(
                     if (isPlaying) Icons.Default.MusicNote else Icons.Default.Pause,
                     contentDescription = "Open Now Playing",
-                    tint = if (isPlaying) FaserfDarkColors.Info else Color(0xDCE2E8F0),
+                    tint = if (isPlaying) FaserfDarkColors.Info else Color.White.copy(alpha = 0.86f),
                     modifier = Modifier.size(15.dp),
                 )
                 Text(title, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -81,12 +81,12 @@ internal fun MinimalIconButton(icon: ImageVector, desc: String, onClick: () -> U
         shape = ClickableSurfaceDefaults.shape(CircleShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
-            contentColor = Color(0xDCE2E8F0),
-            focusedContainerColor = Color(0x33FFFFFF),
+            contentColor = Color.White.copy(alpha = 0.86f),
+            focusedContainerColor = Color.White.copy(alpha = 0.20f),
             focusedContentColor = Color.White,
         ),
         border = ClickableSurfaceDefaults.border(
-            focusedBorder = Border(BorderStroke(1.dp, Color(0x66FFFFFF)), shape = CircleShape),
+            focusedBorder = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.40f)), shape = CircleShape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
         modifier = Modifier.size(38.dp),

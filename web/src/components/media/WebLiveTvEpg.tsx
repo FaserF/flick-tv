@@ -122,7 +122,7 @@ export function WebLiveTvEpg({ onHandoff }: { onHandoff?: (payload: UniversalHan
             onClick={() => setFavOnly((v) => !v)}
             className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 text-xs font-medium transition ${
               favOnly
-                ? "bg-[var(--faserf-accent)] text-white"
+                ? "bg-[var(--faserf-accent)] text-on-accent"
                 : "border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)]"
             }`}
           >
@@ -187,7 +187,7 @@ export function WebLiveTvEpg({ onHandoff }: { onHandoff?: (payload: UniversalHan
               <div className="relative grid grid-cols-6">
                 <span
                   aria-label={`Current time ${formatSlotTime(nowMs)}`}
-                  className="pointer-events-none absolute top-0.5 z-20 -translate-x-1/2 rounded-full bg-[var(--faserf-accent)] px-1.5 py-0.5 font-mono text-[9px] font-bold text-white"
+                  className="pointer-events-none absolute top-0.5 z-20 -translate-x-1/2 rounded-full bg-[var(--faserf-accent)] px-1.5 py-0.5 font-mono text-[9px] font-bold text-on-accent"
                   style={{ left: `${nowPct}%` }}
                 >
                   {formatSlotTime(nowMs)}
@@ -263,7 +263,7 @@ export function WebLiveTvEpg({ onHandoff }: { onHandoff?: (payload: UniversalHan
                               onClick={() => void handleRecord(ch, prog)}
                               className={`shrink-0 rounded-full p-1 transition ${
                                 isRec
-                                  ? "bg-[var(--faserf-err)] text-white"
+                                  ? "bg-[var(--faserf-err)] text-on-err"
                                   : "text-[var(--faserf-text-muted)] hover:bg-[var(--faserf-glass-surface-3)] hover:text-[var(--faserf-err)]"
                               }`}
                             >

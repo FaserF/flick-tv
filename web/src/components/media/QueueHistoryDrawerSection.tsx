@@ -92,7 +92,7 @@ export function QueueHistoryDrawerSection({ onApplyQueue }: QueueHistoryDrawerSe
               <button
                 type="button"
                 onClick={() => void handleDelete(snap.id)}
-                className="rounded-full p-1 text-[var(--faserf-text-muted)] hover:text-red-400"
+                className="rounded-full p-1 text-[var(--faserf-text-muted)] hover:text-err"
                 aria-label={`Delete ${snap.context_title}`}
               >
                 <Trash2 className="h-3 w-3" />

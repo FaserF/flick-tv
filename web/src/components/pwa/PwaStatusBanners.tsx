@@ -5,16 +5,16 @@ export function PwaStatusBanners({ runtime }: { runtime: PwaRuntimeState }) {
   return (
     <div className="space-y-2">
       {runtime.needRefresh && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-500/30 bg-sky-500/10 px-4 py-2.5 text-xs text-text backdrop-blur-xl">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-accent/30 bg-accent-soft px-4 py-2.5 text-xs text-text backdrop-blur-xl">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-sky-400" aria-hidden="true" />
+            <Sparkles className="h-4 w-4 text-accent-text" aria-hidden="true" />
             <span>A new version of Smart Home Launcher is ready.</span>
           </div>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => void runtime.applyUpdate()}
-              className="rounded-full bg-sky-500 px-3 py-1 font-semibold text-white hover:bg-sky-400"
+              className="rounded-full bg-accent px-3 py-1 font-semibold text-on-accent hover:bg-accent-hover"
             >
               Reload
             </button>
@@ -31,26 +31,26 @@ export function PwaStatusBanners({ runtime }: { runtime: PwaRuntimeState }) {
       )}
 
       {!runtime.isOnline && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-text backdrop-blur-xl">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-warn/30 bg-warn-soft px-4 py-2.5 text-xs text-text backdrop-blur-xl">
           <div className="flex items-center gap-2">
-            <CloudOff className="h-4 w-4 text-amber-400" aria-hidden="true" />
+            <CloudOff className="h-4 w-4 text-warn" aria-hidden="true" />
             <span>Offline mode — retrying backend in {runtime.secondsToRetry}s.</span>
           </div>
-          <span className="font-mono text-[11px] text-amber-300">{runtime.queuedCount} queued</span>
+          <span className="font-mono text-[11px] text-warn">{runtime.queuedCount} queued</span>
         </div>
       )}
 
       {runtime.isOnline && runtime.queuedCount > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs text-text backdrop-blur-xl">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-ok/30 bg-ok-soft px-4 py-2.5 text-xs text-text backdrop-blur-xl">
           <div className="flex items-center gap-2">
-            <UploadCloud className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+            <UploadCloud className="h-4 w-4 text-ok" aria-hidden="true" />
             <span>{runtime.queuedCount} offline action(s) pending replay.</span>
           </div>
           <button
             type="button"
             disabled={runtime.flushingQueue}
             onClick={() => void runtime.flushQueue()}
-            className="inline-flex items-center gap-1 rounded-full bg-emerald-500 px-3 py-1 font-semibold text-white hover:bg-emerald-400 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-full bg-ok px-3 py-1 font-semibold text-on-ok hover:bg-ok/90 disabled:opacity-50"
           >
             <RefreshCw className={`h-3 w-3 ${runtime.flushingQueue ? "faserf-nonlinear-spin" : ""}`} aria-hidden="true" />
             Replay Now

@@ -26,16 +26,16 @@ export interface MorpheAppsPanelProps {
 
 const STORAGE_BADGE: Record<MorpheStorageMode, string> = {
   local: "bg-surface-2 text-text-muted ring-1 ring-border",
-  r2: "bg-sky-500/15 text-accent-text ring-1 ring-sky-400/30",
-  private_github: "bg-violet-500/15 text-violet-300 ring-1 ring-violet-400/30",
+  r2: "bg-accent-soft text-accent-text ring-1 ring-accent/30",
+  private_github: "bg-info-soft text-info ring-1 ring-info/30",
 };
 
 const RUN_STATUS_STYLE: Record<MorpheRunStatus, string> = {
   queued: "bg-surface-2 text-text-muted",
-  running: "bg-sky-500/15 text-accent-text",
-  success: "bg-emerald-500/15 text-ok",
-  succeeded: "bg-emerald-500/15 text-ok",
-  failed: "bg-rose-500/15 text-err",
+  running: "bg-accent-soft text-accent-text",
+  success: "bg-ok-soft text-ok",
+  succeeded: "bg-ok-soft text-ok",
+  failed: "bg-err-soft text-err",
 };
 
 export function MorpheAppsPanel({
@@ -86,7 +86,7 @@ export function MorpheAppsPanel({
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold text-text">{t("morphe.title")}</h2>
               {optIn && (
-                <span className="rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-medium text-violet-300 ring-1 ring-violet-400/30">
+                <span className="rounded bg-info-soft px-1.5 py-0.5 text-[10px] font-medium text-info ring-1 ring-info/30">
                   {t("plugins.opt_in_badge")}
                 </span>
               )}
@@ -99,7 +99,7 @@ export function MorpheAppsPanel({
             <button
               type="button"
               onClick={onEnableOrReinstall}
-              className="rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-sky-400"
+              className="rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent-hover"
             >
               {installed ? t("plugins.toggle_enable") : t("plugins.reinstall")}
             </button>
@@ -188,7 +188,7 @@ export function MorpheAppsPanel({
             type="button"
             disabled={busy}
             onClick={() => void handleRebuild()}
-            className="inline-flex items-center gap-1 rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-sky-400 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" aria-hidden="true" />
             {t("morphe.trigger_rebuild")}
@@ -197,7 +197,7 @@ export function MorpheAppsPanel({
             type="button"
             disabled={busy}
             onClick={() => void handleDeploy()}
-            className="inline-flex items-center gap-1 rounded-xl bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-ok ring-1 ring-emerald-400/30 hover:bg-emerald-500/30 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-xl bg-ok-soft px-3 py-1.5 text-xs font-semibold text-ok ring-1 ring-ok/30 hover:bg-ok/30 disabled:opacity-50"
           >
             <Rocket className="h-3.5 w-3.5" aria-hidden="true" />
             {t("morphe.deploy_fleet")}
@@ -272,7 +272,7 @@ export function MorpheAppsPanel({
                     type="button"
                     disabled={busy}
                     onClick={() => void handleDeploy(appId)}
-                    className="rounded-lg bg-sky-500/20 px-2.5 py-1 text-[11px] font-medium text-accent-text hover:bg-sky-500/30 disabled:opacity-50"
+                    className="rounded-lg bg-accent-soft px-2.5 py-1 text-[11px] font-medium text-accent-text hover:bg-accent/30 disabled:opacity-50"
                   >
                     {t("morphe.deploy_app")}
                   </button>

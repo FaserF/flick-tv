@@ -31,7 +31,7 @@ export function SudokuModesBar({
           type="button"
           onClick={onToggleCampaign}
           aria-pressed={campaignOpen}
-          className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 font-semibold ${campaignOpen ? "bg-amber-500/20 text-warn ring-1 ring-amber-400/40" : "border border-border bg-bg/70 text-text"}`}
+          className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 font-semibold ${campaignOpen ? "bg-warn-soft text-warn ring-1 ring-warn/40" : "border border-border bg-bg/70 text-text"}`}
         >
           <Map className="h-3.5 w-3.5" aria-hidden="true" />
           Campaign ({completedLevels.length}/21)
@@ -42,7 +42,7 @@ export function SudokuModesBar({
             type="button"
             aria-pressed={mpMode === m}
             onClick={() => onMpModeChange(m)}
-            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 font-medium ${mpMode === m ? "bg-sky-500/20 text-accent-text ring-1 ring-sky-400/40" : "border border-border bg-bg/70 text-text-muted"}`}
+            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 font-medium ${mpMode === m ? "bg-accent-soft text-accent-text ring-1 ring-accent/40" : "border border-border bg-bg/70 text-text-muted"}`}
           >
             {m === "vs_bots" && <Bot className="h-3.5 w-3.5" aria-hidden="true" />}
             {m === "coop" && <Users className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -50,12 +50,12 @@ export function SudokuModesBar({
           </button>
         ))}
         {mpMode === "coop" && (
-          <span className="ml-auto rounded-lg bg-emerald-500/15 px-2 py-1 text-[11px] font-medium text-ok">
+          <span className="ml-auto rounded-lg bg-ok-soft px-2 py-1 text-[11px] font-medium text-ok">
             Live claims: {coopClaimsCount}
           </span>
         )}
         {mpMode === "vs_bots" && (
-          <span className="ml-auto rounded-lg bg-sky-500/15 px-2 py-1 font-mono text-[11px] text-accent-text">
+          <span className="ml-auto rounded-lg bg-accent-soft px-2 py-1 font-mono text-[11px] text-accent-text">
             You {humanScore} · Bot {botScore}
           </span>
         )}
@@ -74,7 +74,7 @@ export function SudokuModesBar({
                 type="button"
                 onClick={() => onSelectCampaignLevel(lvl)}
                 className={`flex items-center justify-between gap-1 rounded-xl border px-2.5 py-1.5 text-left transition ${
-                  done ? "border-emerald-400/40 bg-emerald-500/10 text-text" : "border-border bg-surface/60 text-text hover:border-sky-400/40"
+                  done ? "border-ok/40 bg-ok-soft text-text" : "border-border bg-surface/60 text-text hover:border-accent/40"
                 }`}
               >
                 <div className="min-w-0">

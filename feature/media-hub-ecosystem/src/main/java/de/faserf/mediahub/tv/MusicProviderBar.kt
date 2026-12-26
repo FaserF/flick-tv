@@ -79,13 +79,13 @@ internal fun MusicProviderFilterBar(
                 onClick = { onSelect(filter) },
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                 colors = ClickableSurfaceDefaults.colors(
-                    containerColor = if (active) M3ExpressiveTokens.AccentPositive else Color(0x55141822),
+                    containerColor = if (active) M3ExpressiveTokens.AccentPositive else M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.33f),
                     contentColor = if (active) M3ExpressiveTokens.SurfaceBase else FaserfDarkColors.Text,
                     focusedContainerColor = FaserfTvTokens.FocusFill,
                     focusedContentColor = FaserfTvTokens.FocusInverseText,
                 ),
                 border = ClickableSurfaceDefaults.border(
-                    border = Border(BorderStroke(1.dp, if (active) Color(0xFF86EFAC) else M3ExpressiveTokens.GlassHairline), shape = RoundedCornerShape(999.dp)),
+                    border = Border(BorderStroke(1.dp, if (active) M3ExpressiveTokens.AccentPositive else M3ExpressiveTokens.GlassHairline), shape = RoundedCornerShape(999.dp)),
                     focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, Color.White), shape = RoundedCornerShape(999.dp)),
                 ),
             ) {
@@ -164,7 +164,7 @@ internal fun JellyfinEmbyMusicTvSection(
                     Surface(
                         onClick = { controller.refreshServerMusic() },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x661C1C22), contentColor = Color.White),
+                        colors = ClickableSurfaceDefaults.colors(containerColor = M3ExpressiveTokens.SurfaceContainer.copy(alpha = 0.40f), contentColor = Color.White),
                     ) {
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Refresh, null, modifier = Modifier.size(14.dp))
@@ -191,7 +191,7 @@ internal fun JellyfinEmbyMusicTvSection(
         }
         if (server.error.isNotBlank() && server.tracks.isEmpty()) {
             item(key = "jf_err") {
-                Text(server.error, color = Color(0xFFFCD34D), fontSize = 12.5.sp)
+                Text(server.error, color = M3ExpressiveTokens.AccentWarning, fontSize = 12.5.sp)
             }
         }
         if (server.artists.isNotEmpty()) {
@@ -279,9 +279,9 @@ private fun ServerTile(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0x77141822),
+            containerColor = M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.47f),
             contentColor = Color.White,
-            focusedContainerColor = Color(0xDD1E293B),
+            focusedContainerColor = M3ExpressiveTokens.SurfaceContainerHigh.copy(alpha = 0.87f),
             focusedContentColor = Color.White,
         ),
         border = ClickableSurfaceDefaults.border(

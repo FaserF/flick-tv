@@ -48,7 +48,7 @@ function ToggleRow({ label, hint, checked, onToggle }: { label: string; hint?: s
         type="checkbox"
         checked={checked}
         onChange={(e) => onToggle(e.target.checked)}
-        className="h-4 w-4 accent-emerald-500"
+        className="h-4 w-4 accent-ok"
       />
     </label>
   );
@@ -121,7 +121,7 @@ export function VideoSettingsModal({
       aria-modal="true"
       aria-labelledby={titleId}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--faserf-overlay,rgba(0,0,0,0.6))] p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 backdrop-blur-sm"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -129,19 +129,19 @@ export function VideoSettingsModal({
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--faserf-border)] px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <Sliders className="h-4 w-4 text-emerald-400" />
+            <Sliders className="h-4 w-4 text-ok" />
             <h3 id={titleId} className="text-sm font-semibold">Video Hub Settings</h3>
             {runtimeConfig?.version && (
-              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-ok">
+              <span className="rounded-full border border-ok/30 bg-ok-soft px-2 py-0.5 font-mono text-[10px] text-ok">
                 Rules v{runtimeConfig.version}
               </span>
             )}
             <span
               className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
                 sidecarOk === true
-                  ? "bg-emerald-500/15 text-ok"
+                  ? "bg-ok-soft text-ok"
                   : sidecarOk === false
-                    ? "bg-amber-500/15 text-warn"
+                    ? "bg-warn-soft text-warn"
                     : "bg-surface-2 text-text-muted"
               }`}
             >
@@ -168,7 +168,7 @@ export function VideoSettingsModal({
           {/* Playback & Quality */}
           <section className="space-y-2.5">
             <h4 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              <Sliders className="h-3.5 w-3.5 text-emerald-400" /> Playback &amp; Quality
+              <Sliders className="h-3.5 w-3.5 text-ok" /> Playback &amp; Quality
             </h4>
             <div className="grid gap-2.5 sm:grid-cols-3">
               <label className="space-y-1">
@@ -216,7 +216,7 @@ export function VideoSettingsModal({
           {/* SponsorBlock 9 categories */}
           <section className="space-y-2.5">
             <h4 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              <Shield className="h-3.5 w-3.5 text-emerald-400" /> SponsorBlock (9 Categories)
+              <Shield className="h-3.5 w-3.5 text-ok" /> SponsorBlock (9 Categories)
             </h4>
             <ToggleRow
               label="Enable SponsorBlock"
@@ -251,7 +251,7 @@ export function VideoSettingsModal({
           {/* DeArrow & RYD */}
           <section className="space-y-2.5">
             <h4 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              <Sparkles className="h-3.5 w-3.5 text-emerald-400" /> DeArrow &amp; Return YouTube Dislike
+              <Sparkles className="h-3.5 w-3.5 text-ok" /> DeArrow &amp; Return YouTube Dislike
             </h4>
             <div className="grid gap-2 sm:grid-cols-2">
               <ToggleRow label="Enable DeArrow" hint="Community anti-clickbait overrides" checked={settings.deArrowEnabled} onToggle={(v) => update({ deArrowEnabled: v })} />
@@ -264,7 +264,7 @@ export function VideoSettingsModal({
           {/* Content Filters */}
           <section className="space-y-2.5">
             <h4 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              <Filter className="h-3.5 w-3.5 text-emerald-400" /> Content Filters &amp; Feed
+              <Filter className="h-3.5 w-3.5 text-ok" /> Content Filters &amp; Feed
             </h4>
             <div className="grid gap-2 sm:grid-cols-3">
               <ToggleRow label="Hide Shorts" checked={settings.hideShorts} onToggle={(v) => update({ hideShorts: v })} />
@@ -286,7 +286,7 @@ export function VideoSettingsModal({
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {settings.blockedKeywords.map((kw) => (
-                    <button key={kw} type="button" onClick={() => removeBlockItem("blockedKeywords", kw)} className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] text-err hover:bg-rose-500/25">
+                    <button key={kw} type="button" onClick={() => removeBlockItem("blockedKeywords", kw)} className="rounded-full bg-err-soft px-2 py-0.5 text-[10px] text-err hover:bg-err/25">
                       {kw} ×
                     </button>
                   ))}
@@ -306,7 +306,7 @@ export function VideoSettingsModal({
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {settings.blockedChannels.map((ch) => (
-                    <button key={ch} type="button" onClick={() => removeBlockItem("blockedChannels", ch)} className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] text-err hover:bg-rose-500/25">
+                    <button key={ch} type="button" onClick={() => removeBlockItem("blockedChannels", ch)} className="rounded-full bg-err-soft px-2 py-0.5 text-[10px] text-err hover:bg-err/25">
                       {ch} ×
                     </button>
                   ))}
@@ -318,7 +318,7 @@ export function VideoSettingsModal({
           {/* Experience & Cross-Device Sync */}
           <section className="space-y-2.5">
             <h4 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              <KeyRound className="h-3.5 w-3.5 text-emerald-400" /> Experience &amp; YouTube OAuth Sync
+              <KeyRound className="h-3.5 w-3.5 text-ok" /> Experience &amp; YouTube OAuth Sync
             </h4>
             <div className="grid gap-2 sm:grid-cols-2">
               <ToggleRow label="Liquid Glass Surfaces" checked={settings.liquidGlassEnabled} onToggle={(v) => update({ liquidGlassEnabled: v })} />
@@ -338,7 +338,7 @@ export function VideoSettingsModal({
                   <button
                     type="button"
                     onClick={() => void onSignOutAuth()}
-                    className="flex items-center gap-1 rounded-lg bg-rose-500/15 px-2.5 py-1 text-err hover:bg-rose-500/25"
+                    className="flex items-center gap-1 rounded-lg bg-err-soft px-2.5 py-1 text-err hover:bg-err/25"
                   >
                     <LogOut className="h-3 w-3" /> Sign Out Everywhere
                   </button>
@@ -372,7 +372,7 @@ export function VideoSettingsModal({
                   setTokenInput("");
                   setDeviceCodeInput("");
                 }}
-                className="rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-on-accent hover:bg-emerald-400"
+                className="rounded-lg bg-ok px-3 py-1.5 font-semibold text-on-accent hover:bg-ok/90"
               >
                 Sync YouTube Account
               </button>
@@ -385,7 +385,7 @@ export function VideoSettingsModal({
           <button
             type="button"
             onClick={() => void onSave(settings)}
-            className="rounded-xl bg-emerald-500 px-4 py-1.5 font-semibold text-on-accent hover:bg-emerald-400"
+            className="rounded-xl bg-ok px-4 py-1.5 font-semibold text-on-accent hover:bg-ok/90"
           >
             Save Settings
           </button>

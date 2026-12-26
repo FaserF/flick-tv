@@ -66,12 +66,12 @@ fun TailscaleScreen(
 
     FaserfGlassAmbientStage(
         modifier = modifier.fillMaxSize(),
-        accentPrimary = Color(0xFF34D399),
+        accentPrimary = MaterialTheme.colorScheme.secondary,
         accentSecondary = FaserfEcoAccents.Infra.accent,
     ) {
         FaserfVirtualAppShell(
             title = stringResource(R.string.int_tailscale_title),
-            accentColor = Color(0xFF34D399),
+            accentColor = MaterialTheme.colorScheme.secondary,
             isTv = isTv,
             onBack = { onBack?.invoke() },
             transparentBackground = true,
@@ -82,7 +82,7 @@ fun TailscaleScreen(
             ) {
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF151F33)),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -91,7 +91,7 @@ fun TailscaleScreen(
                         Icon(
                             Icons.Rounded.VpnLock,
                             contentDescription = null,
-                            tint = if (connected) Color(0xFF34D399) else Color(0xFF94A3B8),
+                            tint = if (connected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
                             stringResource(R.string.int_tailscale_title),
@@ -102,7 +102,7 @@ fun TailscaleScreen(
                     }
                     Text(
                         text = if (connected) "Connected" else "Disconnected",
-                        color = if (connected) Color(0xFF34D399) else Color(0xFFCBD5E1),
+                        color = if (connected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { monitor.toggle() }) {
@@ -123,7 +123,7 @@ fun TailscaleScreen(
         if (nodes.isNotEmpty()) {
             items(nodes, key = { it.id }) { node ->
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF151F33)),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -135,13 +135,13 @@ fun TailscaleScreen(
                             Text(node.name, color = Color.White, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "${node.hostname} • ${node.os}".trim(' ', '•'),
-                                color = Color(0xFF94A3B8),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
                         Text(
                             text = if (node.online) "ONLINE" else "OFFLINE",
-                            color = if (node.online) Color(0xFF34D399) else Color(0xFF64748B),
+                            color = if (node.online) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                         )

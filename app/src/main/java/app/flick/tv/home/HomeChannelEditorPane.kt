@@ -27,7 +27,9 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -218,8 +220,8 @@ internal fun HomeChannelEditorPane(
                         .fillMaxWidth()
                         .heightIn(max = 260.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0x660F172A))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                        .background(M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.40f))
+                        .border(1.dp, M3Theme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
                         .padding(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -235,9 +237,9 @@ internal fun HomeChannelEditorPane(
                             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
                             colors = ClickableSurfaceDefaults.colors(
                                 containerColor = if (checked) M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.22f) else Color.Transparent,
-                                focusedContainerColor = Color(0x38FFFFFF),
-                                contentColor = Color.White,
-                                focusedContentColor = Color.White,
+                                focusedContainerColor = M3Theme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
+                                contentColor = M3Theme.colorScheme.onSurface,
+                                focusedContentColor = M3Theme.colorScheme.onSurface,
                             ),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -254,7 +256,7 @@ internal fun HomeChannelEditorPane(
                                         .background(if (checked) M3ExpressiveTokens.AccentPrimary else Color.White.copy(alpha = 0.14f)),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    if (checked) Icon(Icons.Rounded.Check, null, tint = Color(0xFF070C18), modifier = Modifier.size(14.dp))
+                                    if (checked) Icon(Icons.Rounded.Check, null, tint = M3Theme.colorScheme.onPrimary, modifier = Modifier.size(14.dp))
                                 }
                             }
                         }
@@ -274,23 +276,23 @@ internal fun EditorPillButton(
     onClick: () -> Unit,
 ) {
     val bg = when {
-        danger -> Color(0x33EF4444)
+        danger -> M3Theme.colorScheme.error.copy(alpha = 0.20f)
         selected -> M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.26f)
-        else -> Color(0x441E293B)
+        else -> M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.27f)
     }
     val border = when {
-        danger -> Color(0x88EF4444)
+        danger -> M3Theme.colorScheme.error.copy(alpha = 0.53f)
         selected -> M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.72f)
-        else -> Color.White.copy(alpha = 0.18f)
+        else -> M3Theme.colorScheme.outlineVariant
     }
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = bg,
-            contentColor = if (danger) Color(0xFFFCA5A5) else Color.White,
-            focusedContainerColor = if (danger) Color(0xFFEF4444) else Color.White,
-            focusedContentColor = if (danger) Color.White else Color(0xFF070C18),
+            contentColor = if (danger) M3Theme.colorScheme.error else M3Theme.colorScheme.onSurface,
+            focusedContainerColor = if (danger) M3Theme.colorScheme.error else M3Theme.colorScheme.inverseSurface,
+            focusedContentColor = if (danger) M3Theme.colorScheme.onError else M3Theme.colorScheme.inverseOnSurface,
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, border), shape = RoundedCornerShape(999.dp)),

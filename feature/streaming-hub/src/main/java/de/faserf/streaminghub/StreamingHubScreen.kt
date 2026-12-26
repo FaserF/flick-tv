@@ -106,7 +106,7 @@ fun StreamingHubScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0A0F1A)),
+            .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(horizontal = if (isTv) 32.dp else 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
@@ -121,12 +121,12 @@ fun StreamingHubScreen(
                         text = stringResource(R.string.streaming_hub_title),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFF3F6FC),
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = stringResource(R.string.streaming_hub_subtitle),
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF94A3B8),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -166,10 +166,10 @@ fun StreamingHubScreen(
                         }
                         bridge.requestHandoff(payload, payload.title)
                     }) {
-                        Icon(Icons.Default.Cast, contentDescription = "Handoff", tint = Color(0xFF7DD3FC))
+                        Icon(Icons.Default.Cast, contentDescription = "Handoff", tint = MaterialTheme.colorScheme.primary)
                     }
                     IconButton(onClick = { scope.launch { controller.refresh() } }) {
-                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.streaming_hub_refresh), tint = Color(0xFF7DD3FC))
+                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.streaming_hub_refresh), tint = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -181,7 +181,7 @@ fun StreamingHubScreen(
                     label = stringResource(R.string.streaming_hub_all),
                     selected = state.selectedService == null,
                     onClick = { controller.selectService(null) },
-                    accentColor = Color(0xFF38BDF8),
+                    accentColor = MaterialTheme.colorScheme.primary,
                 )
                 for (svc in StreamingService.entries) {
                     if (svc !in state.enabledServices) continue
@@ -207,14 +207,14 @@ fun StreamingHubScreen(
                 },
                 placeholder = stringResource(R.string.streaming_hub_search_placeholder),
                 isLoading = state.isSearching,
-                accentColor = Color(0xFF38BDF8),
+                accentColor = MaterialTheme.colorScheme.primary,
             )
         }
 
         if (state.isLoading || state.isSearching) {
             item {
                 Box(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Color(0xFF38BDF8))
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -223,12 +223,12 @@ fun StreamingHubScreen(
             item {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0x33F87171),
-                    border = BorderStroke(1.dp, Color(0x66F87171)),
+                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.20f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.40f)),
                 ) {
                     Text(
                         text = err,
-                        color = Color(0xFFFCA5A5),
+                        color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
                     )
@@ -280,7 +280,7 @@ fun StreamingHubScreen(
                     icon = Icons.Default.Refresh,
                     actionLabel = stringResource(R.string.streaming_hub_refresh),
                     onAction = { scope.launch { controller.refresh() } },
-                    accentColor = Color(0xFF38BDF8),
+                    accentColor = MaterialTheme.colorScheme.primary,
                     compact = true,
                     modifier = Modifier.padding(vertical = 12.dp),
                 )
@@ -302,7 +302,7 @@ private fun StreamingShelfRow(
             text = title,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
-            color = Color(0xFFF3F6FC),
+            color = MaterialTheme.colorScheme.onSurface,
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(items, key = { it.id }) { item ->
@@ -345,7 +345,7 @@ private fun PhoneStreamingCard(
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF131B2E)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         modifier = Modifier.width(width),
     ) {
         StreamingCardContent(item = item, height = height)
@@ -364,7 +364,7 @@ private fun StreamingCardContent(
             .fillMaxWidth()
             .height(height)
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF1A243B)),
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         if (!imageUrl.isNullOrBlank()) {
             AsyncImage(
@@ -380,8 +380,8 @@ private fun StreamingCardContent(
                 .background(
                     Brush.verticalGradient(
                         0.0f to Color.Transparent,
-                        0.55f to Color(0x44000000),
-                        1.0f to Color(0xDD060A14),
+                        0.55f to Color.Black.copy(alpha = 0.27f),
+                        1.0f to MaterialTheme.colorScheme.scrim.copy(alpha = 0.87f),
                     ),
                 ),
         )
@@ -400,12 +400,12 @@ private fun StreamingCardContent(
         item.rating?.takeIf { it > 0.0 }?.let { score ->
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = Color(0xBB0A0F1A),
+                color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.73f),
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
             ) {
                 Text(
                     text = "%.1f".format(score),
-                    color = Color(0xFFFBBF24),
+                    color = MaterialTheme.colorScheme.tertiary,
                     style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                 )
@@ -419,7 +419,7 @@ private fun StreamingCardContent(
         ) {
             Text(
                 text = item.title,
-                color = Color(0xFFF3F6FC),
+                color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -428,7 +428,7 @@ private fun StreamingCardContent(
             if (item.subtitle.isNotBlank()) {
                 Text(
                     text = item.subtitle,
-                    color = Color(0xFFCBD5E1),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -439,7 +439,7 @@ private fun StreamingCardContent(
                 LinearProgressIndicator(
                     progress = { ratio.coerceIn(0f, 1f) },
                     color = accent,
-                    trackColor = Color(0x44FFFFFF),
+                    trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.27f),
                     modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
                 )
             }

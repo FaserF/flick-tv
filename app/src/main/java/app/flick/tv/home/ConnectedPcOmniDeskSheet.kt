@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.*
 import app.flick.tv.R
 import de.faserf.common.EcosystemConfigStore
@@ -98,13 +99,13 @@ fun ConnectedPcOmniDeskSheet(
         telemetry = obj
     }
 
-    Box(Modifier.fillMaxSize().background(Color(0xD0020617)), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(M3Theme.colorScheme.scrim.copy(alpha = 0.82f)), contentAlignment = Alignment.Center) {
         Column(
             modifier = Modifier
                 .fillMaxWidth(0.76f)
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xF50F172A))
-                .border(1.5.dp, Color(0x5538BDF8), RoundedCornerShape(24.dp))
+                .background(M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f))
+                .border(1.5.dp, M3Theme.colorScheme.primary.copy(alpha = 0.33f), RoundedCornerShape(24.dp))
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -168,8 +169,8 @@ private fun RemoteChip(label: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-        colors = ClickableSurfaceDefaults.colors(Color(0x661E293B), Color.White, Color.White, M3ExpressiveTokens.SurfaceBase),
-        border = ClickableSurfaceDefaults.border(Border(BorderStroke(1.dp, Color(0x33FFFFFF)), shape = RoundedCornerShape(999.dp))),
+        colors = ClickableSurfaceDefaults.colors(M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.40f), M3Theme.colorScheme.onSurface, M3Theme.colorScheme.inverseSurface, M3Theme.colorScheme.inverseOnSurface),
+        border = ClickableSurfaceDefaults.border(Border(BorderStroke(1.dp, M3Theme.colorScheme.outlineVariant), shape = RoundedCornerShape(999.dp))),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
     ) {
         Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))

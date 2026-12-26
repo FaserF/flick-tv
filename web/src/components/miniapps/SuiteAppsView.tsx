@@ -126,7 +126,7 @@ export function SuiteAppsView({
               if (app.route && onNavigate) onNavigate(app.route);
               else setActiveId(app.id);
             }}
-            className="rounded-2xl border border-border bg-surface/50 p-5 text-left transition hover:border-sky-400/40"
+            className="rounded-2xl border border-border bg-surface/50 p-5 text-left transition hover:border-accent/40"
           >
             <div className="text-sm font-semibold text-text">{app.title}</div>
             <div className="mt-1 text-xs text-text-muted">{app.subtitle}</div>

@@ -37,7 +37,7 @@ export function ProviderVaultPanel({ entries, onSave, onDelete }: ProviderVaultP
     <section className="space-y-3 rounded-2xl border border-border bg-surface-2/70 p-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-text">
-          <Shield className="h-4 w-4 text-emerald-400" /> Encrypted Provider Vault
+          <Shield className="h-4 w-4 text-ok" /> Encrypted Provider Vault
         </h3>
         <span className="text-[11px] text-text-muted">Masked by Spoiler Veil</span>
       </div>
@@ -81,7 +81,7 @@ export function ProviderVaultPanel({ entries, onSave, onDelete }: ProviderVaultP
                       setDraft("");
                       setEditing(null);
                     }}
-                    className="rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-on-accent"
+                    className="rounded-lg bg-ok px-3 py-1.5 font-semibold text-on-accent"
                   >
                     Save
                   </button>
@@ -102,7 +102,7 @@ export function ProviderVaultPanel({ entries, onSave, onDelete }: ProviderVaultP
                     <button
                       type="button"
                       onClick={() => void onDelete(entry.provider)}
-                      className="flex items-center gap-1 rounded-lg px-2 py-1 text-err hover:bg-rose-500/15"
+                      className="flex items-center gap-1 rounded-lg px-2 py-1 text-err hover:bg-err-soft"
                     >
                       <Trash2 className="h-3 w-3" /> Remove
                     </button>

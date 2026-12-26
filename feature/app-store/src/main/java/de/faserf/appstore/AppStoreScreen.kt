@@ -144,7 +144,7 @@ fun AppStoreScreen(
     val containerModifier = if (embedded) {
         modifier.fillMaxSize()
     } else {
-        modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0A0F1C), Color(0xFF10192D)))).padding(16.dp)
+        modifier.fillMaxSize().background(Brush.verticalGradient(listOf(M3ExpressiveTokens.SurfaceBase, M3ExpressiveTokens.SurfaceContainerLow))).padding(16.dp)
     }
     Column(modifier = containerModifier) {
         if (!embedded) {

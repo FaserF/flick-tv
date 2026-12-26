@@ -289,7 +289,7 @@ export function AntigravityView({
                   <p className="truncate text-xs font-semibold text-text">{w.title}</p>
                   <p className="text-[11px] text-text-muted">{w.status.toUpperCase()} {w.node ? `· ${w.node}` : ""}</p>
                 </div>
-                <button type="button" onClick={() => void stopWorker(w.id)} className="rounded-lg p-1.5 text-[var(--faserf-err)] hover:bg-rose-500/20" aria-label="Stop worker">
+                <button type="button" onClick={() => void stopWorker(w.id)} className="rounded-lg p-1.5 text-[var(--faserf-err)] hover:bg-err/25" aria-label="Stop worker">
                   <Square className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
@@ -351,7 +351,7 @@ export function AntigravityView({
                   type="button"
                   onClick={() => void dispatchTask()}
                   disabled={!draft.trim()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-on-accent hover:opacity-90 disabled:opacity-40"
                 >
                   <Send className="h-3.5 w-3.5" aria-hidden="true" />
                   Send
@@ -396,7 +396,7 @@ export function AntigravityView({
                       <h3 className="text-sm font-semibold text-text">{node.name}</h3>
                       <p className="text-xs text-text-muted">{node.activeAccount || "No account"} {node.cliVersion ? `· v${node.cliVersion}` : ""}</p>
                     </div>
-                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${node.online ? "bg-emerald-500/15 text-emerald-300" : "bg-slate-500/20 text-text-muted"}`}>
+                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${node.online ? "bg-ok-soft text-ok" : "bg-surface-2 text-text-muted"}`}>
                       {node.state.toUpperCase()} · {pct}%
                     </span>
                   </div>

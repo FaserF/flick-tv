@@ -176,7 +176,7 @@ fun IntegrationsHubScreen(
                         "Integrations",
                     )
                 }) {
-                    Icon(Icons.Rounded.Cast, contentDescription = "Handoff Integrations", tint = Color(0xFF7DD3FC))
+                    Icon(Icons.Rounded.Cast, contentDescription = "Handoff Integrations", tint = MaterialTheme.colorScheme.primary)
                 }
             },
         ) {
@@ -190,7 +190,7 @@ fun IntegrationsHubScreen(
                 FeatureAvailabilityResolver.forFeature(cfg, integrationFeatureIdForSlug(conn.id.slug))
             }
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF151F33)),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth().alpha(if (avail.available) 1f else 0.48f),
             ) {
@@ -200,16 +200,16 @@ fun IntegrationsHubScreen(
                             Text(conn.displayName, color = Color.White, fontWeight = FontWeight.Bold)
                             Text(
                                 text = if (!avail.available) avail.localizedHint(isDe) else (snap?.subtitle ?: conn.connectionMode.name),
-                                color = Color(0xFF94A3B8),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
                         if (!avail.available) {
-                            Icon(Icons.Rounded.CloudOff, contentDescription = avail.localizedHint(isDe), tint = Color(0xFFCBD5E1))
+                            Icon(Icons.Rounded.CloudOff, contentDescription = avail.localizedHint(isDe), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
                             Text(
                                 text = snap?.badge ?: conn.connectionMode.name,
-                                color = if (snap?.isAlert == true) Color(0xFFF87171) else Color(0xFF38BDF8),
+                                color = if (snap?.isAlert == true) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -227,12 +227,12 @@ fun IntegrationsHubScreen(
                         ) {
                             snap!!.metrics.forEach { metric ->
                                 Surface(
-                                    color = if (metric.isAlert) Color(0xFF4C1D24) else Color(0xFF1E293B),
+                                    color = if (metric.isAlert) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                                     shape = RoundedCornerShape(10.dp),
                                 ) {
                                     Text(
                                         text = "${metric.label}: ${metric.value}",
-                                        color = if (metric.isAlert) Color(0xFFFCA5A5) else Color(0xFFCBD5E1),
+                                        color = if (metric.isAlert) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.labelSmall,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                     )

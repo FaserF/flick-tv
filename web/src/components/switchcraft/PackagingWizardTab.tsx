@@ -186,7 +186,7 @@ export function PackagingWizardTab({ disabled = false, analysis }: PackagingWiza
             onClick={() => setFormat(f.id)}
             className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${
               format === f.id
-                ? "bg-sky-500/20 text-accent-text ring-1 ring-sky-400/40"
+                ? "bg-accent-soft text-accent-text ring-1 ring-accent/40"
                 : "border border-border bg-surface/60 text-text-muted hover:text-text"
             }`}
           >
@@ -282,24 +282,24 @@ export function PackagingWizardTab({ disabled = false, analysis }: PackagingWiza
           <Upload className="h-3.5 w-3.5" aria-hidden="true" />
           {intuneFile ? intuneFile.name : "Pick .intunewin Installer"}
         </button>
-        <button type="button" disabled={disabled || busy} onClick={() => void handleGenerate()} className="rounded-xl bg-sky-500 px-3.5 py-2 font-semibold text-on-accent hover:bg-sky-400 disabled:opacity-50">
+        <button type="button" disabled={disabled || busy} onClick={() => void handleGenerate()} className="rounded-xl bg-accent px-3.5 py-2 font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50">
           {t("switchcraft.preview_script")}
         </button>
-        <button type="button" disabled={disabled || busy} onClick={() => void handleBuildIntunewin()} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 font-semibold text-on-accent hover:bg-emerald-400 disabled:opacity-50">
+        <button type="button" disabled={disabled || busy} onClick={() => void handleBuildIntunewin()} className="inline-flex items-center gap-1.5 rounded-xl bg-ok px-3.5 py-2 font-semibold text-on-accent hover:bg-ok/90 disabled:opacity-50">
           <Package className="h-3.5 w-3.5" aria-hidden="true" />
           {t("switchcraft.build_intunewin")}
         </button>
-        <button type="button" disabled={disabled || busy} onClick={() => void handleAiSuggest()} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/30 bg-violet-500/15 px-3.5 py-2 font-semibold text-violet-300 hover:bg-violet-500/25 disabled:opacity-50">
+        <button type="button" disabled={disabled || busy} onClick={() => void handleAiSuggest()} className="inline-flex items-center gap-1.5 rounded-xl border border-info/30 bg-info-soft px-3.5 py-2 font-semibold text-info hover:bg-info/25 disabled:opacity-50">
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
           {t("switchcraft.ai_suggest")}
         </button>
       </div>
 
-      {aiNote && <p className="rounded-xl border border-violet-400/25 bg-violet-500/10 px-3 py-2 text-xs text-violet-200">{aiNote}</p>}
+      {aiNote && <p className="rounded-xl border border-info/25 bg-info-soft px-3 py-2 text-xs text-info">{aiNote}</p>}
       {notice && <p className="text-xs font-medium text-accent-text">{notice}</p>}
 
       {intunewin && (
-        <div className="space-y-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3 text-xs">
+        <div className="space-y-2 rounded-xl border border-ok/30 bg-ok-soft p-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="font-mono font-semibold text-ok">{intunewin.filename}</span>
@@ -307,7 +307,7 @@ export function PackagingWizardTab({ disabled = false, analysis }: PackagingWiza
               {intunewin.artifact_id && <span className="ml-2 font-mono text-[10px] text-text-muted">#{intunewin.artifact_id}</span>}
             </div>
             {intunewin.download_url && (
-              <a href={intunewin.download_url} download={intunewin.filename} className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1 font-semibold text-on-accent">
+              <a href={intunewin.download_url} download={intunewin.filename} className="inline-flex items-center gap-1 rounded-lg bg-ok px-2.5 py-1 font-semibold text-on-accent">
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 {t("switchcraft.download")}
               </a>
@@ -328,7 +328,7 @@ export function PackagingWizardTab({ disabled = false, analysis }: PackagingWiza
                 <Copy className="h-3 w-3" aria-hidden="true" />
                 {t("common.copy")}
               </button>
-              <button type="button" onClick={() => downloadTextFile(script.filename, script.content)} className="inline-flex items-center gap-1 rounded-lg bg-sky-500/20 px-2.5 py-1 text-xs font-medium text-accent-text hover:bg-sky-500/30">
+              <button type="button" onClick={() => downloadTextFile(script.filename, script.content)} className="inline-flex items-center gap-1 rounded-lg bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent-text hover:bg-accent/30">
                 <Download className="h-3 w-3" aria-hidden="true" />
                 {t("switchcraft.download")}
               </button>

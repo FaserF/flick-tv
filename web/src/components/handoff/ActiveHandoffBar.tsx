@@ -40,10 +40,10 @@ export function ActiveHandoffBar({
       <div
         role="region"
         aria-label={t("handoff.active_bar_label")}
-        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-400/30 bg-bg/75 px-4 py-3 backdrop-blur-md"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/30 bg-bg/75 px-4 py-3 backdrop-blur-md"
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <ExternalLink className="h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
+          <ExternalLink className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
           <div className="min-w-0">
             <div className="truncate text-xs font-semibold text-text">
               {t("handoff.opened_on_target", { target: session.target_name })}
@@ -58,7 +58,7 @@ export function ActiveHandoffBar({
             <button
               type="button"
               onClick={() => onSyncVirtualApp(session)}
-              className="rounded-xl border border-sky-400/30 bg-sky-500/15 px-3 py-1.5 text-xs font-medium text-accent-text hover:bg-sky-500/25"
+              className="rounded-xl border border-accent/30 bg-accent-soft px-3 py-1.5 text-xs font-medium text-accent-text hover:bg-accent/25"
             >
               {t("handoff.sync")}
             </button>
@@ -89,7 +89,7 @@ export function ActiveHandoffBar({
     <div
       role="region"
       aria-label={t("handoff.active_bar_label")}
-      className="flex flex-col gap-3 rounded-2xl border border-sky-400/30 bg-bg/75 p-4 backdrop-blur-md lg:flex-row lg:items-center lg:justify-between"
+      className="flex flex-col gap-3 rounded-2xl border border-accent/30 bg-bg/75 p-4 backdrop-blur-md lg:flex-row lg:items-center lg:justify-between"
     >
       <div className="min-w-0 lg:w-56">
         <div className="truncate text-xs font-semibold text-text">{session.payload.title}</div>
@@ -112,7 +112,7 @@ export function ActiveHandoffBar({
             type="button"
             aria-label={session.is_playing ? t("media.pause") : t("media.play")}
             onClick={() => onControl(session.is_playing ? "pause" : "play")}
-            className="flex items-center justify-center rounded-xl bg-sky-500 p-2 text-on-accent hover:bg-sky-400"
+            className="flex items-center justify-center rounded-xl bg-accent p-2 text-on-accent hover:bg-accent-hover"
           >
             {session.is_playing ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
           </button>
@@ -135,7 +135,7 @@ export function ActiveHandoffBar({
             value={Math.min(session.position_ms, dur)}
             aria-label={t("media.seek")}
             onChange={(e) => onControl("seek", { position_ms: Number(e.target.value) })}
-            className="w-full accent-sky-400"
+            className="w-full accent-accent"
           />
           <span className="font-mono text-[10px] text-text-muted">{fmtMs(dur)}</span>
         </div>
@@ -150,7 +150,7 @@ export function ActiveHandoffBar({
             value={session.volume}
             aria-label={t("media.volume")}
             onChange={(e) => onControl("volume", { volume: Number(e.target.value) })}
-            className="w-20 accent-sky-400"
+            className="w-20 accent-accent"
           />
         </label>
       </div>

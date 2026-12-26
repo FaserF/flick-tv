@@ -114,7 +114,7 @@ fun MusicExtensionsStoreView(
             Text(statusMsg, color = FaserfDarkColors.Info, fontSize = 12.sp)
         }
         if (snapshot.error.isNotBlank()) {
-            Text(snapshot.error, color = Color(0xFFFCA5A5), fontSize = 12.sp)
+            Text(snapshot.error, color = M3ExpressiveTokens.AccentDanger, fontSize = 12.sp)
         }
 
         if (isLoading) {
@@ -186,7 +186,7 @@ fun MusicExtensionsStoreView(
                                     statusMsg = client.uninstall(ext.id).fold({ "Removed ${ext.name}" }, { it.message ?: "Remove failed" })
                                     reload()
                                 }
-                            }) { Text(androidx.compose.ui.res.stringResource(de.faserf.mediahub.R.string.media_ext_remove), color = Color(0xFFFCA5A5), fontSize = 11.sp) }
+                            }) { Text(androidx.compose.ui.res.stringResource(de.faserf.mediahub.R.string.media_ext_remove), color = M3ExpressiveTokens.AccentDanger, fontSize = 11.sp) }
                         }
                     }
                 }
@@ -200,7 +200,7 @@ fun MusicExtensionsStoreView(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xFF111827))
+                                .background(M3ExpressiveTokens.SurfaceContainerLow)
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),

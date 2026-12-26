@@ -24,9 +24,9 @@ export function AchievementToast({
       role="status"
       aria-live="polite"
       data-achievement-toast="true"
-      className="fixed right-4 bottom-4 z-50 flex max-w-sm items-start gap-3 rounded-2xl border border-amber-400/50 bg-surface p-3.5 shadow-2xl"
+      className="fixed right-4 bottom-4 z-50 flex max-w-sm items-start gap-3 rounded-2xl border border-warn/50 bg-surface p-3.5 shadow-2xl"
     >
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-warn">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-warn-soft text-warn">
         <Award className="h-5 w-5" aria-hidden="true" />
       </div>
       <div className="min-w-0 flex-1 text-xs">

@@ -105,14 +105,14 @@ fun HermesSuperAppScreen(
 
     MaterialTheme(
         colorScheme = darkColorScheme(
-            background = Color(0xFF0B101D),
-            surface = Color(0xFF131B2E),
-            surfaceVariant = Color(0xFF1A243B),
+            background = M3ExpressiveTokens.SurfaceBase,
+            surface = M3ExpressiveTokens.SurfaceContainerLow,
+            surfaceVariant = M3ExpressiveTokens.SurfaceContainer,
             secondaryContainer = M3ExpressiveTokens.SurfaceContainerHigh,
-            onSecondaryContainer = Color(0xFFBAE6FD),
+            onSecondaryContainer = M3ExpressiveTokens.OnSurface,
             primary = FaserfDarkColors.Info,
-            onBackground = Color(0xFFEEF2F9),
-            onSurface = Color(0xFFEEF2F9),
+            onBackground = M3ExpressiveTokens.OnSurface,
+            onSurface = M3ExpressiveTokens.OnSurface,
             onSurfaceVariant = M3ExpressiveTokens.OnSurfaceSubtle,
         ),
     ) {
@@ -120,7 +120,7 @@ fun HermesSuperAppScreen(
             FaserfGlassAmbientStage(
                 modifier = Modifier.fillMaxSize(),
                 accentPrimary = FaserfEcoAccents.App.accent,
-                accentSecondary = Color(0xFF38BDF8),
+                accentSecondary = M3ExpressiveTokens.AccentPrimary,
             ) {
             val currentApp = activeAppId
             if (currentApp != null) {

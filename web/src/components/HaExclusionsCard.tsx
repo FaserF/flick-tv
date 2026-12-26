@@ -119,7 +119,7 @@ export function HaExclusionsCard() {
           type="button"
           disabled={busy || !draft.trim()}
           onClick={handleAdd}
-          className="inline-flex items-center gap-1 rounded-xl bg-sky-500 px-3 py-2 text-xs font-semibold text-on-accent hover:bg-sky-400 disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-xl bg-accent px-3 py-2 text-xs font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Add</span>
@@ -142,7 +142,7 @@ export function HaExclusionsCard() {
                 type="button"
                 aria-label={`Remove ${item.value}`}
                 onClick={() => handleRemove(item.value, item.isGlob)}
-                className="rounded-lg p-1 text-rose-400 hover:bg-rose-500/10"
+                className="rounded-lg p-1 text-err hover:bg-err-soft"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               </button>

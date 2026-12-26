@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -143,7 +144,7 @@ fun CinemaDetailScreen(
     FaserfGlassAmbientStage(
         modifier = Modifier.fillMaxSize(),
         accentPrimary = CinemaColors.Accent,
-        accentSecondary = Color(0xFF6366F1),
+        accentSecondary = MaterialTheme.colorScheme.secondary,
     ) {
         val bottomInset = LocalBottomBarInsetDp.current
         LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset + 36.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -160,7 +161,7 @@ fun CinemaDetailScreen(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(FaserfDarkColors.Overlay.copy(alpha = 0.45f), Color(0xFF070B14)))))
+                    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(FaserfDarkColors.Overlay.copy(alpha = 0.45f), MaterialTheme.colorScheme.background))))
                     IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(12.dp)) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = FaserfDarkColors.Text)
                     }

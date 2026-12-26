@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
+import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import de.faserf.common.TuningConfigStore
@@ -124,10 +125,10 @@ private fun AmbilightRow(title: String, detail: String, icon: ImageVector, onCli
         modifier = Modifier.fillMaxWidth(),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0x441E293B),
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.27f),
             contentColor = Color.White,
-            focusedContainerColor = Color(0xFF38BDF8),
-            focusedContentColor = Color(0xFF020617),
+            focusedContainerColor = MaterialTheme.colorScheme.primary,
+            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.015f),
     ) {
@@ -139,7 +140,7 @@ private fun AmbilightRow(title: String, detail: String, icon: ImageVector, onCli
             Icon(icon, null, modifier = Modifier.size(20.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Text(detail, fontSize = 12.sp, color = Color(0x99FFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(detail, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Icon(Icons.Default.ChevronRight, null, modifier = Modifier.size(18.dp))
         }

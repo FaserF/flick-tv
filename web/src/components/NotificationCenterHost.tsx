@@ -227,8 +227,8 @@ export function NotificationCenterHost() {
                   onClick={() => setSourceChip(chip.id)}
                   className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wide transition ${
                     selected
-                      ? "border-sky-400 bg-sky-400/20 text-sky-300"
-                      : "border-white/15 text-slate-300 hover:border-white/30"
+                      ? "border-accent bg-accent-soft text-accent-text"
+                      : "border-white/15 text-text-muted hover:border-white/30"
                   }`}
                 >
                   {chip.label}
@@ -237,7 +237,7 @@ export function NotificationCenterHost() {
             })}
           </div>
           <div className="flex items-center gap-2 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-3 py-1.5 text-xs text-[var(--faserf-text)] shadow-lg backdrop-blur-xl">
-            <BellRing className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+            <BellRing className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
             <button
               type="button"
               disabled={pushBusy || pushStatus === "enabled" || pushStatus === "unsupported"}
@@ -284,7 +284,7 @@ export function NotificationCenterHost() {
         {activeCount > 0 && (
           <span
             data-testid="notification-bell-badge"
-            className="absolute -right-0.5 -top-0.5 grid min-h-[18px] min-w-[18px] place-items-center rounded-full bg-sky-500 px-1 text-[10px] font-bold text-slate-950"
+            className="absolute -right-0.5 -top-0.5 grid min-h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1 text-[10px] font-bold text-on-accent"
           >
             {activeCount > 99 ? "99+" : activeCount}
           </span>

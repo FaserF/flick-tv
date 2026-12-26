@@ -57,9 +57,9 @@ export interface WindowsPcRemoteCardProps {
 }
 
 const TIER_STYLES: Record<RemotePolicyTier, string> = {
-  TIER_0_READ: "border-emerald-500/40 bg-emerald-500/10 text-ok",
-  TIER_1_INTERACTIVE: "border-sky-500/40 bg-sky-500/10 text-sky-300",
-  TIER_2_PRIVILEGED: "border-amber-500/40 bg-amber-500/10 text-warn",
+  TIER_0_READ: "border-ok/40 bg-ok-soft text-ok",
+  TIER_1_INTERACTIVE: "border-accent/40 bg-accent-soft text-accent-text",
+  TIER_2_PRIVILEGED: "border-warn/40 bg-warn-soft text-warn",
 };
 
 const TIER_LABELS: Record<RemotePolicyTier, string> = {
@@ -118,7 +118,7 @@ export function WindowsPcRemoteCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-bg/70">
-            <Monitor className="h-4 w-4 text-sky-400" aria-hidden="true" />
+            <Monitor className="h-4 w-4 text-accent-text" aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <h2 className="flex items-center gap-2 truncate text-sm font-semibold text-text">
@@ -126,10 +126,10 @@ export function WindowsPcRemoteCard({
               <span
                 data-testid="windows-pc-status-dot"
                 className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                  isOnline ? "bg-emerald-500/15 text-ok" : "bg-rose-500/15 text-err"
+                  isOnline ? "bg-ok-soft text-ok" : "bg-err-soft text-err"
                 }`}
               >
-                <span className={`h-1.5 w-1.5 rounded-full ${isOnline ? "bg-emerald-400" : "bg-rose-400"}`} />
+                <span className={`h-1.5 w-1.5 rounded-full ${isOnline ? "bg-ok" : "bg-err"}`} />
                 {isOnline ? "Online" : "Offline"}
               </span>
             </h2>
@@ -167,7 +167,7 @@ export function WindowsPcRemoteCard({
         <div
           role="alert"
           data-testid="windows-pc-approval-banner"
-          className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-warn"
+          className="flex items-start gap-2.5 rounded-xl border border-warn/40 bg-warn-soft px-3.5 py-2.5 text-xs text-warn"
         >
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div className="space-y-0.5">
@@ -237,7 +237,7 @@ export function WindowsPcRemoteCard({
           disabled={actionsDisabled}
           onClick={() => void onLock?.()}
           aria-label="Lock Windows PC"
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-950/30 px-3 py-2 text-xs font-medium text-warn hover:bg-amber-900/40 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-xs font-medium text-warn hover:bg-warn/30 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Lock className="h-3.5 w-3.5" aria-hidden="true" />
           Lock
@@ -261,7 +261,7 @@ export function WindowsPcRemoteCard({
           aria-label="Send Toast"
           className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
             showToastForm
-              ? "border-sky-500/60 bg-sky-500/20 text-sky-200"
+              ? "border-accent/60 bg-accent-soft text-accent-text"
               : "border-border bg-bg/70 text-text hover:bg-surface-2"
           }`}
         >
@@ -299,7 +299,7 @@ export function WindowsPcRemoteCard({
             onChange={(e) => setToastTitle(e.target.value)}
             placeholder="Toast title"
             aria-label="Toast title"
-            className="w-full rounded-lg border border-border bg-bg/80 px-2.5 py-1.5 text-xs text-text outline-none focus:border-sky-400"
+            className="w-full rounded-lg border border-border bg-bg/80 px-2.5 py-1.5 text-xs text-text outline-none focus:border-accent"
           />
           <div className="flex gap-2">
             <input
@@ -307,13 +307,13 @@ export function WindowsPcRemoteCard({
               onChange={(e) => setToastBody(e.target.value)}
               placeholder="Notification message..."
               aria-label="Toast message"
-              className="flex-1 rounded-lg border border-border bg-bg/80 px-2.5 py-1.5 text-xs text-text outline-none focus:border-sky-400"
+              className="flex-1 rounded-lg border border-border bg-bg/80 px-2.5 py-1.5 text-xs text-text outline-none focus:border-accent"
             />
             <button
               type="submit"
               disabled={!toastBody.trim() || actionsDisabled}
               aria-label="Submit toast notification"
-              className="inline-flex items-center gap-1 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-sky-400 disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
               Send

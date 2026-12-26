@@ -107,7 +107,7 @@ fun NowPlayingStudioCard(
             .fillMaxWidth()
             .height(114.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.22f), Color(0xCC0F172A), Color(0xCC0B1221))))
+            .background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.22f), M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.80f), M3ExpressiveTokens.SurfaceBase.copy(alpha = 0.80f))))
             .border(1.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -182,7 +182,7 @@ fun NowPlayingStudioCard(
             Surface(
                 onClick = onOpenApp,
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x551E293B), contentColor = Color.White, focusedContainerColor = accent, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
+                colors = ClickableSurfaceDefaults.colors(containerColor = M3ExpressiveTokens.SurfaceContainer.copy(alpha = 0.33f), contentColor = Color.White, focusedContainerColor = accent, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
                 border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.dp, accent.copy(alpha = 0.4f)), shape = RoundedCornerShape(999.dp))),
             ) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -199,7 +199,7 @@ private fun StudioCircleBtn(icon: ImageVector, desc: String, accent: Color, size
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(CircleShape),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x551E293B), contentColor = Color.White, focusedContainerColor = accent, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
+        colors = ClickableSurfaceDefaults.colors(containerColor = M3ExpressiveTokens.SurfaceContainer.copy(alpha = 0.33f), contentColor = Color.White, focusedContainerColor = accent, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
         border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = CircleShape)),
         modifier = Modifier.size(sizeDp.dp),
     ) {

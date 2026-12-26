@@ -146,7 +146,7 @@ internal fun AgentsFleetTabContent(
                 val pct = ((node.gemini5hPct ?: 0.0) / 100.0).toFloat().coerceIn(0f, 1f)
                 val statusColor = when {
                     node.needsAttention -> cs.error
-                    node.running -> Color(0xFF10B981)
+                    node.running -> cs.secondary
                     node.online -> cs.primary
                     else -> cs.onSurfaceVariant
                 }

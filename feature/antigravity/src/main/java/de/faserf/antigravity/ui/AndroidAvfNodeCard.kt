@@ -58,7 +58,7 @@ fun AndroidAvfNodeCard(
         else -> stringResource(R.string.agy_avf_status_unboarded)
     }
     val statusColor = when {
-        status.reachable -> Color(0xFF10B981)
+        status.reachable -> cs.secondary
         status.bootstrapStaged -> cs.primary
         else -> cs.onSurfaceVariant
     }

@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -256,7 +257,7 @@ private fun SmartFeedHeroCard(
             .width(cardWidth)
             .height(142.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xD60B1324))
+            .background(M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.84f))
             .border(1.dp, accent.copy(alpha = 0.24f), RoundedCornerShape(18.dp))
             .padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -269,8 +270,8 @@ private fun SmartFeedHeroCard(
             modifier = bodyModifier.weight(1f).fillMaxHeight(),
             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
             colors = ClickableSurfaceDefaults.colors(
-                containerColor = Color(0x440F172A),
-                focusedContainerColor = Color(0x881E293B),
+                containerColor = M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.27f),
+                focusedContainerColor = M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.53f),
             ),
             border = ClickableSurfaceDefaults.border(
                 focusedBorder = Border(BorderStroke(2.dp, accent), shape = RoundedCornerShape(14.dp)),
@@ -300,9 +301,10 @@ private fun SmartFeedHeroCard(
                             alpha = 0.34f,
                             modifier = Modifier.fillMaxSize(),
                         )
+                        val scrimColor = M3Theme.colorScheme.scrim
                         Box(
                             Modifier.fillMaxSize().background(
-                                Brush.horizontalGradient(listOf(Color(0xE80B1221), Color(0xAA0B1221), Color(0x440B1221))),
+                                Brush.horizontalGradient(listOf(scrimColor.copy(alpha = 0.91f), scrimColor.copy(alpha = 0.67f), scrimColor.copy(alpha = 0.27f))),
                             ),
                         )
                     }
@@ -372,10 +374,10 @@ private fun SmartFeedHeroCard(
                         modifier = Modifier.fillMaxWidth().height(34.dp),
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
                         colors = ClickableSurfaceDefaults.colors(
-                            containerColor = Color(0x551E293B),
-                            contentColor = Color.White,
+                            containerColor = M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.33f),
+                            contentColor = M3Theme.colorScheme.onSurface,
                             focusedContainerColor = accent,
-                            focusedContentColor = M3ExpressiveTokens.SurfaceBase,
+                            focusedContentColor = M3Theme.colorScheme.onPrimary,
                         ),
                         border = ClickableSurfaceDefaults.border(
                             border = Border(BorderStroke(1.dp, accent.copy(alpha = 0.3f)), shape = RoundedCornerShape(10.dp)),
@@ -447,7 +449,7 @@ private fun SmartFeedMiniCard(
         enabled = enabled,
         modifier = modifier.size(cardWidth, 142.dp).onFocusChanged { onFocusChanged(it.isFocused) },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = if (isActive) Color(0x7A1E293B) else M3ExpressiveTokens.GlassFill, focusedContainerColor = Color(0x991E293B)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = if (isActive) M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f) else M3ExpressiveTokens.GlassFill, focusedContainerColor = M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.60f)),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(if (isActive) 1.5.dp else 1.dp, accent.copy(alpha = if (isActive) 0.75f else 0.25f)), shape = RoundedCornerShape(16.dp)),
             focusedBorder = Border(BorderStroke(2.dp, accent), shape = RoundedCornerShape(16.dp)),

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.*
 import app.flick.tv.ambilight.HaLightClient
 import app.flick.tv.homeassistant.HaControl
@@ -189,7 +190,7 @@ fun HomeAssistantTabScreen(
                         loading -> "Syncing live entities…"
                         else -> "Control rooms, lights & scenes directly from your TV."
                     },
-                    color = Color(0xCCCBD5E1), fontSize = 13.sp,
+                    color = M3Theme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -211,7 +212,7 @@ fun HomeAssistantTabScreen(
                 Surface(
                     onClick = onOpenDashboard,
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                    colors = ClickableSurfaceDefaults.colors(Color(0xDD38BDF8), M3ExpressiveTokens.SurfaceBase, Color.White, M3ExpressiveTokens.SurfaceBase),
+                    colors = ClickableSurfaceDefaults.colors(M3Theme.colorScheme.primary.copy(alpha = 0.87f), M3Theme.colorScheme.onPrimary, M3Theme.colorScheme.inverseSurface, M3Theme.colorScheme.inverseOnSurface),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
                 ) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -254,9 +255,9 @@ fun HomeAssistantTabScreen(
                         modifier = if (idx == 0) Modifier.focusRequester(entryFocus) else Modifier,
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                         colors = ClickableSurfaceDefaults.colors(
-                            containerColor = if (active) Color(0xCC38BDF8) else Color(0x440F172A),
-                            contentColor = if (active) M3ExpressiveTokens.SurfaceBase else FaserfDarkColors.Text,
-                            focusedContainerColor = Color.White, focusedContentColor = M3ExpressiveTokens.SurfaceBase,
+                            containerColor = if (active) M3Theme.colorScheme.primary.copy(alpha = 0.80f) else M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.27f),
+                            contentColor = if (active) M3Theme.colorScheme.onPrimary else M3Theme.colorScheme.onSurface,
+                            focusedContainerColor = M3Theme.colorScheme.inverseSurface, focusedContentColor = M3Theme.colorScheme.inverseOnSurface,
                         ),
                         border = ClickableSurfaceDefaults.border(Border(BorderStroke(1.dp, M3ExpressiveTokens.GlassHairline), shape = RoundedCornerShape(999.dp))),
                         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
@@ -305,7 +306,7 @@ fun HomeAssistantTabScreen(
                     Surface(
                         onClick = { onToggleControl(ctrl) },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
-                        colors = ClickableSurfaceDefaults.colors(containerColor = if (isOn) Color(0x4438BDF8) else M3ExpressiveTokens.GlassFill),
+                        colors = ClickableSurfaceDefaults.colors(containerColor = if (isOn) M3Theme.colorScheme.primary.copy(alpha = 0.27f) else M3ExpressiveTokens.GlassFill),
                         border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(18.dp))),
                         modifier = Modifier.height(114.dp),
                     ) {
@@ -413,10 +414,10 @@ fun HomeAssistantTabScreen(
                 onClose = { optionsTarget = null },
             )
         } else {
-            Box(Modifier.fillMaxSize().background(Color(0xB8020617)), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().background(M3Theme.colorScheme.scrim.copy(alpha = 0.72f)), contentAlignment = Alignment.Center) {
                 Column(
-                    Modifier.fillMaxWidth(0.46f).clip(RoundedCornerShape(22.dp)).background(Color(0xEE0F172A))
-                        .border(1.dp, Color(0x4438BDF8), RoundedCornerShape(22.dp)).padding(24.dp),
+                    Modifier.fillMaxWidth(0.46f).clip(RoundedCornerShape(22.dp)).background(M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.93f))
+                        .border(1.dp, M3Theme.colorScheme.primary.copy(alpha = 0.27f), RoundedCornerShape(22.dp)).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(target.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

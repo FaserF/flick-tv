@@ -88,7 +88,7 @@ export function ScoreboardsPanel({
             onClick={() => switchScoreboard(sb.id)}
             className={`rounded-xl px-2.5 py-1.5 text-xs font-medium transition ${
               active === sb.id
-                ? "bg-sky-500/20 text-accent-text ring-1 ring-sky-400/40"
+                ? "bg-accent-soft text-accent-text ring-1 ring-accent/40"
                 : "border border-border bg-surface/60 text-text-muted hover:text-text"
             }`}
           >
@@ -113,7 +113,7 @@ export function ScoreboardsPanel({
                 aria-pressed={on}
                 onClick={() => togglePlayer(p.id)}
                 className={`rounded-lg px-2 py-0.5 text-[11px] font-medium transition ${
-                  on ? "bg-sky-500/20 text-accent-text ring-1 ring-sky-400/35" : "border border-border bg-bg/50 text-text-muted"
+                  on ? "bg-accent-soft text-accent-text ring-1 ring-accent/35" : "border border-border bg-bg/50 text-text-muted"
                 }`}
               >
                 {p.name}
@@ -160,7 +160,7 @@ export function ScoreboardsPanel({
                       lowestWins,
                     )
                   }
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500/20 px-3 py-1.5 text-xs font-semibold text-accent-text ring-1 ring-sky-400/30 hover:bg-sky-500/30"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-accent-soft px-3 py-1.5 text-xs font-semibold text-accent-text ring-1 ring-accent/30 hover:bg-accent/30"
                 >
                   <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
                   Save Session

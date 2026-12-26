@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.Text
 import app.flick.tv.ui.components.TvFocusSurface
 import app.flick.tv.ui.components.horizontalFadingEdges
@@ -131,7 +132,7 @@ private fun JellyfinRecCard(
         focusedScale = focusedScale,
         focusedBorderColor = Color.White,
         focusedBorderWidth = 2.5.dp,
-        focusedGlowColor = Color(0x6638BDF8),
+        focusedGlowColor = M3Theme.colorScheme.primary.copy(alpha = 0.40f),
         focusedGlowElevation = 14.dp,
         modifier = modifier
             .width(cardWidth)
@@ -146,7 +147,7 @@ private fun JellyfinRecCard(
         )
         Box(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.62f).background(
-                Brush.verticalGradient(listOf(Color.Transparent, Color(0xEA020617))),
+                Brush.verticalGradient(listOf(Color.Transparent, M3Theme.colorScheme.scrim.copy(alpha = 0.92f))),
             ),
         )
         Row(
@@ -163,8 +164,8 @@ private fun JellyfinRecCard(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(Color(0xEE10B981))
-                        .border(0.5.dp, Color(0x66FFFFFF), RoundedCornerShape(999.dp))
+                        .background(M3ExpressiveTokens.AccentPositive.copy(alpha = 0.93f))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.40f), RoundedCornerShape(999.dp))
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                 ) {
                     Text(badgeText, color = Color(0xFF022C22), fontSize = 7.2.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
@@ -176,16 +177,17 @@ private fun JellyfinRecCard(
                 item.isNew -> "NEW"
                 else -> "FOR YOU"
             }
+            val isNewPill = item.isNew && item.newRegularEpisodeCount <= 0
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(if (item.isNew && item.newRegularEpisodeCount <= 0) Color(0xDD10B981) else Color(0xB8020617))
-                    .border(0.5.dp, Color(0x40FFFFFF), RoundedCornerShape(999.dp))
+                    .background(if (isNewPill) M3ExpressiveTokens.AccentPositive.copy(alpha = 0.87f) else M3Theme.colorScheme.surfaceContainerLowest.copy(alpha = 0.72f))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(999.dp))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             ) {
                 Text(
                     matchLabel,
-                    color = if (item.isNew && item.newRegularEpisodeCount <= 0) Color(0xFF022C22) else FaserfDarkColors.Text,
+                    color = if (isNewPill) Color(0xFF022C22) else M3Theme.colorScheme.onSurface,
                     fontSize = 7.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -194,10 +196,10 @@ private fun JellyfinRecCard(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xC26366F1))
+                    .background(M3Theme.colorScheme.tertiary.copy(alpha = 0.76f))
                     .padding(horizontal = 5.dp, vertical = 2.dp),
             ) {
-                Text("CINEMA", color = Color.White, fontSize = 6.8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("CINEMA", color = M3Theme.colorScheme.onTertiary, fontSize = 6.8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
         if (item.imdb.isNotBlank() || item.rottenTomatoes.isNotBlank() || item.year.isNotBlank() || item.qualityTag.isNotBlank()) {
@@ -206,15 +208,15 @@ private fun JellyfinRecCard(
                     .align(Alignment.TopEnd)
                     .padding(6.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xC2020617))
-                    .border(0.5.dp, Color(0x38FFFFFF), RoundedCornerShape(999.dp))
+                    .background(M3Theme.colorScheme.surfaceContainerLowest.copy(alpha = 0.76f))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(999.dp))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 if (item.imdb.isNotBlank()) Text("★ ${item.imdb}", color = Color(0xFFF5C518), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 if (item.rottenTomatoes.isNotBlank()) Text("🍅 ${item.rottenTomatoes}", color = M3ExpressiveTokens.AccentDanger, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                if (item.year.isNotBlank()) Text(item.year, color = FaserfDarkColors.Text, fontSize = 7.5.sp, maxLines = 1)
+                if (item.year.isNotBlank()) Text(item.year, color = M3Theme.colorScheme.onSurface, fontSize = 7.5.sp, maxLines = 1)
                 if (item.qualityTag.isNotBlank()) Text(item.qualityTag, color = FaserfDarkColors.Info, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }

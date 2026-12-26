@@ -47,7 +47,7 @@ export function ListeningStatsModal({ open, onClose }: { open: boolean; onClose:
       aria-modal="true"
       aria-labelledby={titleId}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--faserf-overlay,rgba(0,0,0,0.6))] p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 backdrop-blur-sm"
     >
       <div
         onClick={(e) => e.stopPropagation()}

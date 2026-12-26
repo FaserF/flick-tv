@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
@@ -134,20 +135,21 @@ fun HeroCarouselRow(
         animationSpec = infiniteRepeatable(tween(14_000, easing = LinearEasing), RepeatMode.Reverse),
         label = "heroAmbientZoom",
     )
-    val accent = remember(activeItem.source) { heroSourceAccent(activeItem.source) }
-    val horizontalScrim = remember {
+    val accent = heroSourceAccent(activeItem.source)
+    val scrimColor = M3Theme.colorScheme.scrim
+    val horizontalScrim = remember(scrimColor) {
         Brush.horizontalGradient(
-            0.0f to Color(0xF2060B17),
-            0.46f to Color(0xC2060B17),
-            0.80f to Color(0x45060B17),
-            1.0f to Color(0x1F060B17),
+            0.0f to scrimColor.copy(alpha = 0.95f),
+            0.46f to scrimColor.copy(alpha = 0.76f),
+            0.80f to scrimColor.copy(alpha = 0.27f),
+            1.0f to scrimColor.copy(alpha = 0.12f),
         )
     }
-    val verticalScrim = remember {
+    val verticalScrim = remember(scrimColor) {
         Brush.verticalGradient(
-            0.0f to Color(0x28060B17),
-            0.50f to Color(0x18060B17),
-            1.0f to Color(0xE8060B17),
+            0.0f to scrimColor.copy(alpha = 0.16f),
+            0.50f to scrimColor.copy(alpha = 0.09f),
+            1.0f to scrimColor.copy(alpha = 0.91f),
         )
     }
     val slideSign = if (direction < 0) -1 else 1
@@ -160,7 +162,7 @@ fun HeroCarouselRow(
         },
         enabled = enabled,
         shape = ClickableSurfaceDefaults.shape(shape),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF070D1B), focusedContainerColor = Color(0xFF070D1B)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = M3Theme.colorScheme.surfaceContainerLowest, focusedContainerColor = M3Theme.colorScheme.surfaceContainerLowest),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
         modifier = modifier
             .fillMaxWidth()
@@ -245,13 +247,13 @@ fun HeroCarouselRow(
                                     isAi = current.source.equals("streamhub", true) || current.source.equals("ai", true),
                                 )
                                 if (current.rating.isNotBlank()) {
-                                    HeroChip("★ ${current.rating}", Color(0xF0F5C518), Color(0xFF070C18))
+                                    HeroChip("★ ${current.rating}", Color(0xF0F5C518), Color.Black)
                                 }
                                 if (current.year.isNotBlank()) {
-                                    HeroChip(current.year, Color(0x991E293B), Color.White)
+                                    HeroChip(current.year, M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.60f), M3Theme.colorScheme.onSurface)
                                 }
                                 current.genres.take(3).forEach { g ->
-                                    HeroChip(g, Color(0x660F172A), Color(0xFFE2E8F0))
+                                    HeroChip(g, M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.40f), M3Theme.colorScheme.onSurface)
                                 }
                             }
                             if (current.logoUrl.isNotBlank()) {
@@ -277,7 +279,7 @@ fun HeroCarouselRow(
                                 Text(
                                     text = bodyText,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = Color(0xDDE2E8F0),
+                                    color = Color.White.copy(alpha = 0.87f),
                                     maxLines = 2,
                                     lineHeight = 19.sp,
                                     overflow = TextOverflow.Ellipsis,
@@ -301,7 +303,7 @@ fun HeroCarouselRow(
                     Text(
                         text = "${safeIndex + 1} / ${items.size}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xCCF1F5F9),
+                        color = Color.White.copy(alpha = 0.80f),
                         fontWeight = FontWeight.SemiBold,
                     )
                     CarouselDotsAndProgress(
@@ -336,8 +338,8 @@ fun HeroCarouselRow(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (isFocused) accent else Color(0xB80F172A))
-                        .border(0.8.dp, if (isFocused) accent else Color(0x40FFFFFF), RoundedCornerShape(999.dp))
+                        .background(if (isFocused) accent else M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.72f))
+                        .border(0.8.dp, if (isFocused) accent else Color.White.copy(alpha = 0.25f), RoundedCornerShape(999.dp))
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -345,13 +347,13 @@ fun HeroCarouselRow(
                     Icon(
                         imageVector = Icons.Rounded.PlayArrow,
                         contentDescription = null,
-                        tint = if (isFocused) Color(0xFF070C18) else Color.White,
+                        tint = if (isFocused) M3Theme.colorScheme.onPrimary else M3Theme.colorScheme.onSurface,
                         modifier = Modifier.size(17.dp),
                     )
                     Text(
                         text = primaryLabel,
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (isFocused) Color(0xFF070C18) else Color.White,
+                        color = if (isFocused) M3Theme.colorScheme.onPrimary else M3Theme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                     )
@@ -417,15 +419,15 @@ private fun HeroChevronIndicator(
         modifier = modifier
             .size(34.dp)
             .clip(CircleShape)
-            .background(Color(0x880F172A))
-            .border(0.6.dp, Color(0x33FFFFFF), CircleShape)
+            .background(M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.53f))
+            .border(0.6.dp, Color.White.copy(alpha = 0.20f), CircleShape)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = if (left) Icons.Rounded.ChevronLeft else Icons.Rounded.ChevronRight,
             contentDescription = if (left) "Previous" else "Next",
-            tint = Color.White,
+            tint = M3Theme.colorScheme.onSurface,
             modifier = Modifier.size(20.dp),
         )
     }
@@ -436,8 +438,9 @@ internal fun heroSourceBadgeLabel(
     badgeMappingSpec: String = JellyfinLibraryBadgeMapper.DEFAULT_MAPPING_SPEC,
 ): String = HeroCarouselPluginBridge.resolveSourceBadge(item, badgeMappingSpec).uppercase()
 
+@Composable
 private fun heroSourceAccent(source: String): Color = when (source.lowercase()) {
-    "streamhub", "ai" -> Color(0xFF7DD3FC)
+    "streamhub", "ai" -> M3Theme.colorScheme.primary
     "jellyfin", "local" -> Color(0xFFA78BFA)
     "seerr" -> Color(0xFF34D399)
     else -> M3ExpressiveTokens.AccentPrimary

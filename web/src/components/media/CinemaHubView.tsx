@@ -287,7 +287,7 @@ export function CinemaHubView({ onHandoff }: CinemaHubViewProps = {}) {
                     onClick={() => setActiveServerId(srv.id)}
                     className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-xs font-medium transition ${
                       selected
-                        ? "bg-[var(--faserf-accent)] text-white"
+                        ? "bg-[var(--faserf-accent)] text-on-accent"
                         : "border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
                     }`}
                   >
@@ -345,7 +345,7 @@ export function CinemaHubView({ onHandoff }: CinemaHubViewProps = {}) {
         <button
           type="submit"
           disabled={searching}
-          className="min-h-[42px] rounded-full bg-[var(--faserf-accent)] px-5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+          className="min-h-[42px] rounded-full bg-[var(--faserf-accent)] px-5 text-xs font-semibold text-on-accent transition hover:brightness-110 disabled:opacity-50"
         >
           {searching ? "Searching…" : "Search"}
         </button>

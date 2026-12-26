@@ -233,7 +233,7 @@ export function SmartHomeView({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-4">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
-            <Lightbulb className="h-4 w-4 text-amber-400" aria-hidden="true" />
+            <Lightbulb className="h-4 w-4 text-warn" aria-hidden="true" />
             {t("smarthome.entities")}
           </h2>
 
@@ -245,7 +245,7 @@ export function SmartHomeView({
                   <button
                     type="button"
                     onClick={onOpenSettings}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 font-semibold text-on-accent hover:bg-sky-400"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover"
                   >
                     <Settings className="h-3.5 w-3.5" aria-hidden="true" />
                     {t("smarthome.configure_ha")}
@@ -268,7 +268,7 @@ export function SmartHomeView({
                         onClick={() => void handleToggle(item.key, item.entityId)}
                         aria-label={`${t("smarthome.toggle")} ${item.label}`}
                         className={`rounded-lg px-3 py-1 font-semibold transition ${
-                          isOn ? "bg-emerald-500 text-on-accent" : "border border-border bg-surface text-text-muted"
+                          isOn ? "bg-ok text-on-accent" : "border border-border bg-surface text-text-muted"
                         }`}
                       >
                         {isOn ? t("smarthome.state_on") : t("smarthome.state_off")}
@@ -297,13 +297,13 @@ export function SmartHomeView({
                 value={brightness}
                 aria-label={t("smarthome.brightness")}
                 onChange={(e) => void handleBrightness(Number(e.target.value))}
-                className="w-full accent-amber-400"
+                className="w-full accent-warn"
               />
             </label>
             <label className="rounded-xl border border-border bg-bg/50 p-3 text-xs text-text-muted">
               <div className="mb-1.5 flex items-center justify-between">
                 <span className="inline-flex items-center gap-1">
-                  <Thermometer className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                  <Thermometer className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
                   {t("smarthome.temperature")}
                 </span>
                 <span className="font-mono text-accent-text">{targetTemp}°C</span>
@@ -316,7 +316,7 @@ export function SmartHomeView({
                 value={targetTemp}
                 aria-label={t("smarthome.temperature")}
                 onChange={(e) => void handleTemp(Number(e.target.value))}
-                className="w-full accent-sky-400"
+                className="w-full accent-accent"
               />
             </label>
           </div>
@@ -331,14 +331,14 @@ export function SmartHomeView({
         <section className="rounded-2xl border border-border bg-surface/50 p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
-              <Archive className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+              <Archive className="h-4 w-4 text-ok" aria-hidden="true" />
               {t("smarthome.backups")}
             </h2>
             <button
               type="button"
               onClick={() => void handleCreateBackup()}
               aria-label={t("smarthome.backup_create")}
-              className="inline-flex items-center gap-1 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-emerald-400"
+              className="inline-flex items-center gap-1 rounded-xl bg-ok px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-ok/90"
             >
               <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />
               {t("smarthome.backup_create")}
@@ -400,7 +400,7 @@ export function SmartHomeView({
               <span className="text-text-muted">{t("smarthome.updates_latest")}</span>
               <span className="font-mono text-accent-text">{updates?.latest_version ? `v${updates.latest_version}` : "—"}</span>
             </div>
-            <p className={`pt-1 font-medium ${updates?.has_update ? "text-warn" : "text-emerald-400"}`}>
+            <p className={`pt-1 font-medium ${updates?.has_update ? "text-warn" : "text-ok"}`}>
               {updates?.has_update
                 ? t("smarthome.updates_available", { version: updates.latest_version ?? "" })
                 : t("smarthome.updates_up_to_date")}
@@ -409,7 +409,7 @@ export function SmartHomeView({
               <button
                 type="button"
                 onClick={() => void handleResolveUpdate()}
-                className="mt-2 rounded-xl bg-amber-500 px-3 py-1.5 font-semibold text-on-accent hover:bg-amber-400"
+                className="mt-2 rounded-xl bg-warn px-3 py-1.5 font-semibold text-on-accent hover:bg-warn/90"
               >
                 {t("smarthome.updates_apply")}
               </button>

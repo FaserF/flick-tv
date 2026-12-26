@@ -149,7 +149,7 @@ fun HermesChatAndFleetStrip(
             Icon(Icons.Default.SmartToy, null, tint = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.hermes_quick_commands), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             if (resolvedBy.isNotBlank()) {
-                Text("✓ $resolvedBy", color = Color(0xFF4ADE80), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text("✓ $resolvedBy", color = M3ExpressiveTokens.AccentPositive, fontSize = 11.sp, fontWeight = FontWeight.Medium)
             }
         }
         Row(
@@ -166,13 +166,13 @@ fun HermesChatAndFleetStrip(
                     },
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = if (selected) Color(0xAA0284C7) else Color(0x441E293B),
+                        containerColor = if (selected) M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.67f) else M3ExpressiveTokens.SurfaceContainer.copy(alpha = 0.27f),
                         contentColor = Color.White,
                         focusedContainerColor = M3ExpressiveTokens.AccentPrimary,
                         focusedContentColor = M3ExpressiveTokens.SurfaceBase,
                     ),
                     border = ClickableSurfaceDefaults.border(
-                        border = Border(BorderStroke(1.dp, Color(0x22FFFFFF)), shape = RoundedCornerShape(999.dp)),
+                        border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.13f)), shape = RoundedCornerShape(999.dp)),
                     ),
                 ) {
                     Text(topic.badge, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
@@ -180,16 +180,16 @@ fun HermesChatAndFleetStrip(
             }
         }
         Row(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x330EA5E9)).padding(10.dp),
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.20f)).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(Icons.Default.PushPin, null, tint = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.size(14.dp))
-            Text("Hermes · ${activeTopic.title}: $statusText", color = Color(0xFFE0F2FE), fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text("Hermes · ${activeTopic.title}: $statusText", color = M3ExpressiveTokens.OnSurface, fontSize = 12.sp, modifier = Modifier.weight(1f))
             Surface(
                 onClick = { detailsExpanded = !detailsExpanded },
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x331E293B), contentColor = FaserfDarkColors.Text),
+                colors = ClickableSurfaceDefaults.colors(containerColor = M3ExpressiveTokens.SurfaceContainer.copy(alpha = 0.20f), contentColor = FaserfDarkColors.Text),
             ) {
                 Icon(if (detailsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, modifier = Modifier.padding(4.dp).size(16.dp))
             }
@@ -202,7 +202,7 @@ fun HermesChatAndFleetStrip(
                 Surface(
                     onClick = { triggerAction(id, label) },
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                    colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x441E293B), contentColor = FaserfDarkColors.Text, focusedContainerColor = M3ExpressiveTokens.AccentPrimary, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = M3ExpressiveTokens.SurfaceContainer.copy(alpha = 0.27f), contentColor = FaserfDarkColors.Text, focusedContainerColor = M3ExpressiveTokens.AccentPrimary, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
                 ) {
                     Text(label, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
@@ -213,7 +213,7 @@ fun HermesChatAndFleetStrip(
                     HermesHandoffHelper.handoffConversation("sp_default_${activeTopic.slug}", "", ctx, "Hermes · ${activeTopic.title}")
                 },
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x441E293B), contentColor = FaserfDarkColors.Info, focusedContainerColor = M3ExpressiveTokens.AccentPrimary, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
+                colors = ClickableSurfaceDefaults.colors(containerColor = M3ExpressiveTokens.SurfaceContainer.copy(alpha = 0.27f), contentColor = FaserfDarkColors.Info, focusedContainerColor = M3ExpressiveTokens.AccentPrimary, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
             ) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Default.Cast, null, modifier = Modifier.size(13.dp))
@@ -223,7 +223,7 @@ fun HermesChatAndFleetStrip(
             Surface(
                 onClick = { HermesHandoffHelper.handoffVoiceCall("sp_default_${activeTopic.slug}") },
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x441E293B), contentColor = FaserfDarkColors.Ok, focusedContainerColor = FaserfDarkColors.Ok, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
+                colors = ClickableSurfaceDefaults.colors(containerColor = M3ExpressiveTokens.SurfaceContainer.copy(alpha = 0.27f), contentColor = FaserfDarkColors.Ok, focusedContainerColor = FaserfDarkColors.Ok, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
             ) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Default.Mic, null, modifier = Modifier.size(13.dp))
@@ -233,7 +233,7 @@ fun HermesChatAndFleetStrip(
             Surface(
                 onClick = { HermesHandoffHelper.triggerContinuityCamera("camera") },
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x441E293B), contentColor = Color(0xFFA78BFA), focusedContainerColor = Color(0xFFA78BFA), focusedContentColor = M3ExpressiveTokens.SurfaceBase),
+                colors = ClickableSurfaceDefaults.colors(containerColor = M3ExpressiveTokens.SurfaceContainer.copy(alpha = 0.27f), contentColor = M3ExpressiveTokens.AccentTertiary, focusedContainerColor = M3ExpressiveTokens.AccentTertiary, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
             ) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Default.Videocam, null, modifier = Modifier.size(13.dp))
@@ -260,7 +260,7 @@ private fun FleetMiniCard(
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0x331E293B))
+            .background(M3ExpressiveTokens.SurfaceContainer.copy(alpha = 0.20f))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),

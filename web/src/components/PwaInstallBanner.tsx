@@ -95,7 +95,7 @@ export function PwaInstallBanner() {
           <button
             type="button"
             onClick={() => void handleInstall()}
-            className="min-h-[34px] rounded-full bg-[var(--faserf-accent)] px-3.5 font-semibold text-white transition hover:brightness-110"
+            className="min-h-[34px] rounded-full bg-[var(--faserf-accent)] px-3.5 font-semibold text-on-accent transition hover:brightness-110"
           >
             Install
           </button>

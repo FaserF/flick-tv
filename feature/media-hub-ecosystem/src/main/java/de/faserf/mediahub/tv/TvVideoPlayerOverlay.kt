@@ -214,12 +214,12 @@ fun TvVideoPlayerOverlay(
         }
 
         AnimatedVisibility(visible = controlsVisible || errorMsg != null, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xAA020617), Color.Transparent, Color(0xCC020617))))) {
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(M3ExpressiveTokens.SurfaceBase.copy(alpha = 0.67f), Color.Transparent, M3ExpressiveTokens.SurfaceBase.copy(alpha = 0.80f))))) {
                 Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 44.dp, vertical = 28.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(if (isLive) "LIVE TV" else "NATIVE MEDIA3", color = M3ExpressiveTokens.SurfaceBase, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.background(if (isLive) M3ExpressiveTokens.AccentSecondary else M3ExpressiveTokens.AccentPrimary, RoundedCornerShape(999.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
                         Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (subtitle.isNotBlank()) Text(subtitle, color = Color(0xCCCBD5E1), fontSize = 12.sp, maxLines = 1)
+                        if (subtitle.isNotBlank()) Text(subtitle, color = M3ExpressiveTokens.OnSurfaceMuted.copy(alpha = 0.80f), fontSize = 12.sp, maxLines = 1)
                     }
                     OverlayActionBtn(Icons.Default.Close, "Close", onClick = onDismiss)
                 }
@@ -251,7 +251,7 @@ fun TvVideoPlayerOverlay(
         }
 
         errorMsg?.let { msg ->
-            Column(Modifier.align(Alignment.Center).background(Color(0xE60F172A), RoundedCornerShape(20.dp)).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.align(Alignment.Center).background(M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.90f), RoundedCornerShape(20.dp)).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Default.ErrorOutline, null, tint = M3ExpressiveTokens.AccentDanger, modifier = Modifier.size(36.dp))
                 Text(stringResource(R.string.media_stream_error), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Text(msg, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -277,7 +277,7 @@ private fun OverlayActionBtn(
         onClick = onClick,
         modifier = modifier,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = if (primary) M3ExpressiveTokens.AccentPrimary else Color(0x66141822), contentColor = if (primary) M3ExpressiveTokens.SurfaceBase else Color.White, focusedContainerColor = Color.White, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
+        colors = ClickableSurfaceDefaults.colors(containerColor = if (primary) M3ExpressiveTokens.AccentPrimary else M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.40f), contentColor = if (primary) M3ExpressiveTokens.SurfaceBase else Color.White, focusedContainerColor = Color.White, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
         border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(999.dp))),
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

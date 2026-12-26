@@ -77,7 +77,7 @@ fun ShortsVirtualAppScreen(
 ) {
     if (isTv) {
         Column(
-            modifier = Modifier.fillMaxSize().background(Color(0xFF0A0C12)).padding(32.dp),
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -185,7 +185,7 @@ private fun ShortsOnboardingDialog(onSkip: () -> Unit, onStart: (List<String>) -
     val topics = listOf("tech", "science", "cooking", "music", "fitness", "comedy", "travel", "coding")
     val picked = remember { mutableStateListOf<String>() }
     Dialog(onDismissRequest = onSkip) {
-        Column(modifier = Modifier.fillMaxWidth().background(Color(0xFF151924), RoundedCornerShape(22.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(22.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.shorts_onboarding_title), color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),

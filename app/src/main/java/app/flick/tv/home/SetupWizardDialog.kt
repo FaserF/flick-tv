@@ -322,13 +322,13 @@ private fun SetupPresetStepContent(
                     onClick = { onSelect(preset) },
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = if (isSelected) Color(0x3338BDF8) else Color(0x401E293B),
-                        contentColor = Color.White,
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = M3ExpressiveTokens.SurfaceBase,
+                        containerColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.25f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        focusedContainerColor = MaterialTheme.colorScheme.inverseSurface,
+                        focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface,
                     ),
                     border = ClickableSurfaceDefaults.border(
-                        border = Border(BorderStroke(1.dp, if (isSelected) M3ExpressiveTokens.AccentPrimary else Color(0x28FFFFFF)), shape = RoundedCornerShape(16.dp)),
+                        border = Border(BorderStroke(1.dp, if (isSelected) M3ExpressiveTokens.AccentPrimary else MaterialTheme.colorScheme.outlineVariant), shape = RoundedCornerShape(16.dp)),
                         focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(16.dp)),
                     ),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
@@ -353,7 +353,7 @@ private fun SetupPresetStepContent(
                     onClick = { onSelect(preset) },
                     shape = RoundedCornerShape(16.dp),
                     color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else Color(0x22FFFFFF)),
+                    border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(

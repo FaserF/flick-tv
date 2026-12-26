@@ -114,7 +114,7 @@ export function SessionHostActivePanel({
               type="button"
               disabled={busy}
               onClick={onEnd}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-err hover:bg-red-500/20 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-err/30 bg-err-soft px-3 py-1.5 text-xs font-medium text-err hover:bg-err/25 disabled:opacity-50"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> End Session
             </button>
@@ -123,7 +123,7 @@ export function SessionHostActivePanel({
       </div>
 
       {pendingGuests.length > 0 && (
-        <div className="space-y-2 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-3.5">
+        <div className="space-y-2 rounded-2xl border border-warn/30 bg-warn-soft p-3.5">
           <div className="text-xs font-semibold text-warn">Waiting Approval ({pendingGuests.length})</div>
           {pendingGuests.map((guest) => (
             <div key={guest.id} className="flex items-center justify-between gap-2 rounded-xl bg-bg/80 px-3 py-2 text-xs">
@@ -133,7 +133,7 @@ export function SessionHostActivePanel({
                   type="button"
                   aria-label={`Approve ${guest.displayName}`}
                   onClick={() => onApprove(guest.id, true)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-2.5 py-1 text-ok hover:bg-emerald-500/30"
+                  className="inline-flex items-center gap-1 rounded-lg bg-ok-soft px-2.5 py-1 text-ok hover:bg-ok/30"
                 >
                   <UserCheck className="h-3.5 w-3.5" aria-hidden="true" /> Approve
                 </button>
@@ -141,7 +141,7 @@ export function SessionHostActivePanel({
                   type="button"
                   aria-label={`Reject ${guest.displayName}`}
                   onClick={() => onApprove(guest.id, false)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-red-500/20 px-2.5 py-1 text-err hover:bg-red-500/30"
+                  className="inline-flex items-center gap-1 rounded-lg bg-err-soft px-2.5 py-1 text-err hover:bg-err/30"
                 >
                   <UserX className="h-3.5 w-3.5" aria-hidden="true" /> Reject
                 </button>
@@ -168,7 +168,7 @@ export function SessionHostActivePanel({
                     type="button"
                     aria-label={`Kick ${guest.displayName}`}
                     onClick={() => onKick(guest.id)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-1 text-[11px] text-err"
+                    className="inline-flex items-center gap-1 rounded-lg border border-err/30 bg-err-soft px-2 py-1 text-[11px] text-err"
                   >
                     <UserMinus className="h-3 w-3" aria-hidden="true" /> Kick
                   </button>

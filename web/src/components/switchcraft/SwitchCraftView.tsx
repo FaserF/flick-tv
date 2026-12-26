@@ -85,7 +85,7 @@ export function SwitchCraftView({
             data-agent-online={agent.online ? "true" : "false"}
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${
               agent.online
-                ? "bg-emerald-500/15 text-ok ring-1 ring-emerald-400/30"
+                ? "bg-ok-soft text-ok ring-1 ring-ok/30"
                 : "bg-surface-2 text-text-muted ring-1 ring-border"
             }`}
           >
@@ -123,11 +123,11 @@ export function SwitchCraftView({
       {optInDisabled && (
         <div
           data-opt-in-banner="true"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-violet-400/40 bg-violet-500/10 p-4"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-info/40 bg-info-soft p-4"
         >
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
-              <span className="rounded bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-violet-300">
+              <span className="rounded bg-info-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase text-info">
                 {t("plugins.opt_in_badge")}
               </span>
               <span className="text-sm font-semibold text-text">{t("switchcraft.opt_in_title")}</span>
@@ -138,7 +138,7 @@ export function SwitchCraftView({
             type="button"
             disabled={enabling}
             onClick={() => void handleEnable()}
-            className="rounded-xl bg-sky-500 px-3.5 py-2 text-xs font-semibold text-on-accent hover:bg-sky-400 disabled:opacity-50"
+            className="rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50"
           >
             {enabling ? t("common.loading") : t("switchcraft.enable_button")}
           </button>
@@ -155,7 +155,7 @@ export function SwitchCraftView({
             onClick={() => setTab(item.id)}
             className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${
               tab === item.id
-                ? "bg-sky-500/20 text-accent-text ring-1 ring-sky-400/40"
+                ? "bg-accent-soft text-accent-text ring-1 ring-accent/40"
                 : "border border-border bg-surface/60 text-text-muted hover:text-text"
             }`}
           >

@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -249,10 +250,10 @@ private fun GutterIconButton(
         enabled = enabled,
         shape = ClickableSurfaceDefaults.shape(CircleShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (active) M3ExpressiveTokens.AccentPrimary else Color(0x660F172A).copy(alpha = 0.40f * idleAlpha),
-            contentColor = if (active) Color(0xFF070C18) else Color.White.copy(alpha = idleAlpha),
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color(0xFF070C18),
+            containerColor = if (active) M3ExpressiveTokens.AccentPrimary else M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.40f * idleAlpha),
+            contentColor = if (active) M3Theme.colorScheme.onPrimary else M3Theme.colorScheme.onSurface.copy(alpha = idleAlpha),
+            focusedContainerColor = M3Theme.colorScheme.inverseSurface,
+            focusedContentColor = M3Theme.colorScheme.inverseOnSurface,
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(0.8.dp, Color.White.copy(alpha = 0.22f * idleAlpha)), shape = CircleShape),

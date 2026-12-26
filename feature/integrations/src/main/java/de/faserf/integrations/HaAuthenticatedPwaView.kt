@@ -118,12 +118,12 @@ fun HaAuthenticatedPwaView(
     var progress by remember { mutableIntStateOf(0) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
-    Column(modifier = modifier.fillMaxSize().background(Color(0xFF0E1117))) {
+    Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .background(Color(0xFF161B22))
+                .background(MaterialTheme.colorScheme.surfaceContainer)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),

@@ -289,18 +289,18 @@ export function VideoPlayerPanel({
         )}
 
         {undoInfo && (
-          <div className="absolute bottom-14 left-3 flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-black/85 px-3 py-1.5 text-xs text-text backdrop-blur-md">
+          <div className="absolute bottom-14 left-3 flex items-center gap-2 rounded-xl border border-ok/40 bg-black/85 px-3 py-1.5 text-xs text-text backdrop-blur-md">
             <span>Skipped {undoInfo.category}</span>
-            <button type="button" onClick={() => { seekTo(undoInfo.fromSec); setUndoInfo(null); }} className="flex items-center gap-1 rounded-lg bg-emerald-500 px-2 py-0.5 font-semibold text-on-accent">
+            <button type="button" onClick={() => { seekTo(undoInfo.fromSec); setUndoInfo(null); }} className="flex items-center gap-1 rounded-lg bg-ok px-2 py-0.5 font-semibold text-on-accent">
               <Undo2 className="h-3 w-3" /> Undo
             </button>
           </div>
         )}
         {toastSeg && (
-          <div className="absolute bottom-14 right-3 flex items-center gap-2 rounded-xl border border-amber-400/40 bg-black/85 px-3 py-1.5 text-xs text-text backdrop-blur-md">
+          <div className="absolute bottom-14 right-3 flex items-center gap-2 rounded-xl border border-warn/40 bg-black/85 px-3 py-1.5 text-xs text-text backdrop-blur-md">
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: SPONSOR_CATEGORY_META[toastSeg.category].color }} />
             <span>{SPONSOR_CATEGORY_META[toastSeg.category].label}</span>
-            <button type="button" onClick={() => { skippedIdsRef.current.add(toastSeg.uuid); seekTo(toastSeg.end_sec); setToastSeg(null); }} className="flex items-center gap-1 rounded-lg bg-amber-400 px-2 py-0.5 font-semibold text-on-accent">
+            <button type="button" onClick={() => { skippedIdsRef.current.add(toastSeg.uuid); seekTo(toastSeg.end_sec); setToastSeg(null); }} className="flex items-center gap-1 rounded-lg bg-warn px-2 py-0.5 font-semibold text-on-accent">
               <SkipForward className="h-3 w-3" /> Skip
             </button>
           </div>
@@ -328,7 +328,7 @@ export function VideoPlayerPanel({
           }}
           className="relative h-2.5 cursor-pointer overflow-hidden rounded-full bg-surface-2"
         >
-          <div className="h-full bg-emerald-500/80" style={{ width: `${Math.min(100, (currentSec / durationSec) * 100)}%` }} />
+          <div className="h-full bg-ok/80" style={{ width: `${Math.min(100, (currentSec / durationSec) * 100)}%` }} />
           {settings.sponsorBlockEnabled &&
             segments.map((seg) => {
               const action = seg.action ?? settings.sponsorActions[seg.category];
@@ -354,7 +354,7 @@ export function VideoPlayerPanel({
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="truncate text-sm font-semibold text-text">{displayTitle}</h3>
             {settings.deArrowEnabled && mergedMeta.dearrow?.title && (
-              <span className="flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] text-accent-text">
+              <span className="flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[10px] text-accent-text">
                 <Sparkles className="h-2.5 w-2.5" /> DeArrow
               </span>
             )}
@@ -373,8 +373,8 @@ export function VideoPlayerPanel({
                 <span className="flex items-center gap-1 text-ok"><ThumbsUp className="h-2.5 w-2.5" /> {mergedMeta.ryd?.likes.toLocaleString()}</span>
                 <span className="flex items-center gap-1 text-err"><ThumbsDown className="h-2.5 w-2.5" /> {mergedMeta.ryd?.dislikes.toLocaleString()}</span>
               </div>
-              <div className="h-1 w-full overflow-hidden rounded-full bg-rose-500/50">
-                <div className="h-full bg-emerald-400" style={{ width: `${likeRatio}%` }} />
+              <div className="h-1 w-full overflow-hidden rounded-full bg-err/50">
+                <div className="h-full bg-ok" style={{ width: `${likeRatio}%` }} />
               </div>
             </div>
           )}
@@ -385,13 +385,13 @@ export function VideoPlayerPanel({
             <button
               type="button"
               onClick={() => onListenInMusic(currentSec)}
-              className="flex items-center gap-1 rounded-lg bg-[var(--faserf-accent)] px-2.5 py-1 font-semibold text-white transition hover:brightness-110"
+              className="flex items-center gap-1 rounded-lg bg-[var(--faserf-accent)] px-2.5 py-1 font-semibold text-on-accent transition hover:brightness-110"
             >
               <Disc3 className="h-3 w-3" /> Listen in Music
             </button>
           )}
           <label className="flex items-center gap-1 rounded-lg border border-border bg-surface-2/70 px-2 py-1">
-            <FastForward className="h-3 w-3 text-emerald-400" />
+            <FastForward className="h-3 w-3 text-ok" />
             <select aria-label="Playback speed" value={String(speed)} onChange={(e) => setSpeed(Number(e.target.value))} className="bg-transparent text-[11px] outline-none">
               {SPEEDS.map((s) => <option key={s} value={String(s)} className="bg-surface">{s}x</option>)}
             </select>
@@ -403,14 +403,14 @@ export function VideoPlayerPanel({
           )}
           {subtitles.length > 0 && (
             <label className="flex items-center gap-1 rounded-lg border border-border bg-surface-2/70 px-2 py-1">
-              <Captions className="h-3 w-3 text-emerald-400" />
+              <Captions className="h-3 w-3 text-ok" />
               <select aria-label="Video captions" value={selectedSubLang} onChange={(e) => setSelectedSubLang(e.target.value)} className="bg-transparent text-[11px] outline-none">
                 <option value="off" className="bg-surface">CC Off</option>
                 {subtitles.map((s) => <option key={s.language} value={s.language} className="bg-surface">{s.label || s.language}</option>)}
               </select>
             </label>
           )}
-          <button type="button" onClick={() => onToggleWatchLater(video)} className={`flex items-center gap-1 rounded-lg px-2 py-1 ${inWatchLater ? "bg-emerald-500 font-medium text-on-accent" : "bg-surface-2 hover:bg-surface-3"}`}>
+          <button type="button" onClick={() => onToggleWatchLater(video)} className={`flex items-center gap-1 rounded-lg px-2 py-1 ${inWatchLater ? "bg-ok font-medium text-on-accent" : "bg-surface-2 hover:bg-surface-3"}`}>
             <Clock className="h-3 w-3" /> {inWatchLater ? "Saved" : "Later"}
           </button>
           <button type="button" onClick={() => onEnqueue(video)} className="flex items-center gap-1 rounded-lg bg-surface-2 px-2 py-1 hover:bg-surface-3">
@@ -419,7 +419,7 @@ export function VideoPlayerPanel({
           <button type="button" onClick={() => onAddBookmark(currentSec, `At ${formatDurationSec(currentSec)}`)} className="flex items-center gap-1 rounded-lg bg-surface-2 px-2 py-1 hover:bg-surface-3">
             <Bookmark className="h-3 w-3" /> Bookmark
           </button>
-          <button type="button" onClick={() => setShowStats((s) => !s)} aria-label="Stats for nerds" className={`rounded-lg p-1.5 ${showStats ? "bg-emerald-500/20 text-ok" : "bg-surface-2 hover:bg-surface-3"}`}><Activity className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={() => setShowStats((s) => !s)} aria-label="Stats for nerds" className={`rounded-lg p-1.5 ${showStats ? "bg-ok-soft text-ok" : "bg-surface-2 hover:bg-surface-3"}`}><Activity className="h-3.5 w-3.5" /></button>
           <button type="button" onClick={() => { const el = videoRef.current as (HTMLVideoElement & { requestPictureInPicture?: () => Promise<void> }) | null; void el?.requestPictureInPicture?.().catch(() => undefined); }} aria-label="Picture in picture" className="rounded-lg bg-surface-2 p-1.5 hover:bg-surface-3"><PictureInPicture2 className="h-3.5 w-3.5" /></button>
           <button type="button" onClick={() => void videoRef.current?.requestFullscreen?.().catch(() => undefined)} aria-label="Fullscreen" className="rounded-lg bg-surface-2 p-1.5 hover:bg-surface-3"><Maximize2 className="h-3.5 w-3.5" /></button>
           {onCast && <button type="button" onClick={onCast} aria-label="Cast or handoff" className="rounded-lg bg-surface-2 p-1.5 hover:bg-surface-3"><Cast className="h-3.5 w-3.5" /></button>}

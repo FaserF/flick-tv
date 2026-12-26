@@ -45,7 +45,7 @@ export function AudioLabPanel({ config, signalPath, positionSec, sleepRemainingS
 
   return (
     <div className="flex flex-col gap-4 p-3 text-xs text-text">
-      <div className={`flex items-center justify-between rounded-xl border px-3 py-2 ${isWarning ? "border-amber-500/40 bg-amber-500/10 text-warn" : "border-emerald-500/30 bg-emerald-500/10 text-ok"}`}>
+      <div className={`flex items-center justify-between rounded-xl border px-3 py-2 ${isWarning ? "border-warn/40 bg-warn-soft text-warn" : "border-ok/30 bg-ok-soft text-ok"}`}>
         <div className="flex items-center gap-2 font-medium">
           {isWarning ? <AlertTriangle className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
           <span>{signalPath.label}</span>
@@ -82,7 +82,7 @@ export function AudioLabPanel({ config, signalPath, positionSec, sleepRemainingS
                 step={0.5}
                 value={band.gainDb}
                 onChange={(e) => handleBand(idx, Number(e.target.value))}
-                className="w-full accent-emerald-400"
+                className="w-full accent-ok"
               />
               <span className="text-[10px] text-text-muted">
                 {band.frequencyHz >= 1000 ? `${band.frequencyHz / 1000}k` : Math.round(band.frequencyHz)}
@@ -95,15 +95,15 @@ export function AudioLabPanel({ config, signalPath, positionSec, sleepRemainingS
       <section className="grid gap-3 sm:grid-cols-3">
         <label className="space-y-1 rounded-xl bg-surface-2/70 p-2.5">
           <span className="flex justify-between"><span>Reverb</span><span>{Math.round(config.reverbMix * 100)}%</span></span>
-          <input type="range" min={0} max={1} step={0.05} value={config.reverbMix} onChange={(e) => onChange({ ...config, reverbMix: Number(e.target.value) })} className="w-full accent-emerald-400" />
+          <input type="range" min={0} max={1} step={0.05} value={config.reverbMix} onChange={(e) => onChange({ ...config, reverbMix: Number(e.target.value) })} className="w-full accent-ok" />
         </label>
         <label className="space-y-1 rounded-xl bg-surface-2/70 p-2.5">
           <span className="flex justify-between"><span>Crossfeed</span><span>{Math.round(config.crossfeed * 100)}%</span></span>
-          <input type="range" min={0} max={1} step={0.05} value={config.crossfeed} onChange={(e) => onChange({ ...config, crossfeed: Number(e.target.value) })} className="w-full accent-emerald-400" />
+          <input type="range" min={0} max={1} step={0.05} value={config.crossfeed} onChange={(e) => onChange({ ...config, crossfeed: Number(e.target.value) })} className="w-full accent-ok" />
         </label>
         <label className="space-y-1 rounded-xl bg-surface-2/70 p-2.5">
           <span className="flex justify-between"><span>Stereo Width</span><span>{config.stereoWidth.toFixed(2)}x</span></span>
-          <input type="range" min={0} max={2} step={0.05} value={config.stereoWidth} onChange={(e) => onChange({ ...config, stereoWidth: Number(e.target.value) })} className="w-full accent-emerald-400" />
+          <input type="range" min={0} max={2} step={0.05} value={config.stereoWidth} onChange={(e) => onChange({ ...config, stereoWidth: Number(e.target.value) })} className="w-full accent-ok" />
         </label>
       </section>
 
@@ -116,7 +116,7 @@ export function AudioLabPanel({ config, signalPath, positionSec, sleepRemainingS
                 key={lufs}
                 type="button"
                 onClick={() => onChange({ ...config, loudnessTargetLufs: lufs })}
-                className={`rounded-lg px-2.5 py-1 font-medium ${config.loudnessTargetLufs === lufs ? "bg-emerald-500 text-on-accent" : "bg-surface-2 text-text"}`}
+                className={`rounded-lg px-2.5 py-1 font-medium ${config.loudnessTargetLufs === lufs ? "bg-ok text-on-accent" : "bg-surface-2 text-text"}`}
               >
                 {lufs} LUFS
               </button>
@@ -135,11 +135,11 @@ export function AudioLabPanel({ config, signalPath, positionSec, sleepRemainingS
         <div className="space-y-2 rounded-xl bg-surface-2/70 p-2.5">
           <label className="block space-y-1">
             <span className="flex justify-between"><span>Speed</span><span>{config.speedRate.toFixed(2)}x</span></span>
-            <input type="range" min={0.5} max={2} step={0.05} value={config.speedRate} onChange={(e) => onChange({ ...config, speedRate: Number(e.target.value) })} className="w-full accent-emerald-400" />
+            <input type="range" min={0.5} max={2} step={0.05} value={config.speedRate} onChange={(e) => onChange({ ...config, speedRate: Number(e.target.value) })} className="w-full accent-ok" />
           </label>
           <label className="block space-y-1">
             <span className="flex justify-between"><span>Pitch</span><span>{config.pitchSemitones > 0 ? `+${config.pitchSemitones}` : config.pitchSemitones} st</span></span>
-            <input type="range" min={-12} max={12} step={1} value={config.pitchSemitones} onChange={(e) => onChange({ ...config, pitchSemitones: Number(e.target.value) })} className="w-full accent-emerald-400" />
+            <input type="range" min={-12} max={12} step={1} value={config.pitchSemitones} onChange={(e) => onChange({ ...config, pitchSemitones: Number(e.target.value) })} className="w-full accent-ok" />
           </label>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={config.linkPitchSpeed} onChange={(e) => onChange({ ...config, linkPitchSpeed: e.target.checked })} />
@@ -174,7 +174,7 @@ export function AudioLabPanel({ config, signalPath, positionSec, sleepRemainingS
                 key={String(mins)}
                 type="button"
                 onClick={() => onChange({ ...config, sleepTimerMinutes: mins })}
-                className={`rounded-lg px-2 py-1 ${config.sleepTimerMinutes === mins ? "bg-emerald-500 text-on-accent" : "bg-surface-2"}`}
+                className={`rounded-lg px-2 py-1 ${config.sleepTimerMinutes === mins ? "bg-ok text-on-accent" : "bg-surface-2"}`}
               >
                 {mins === null ? "Off" : `${mins}m`}
               </button>
@@ -193,7 +193,7 @@ export function AudioLabPanel({ config, signalPath, positionSec, sleepRemainingS
           className="w-full rounded-lg border border-border bg-overlay/50 p-2 font-mono text-[11px] text-text"
         />
         <div className="flex items-center justify-between">
-          <button type="button" onClick={handleImportAutoEq} className="rounded-lg bg-emerald-500 px-3 py-1 font-semibold text-on-accent">
+          <button type="button" onClick={handleImportAutoEq} className="rounded-lg bg-ok px-3 py-1 font-semibold text-on-accent">
             Import AutoEQ
           </button>
           {autoEqMsg && <span className="text-ok">{autoEqMsg}</span>}

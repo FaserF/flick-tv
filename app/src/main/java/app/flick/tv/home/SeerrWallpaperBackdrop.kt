@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
@@ -62,21 +63,22 @@ fun SeerrWallpaperBackdrop(
     val glassTier = de.faserf.designsystem.glass.LocalFaserfGlassTier.current
     val isOledZeroBlur = glassTier == de.faserf.designsystem.glass.FaserfGlassTier.OLED_ZERO_BLUR
     val metaAlpha by animateFloatAsState(if (showHeroMeta && !isPhone) 1f else 0f, tween(if (isOledZeroBlur) 0 else 180), label = "heroMetaAlpha")
-    val shadow = remember { Shadow(Color(0xD9000000), Offset(0f, 2f), 10f) }
-    val verticalScrim = remember {
+    val shadow = remember { Shadow(Color.Black.copy(alpha = 0.85f), Offset(0f, 2f), 10f) }
+    val scrimColor = M3Theme.colorScheme.scrim
+    val verticalScrim = remember(scrimColor) {
         Brush.verticalGradient(
-            0.0f to Color(0xB0020617),
-            0.18f to Color(0x22020617),
-            0.38f to Color(0x28020617),
-            0.58f to Color(0xD4020617),
-            1.0f to Color(0xFA020617),
+            0.0f to scrimColor.copy(alpha = 0.69f),
+            0.18f to scrimColor.copy(alpha = 0.13f),
+            0.38f to scrimColor.copy(alpha = 0.16f),
+            0.58f to scrimColor.copy(alpha = 0.83f),
+            1.0f to scrimColor.copy(alpha = 0.98f),
         )
     }
-    val horizontalScrim = remember {
+    val horizontalScrim = remember(scrimColor) {
         Brush.horizontalGradient(
-            0.0f to Color(0xCC020617),
-            0.45f to Color(0x44020617),
-            1.0f to Color(0x55020617),
+            0.0f to scrimColor.copy(alpha = 0.80f),
+            0.45f to scrimColor.copy(alpha = 0.27f),
+            1.0f to scrimColor.copy(alpha = 0.33f),
         )
     }
     val targetW = if (isPhone) 1280 else 960
@@ -139,13 +141,13 @@ fun SeerrWallpaperBackdrop(
                         ) {
                             MetaChip(
                                 if (isFocusedContinue) "CONTINUE WATCHING" else "FOR ${current.recommendedFor.uppercase()}",
-                                if (isFocusedContinue) Color(0xE638BDF8) else Color(0xD9F8FAFC),
-                                Color(0xFF020617),
+                                if (isFocusedContinue) M3Theme.colorScheme.primary.copy(alpha = 0.90f) else M3Theme.colorScheme.inverseSurface.copy(alpha = 0.85f),
+                                if (isFocusedContinue) M3Theme.colorScheme.onPrimary else M3Theme.colorScheme.inverseOnSurface,
                             )
-                            if (current.rating.isNotBlank()) MetaChip("★ ${current.rating}", Color(0xEEF5C518), Color(0xFF020617))
-                            if (current.year.isNotBlank()) MetaChip(current.year, Color(0x990B1221), Color.White)
+                            if (current.rating.isNotBlank()) MetaChip("★ ${current.rating}", Color(0xEEF5C518), Color.Black)
+                            if (current.year.isNotBlank()) MetaChip(current.year, M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.60f), M3Theme.colorScheme.onSurface)
                             current.genres.take(2).forEach { g ->
-                                MetaChip(g, Color(0x770B1221), Color(0xFFE2E8F0))
+                                MetaChip(g, M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.47f), M3Theme.colorScheme.onSurface)
                             }
                         }
                         Text(
@@ -164,7 +166,7 @@ fun SeerrWallpaperBackdrop(
                             Text(
                                 current.overview,
                                 style = TextStyle(
-                                    color = Color(0xCCE2E8F0),
+                                    color = Color.White.copy(alpha = 0.80f),
                                     fontSize = 12.sp,
                                     lineHeight = 16.sp,
                                     shadow = shadow,
@@ -190,7 +192,7 @@ fun SeerrWallpaperMetadataOverlay(
     isFocusedContinue: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val shadow = remember { Shadow(Color(0xD9000000), Offset(0f, 2f), 10f) }
+    val shadow = remember { Shadow(Color.Black.copy(alpha = 0.85f), Offset(0f, 2f), 10f) }
     if (item.title.isBlank()) return
     Box(modifier = modifier.fillMaxSize()) {
         Column(
@@ -212,17 +214,21 @@ fun SeerrWallpaperMetadataOverlay(
                         else -> "FOR ${item.recommendedFor.uppercase()}"
                     },
                     when {
-                        isFocusedContinue -> Color(0xE638BDF8)
-                        isAmbient -> Color(0xB80F172A)
-                        else -> Color(0xD9F8FAFC)
+                        isFocusedContinue -> M3Theme.colorScheme.primary.copy(alpha = 0.90f)
+                        isAmbient -> M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
+                        else -> M3Theme.colorScheme.inverseSurface.copy(alpha = 0.85f)
                     },
-                    if (isAmbient) Color(0xFFE2E8F0) else Color(0xFF020617),
+                    when {
+                        isFocusedContinue -> M3Theme.colorScheme.onPrimary
+                        isAmbient -> M3Theme.colorScheme.onSurface
+                        else -> M3Theme.colorScheme.inverseOnSurface
+                    },
                 )
-                if (!isAmbient && item.rating.isNotBlank()) MetaChip("★ ${item.rating}", Color(0xEEF5C518), Color(0xFF020617))
-                if (!isAmbient && item.year.isNotBlank()) MetaChip(item.year, Color(0x990B1221), Color.White)
+                if (!isAmbient && item.rating.isNotBlank()) MetaChip("★ ${item.rating}", Color(0xEEF5C518), Color.Black)
+                if (!isAmbient && item.year.isNotBlank()) MetaChip(item.year, M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.60f), M3Theme.colorScheme.onSurface)
                 if (!isAmbient) {
                     item.genres.take(2).forEach { g ->
-                        MetaChip(g, Color(0x770B1221), Color(0xFFE2E8F0))
+                        MetaChip(g, M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.47f), M3Theme.colorScheme.onSurface)
                     }
                 }
             }
@@ -242,7 +248,7 @@ fun SeerrWallpaperMetadataOverlay(
                 Text(
                     item.overview,
                     style = TextStyle(
-                        color = Color(0xCCE2E8F0),
+                        color = Color.White.copy(alpha = 0.80f),
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
                         shadow = shadow,
@@ -261,7 +267,7 @@ private fun MetaChip(text: String, bg: Color, fg: Color) {
         modifier = Modifier
             .clip(RoundedCornerShape(M3ExpressiveTokens.RadiusPill))
             .background(bg)
-            .border(0.5.dp, Color(0x30FFFFFF), RoundedCornerShape(M3ExpressiveTokens.RadiusPill))
+            .border(0.5.dp, Color.White.copy(alpha = 0.19f), RoundedCornerShape(M3ExpressiveTokens.RadiusPill))
             .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
         Text(text, color = fg, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)

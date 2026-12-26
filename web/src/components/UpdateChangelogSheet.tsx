@@ -10,10 +10,10 @@ interface UpdateChangelogSheetProps {
 }
 
 const CATEGORY_META: Record<string, { label: string; className: string; Icon: typeof Sparkles }> = {
-  breaking: { label: "Breaking", className: "bg-red-500/15 text-red-300 border-red-500/30", Icon: AlertTriangle },
-  highlights: { label: "Highlights", className: "bg-amber-500/15 text-amber-300 border-amber-500/30", Icon: Sparkles },
-  features: { label: "Features", className: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30", Icon: CheckCircle2 },
-  fixes: { label: "Fixes", className: "bg-sky-500/15 text-sky-300 border-sky-500/30", Icon: Wrench },
+  breaking: { label: "Breaking", className: "bg-err-soft text-err border-err/30", Icon: AlertTriangle },
+  highlights: { label: "Highlights", className: "bg-warn-soft text-warn border-warn/30", Icon: Sparkles },
+  features: { label: "Features", className: "bg-ok-soft text-ok border-ok/30", Icon: CheckCircle2 },
+  fixes: { label: "Fixes", className: "bg-accent-soft text-accent-text border-accent/30", Icon: Wrench },
 };
 
 function renderSimpleMarkdown(md: string) {

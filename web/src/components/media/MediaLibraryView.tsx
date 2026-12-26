@@ -50,7 +50,7 @@ export function MediaLibraryView() {
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1 font-medium ${tab === id ? "bg-emerald-500 text-on-accent" : "bg-surface-2 text-text"}`}
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1 font-medium ${tab === id ? "bg-ok text-on-accent" : "bg-surface-2 text-text"}`}
             >
               <Icon className="h-3.5 w-3.5" /> {label}
             </button>
@@ -81,7 +81,7 @@ export function MediaLibraryView() {
               <div className="truncate font-semibold text-text">{track.title}</div>
               <div className="truncate text-text-muted">{track.artist}</div>
             </div>
-            <button type="button" onClick={() => void mp.playTrack(track, list)} className="rounded-lg bg-emerald-500 p-1.5 text-on-accent" aria-label={`Play ${track.title}`}>
+            <button type="button" onClick={() => void mp.playTrack(track, list)} className="rounded-lg bg-ok p-1.5 text-on-accent" aria-label={`Play ${track.title}`}>
               <Play className="h-3.5 w-3.5" />
             </button>
           </div>

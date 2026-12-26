@@ -54,10 +54,10 @@ export function LiveRadioView() {
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && runSearch()}
             placeholder="Search HTTPS internet radio stations..."
-            className="w-full rounded-xl border border-border bg-surface-2/70 py-2 pl-9 pr-3 text-sm text-text placeholder-zinc-500"
+            className="w-full rounded-xl border border-border bg-surface-2/70 py-2 pl-9 pr-3 text-sm text-text placeholder-text-subtle"
           />
         </div>
-        <button type="button" onClick={runSearch} className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-on-accent">
+        <button type="button" onClick={runSearch} className="rounded-xl bg-ok px-4 py-2 text-xs font-semibold text-on-accent">
           Search
         </button>
       </div>
@@ -67,13 +67,13 @@ export function LiveRadioView() {
           <h3 className="text-xs font-semibold uppercase tracking-wide text-ok">Favorites</h3>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {favorites.map((st) => (
-              <div key={st.stationuuid} className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-xs">
+              <div key={st.stationuuid} className="flex items-center gap-2 rounded-xl border border-ok/30 bg-ok-soft p-2.5 text-xs">
                 <Radio className="h-4 w-4 shrink-0 text-ok" />
                 <button type="button" onClick={() => void mp.playRadioStation(st)} className="min-w-0 flex-1 text-left">
                   <div className="truncate font-semibold text-text">{st.name}</div>
                   <div className="truncate text-[11px] text-text-muted">{st.country || "HTTPS"} · {st.codec || "MP3"}</div>
                 </button>
-                <button type="button" aria-label={`Unfavorite ${st.name}`} onClick={() => void toggleFav(st)} className="text-amber-400">
+                <button type="button" aria-label={`Unfavorite ${st.name}`} onClick={() => void toggleFav(st)} className="text-warn">
                   <Star className="h-4 w-4" fill="currentColor" />
                 </button>
               </div>
@@ -88,14 +88,14 @@ export function LiveRadioView() {
           const isFav = favIds.has(st.stationuuid);
           return (
             <div key={st.stationuuid} className="flex items-center gap-2 rounded-xl border border-border bg-surface-2/70 p-2.5 text-xs">
-              <button type="button" onClick={() => void mp.playRadioStation(st)} className="rounded-lg bg-emerald-500 p-1.5 text-on-accent" aria-label={`Play ${st.name}`}>
+              <button type="button" onClick={() => void mp.playRadioStation(st)} className="rounded-lg bg-ok p-1.5 text-on-accent" aria-label={`Play ${st.name}`}>
                 <Play className="h-3.5 w-3.5" />
               </button>
               <div className="min-w-0 flex-1">
                 <div className="truncate font-semibold text-text">{st.name}</div>
                 <div className="truncate text-[11px] text-text-muted">{st.country || "Global"} · {st.bitrate ? `${st.bitrate}k` : "HTTPS"}</div>
               </div>
-              <button type="button" aria-label={`Favorite ${st.name}`} onClick={() => void toggleFav(st)} className={isFav ? "text-amber-400" : "text-text-subtle hover:text-text"}>
+              <button type="button" aria-label={`Favorite ${st.name}`} onClick={() => void toggleFav(st)} className={isFav ? "text-warn" : "text-text-subtle hover:text-text"}>
                 <Star className="h-4 w-4" fill={isFav ? "currentColor" : "none"} />
               </button>
             </div>

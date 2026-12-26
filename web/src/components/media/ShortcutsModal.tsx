@@ -30,14 +30,14 @@ export function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () =
       aria-modal="true"
       aria-labelledby={titleId}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--faserf-overlay,rgba(0,0,0,0.6))] p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 backdrop-blur-sm"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-sm space-y-3 rounded-2xl border border-[var(--faserf-border-strong)] bg-[var(--faserf-surface)] p-5 text-xs text-[var(--faserf-text)] shadow-2xl"
       >
         <div className="flex items-center justify-between">
-          <h3 id={titleId} className="flex items-center gap-2 text-sm font-semibold"><Keyboard className="h-4 w-4 text-emerald-400" /> Keyboard Shortcuts</h3>
+          <h3 id={titleId} className="flex items-center gap-2 text-sm font-semibold"><Keyboard className="h-4 w-4 text-ok" /> Keyboard Shortcuts</h3>
           <button type="button" onClick={onClose} aria-label="Close shortcuts" className="rounded p-1 hover:bg-[var(--faserf-surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--faserf-accent)]"><X className="h-4 w-4" /></button>
         </div>
         <div className="space-y-1.5">

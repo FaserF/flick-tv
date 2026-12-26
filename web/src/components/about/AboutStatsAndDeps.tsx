@@ -320,9 +320,9 @@ export function AboutStatsAndDeps({
                       </td>
                       <td className="py-2">
                         {c.is_bot ? (
-                          <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-600 dark:text-sky-300">Bot</span>
+                          <span className="rounded-full border border-accent/30 bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent-text">Bot</span>
                         ) : (
-                          <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">Human</span>
+                          <span className="rounded-full border border-ok/30 bg-ok-soft px-2 py-0.5 text-[10px] font-semibold text-ok">Human</span>
                         )}
                       </td>
                       <td className="py-2 text-right tabular-nums text-text">{formatNum(c.commit_count)}</td>
@@ -424,13 +424,13 @@ export function AboutStatsAndDeps({
                           <td className="py-1.5">
                             {!info && <span className="text-[10px] text-text-muted">Not checked</span>}
                             {info?.loading && <span className="text-[10px] text-text-muted">Checking</span>}
-                            {info?.error && <span className="text-[10px] text-amber-600 dark:text-amber-300">Unavailable</span>}
+                            {info?.error && <span className="text-[10px] text-warn">Unavailable</span>}
                             {info && !info.loading && !info.error && (
                               <span
                                 className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                                   info.isLatest
-                                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                                    : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                                    ? "border-ok/30 bg-ok-soft text-ok"
+                                    : "border-warn/30 bg-warn-soft text-warn"
                                 }`}
                               >
                                 {info.isLatest ? "Up to date" : "Update"}

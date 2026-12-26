@@ -176,7 +176,7 @@ fun GoogleHomeScreen(
                 item {
                     FaserfStatusActionHeader(
                         statusText = stringResource(R.string.google_home_subtitle, driverLabel, allDevices.size),
-                        leadingDotColor = if (allDevices.isNotEmpty()) Color(0xFF34D399) else M3ExpressiveTokens.OnSurfaceSubtle,
+                        leadingDotColor = if (allDevices.isNotEmpty()) M3ExpressiveTokens.AccentPositive else M3ExpressiveTokens.OnSurfaceSubtle,
                         actions = {
                             FilledTonalButton(onClick = { showCreateDialog = true }) {
                                 Text(stringResource(R.string.google_home_help_create), maxLines = 1)
@@ -327,7 +327,7 @@ fun GoogleHomeScreen(
                     geminiState.pendingDraft?.let { draft ->
                         Text(stringResource(R.string.google_home_trigger_label, draft.trigger.description), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Text(stringResource(R.string.google_home_actions_label, draft.actions.joinToString { "${it.targetName} → ${it.command}" }), fontSize = 12.sp)
-                        draft.warnings.forEach { warn -> Text(warn, color = Color(0xFFF59E0B), fontSize = 11.sp) }
+                        draft.warnings.forEach { warn -> Text(warn, color = M3ExpressiveTokens.AccentWarning, fontSize = 11.sp) }
                     }
                 }
             },

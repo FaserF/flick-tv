@@ -90,7 +90,7 @@ export function RulesHelpModal({
         <div className="space-y-2 rounded-xl border border-border bg-bg/60 p-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold text-text">JSON Backup Export / Import</span>
-            <button type="button" onClick={onExportBackup} className="inline-flex items-center gap-1 rounded-lg bg-sky-500 px-2.5 py-1 font-semibold text-on-accent hover:bg-sky-400">
+            <button type="button" onClick={onExportBackup} className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1 font-semibold text-on-accent hover:bg-accent-hover">
               <Download className="h-3.5 w-3.5" /> Export JSON
             </button>
           </div>

@@ -24,10 +24,10 @@ interface QwixxSheet {
 }
 
 const QWIXX_ROWS_CLASSIC: Array<{ id: QwixxColor; nums: number[]; cls: string }> = [
-  { id: "red", nums: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], cls: "bg-rose-500/20 text-err border-rose-400/40" },
-  { id: "yellow", nums: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], cls: "bg-amber-500/20 text-warn border-amber-400/40" },
-  { id: "green", nums: [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2], cls: "bg-emerald-500/20 text-ok border-emerald-400/40" },
-  { id: "blue", nums: [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2], cls: "bg-sky-500/20 text-accent-text border-sky-400/40" },
+  { id: "red", nums: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], cls: "bg-err-soft text-err border-err/40" },
+  { id: "yellow", nums: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], cls: "bg-warn-soft text-warn border-warn/40" },
+  { id: "green", nums: [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2], cls: "bg-ok-soft text-ok border-ok/40" },
+  { id: "blue", nums: [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2], cls: "bg-accent-soft text-accent-text border-accent/40" },
 ];
 
 const MIXED_NUMS: Record<QwixxColor, number[]> = {
@@ -177,7 +177,7 @@ export function ScoreboardsDiceMiscPanel({
           <div className="flex flex-wrap gap-1" role="tablist" aria-label="Qwixx player sheets">
             {roster.map((p) => (
               <button key={p.id} role="tab" type="button" aria-selected={activeQxId === p.id} onClick={() => setQxActivePid(p.id)}
-                className={`rounded-lg px-2.5 py-1 font-semibold ${activeQxId === p.id ? "bg-sky-500/20 text-accent-text ring-1 ring-sky-400/40" : "border border-border bg-bg/60 text-text-muted"}`}>
+                className={`rounded-lg px-2.5 py-1 font-semibold ${activeQxId === p.id ? "bg-accent-soft text-accent-text ring-1 ring-accent/40" : "border border-border bg-bg/60 text-text-muted"}`}>
                 {p.name} ({totals[p.id] ?? 0})
               </button>
             ))}
@@ -197,14 +197,14 @@ export function ScoreboardsDiceMiscPanel({
               return (
                 <button key={num} type="button" aria-pressed={marked}
                   onClick={() => updateSheet({ ...sheet, marks: { ...sheet.marks, [row.id]: marked ? sheet.marks[row.id].filter((x) => x !== num) : [...sheet.marks[row.id], num] } })}
-                  className={`h-8 w-8 rounded-lg border font-mono font-bold ${marked ? "border-emerald-400 bg-emerald-500/35 text-text" : altCls}`}>
+                  className={`h-8 w-8 rounded-lg border font-mono font-bold ${marked ? "border-ok bg-ok-soft text-text" : altCls}`}>
                   {marked ? "X" : num}
                 </button>
               );
             })}
             <button type="button" disabled={sheet.marks[row.id].length < 5 && !sheet.locked[row.id]}
               onClick={() => updateSheet({ ...sheet, locked: { ...sheet.locked, [row.id]: !sheet.locked[row.id] } })}
-              className={`rounded-lg border px-2 py-1 font-semibold ${sheet.locked[row.id] ? "border-amber-400 bg-amber-500/30 text-warn" : "border-border bg-bg/70 text-text-muted disabled:opacity-40"}`}>
+              className={`rounded-lg border px-2 py-1 font-semibold ${sheet.locked[row.id] ? "border-warn bg-warn-soft text-warn" : "border-border bg-bg/70 text-text-muted disabled:opacity-40"}`}>
               {sheet.locked[row.id] ? "Locked (+1)" : "Lock"}
             </button>
             <span className="ml-auto font-mono font-bold text-text">{rowScores[rIdx]}</span>
@@ -215,7 +215,7 @@ export function ScoreboardsDiceMiscPanel({
           {sheet.misthrows.map((m, i) => (
             <button key={i} type="button" aria-pressed={m} aria-label={`Misthrow ${i + 1}`}
               onClick={() => updateSheet({ ...sheet, misthrows: sheet.misthrows.map((v, idx) => (idx === i ? !v : v)) })}
-              className={`h-7 w-7 rounded border font-mono font-bold ${m ? "border-rose-400 bg-rose-500/30 text-err" : "border-border bg-bg text-text-muted"}`}>
+              className={`h-7 w-7 rounded border font-mono font-bold ${m ? "border-err bg-err-soft text-err" : "border-border bg-bg text-text-muted"}`}>
               {m ? "X" : i + 1}
             </button>
           ))}
@@ -255,7 +255,7 @@ export function ScoreboardsDiceMiscPanel({
                       const nextB = (bonusYahtzees[p.id] ?? 0) + 1;
                       setBonusYahtzees((b) => ({ ...b, [p.id]: nextB }));
                       onTotalsChange({ ...totals, [p.id]: calcKniffelScorecard(kniffelCards[p.id] ?? {}, nextB).total });
-                    }} className="rounded bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-warn">+{bonusYahtzees[p.id] ?? 0}</button>
+                    }} className="rounded bg-warn-soft px-2 py-0.5 text-[11px] font-semibold text-warn">+{bonusYahtzees[p.id] ?? 0}</button>
                   </td>
                 ))}
               </tr>
@@ -282,7 +282,7 @@ export function ScoreboardsDiceMiscPanel({
           {undoRedoBar}
           {([301, 501] as const).map((start) => (
             <button key={start} type="button" aria-pressed={dartStart === start} onClick={() => { onDartChange(start, Object.fromEntries(roster.map((p) => [p.id, start]))); setDartStats({}); setDartNote(null); }}
-              className={`rounded-xl px-3 py-1.5 font-semibold ${dartStart === start ? "bg-sky-500/20 text-accent-text ring-1 ring-sky-400/40" : "border border-border bg-bg/70 text-text-muted"}`}>{start}</button>
+              className={`rounded-xl px-3 py-1.5 font-semibold ${dartStart === start ? "bg-accent-soft text-accent-text ring-1 ring-accent/40" : "border border-border bg-bg/70 text-text-muted"}`}>{start}</button>
           ))}
           <select aria-label="Start type" value={dartStartType} onChange={(e) => setDartStartType(e.target.value as DartsStartType)} className="rounded-lg border border-border bg-bg px-2 py-1 text-text">
             <option value="straight_in">Straight In</option><option value="double_in">Double In</option>
@@ -292,7 +292,7 @@ export function ScoreboardsDiceMiscPanel({
           </select>
           <div className="inline-flex overflow-hidden rounded-lg border border-border">
             {([1, 2, 3] as const).map((m) => (
-              <button key={m} type="button" aria-pressed={dartMult === m} onClick={() => setDartMult(m)} className={`px-2 py-1 font-bold ${dartMult === m ? "bg-sky-500/30 text-accent-text" : "bg-bg/70 text-text-muted"}`}>{m === 1 ? "S" : m === 2 ? "D" : "T"}</button>
+              <button key={m} type="button" aria-pressed={dartMult === m} onClick={() => setDartMult(m)} className={`px-2 py-1 font-bold ${dartMult === m ? "bg-accent-soft text-accent-text" : "bg-bg/70 text-text-muted"}`}>{m === 1 ? "S" : m === 2 ? "D" : "T"}</button>
             ))}
           </div>
           <select aria-label="Dart segment" value={dartBase} onChange={(e) => setDartBase(Number(e.target.value))} className="rounded-lg border border-border bg-bg px-2 py-1 text-text">
@@ -315,8 +315,8 @@ export function ScoreboardsDiceMiscPanel({
                   {checkout && <div className="text-[11px] font-medium text-ok">Checkout: {checkout}</div>}
                 </div>
                 <div className="flex gap-1.5">
-                  <button type="button" onClick={() => throwDarts(p.id, dartVal, 1, dartMult >= 2 || dartVal === 50)} className="rounded-lg bg-sky-500/20 px-2.5 py-1.5 font-semibold text-accent-text">-{dartVal}</button>
-                  <button type="button" onClick={() => throwDarts(p.id, Math.max(0, Math.min(180, Number(dartInput) || 0)), 3, true)} className="rounded-lg bg-emerald-500 px-2.5 py-1.5 font-semibold text-on-accent">-{dartInput || 0}</button>
+                  <button type="button" onClick={() => throwDarts(p.id, dartVal, 1, dartMult >= 2 || dartVal === 50)} className="rounded-lg bg-accent-soft px-2.5 py-1.5 font-semibold text-accent-text">-{dartVal}</button>
+                  <button type="button" onClick={() => throwDarts(p.id, Math.max(0, Math.min(180, Number(dartInput) || 0)), 3, true)} className="rounded-lg bg-ok px-2.5 py-1.5 font-semibold text-on-accent">-{dartInput || 0}</button>
                 </div>
               </div>
             );
@@ -346,7 +346,7 @@ export function ScoreboardsDiceMiscPanel({
               {genTarget > 0 && (totals[p.id] ?? 0) >= genTarget && <div className="text-[10px] text-ok">Target reached!</div>}
             </div>
             <div className="flex gap-1.5">
-              <button type="button" onClick={() => { pushSnap(); const n = (totals[p.id] ?? 0) + genDelta; onTotalsChange({ ...totals, [p.id]: n }); setGenLog((l) => [`${p.name}: +${genDelta} → ${n}`, ...l].slice(0, 8)); }} className="rounded-lg bg-emerald-500 px-2.5 py-1.5 font-semibold text-on-accent">+{genDelta}</button>
+              <button type="button" onClick={() => { pushSnap(); const n = (totals[p.id] ?? 0) + genDelta; onTotalsChange({ ...totals, [p.id]: n }); setGenLog((l) => [`${p.name}: +${genDelta} → ${n}`, ...l].slice(0, 8)); }} className="rounded-lg bg-ok px-2.5 py-1.5 font-semibold text-on-accent">+{genDelta}</button>
               <button type="button" onClick={() => { pushSnap(); const n = (totals[p.id] ?? 0) - genDelta; onTotalsChange({ ...totals, [p.id]: n }); setGenLog((l) => [`${p.name}: -${genDelta} → ${n}`, ...l].slice(0, 8)); }} className="rounded-lg border border-border bg-bg px-2.5 py-1.5 text-text-muted">-{genDelta}</button>
             </div>
           </div>

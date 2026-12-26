@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
@@ -227,15 +228,15 @@ fun QrSsoLoginDialog(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.radialGradient(listOf(Color(0xDD0B1628), Color(0xF5020617)))),
+            .background(Brush.radialGradient(listOf(M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.87f), M3Theme.colorScheme.scrim.copy(alpha = 0.96f)))),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             modifier = Modifier
                 .width(800.dp)
                 .clip(RoundedCornerShape(28.dp))
-                .background(Color(0xCC0F172A))
-                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(28.dp))
+                .background(M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.80f))
+                .border(1.dp, M3Theme.colorScheme.outlineVariant, RoundedCornerShape(28.dp))
                 .padding(32.dp),
             horizontalArrangement = Arrangement.spacedBy(28.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -249,14 +250,14 @@ fun QrSsoLoginDialog(
                 contentAlignment = Alignment.Center,
             ) {
                 when {
-                    connectedUser != null -> Icon(Icons.Default.CheckCircle, "Connected", tint = Color(0xFF16A34A), modifier = Modifier.size(96.dp))
+                    connectedUser != null -> Icon(Icons.Default.CheckCircle, "Connected", tint = M3ExpressiveTokens.AccentPositive, modifier = Modifier.size(96.dp))
                     qrBitmap != null -> Image(
                         bitmap = qrBitmap.asImageBitmap(),
                         contentDescription = "QR Sign-In",
                         filterQuality = FilterQuality.None,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    else -> Icon(Icons.Default.QrCode2, "QR", tint = Color(0xFF334155), modifier = Modifier.size(96.dp))
+                    else -> Icon(Icons.Default.QrCode2, "QR", tint = M3Theme.colorScheme.surfaceContainerHighest, modifier = Modifier.size(96.dp))
                 }
             }
             Column(
@@ -277,8 +278,8 @@ fun QrSsoLoginDialog(
                         Box(
                             Modifier
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0x3338BDF8))
-                                .border(1.dp, Color(0x5538BDF8), RoundedCornerShape(12.dp))
+                                .background(M3Theme.colorScheme.primary.copy(alpha = 0.20f))
+                                .border(1.dp, M3Theme.colorScheme.primary.copy(alpha = 0.33f), RoundedCornerShape(12.dp))
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
                         ) {
                             Text(userCode, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
@@ -315,7 +316,7 @@ fun QrSsoLoginDialog(
                     Surface(
                         onClick = onDismiss,
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0x551E293B), contentColor = Color.White, focusedContainerColor = M3ExpressiveTokens.AccentPrimary, focusedContentColor = M3ExpressiveTokens.SurfaceBase),
+                        colors = ClickableSurfaceDefaults.colors(containerColor = M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.33f), contentColor = M3Theme.colorScheme.onSurface, focusedContainerColor = M3Theme.colorScheme.primary, focusedContentColor = M3Theme.colorScheme.onPrimary),
                     ) {
                         Text(if (connectedUser != null) "Done" else "Close", fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
                     }

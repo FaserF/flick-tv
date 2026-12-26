@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -123,7 +124,7 @@ fun CinemaProControlsSection(
         // Side-by-side rich 2-line track columns
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.cinema_audio_subtitles), color = Color(0xFF93C5FD), fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.cinema_audio_subtitles), color = MaterialTheme.colorScheme.primary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 audioTracks.forEach { t ->
                     val label = CinemaTrackAndSyncHelper.formatTrackLabel(t)
                     FilterChip(
@@ -132,7 +133,7 @@ fun CinemaProControlsSection(
                         label = {
                             Column {
                                 Text(label.primary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-                                label.secondary?.let { Text(it, fontSize = 9.5.sp, color = Color(0xFFCBD5E1)) }
+                                label.secondary?.let { Text(it, fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
                         },
                     )
@@ -152,7 +153,7 @@ fun CinemaProControlsSection(
                         label = {
                             Column {
                                 Text(label.primary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-                                label.secondary?.let { Text(it, fontSize = 9.5.sp, color = Color(0xFFCBD5E1)) }
+                                label.secondary?.let { Text(it, fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
                         },
                     )
@@ -162,7 +163,7 @@ fun CinemaProControlsSection(
 
         // Secondary / Dual Subtitles
         if (subtitleTracks.size >= 2) {
-            Text(stringResource(R.string.cinema_secondary_sub), color = Color(0xFFCBD5E1), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.cinema_secondary_sub), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 item {
                     FilterChip(
@@ -183,7 +184,7 @@ fun CinemaProControlsSection(
         }
 
         // Quality switcher
-        Text(stringResource(R.string.cinema_quality_preset), color = Color(0xFFCBD5E1), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.cinema_quality_preset), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(CinemaTrackAndSyncHelper.QUALITY_OPTIONS, key = { it.id }) { q ->
                 FilterChip(

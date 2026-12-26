@@ -107,7 +107,7 @@ export function MoreNavigationSheet({
                   onClick={() => onThemeChange(id)}
                   className={`grid min-h-[36px] min-w-[36px] place-items-center rounded-full transition ${
                     theme === id
-                      ? "bg-[var(--faserf-accent)] text-white"
+                      ? "bg-[var(--faserf-accent)] text-on-accent"
                       : "text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
                   }`}
                 >

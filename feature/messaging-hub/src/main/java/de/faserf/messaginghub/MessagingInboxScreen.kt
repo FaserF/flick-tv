@@ -30,6 +30,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -168,13 +169,13 @@ fun MessagingInboxScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
         if (isKidsBlocked) {
-            Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF1F2937), border = BorderStroke(1.dp, M3ExpressiveTokens.AccentWarning)) {
-                Text(stringResource(R.string.messaging_hub_kids_blocked), color = Color(0xFFFDE68A), modifier = Modifier.fillMaxWidth().padding(16.dp))
+            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, border = BorderStroke(1.dp, M3ExpressiveTokens.AccentWarning)) {
+                Text(stringResource(R.string.messaging_hub_kids_blocked), color = M3ExpressiveTokens.AccentWarning, modifier = Modifier.fillMaxWidth().padding(16.dp))
             }
             return@Column
         }
         if (!contactsGranted && !isTvMode) {
-            Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF132238), border = BorderStroke(1.dp, Color(0x5538BDF8))) {
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer, border = BorderStroke(1.dp, M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.33f))) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -228,10 +229,10 @@ fun MessagingInboxScreen(
             items(visible, key = { it.threadId }) { thread ->
                 var focused by remember { mutableStateOf(false) }
                 val isSelected = selectedThreadId == thread.threadId
-                val borderColor = if (focused || isSelected) M3ExpressiveTokens.AccentPrimary else Color(0x3364748B)
+                val borderColor = if (focused || isSelected) M3ExpressiveTokens.AccentPrimary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = if (isSelected) Color(0xFF132238) else Color(0xFF0E1422),
+                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(if (focused || isSelected) 2.dp else 1.dp, borderColor),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -245,7 +246,7 @@ fun MessagingInboxScreen(
                 ) {
                     Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(thread.title, color = Color(0xFFEEF2F9), fontWeight = FontWeight.SemiBold, fontSize = if (isTvMode) 17.sp else 15.sp)
+                            Text(thread.title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = if (isTvMode) 17.sp else 15.sp)
                             val badge = if (thread.unreadCount > 0) "${thread.app.displayName} · ${thread.unreadCount}" else thread.app.displayName
                             Text(badge, color = M3ExpressiveTokens.AccentPrimary, fontSize = 12.sp)
                         }
@@ -255,7 +256,7 @@ fun MessagingInboxScreen(
                             } else {
                                 "${thread.sender}: ${thread.previewText}".trimStart(':', ' ')
                             },
-                            color = if (thread.redacted) Color(0xFFFCD34D) else M3ExpressiveTokens.OnSurfaceMuted,
+                            color = if (thread.redacted) M3ExpressiveTokens.AccentWarning else M3ExpressiveTokens.OnSurfaceMuted,
                             fontSize = if (isTvMode) 14.sp else 13.sp,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

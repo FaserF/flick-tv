@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
@@ -57,15 +58,15 @@ fun SmartFeedQrDialog(
         }.getOrDefault("")
     }
     Box(
-        modifier = Modifier.fillMaxSize().background(Color(0xC8020617)),
+        modifier = Modifier.fillMaxSize().background(M3Theme.colorScheme.scrim.copy(alpha = 0.78f)),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
                 .width(420.dp)
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xF00F172A))
-                .border(1.dp, Color(0x38FFFFFF), RoundedCornerShape(24.dp))
+                .background(M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f))
+                .border(1.dp, M3Theme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
                 .padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -104,9 +105,9 @@ fun SmartFeedQrDialog(
                     onClick = onOpenPrimary,
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = Color(0xDD38BDF8),
-                        contentColor = M3ExpressiveTokens.SurfaceBase,
-                        focusedContainerColor = Color.White,
+                        containerColor = M3Theme.colorScheme.primary.copy(alpha = 0.87f),
+                        contentColor = M3Theme.colorScheme.onPrimary,
+                        focusedContainerColor = M3Theme.colorScheme.inverseSurface,
                     ),
                 ) {
                     Text(stringResource(R.string.ui_open_on_tv), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
@@ -115,10 +116,10 @@ fun SmartFeedQrDialog(
                     onClick = onDismiss,
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                     colors = ClickableSurfaceDefaults.colors(
-                        containerColor = Color(0x44FFFFFF),
-                        contentColor = Color.White,
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = M3ExpressiveTokens.SurfaceBase,
+                        containerColor = M3Theme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
+                        contentColor = M3Theme.colorScheme.onSurface,
+                        focusedContainerColor = M3Theme.colorScheme.inverseSurface,
+                        focusedContentColor = M3Theme.colorScheme.inverseOnSurface,
                     ),
                 ) {
                     Text(stringResource(R.string.ui_close), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))

@@ -112,7 +112,7 @@ export function PlayersHistoryTab({
         </div>
         <button
           type="button" disabled={syncing} onClick={() => void handleSync()}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-sky-400 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "faserf-nonlinear-spin" : ""}`} aria-hidden="true" />
           {t("nexscore.sync_now")}
@@ -135,7 +135,7 @@ export function PlayersHistoryTab({
           </div>
           <form onSubmit={handleAddPlayer} className="flex gap-2">
             <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Add player name…" aria-label="Add player name" className="flex-1 rounded-xl border border-border bg-bg/70 px-3 py-1.5 text-xs text-text" />
-            <button type="submit" className="inline-flex items-center gap-1 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-on-accent"><Plus className="h-3.5 w-3.5" /> Add</button>
+            <button type="submit" className="inline-flex items-center gap-1 rounded-xl bg-ok px-3 py-1.5 text-xs font-semibold text-on-accent"><Plus className="h-3.5 w-3.5" /> Add</button>
           </form>
           <div className="space-y-1.5">
             {leaderboard.map((entry, idx) => {

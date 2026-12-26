@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import app.flick.tv.weather.WeatherReading
@@ -69,7 +70,7 @@ fun HomeClockHeader(
     }
 
     val shadow = remember {
-        Shadow(color = Color(0xCC000000), offset = Offset(0f, 2f), blurRadius = 12f)
+        Shadow(color = Color.Black.copy(alpha = 0.80f), offset = Offset(0f, 2f), blurRadius = 12f)
     }
 
     Row(
@@ -100,13 +101,13 @@ fun HomeClockHeader(
                     Icon(
                         imageVector = weather.icon,
                         contentDescription = weather.condition.label,
-                        tint = Color(0xFF93C5FD),
+                        tint = M3Theme.colorScheme.primary,
                         modifier = Modifier.size(12.dp),
                     )
                     Text(
                         text = "${weather.temperature}°C",
                         style = TextStyle(
-                            color = Color(0xFF93C5FD),
+                            color = M3Theme.colorScheme.primary,
                             fontSize = 11.5.sp,
                             lineHeight = 13.sp,
                             fontWeight = FontWeight.Medium,

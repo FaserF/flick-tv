@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -226,7 +227,7 @@ fun MorpheAppStoreTab(
         ) {
             Text(
                 stringResource(R.string.app_store_morphe_title),
-                color = Color(0xFFCBD5E1),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -246,7 +247,7 @@ fun MorpheAppStoreTab(
 
         if (isLoading) {
             Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Color(0xFF38BDF8))
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
             return@Column
         }
@@ -255,7 +256,7 @@ fun MorpheAppStoreTab(
             FaserfEmptyStateCard(
                 title = msg,
                 icon = Icons.Default.Build,
-                accentColor = Color(0xFFFBBF24),
+                accentColor = MaterialTheme.colorScheme.tertiary,
                 actionLabel = if (portalBaseUrl.isNotBlank()) stringResource(R.string.app_store_refresh) else null,
                 onAction = if (portalBaseUrl.isNotBlank()) ({ refresh() }) else null,
                 compact = true,
@@ -268,7 +269,7 @@ fun MorpheAppStoreTab(
             FaserfEmptyStateCard(
                 title = stringResource(R.string.app_store_morphe_empty),
                 icon = Icons.Default.Build,
-                accentColor = Color(0xFF38BDF8),
+                accentColor = MaterialTheme.colorScheme.primary,
                 compact = true,
             )
             return@Column
@@ -281,7 +282,7 @@ fun MorpheAppStoreTab(
                     latest.runNumber,
                     latest.conclusion ?: latest.status,
                 ),
-                color = Color(0xFF94A3B8),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp,
             )
         }
@@ -306,8 +307,8 @@ private fun MorpheAppCard(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF0E1628),
-        border = BorderStroke(1.dp, Color(0x2238BDF8)),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -316,10 +317,10 @@ private fun MorpheAppCard(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(entry.appName, color = Color(0xFFEEF2F9), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(entry.appName, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     "${entry.packageName.ifBlank { entry.arch }} · v${entry.versionName.ifBlank { "?" }}",
-                    color = Color(0xFF94A3B8),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -327,7 +328,7 @@ private fun MorpheAppCard(
                 if (entry.patchVersion.isNotBlank()) {
                     Text(
                         stringResource(R.string.app_store_morphe_patch_version, entry.patchVersion),
-                        color = Color(0xFF38BDF8),
+                        color = MaterialTheme.colorScheme.primary,
                         fontSize = 11.sp,
                     )
                 }

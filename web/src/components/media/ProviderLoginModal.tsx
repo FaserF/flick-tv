@@ -47,25 +47,25 @@ export function ProviderLoginModal({ open, onClose }: { open: boolean; onClose: 
       aria-modal="true"
       aria-labelledby={titleId}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--faserf-overlay,rgba(0,0,0,0.6))] p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 backdrop-blur-sm"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md space-y-4 rounded-2xl border border-[var(--faserf-border-strong)] bg-[var(--faserf-surface)] p-5 text-xs text-[var(--faserf-text)] shadow-2xl"
       >
         <div className="flex items-center justify-between">
-          <h3 id={titleId} className="flex items-center gap-2 text-sm font-semibold"><KeyRound className="h-4 w-4 text-emerald-400" /> Connect Music Provider</h3>
+          <h3 id={titleId} className="flex items-center gap-2 text-sm font-semibold"><KeyRound className="h-4 w-4 text-ok" /> Connect Music Provider</h3>
           <button type="button" onClick={onClose} aria-label="Close login modal" className="rounded p-1 hover:bg-[var(--faserf-surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--faserf-accent)]"><X className="h-4 w-4" /></button>
         </div>
 
         <div className="flex gap-2">
-          <button type="button" onClick={() => setProvider("spotify")} className={`flex-1 rounded-lg py-1.5 font-medium ${provider === "spotify" ? "bg-emerald-500 text-on-accent" : "bg-surface-2"}`}>
+          <button type="button" onClick={() => setProvider("spotify")} className={`flex-1 rounded-lg py-1.5 font-medium ${provider === "spotify" ? "bg-ok text-on-accent" : "bg-surface-2"}`}>
             Spotify
           </button>
-          <button type="button" onClick={() => setProvider("youtube_music")} className={`flex-1 rounded-lg py-1.5 font-medium ${provider === "youtube_music" ? "bg-emerald-500 text-on-accent" : "bg-surface-2"}`}>
+          <button type="button" onClick={() => setProvider("youtube_music")} className={`flex-1 rounded-lg py-1.5 font-medium ${provider === "youtube_music" ? "bg-ok text-on-accent" : "bg-surface-2"}`}>
             YouTube Music
           </button>
-          <button type="button" onClick={() => setProvider("youtube_oauth")} className={`flex-1 rounded-lg py-1.5 font-medium ${provider === "youtube_oauth" ? "bg-emerald-500 text-on-accent" : "bg-surface-2"}`}>
+          <button type="button" onClick={() => setProvider("youtube_oauth")} className={`flex-1 rounded-lg py-1.5 font-medium ${provider === "youtube_oauth" ? "bg-ok text-on-accent" : "bg-surface-2"}`}>
             YouTube
           </button>
         </div>
@@ -86,7 +86,7 @@ export function ProviderLoginModal({ open, onClose }: { open: boolean; onClose: 
             placeholder="Paste cookie value here..."
             className="w-full rounded-lg border border-border bg-overlay/60 p-2 font-mono text-[11px]"
           />
-          <button type="button" onClick={() => void handleSubmit()} className="w-full rounded-lg bg-emerald-500 py-1.5 font-semibold text-on-accent">
+          <button type="button" onClick={() => void handleSubmit()} className="w-full rounded-lg bg-ok py-1.5 font-semibold text-on-accent">
             Save Session
           </button>
         </div>

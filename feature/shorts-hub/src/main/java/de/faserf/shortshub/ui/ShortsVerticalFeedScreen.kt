@@ -225,7 +225,7 @@ fun ShortsVerticalFeedScreen(
                 )
             }
             if (speed2x) {
-                Text("2×", color = Color(0xFFFBBF24), fontWeight = FontWeight.Bold, modifier = Modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
+                Text("2×", color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold, modifier = Modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
             }
         }
 
@@ -250,7 +250,7 @@ private fun ShortMediaSurface(
     when {
         item.playbackMode == ShortPlaybackMode.AUTH_REQUIRED -> {
             Column(
-                modifier = Modifier.fillMaxSize().background(Color(0xFF0F172A)).padding(24.dp),
+                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(24.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

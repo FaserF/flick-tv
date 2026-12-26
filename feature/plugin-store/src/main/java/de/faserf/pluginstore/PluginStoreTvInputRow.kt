@@ -69,7 +69,7 @@ internal fun TvInputRow(value: String, placeholder: String, buttonLabel: String,
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(PluginStoreDesign.PillRadius)),
                 colors = ClickableSurfaceDefaults.colors(
                     containerColor = PluginStoreDesign.PillFill,
-                    focusedContainerColor = Color(0xFF17223B),
+                    focusedContainerColor = PluginStoreDesign.SurfaceElevated,
                     contentColor = Color.White,
                     focusedContentColor = Color.White,
                 ),

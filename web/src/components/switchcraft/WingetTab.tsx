@@ -120,7 +120,7 @@ export function WingetTab({ disabled = false }: { disabled?: boolean }) {
           placeholder={t("switchcraft.winget_search_placeholder")}
           className="min-w-[200px] flex-1 rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text"
         />
-        <button type="submit" disabled={disabled || busy || !query.trim()} className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3.5 py-2 text-xs font-semibold text-on-accent disabled:opacity-50">
+        <button type="submit" disabled={disabled || busy || !query.trim()} className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-on-accent disabled:opacity-50">
           <Search className="h-3.5 w-3.5" aria-hidden="true" />
           {t("switchcraft.search")}
         </button>
@@ -169,7 +169,7 @@ export function WingetTab({ disabled = false }: { disabled?: boolean }) {
               {detail.silent_switches && <div className="col-span-2"><dt className="text-[10px] text-text-subtle">Silent Switches</dt><dd className="font-mono text-text">{detail.silent_switches}</dd></div>}
             </dl>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => { handleSelect(detail); setDetail(null); }} className="rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-semibold text-on-accent">
+              <button type="button" onClick={() => { handleSelect(detail); setDetail(null); }} className="rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent">
                 Use in Manifest
               </button>
             </div>
@@ -191,7 +191,7 @@ export function WingetTab({ disabled = false }: { disabled?: boolean }) {
           <input value={installerUrl} onChange={(e) => setInstallerUrl(e.target.value)} disabled={disabled} placeholder="https://example.invalid/setup.exe" className="rounded-xl border border-border bg-bg/70 px-3 py-2 text-xs text-text" />
           <input value={sha256} onChange={(e) => setSha256(e.target.value)} disabled={disabled} placeholder="SHA-256" className="rounded-xl border border-border bg-bg/70 px-3 py-2 font-mono text-xs text-text" />
         </div>
-        <button type="submit" disabled={disabled || busy || !pkgId.trim() || !name.trim()} className="rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-on-accent hover:bg-emerald-400 disabled:opacity-50">
+        <button type="submit" disabled={disabled || busy || !pkgId.trim() || !name.trim()} className="rounded-xl bg-ok px-3.5 py-2 text-xs font-semibold text-on-accent hover:bg-ok/90 disabled:opacity-50">
           {t("switchcraft.winget_generate")}
         </button>
       </form>
@@ -208,14 +208,14 @@ export function WingetTab({ disabled = false }: { disabled?: boolean }) {
                   type="button"
                   aria-pressed={activeFile === tab}
                   onClick={() => setActiveFile(tab)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-medium ${activeFile === tab ? "bg-sky-500/20 text-accent-text" : "border border-border text-text-muted"}`}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-medium ${activeFile === tab ? "bg-accent-soft text-accent-text" : "border border-border text-text-muted"}`}
                 >
                   {tab}.yaml
                 </button>
               ))}
             </div>
             <div className="flex gap-1.5">
-              <button type="button" onClick={() => downloadTextFile(currentFilename, currentContent, "text/yaml;charset=utf-8")} className="inline-flex items-center gap-1 rounded-lg bg-sky-500/20 px-2.5 py-1 text-xs font-medium text-accent-text">
+              <button type="button" onClick={() => downloadTextFile(currentFilename, currentContent, "text/yaml;charset=utf-8")} className="inline-flex items-center gap-1 rounded-lg bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent-text">
                 <Download className="h-3 w-3" aria-hidden="true" />
                 {t("switchcraft.download")}
               </button>

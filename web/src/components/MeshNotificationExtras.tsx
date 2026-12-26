@@ -7,10 +7,10 @@ import type {
 import { normalizeNotificationSource } from "../lib/notificationsMesh";
 
 const SOURCE_STYLE_MAP: Record<NotificationSource, string> = {
-  redroid: "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/35",
-  windows: "bg-sky-500/15 text-sky-300 ring-1 ring-sky-400/35",
-  ha: "bg-amber-500/15 text-amber-300 ring-1 ring-amber-400/35",
-  wellbeing: "bg-violet-500/15 text-violet-300 ring-1 ring-violet-400/35",
+  redroid: "bg-ok-soft text-ok ring-1 ring-ok/35",
+  windows: "bg-accent-soft text-accent-text ring-1 ring-accent/35",
+  ha: "bg-warn-soft text-warn ring-1 ring-warn/35",
+  wellbeing: "bg-info-soft text-info ring-1 ring-info/35",
   native: "bg-surface-2 text-text-muted ring-1 ring-border",
   hub: "bg-surface-2 text-text-muted ring-1 ring-border",
   system: "bg-surface-2 text-text-muted ring-1 ring-border",
@@ -52,16 +52,16 @@ export function MeshDraftReplyBox({
   };
 
   return (
-    <div className="mt-2 rounded-lg border border-violet-400/25 bg-violet-500/10 p-2 text-xs">
+    <div className="mt-2 rounded-lg border border-info/25 bg-info-soft p-2 text-xs">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-semibold text-violet-300">
+        <span className="font-semibold text-info">
           AI Draft Reply{typeof draft.confidence === "number" ? ` · ${Math.round(draft.confidence * 100)}%` : ""}
         </span>
         {!sent && (
           <button
             type="button"
             onClick={() => setEditing((v) => !v)}
-            className="text-[11px] text-violet-200 underline-offset-2 hover:underline"
+            className="text-[11px] text-info underline-offset-2 hover:underline"
           >
             {editing ? "Cancel" : "Edit"}
           </button>
@@ -72,7 +72,7 @@ export function MeshDraftReplyBox({
           aria-label="Edit AI draft reply"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className="mt-1.5 w-full rounded-md border border-violet-400/30 bg-bg/80 px-2 py-1 text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/60"
+          className="mt-1.5 w-full rounded-md border border-info/30 bg-bg/80 px-2 py-1 text-xs text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-info/60"
         />
       ) : (
         <p className="mt-1 text-text">{text}</p>
@@ -82,7 +82,7 @@ export function MeshDraftReplyBox({
           type="button"
           disabled={sent || !text.trim()}
           onClick={handleSend}
-          className="rounded-md bg-violet-400 px-2.5 py-1 text-[11px] font-semibold text-slate-950 hover:bg-violet-300 disabled:opacity-50"
+          className="rounded-md bg-info px-2.5 py-1 text-[11px] font-semibold text-on-info hover:bg-info/90 disabled:opacity-50"
         >
           {sent ? "Draft Sent" : "Send Draft"}
         </button>
@@ -103,9 +103,9 @@ export function MeshReflexPromptBox({
   const [choice, setChoice] = useState<"allowed" | "denied" | null>(null);
 
   return (
-    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/25 bg-amber-500/10 p-2 text-xs">
+    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warn/25 bg-warn-soft p-2 text-xs">
       <div className="min-w-0">
-        <span className="font-semibold text-amber-300">Allow next time?</span>{" "}
+        <span className="font-semibold text-warn">Allow next time?</span>{" "}
         <span className="text-text">{prompt.question}</span>
       </div>
       {choice ? (
@@ -120,7 +120,7 @@ export function MeshReflexPromptBox({
               setChoice("allowed");
               onRespond(id, prompt.pattern_id, true);
             }}
-            className="rounded-md bg-emerald-400 px-2 py-1 text-[11px] font-semibold text-slate-950 hover:bg-emerald-300"
+            className="rounded-md bg-ok px-2 py-1 text-[11px] font-semibold text-on-ok hover:bg-ok/90"
           >
             Allow
           </button>

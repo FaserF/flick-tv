@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -122,7 +123,7 @@ internal fun EveningQuickPickerRow(
             EveningChipButton(
                 label = stringResource(opt.labelRes),
                 active = active,
-                accentColor = if (opt.id == EveningQuickPresets.SURPRISE_ID) Color(0xFFF59E0B) else Color(0xFF38BDF8),
+                accentColor = if (opt.id == EveningQuickPresets.SURPRISE_ID) Color(0xFFF59E0B) else M3Theme.colorScheme.primary,
                 enabled = enabled,
                 onClick = {
                     onSelectPreset(opt.id)
@@ -138,7 +139,7 @@ internal fun EveningQuickPickerRow(
             EveningChipButton(
                 label = "✦ ${stringResource(R.string.evening_weekly_digest)}",
                 active = false,
-                accentColor = Color(0xFFA78BFA),
+                accentColor = M3Theme.colorScheme.tertiary,
                 enabled = enabled,
                 onClick = {
                     showDigest = true
@@ -185,12 +186,12 @@ private fun EveningChipButton(
         focusedGlowElevation = 8.dp,
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(if (active) accentColor.copy(alpha = 0.28f) else Color(0x990F172A))
-            .border(1.dp, if (active) accentColor else Color(0x33FFFFFF), RoundedCornerShape(999.dp)),
+            .background(if (active) accentColor.copy(alpha = 0.28f) else M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.60f))
+            .border(1.dp, if (active) accentColor else M3Theme.colorScheme.outlineVariant, RoundedCornerShape(999.dp)),
     ) {
         Text(
             text = label,
-            color = if (active) Color.White else Color(0xFFE2E8F0),
+            color = M3Theme.colorScheme.onSurface,
             fontSize = 11.sp,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
@@ -228,7 +229,7 @@ private fun WeeklyDigestModal(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(Color(0x1A64748B))
+                                    .background(M3Theme.colorScheme.surfaceContainerHighest.copy(alpha = 0.40f))
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,

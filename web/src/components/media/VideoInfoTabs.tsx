@@ -57,7 +57,7 @@ export function VideoInfoTabs({
             type="button"
             onClick={() => setInfoTab(id)}
             className={`flex items-center gap-1 rounded-lg px-2.5 py-1 ${
-              infoTab === id ? "bg-emerald-500 font-medium text-on-accent" : "bg-surface-2/70 text-text-muted hover:bg-surface-2"
+              infoTab === id ? "bg-ok font-medium text-on-accent" : "bg-surface-2/70 text-text-muted hover:bg-surface-2"
             }`}
           >
             <Icon className="h-3 w-3" /> {label}
@@ -119,7 +119,7 @@ export function VideoInfoTabs({
                 onAddBookmark(currentSec, bookmarkLabel.trim() || `At ${formatDurationSec(currentSec)}`);
                 setBookmarkLabel("");
               }}
-              className="rounded-lg bg-emerald-500 px-3 py-1 text-[11px] font-semibold text-on-accent"
+              className="rounded-lg bg-ok px-3 py-1 text-[11px] font-semibold text-on-accent"
             >
               Add
             </button>
@@ -127,7 +127,7 @@ export function VideoInfoTabs({
           {videoBookmarks.map((b) => (
             <div key={b.id} className="flex items-center justify-between rounded-lg bg-surface-2/70 px-2.5 py-1.5 text-[11px]">
               <button type="button" onClick={() => onSeek(b.position_sec)} className="flex items-center gap-2 text-left hover:text-ok">
-                <span className="font-mono text-emerald-400">{formatDurationSec(b.position_sec)}</span>
+                <span className="font-mono text-ok">{formatDurationSec(b.position_sec)}</span>
                 <span>{b.label}</span>
               </button>
               <button
