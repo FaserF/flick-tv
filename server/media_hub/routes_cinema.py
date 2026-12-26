@@ -313,6 +313,26 @@ def build_cinema_router(state: Any, get_user: Any) -> APIRouter:
     async def passthrough_youtube_plugin(subpath: str, request: Request, server_id: str = "") -> Response:
         return await _proxy_plugin("api/youtubePlugin", subpath, request, server_id=server_id)
 
+    @router.api_route("/api/embyPlugin/{subpath:path}", methods=["GET", "POST", "PUT", "DELETE"], dependencies=user_auth)
+    async def passthrough_emby_plugin(subpath: str, request: Request, server_id: str = "") -> Response:
+        return await _proxy_plugin("api/embyPlugin", subpath, request, server_id=server_id)
+
+    @router.api_route("/EmbyJellyfin/{subpath:path}", methods=["GET", "POST"], dependencies=user_auth)
+    async def passthrough_emby_legacy(subpath: str, request: Request, server_id: str = "") -> Response:
+        return await _proxy_plugin("EmbyJellyfin", subpath, request, server_id=server_id)
+
+    @router.api_route("/IssueReporter/{subpath:path}", methods=["GET", "POST"], dependencies=user_auth)
+    async def passthrough_issue_reporter(subpath: str, request: Request, server_id: str = "") -> Response:
+        return await _proxy_plugin("IssueReporter", subpath, request, server_id=server_id)
+
+    @router.get("/HomeScreen/{subpath:path}", dependencies=user_auth)
+    async def passthrough_home_screen_sections(subpath: str, request: Request, server_id: str = "") -> Response:
+        return await _proxy_plugin("HomeScreen", subpath, request, server_id=server_id)
+
+    @router.get("/JellyfinEnhanced/public-config", dependencies=user_auth)
+    async def passthrough_jellyfin_enhanced_config(request: Request, server_id: str = "") -> Response:
+        return await _proxy_plugin("JellyfinEnhanced", "public-config", request, server_id=server_id)
+
     attach_streamhub_routes(router, state, get_user)
     router.include_router(build_watch_party_router(state, get_user))
     return router

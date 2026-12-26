@@ -30,11 +30,13 @@ data class FaserfPluginCapabilities(
     val aiSearch: AiSearchHealth? = null,
     val streamHub: StreamHubStatus? = null,
     val embyBridge: EmbyJellyfinBridgeStatus? = null,
+    val issueReporter: Boolean = false,
 ) {
     val hasAiSearch: Boolean get() = aiSearch?.healthy == true
     val hasStreamHub: Boolean get() = streamHub?.healthy == true
     val hasYoutubePlugin: Boolean get() = youtubePlugin?.enabled == true
     val hasEmbyBridge: Boolean get() = embyBridge?.healthy == true
+    val hasIssueReporter: Boolean get() = issueReporter
 }
 
 /** Resolved trailer stream returned by `youtube-jellyfin` `/api/youtubePlugin/trailers/{itemId}`. */
@@ -45,7 +47,7 @@ data class NativeTrailerStream(
 
 /**
  * Clean facade bridging `FaserfPluginsApi` (`youtube-jellyfin`, `jellyfin-streamhub`,
- * `emby-jellyfin` Seerr duplicate guard) and cross-app Music soundtrack deep links into Cinema screens.
+ * `emby-jellyfin` Seerr duplicate guard, and `jellyfin-plugin-issue-reporter`) into Cinema screens.
  */
 object CinemaPluginsBridge {
     private const val TAG = "CinemaPluginsBridge"
@@ -55,6 +57,7 @@ object CinemaPluginsBridge {
         aiSearch = safeCall("aiSearch") { api.getAiSearchHealth() },
         streamHub = safeCall("streamHub") { api.getStreamHubStatus() },
         embyBridge = safeCall("embyBridge") { api.getEmbyJellyfinStatus() },
+        issueReporter = safeCall("issueReporter") { api.getIssueReporterStatus() } != null,
     )
 
     suspend fun fetchAiRecommendations(api: FaserfPluginsApi, query: String, limit: Int = 12): List<AiRecommendationItem> =

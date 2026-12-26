@@ -89,7 +89,7 @@ class JellyfinEnhancedClient(
             jellyfinEnhanced = probeOk("$base/JellyfinEnhanced/public-config", srv),
             aiSearch = aiOk,
             streamHub = streamHubOk,
-            issueReporter = probeOk("$base/IssueReporter/status", srv),
+            issueReporter = probeOk("$base/IssueReporter/Status", srv),
             mediaSegments = true,
         )
     }
@@ -233,26 +233,14 @@ class JellyfinEnhancedClient(
 
     suspend fun resolveStreamHubUrl(tmdbId: Int, mediaType: String, title: String = ""): String? = withContext(Dispatchers.IO) {
         val srv = serverProvider()?.takeIf { it.isAuthenticated } ?: return@withContext null
-        val base = srv.primaryBaseUrl.trimEnd('/')
-        val q = URLEncoder.encode(title, Charsets.UTF_8.name())
-        runCatching {
-            http.newCall(authRequest("$base/StreamHub/resolve?tmdbId=$tmdbId&type=$mediaType&title=$q", srv).get().build()).execute().use { resp ->
-                if (!resp.isSuccessful) return@use null
-                val o = JSONObject(resp.body?.string().orEmpty())
-                o.optString("streamUrl").ifBlank { o.optString("url") }.takeIf { it.startsWith("http") }
-            }
-        }.getOrNull()
+        runCatching { apiClient(srv).faserfPlugins.resolveStreamHubUrl(tmdbId, mediaType, title) }.getOrNull()
     }
 
     suspend fun reportIssue(itemId: String, category: String, message: String): Result<Unit> = withContext(Dispatchers.IO) {
         val srv = serverProvider()?.takeIf { it.isAuthenticated } ?: return@withContext Result.failure(IllegalStateException("Jellyfin not connected"))
-        val base = srv.primaryBaseUrl.trimEnd('/')
         runCatching {
-            val body = JSONObject().put("itemId", itemId).put("category", category).put("message", message)
-                .toString().toRequestBody(JSON_MEDIA)
-            http.newCall(authRequest("$base/IssueReporter/Report", srv).post(body).build()).execute().use { resp ->
-                check(resp.isSuccessful) { "IssueReporter HTTP ${resp.code}" }
-            }
+            apiClient(srv).faserfPlugins.reportIssue(itemId, category, message)
+            Unit
         }
     }
 

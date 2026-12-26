@@ -265,7 +265,7 @@ async def fetch_subscriptions_feed(
         jf_base = jellyfin_url.strip().rstrip("/")
         if jf_base and jellyfin_api_key.strip():
             headers = {"X-Emby-Token": jellyfin_api_key.strip()}
-            for suffix in ("/api/youtubePlugin/channels", "/api/youtubePlugin/subscriptions"):
+            for suffix in ("/api/youtubePlugin/subscriptions", "/api/youtubePlugin/channels"):
                 try:
                     resp = await client.get(f"{jf_base}{suffix}", headers=headers)
                     if resp.status_code != 200:

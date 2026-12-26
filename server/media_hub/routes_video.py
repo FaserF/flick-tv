@@ -46,6 +46,11 @@ from .video_ytdlp_resolver import (
     resolve_video_ytdlp,
     search_ytdlp,
 )
+from .youtube_jellyfin_adapter import (
+    resolve_youtube_backend,
+    try_plugin_resolve,
+    try_plugin_search,
+)
 
 _LOGGER = logging.getLogger("media_hub.routes_video")
 _DEFAULT_PIPED_BASES: tuple[str, ...] = ("https://pipedapi.kavin.rocks",)
@@ -90,6 +95,16 @@ def build_video_router(state: Any, get_user: Any) -> APIRouter:
         if not video_id:
             raise HTTPException(status_code=400, detail="Invalid video identifier")
         eff_height = _effective_max_height(max_height, quality)
+        if resolve_youtube_backend(state) == "jellyfin_plugin":
+            delegated = await try_plugin_resolve(
+                state,
+                video_id,
+                audio_only=audio_only,
+                max_height=eff_height,
+                with_enhancements=with_enhancements,
+            )
+            if delegated is not None:
+                return delegated
         ext_ans = await asyncio.to_thread(state.extensions.call_ordered, "video-source", {"id": video_id, "url": raw_id})
 
         async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
@@ -276,6 +291,10 @@ def build_video_router(state: Any, get_user: Any) -> APIRouter:
     @router.get("/search", dependencies=user_auth)
     async def video_search(q: str = Query(..., min_length=1), limit: int = Query(24, ge=1, le=60)) -> dict[str, Any]:
         query = q.strip()
+        if resolve_youtube_backend(state) == "jellyfin_plugin":
+            plugin_items = await try_plugin_search(state, query, limit=limit)
+            if plugin_items is not None:
+                return {"query": query, "source": "jellyfin_plugin", "items": plugin_items[:limit]}
         ext_ans = await asyncio.to_thread(state.extensions.call_ordered, "video-search", {"q": query, "limit": limit})
         if ext_ans and isinstance(ext_ans.get("result"), dict):
             ext_items = ext_ans["result"].get("items")
