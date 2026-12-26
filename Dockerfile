@@ -11,7 +11,8 @@ RUN --mount=type=secret,id=NODE_AUTH_TOKEN \
 COPY web/ ./
 RUN npm run build
 
-FROM python:3.14-slim AS runtime
+ARG PYTHON_VERSION=3.15
+FROM python:${PYTHON_VERSION}-slim AS runtime
 COPY --from=node:24-slim /usr/local/bin/node /usr/local/bin/node
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
