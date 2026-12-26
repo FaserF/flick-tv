@@ -77,6 +77,7 @@ See [Screensaver & Dynamic Wallpapers](screensaver-and-dynamic-wallpaper.md) for
 | `CinemaPlayerActivity` (`:player` process) | `:feature:cinema` | Isolated native `libmpv` playback process protecting launcher stability |
 
 ### Privileged & System Tooling (Optional)
+
 - **Shizuku (`rikka.shizuku.permission.API_V23`) & Root Updaters:** Silent APK/split-APK updates and Android 17 AVF node management (`updater-shizuku`, `updater-root`).
 - **Private DNS Auto-Switch:** `ConnectivityManager` monitor applying SSID/VPN/metered-network DNS rules automatically.
 - **NFC Handoff:** `faserf-handoff://tap` intent handler for tap-to-continue media & app transfer.

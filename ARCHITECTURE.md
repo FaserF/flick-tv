@@ -57,7 +57,7 @@ flowchart LR
 
 - Secrets live in `EncryptedSharedPreferences`/Keystore (Android), DPAPI (Windows), and Infisical/env vars (Server). Synced plugin secrets use client-side **AES-256-GCM** with an `HKDF-SHA256` key derived from the Launcher Login token.
 - Server webhook/media endpoints enforce Bearer/HMAC auth and `TRUSTED_PROXY_CIDRS` for forwarded IPs; upstream failures return real `502`/`503` responses.
-- `scripts/check-privacy.py` blocks secrets, Tailscale/RFC1918 IPs, personal emails, and local user paths; `scripts/check-branding.py` blocks forbidden legacy tokens.
+- `scripts/check-privacy.py` scans for leaked credentials, private IP ranges, personal emails, and local user paths; `scripts/check-branding.py` checks forbidden legacy tokens.
 - File size limit: all source, doc, and config files `<= 500` lines.
 
 ## Detailed Guides

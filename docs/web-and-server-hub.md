@@ -15,6 +15,7 @@ The **Smart Home Launcher Super-App Hub** combines a **React 19 + TypeScript + V
 | **Hermes Hub Engine** | `server.hermes_hub.main` (`aiohttp`) | `127.0.0.1:8091` | Hermes Chat, Agents, Conductor, A2A, Smart Home, Routines, Comms/Webhooks, WebPush/WebRTC Calls, News, Telemetry, Optional Finance/OCR/Shop |
 
 ### Gateway Route Prefixes (`server/gateway.py`)
+
 - **Routed to `media_hub` (`:8199`):** `/api/mcp`, `/api/media/*`, `/api/playback/*`, `/api/extensions/*`, `/api/v1/{status,extensions,auth,playback,audio,library,home,history,search,collection,stream,resolve,lyrics,stats,mixes,queue,playlists,scrobble,sleep-timer,content-filter,radio,user,cache,pass,vault,ecosystem,sync,video,shorts,cinema,guides,settings}/*`, `/api/v1/launcher/backups`, `/api/v1/launcher/plugins/sync`, `/api/cast/*`, `/api/together/*`, `/api/backups/*`, `/api/tv/*`, `/api/handoff/*`.
 - **Routed to `hermes_hub` (`:8091`):** All other `/api/*`, `/a2a/*`, and `/ws/*` routes.
 - **Health endpoint:** `GET /api/health` returns gateway status and active feature flags.

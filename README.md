@@ -16,7 +16,7 @@ One open-source (`GPL-3.0-only`) Super-App uniting **Android TV**, **Android Pho
 [Website & Docs](https://faserf.github.io/smarthome-launcher/) · [Showcase](#-showcase) · [Why It's More Than a Launcher](#-everything-in-one-hub) · [25 Virtual Apps](#-25-virtual-apps) · [Interfaces](#-interfaces--connectors) · [Native Android](#-native-android-capabilities) · [Quickstart](#-quickstart) · [Downloads](#-downloads)
 
 > [!NOTE]
-> **Project Notice (Personal & Vibe-Coded):** Built specifically for Fabian's own private smart home. You are welcome to use it, fork it, and customize it with your own AI under **GPL-3.0-only**. **No support and no feature requests** are offered — clean, universal Pull Requests are accepted.
+> **Configurable & Standalone-Ready (`GPL-3.0-only`):** Runs completely standalone out of the box with zero hardcoded personal hosts or entities, or connects to your own Home Assistant, Media Hub, and AI stack via first-run Setup Wizards, 3 built-in presets, and a one-time bootstrap config. Clean, universal Pull Requests are welcome.
 
 ---
 
@@ -152,13 +152,19 @@ adb shell am broadcast \
   --es json '{"mqtt_host":"<broker-ip>","mqtt_port":1883,"ha_url":"http://<ha-host>:8123"}'
 ```
 
-### 2. Unified Web PWA & Backend Hub (Docker)
+### 2. Unified Web PWA & Backend Hub (Docker · Friend Quickstart)
 
 ```bash
-docker run -d --name smarthome-launcher-hub \
-  -p 8198:8198 -v smarthome-hub-data:/data \
-  ghcr.io/faserf/smarthome-launcher-hub:latest
+mkdir -p ./data/import
+cp runtime-config/server-config.example.yaml ./data/import/server-config.yaml
+# Optional: edit ./data/import/server-config.yaml to pick a preset or integration URLs
+docker compose -f docker-compose.example.yml up -d
 ```
+
+- **Standalone Mode:** Starts with zero external services required; `HUB_SESSION_SECRET` is auto-generated and persisted at `/data/.session_secret`.
+- **3 Built-in Presets:** `minimal_standalone` (local controls only), `default` (Media Hub, Smart Home, webhooks), and `faserf_default` (full ecosystem with Hermes AI, agents, and automation templates). See `runtime-config/server-config.faserf.example.yaml` for a full placeholder reference.
+- **One-Time Bootstrap Config:** Drop `server-config.{yaml,yml,json}` into `/data/import/`. On startup the server imports it once and moves it to `/data/import/processed/<stem>.<timestamp>.imported.<ext>` (or `.failed.<ext>` + `.failed.error.txt`).
+- **First-Run Setup Wizard:** Open `http://127.0.0.1:8198` to choose a preset, instance name, locale, auth mode, and optional integration URLs (re-openable anytime from **Settings**).
 
 ### 3. Build from Source
 
@@ -196,6 +202,7 @@ pytest server/tests
 ## Autonomous Agent Commands & Contributing
 
 Interact with `faserf-hermes-agent[bot]` in issues and pull requests:
+
 - `@faserf-hermes-agent review` — Automated code review
 - `@faserf-hermes-agent resolve` — Autonomous investigation and fix PR
 - `@faserf-hermes-agent help` — Supported commands

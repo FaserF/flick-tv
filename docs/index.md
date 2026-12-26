@@ -11,16 +11,19 @@
 ## Documentation Map
 
 ### Start Here
+
 - [Setup Guide (`SETUP.md`)](../SETUP.md) — Install on Android TV, Phone, Windows Desktop, or Docker; runtime ADB config, profiles, wallpapers, Home Assistant, themes & backups
 - [Architecture Overview (`ARCHITECTURE.md`)](../ARCHITECTURE.md) — All 21 local modules, shared packages, Mermaid diagram & security policy
 - [Unified Super-App Architecture](super-app-architecture.md) — Surface layout, `HUB_ENABLE_*` flags, i18n & cutover checklist
 
 ### Complete Feature & Interface Catalogs
+
 - [Features & All 25 Virtual Apps](features-and-virtual-apps.md) — 13 Core + 12 Hermes domain apps, navigation tabs, TV dock, overlays, deep links & verified App Links
 - [Integrations & Interfaces](integrations-and-interfaces.md) — All 9 ecosystem connectors (`Tailscale`, `OpenWrt/WoL`, `ShieldDNS`, `Paperless-ngx`, `DBF`, `FinanceHub`, `MailHub`, `AegisBot`, `Cloud Phone`), Home Assistant MQTT/REST/WS, Google Home & Matter, Cast, Phone Link, Messaging & AI APIs
 - [Native Android Capabilities](native-android-capabilities.md) — 8 Quick Settings Tiles, 6 Glance Widgets, 2 DreamServices, Live Wallpaper, Digital Assistant, Device Controls, Android Auto, AppFunctions, Share Sheet, Shizuku & Per-ABI packaging
 
 ### Media, Plugins & Platforms
+
 - [Cinema, Music, Video & Encrypted Cast](cinema-music-video-cast.md) — Native `libmpv` (`:player` process), HDR/DV, AFR, 13 GLSL shaders, multi-provider Music, 4-tier Video Bridge & AES-256-GCM Cast
 - [Plugins Standard & Store Hub](plugins.md) — Unified Store, 9 built-in plugins, Mozilla Rhino `1.7.15` & Node.js 24 sandboxes, E2EE Fleet Sync
 - [Built-In Plugins Catalog](reference/plugins-catalog.md) — Auto-generated reference of all 9 built-in plugins
@@ -29,6 +32,7 @@
 - [Streaming & FFmpeg Offload Guide](STREAMING_OFFLOAD.md) — Offloading remux/transcoding outside Home Assistant Core
 
 ### Smart Home, Customization & Operations
+
 - [Home Assistant Examples](home-assistant-examples.md) — Quick start, TV notifications, camera streams & dashboard examples
 - [Home Assistant Protocol](home-assistant-protocol.md) — Authenticated WebSocket Protocol 1 specification
 - [Screensaver & Dynamic Wallpapers](screensaver-and-dynamic-wallpaper.md) — `DreamService`, `FLAG_LOCK`, native `WallpaperService`, auto-dimming & rich widgets

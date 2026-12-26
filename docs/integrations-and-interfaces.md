@@ -23,16 +23,19 @@ Smart Home Launcher acts as a **central protocol & interface hub** for the home.
 ## Smart Home & IoT Interfaces
 
 ### Home Assistant (3 Simultaneous Transports)
+
 1. **MQTT Auto-Discovery (`:feature:ha-mqtt-bridge`):** `HaMqttBridgeService` publishes device telemetry, sensors, switches, and media controls directly to Home Assistant via MQTT discovery.
 2. **REST Entity API:** Live TV drawer and Phone/Web smart-home views with room/domain filters, optimistic toggles, scene/script triggers, and HLS camera playback.
 3. **Authenticated WebSocket Protocol 1:** Pairing via 6-digit code (`flick_tv/connect` compatibility) for real-time TV notifications (with optional images & up to 2 action buttons), launcher/profile management, and header status text (`flick_tv/home_text`). See [Home Assistant Protocol](home-assistant-protocol.md) and [Examples](home-assistant-examples.md).
 
 ### Google Home, Matter & Gemini for Home (`:feature:google-home`)
+
 - Unified **`Merged | Google Home | Home Assistant`** source switcher across TV, Phone, and Desktop.
 - Structure/room/device view with Matter commissioning relay for TV and Desktop.
 - **Gemini for Home** natural-language input (Ask / Mic / Live / Camera Lens) and **Home Brief** summary card.
 
 ### Ambilight & Eye Care (`:core:ambilight-core`)
+
 - Opt-in screen-capture (`ScreenCaptureService`) spatial color extraction mapped to Home Assistant LED segment strips (`ambilight_layout`, ΔE thresholds, daily rate budget, pre-sync state restore).
 - Adaptive Eye Care stages (Kelvin shift, dim %, break reminders, 2-hour Cinema/HDR pause).
 

@@ -61,6 +61,7 @@ Virtual Apps behave like native installed apps inside the launcher drawer, home 
 ## Navigation Surfaces & Overlays
 
 ### Android TV Navigation
+
 - **Top Bar:** `Start · Media · Music · Home · Hermes · Widgets` (direct full-screen overlays, Liquid-Glass pill styling)
 - **Home Tabs:** `For You` (Smart Feed, dock, Continue Watching), `Movies & TV` (Hero spotlight, Jellyfin/Emby, Seerr), `Home Assistant` (live entity drawer with room/domain filters), `Hermes AI` (command center + vitals), `Apps` (installed + virtual app grid with managed-icon hiding)
 
@@ -78,7 +79,9 @@ Virtual Apps behave like native installed apps inside the launcher drawer, home 
 > **Managed Icon Suppression:** When native hubs (`Media`, `Music`, `Video`) are active, raw backend app icons (YouTube, SmartTube, Spotify, YouTube Music) are automatically suppressed from the TV app grid to avoid duplicates.
 
 ### Utility & System Overlays (`EcosystemOverlay.kt`)
+
 Beyond the 25 Virtual Apps, the launcher hosts dedicated adaptive overlays:
+
 - **Setup Wizard** & **QR SSO Login** (OIDC / Launcher Login pairing)
 - **Wallpaper & Style** (Material You palettes, built-in 4K wallpapers, custom photo folders, dimming, slideshow)
 - **Home Channels Manager** (configure Android TV preview channels and home rows)
@@ -107,7 +110,9 @@ Beyond the 25 Virtual Apps, the launcher hosts dedicated adaptive overlays:
 | `de.fabiseitz.launcher://` | — | Package-scoped launcher intent scheme |
 
 ### Verified HTTP(S) App Links
+
 The router intercepts supported public media and messaging links directly on Android:
+
 - **Music:** `open.spotify.com`, `music.youtube.com`
 - **Video:** `youtube.com`, `www.youtube.com`, `m.youtube.com`, `youtu.be`
 - **Shorts:** `instagram.com`, `www.instagram.com`, `tiktok.com`, `www.tiktok.com`, `vm.tiktok.com`, `vt.tiktok.com`, `m.tiktok.com`
