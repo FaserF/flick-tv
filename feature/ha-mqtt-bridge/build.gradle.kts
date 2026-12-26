@@ -29,6 +29,7 @@ dependencies {
     api(project(":core:faserf-common"))
     api("de.faserf:automation-core:11.2.0")
     api("de.faserf:remote-settings-core:11.3.0")
+    api("de.faserf:device-mesh-core:11.3.0")
     implementation("de.faserf:notify-core:11.2.0")
     implementation("de.faserf:notify-android:11.2.0")
     api("de.faserf:updater-core:11.2.0")

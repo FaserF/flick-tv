@@ -1,6 +1,16 @@
 package de.faserf.desktop.companion
 
 import de.faserf.desktop.DesktopLog
+import de.faserf.mesh.DeviceMeshTransport
+import de.faserf.mesh.MeshActivityState
+import de.faserf.mesh.MeshClipboardItem
+import de.faserf.mesh.MeshConnectCommand
+import de.faserf.mesh.MeshDevice
+import de.faserf.mesh.MeshEvent
+import de.faserf.mesh.MeshFleetSnapshot
+import de.faserf.mesh.MeshHandoffAck
+import de.faserf.mesh.MeshHandoffEnvelope
+import de.faserf.mesh.MeshTogetherRoom
 import de.faserf.remotesettings.RemoteDeviceDescriptor
 import de.faserf.remotesettings.RemoteSettingsMutationRequest
 import de.faserf.remotesettings.RemoteSettingsMutationResponse
@@ -36,10 +46,14 @@ class DesktopHaSyncClient(
     private val onNotifyCommand: (payload: JSONObject) -> Unit = {},
     private val localSchemaProvider: () -> RemoteSettingsSchema? = { null },
     private val localMutator: (RemoteSettingsMutationRequest) -> RemoteSettingsMutationResponse? = { null },
-) : RemoteSettingsTransport {
+    var onIncomingConnectCommand: ((MeshConnectCommand) -> MeshHandoffAck)? = null,
+    var onIncomingHandoff: ((MeshHandoffEnvelope) -> MeshHandoffAck)? = null,
+    var onIncomingPullRequest: ((requesterId: String) -> MeshHandoffEnvelope?)? = null,
+) : RemoteSettingsTransport, DeviceMeshTransport {
     private val nextId = AtomicInteger(1)
     private val pendingRpc = ConcurrentHashMap<Int, CompletableDeferred<JSONObject>>()
     private val remoteUpdates = MutableSharedFlow<RemoteSettingsPushEvent>(extraBufferCapacity = 32)
+    private val meshEvents = MutableSharedFlow<MeshEvent>(extraBufferCapacity = 64)
     @Volatile private var ws: WebSocket? = null
     @Volatile private var deviceId: String = ""
     @Volatile private var deviceSecret: String = ""
@@ -132,6 +146,106 @@ class DesktopHaSyncClient(
         }
 
     override fun observeUpdates(): Flow<RemoteSettingsPushEvent> = remoteUpdates.asSharedFlow()
+
+    override suspend fun fetchFleetState(): Result<MeshFleetSnapshot> = runCatching {
+        val resp = sendRpc(
+            JSONObject()
+                .put("type", "smarthome_launcher/mesh_fleet_state")
+                .put("device_id", deviceId)
+                .put("device_secret", deviceSecret),
+        )
+        val res = resp.optJSONObject("result") ?: JSONObject()
+        val devArr = res.optJSONArray("devices") ?: JSONArray()
+        val clipArr = res.optJSONArray("clipboard") ?: JSONArray()
+        val roomArr = res.optJSONArray("togetherRooms") ?: JSONArray()
+        MeshFleetSnapshot(
+            devices = buildList { for (i in 0 until devArr.length()) devArr.optJSONObject(i)?.let { add(MeshDevice.fromJson(it)) } },
+            clipboard = buildList { for (i in 0 until clipArr.length()) clipArr.optJSONObject(i)?.let { add(MeshClipboardItem.fromJson(it)) } },
+            togetherRooms = buildList { for (i in 0 until roomArr.length()) roomArr.optJSONObject(i)?.let { add(MeshTogetherRoom.fromJson(it)) } },
+        )
+    }
+
+    override suspend fun reportActivity(activity: MeshActivityState): Result<Unit> = runCatching {
+        sendRpc(
+            JSONObject()
+                .put("type", "smarthome_launcher/mesh_activity_report")
+                .put("device_id", deviceId)
+                .put("device_secret", deviceSecret)
+                .put("activity", activity.toJson()),
+        )
+    }
+
+    override suspend fun sendConnectCommand(command: MeshConnectCommand): Result<MeshHandoffAck> = runCatching {
+        val resp = sendRpc(
+            JSONObject()
+                .put("type", "smarthome_launcher/mesh_connect_command")
+                .put("device_id", deviceId)
+                .put("device_secret", deviceSecret)
+                .put("target_device_id", command.targetDeviceId)
+                .put("command", command.toJson()),
+        )
+        MeshHandoffAck.fromJson(resp.optJSONObject("result") ?: JSONObject())
+    }
+
+    override suspend fun dispatchHandoff(envelope: MeshHandoffEnvelope): Result<MeshHandoffAck> = runCatching {
+        val resp = sendRpc(
+            JSONObject()
+                .put("type", "smarthome_launcher/mesh_handoff_dispatch")
+                .put("device_id", deviceId)
+                .put("device_secret", deviceSecret)
+                .put("target_device_id", envelope.targetDeviceId)
+                .put("envelope", envelope.toJson()),
+        )
+        MeshHandoffAck.fromJson(resp.optJSONObject("result") ?: JSONObject())
+    }
+
+    override suspend fun pullFromDevice(sourceDeviceId: String): Result<MeshHandoffEnvelope?> = runCatching {
+        val resp = sendRpc(
+            JSONObject()
+                .put("type", "smarthome_launcher/mesh_handoff_pull")
+                .put("device_id", deviceId)
+                .put("device_secret", deviceSecret)
+                .put("source_device_id", sourceDeviceId),
+        )
+        resp.optJSONObject("result")?.optJSONObject("envelope")?.let(MeshHandoffEnvelope::fromJson)
+    }
+
+    override suspend fun pushClipboard(item: MeshClipboardItem): Result<Unit> = runCatching {
+        sendRpc(
+            JSONObject()
+                .put("type", "smarthome_launcher/mesh_clipboard_push")
+                .put("device_id", deviceId)
+                .put("device_secret", deviceSecret)
+                .put("item", item.toJson()),
+        )
+    }
+
+    override suspend fun togetherAction(action: String, room: MeshTogetherRoom): Result<MeshTogetherRoom?> = runCatching {
+        val resp = sendRpc(
+            JSONObject()
+                .put("type", "smarthome_launcher/mesh_together_action")
+                .put("device_id", deviceId)
+                .put("device_secret", deviceSecret)
+                .put("action", action)
+                .put("room", room.toJson()),
+        )
+        resp.optJSONObject("result")?.optJSONObject("room")?.let(MeshTogetherRoom::fromJson)
+    }
+
+    override fun observeEvents(): Flow<MeshEvent> = meshEvents.asSharedFlow()
+
+    private fun sendMeshAck(requestId: String, payload: JSONObject) {
+        if (requestId.isBlank()) return
+        sendJson(
+            JSONObject()
+                .put("id", nextId.getAndIncrement())
+                .put("type", "smarthome_launcher/mesh_handoff_ack")
+                .put("device_id", deviceId)
+                .put("device_secret", deviceSecret)
+                .put("request_id", requestId)
+                .put("payload", payload),
+        )
+    }
 
     private suspend fun sendRpc(payload: JSONObject, timeoutMs: Long = 10_000L): JSONObject {
         val socket = ws ?: throw IllegalStateException("Home Assistant WebSocket not connected")
@@ -233,6 +347,47 @@ class DesktopHaSyncClient(
                     if (ev.optString("event") == RemoteSettingsPushEvent.EVENT_NAME) {
                         remoteUpdates.tryEmit(RemoteSettingsPushEvent.fromJson(ev))
                         return
+                    }
+                    when (ev.optString("type")) {
+                        "mesh_activity_updated" -> {
+                            ev.optJSONObject("activity")?.let { act ->
+                                meshEvents.tryEmit(MeshEvent.ActivityUpdated(ev.optString("deviceId"), MeshActivityState.fromJson(act)))
+                            }
+                            return
+                        }
+                        "mesh_clipboard_updated" -> {
+                            ev.optJSONObject("item")?.let { item ->
+                                meshEvents.tryEmit(MeshEvent.ClipboardUpdated(MeshClipboardItem.fromJson(item)))
+                            }
+                            return
+                        }
+                        "mesh_together_updated" -> {
+                            meshEvents.tryEmit(MeshEvent.TogetherUpdated(ev.optJSONObject("room")?.let(MeshTogetherRoom::fromJson)))
+                            return
+                        }
+                        "mesh_connect_command" -> {
+                            val reqId = ev.optString("request_id")
+                            val cmd = MeshConnectCommand.fromJson(ev.optJSONObject("data") ?: JSONObject())
+                            val ack = onIncomingConnectCommand?.invoke(cmd)
+                                ?: MeshHandoffAck(cmd.requestId, deviceId, ok = false, message = "Mesh handler unavailable")
+                            sendMeshAck(reqId, ack.toJson())
+                            return
+                        }
+                        "mesh_handoff_dispatch" -> {
+                            val reqId = ev.optString("request_id")
+                            val env = MeshHandoffEnvelope.fromJson(ev.optJSONObject("data") ?: JSONObject())
+                            val ack = onIncomingHandoff?.invoke(env)
+                                ?: MeshHandoffAck(env.handoffId, deviceId, ok = false, message = "Handoff handler unavailable")
+                            sendMeshAck(reqId, ack.toJson())
+                            return
+                        }
+                        "mesh_handoff_pull" -> {
+                            val reqId = ev.optString("request_id")
+                            val requester = ev.optJSONObject("data")?.optString("requesterDeviceId").orEmpty()
+                            val env = onIncomingPullRequest?.invoke(requester)
+                            sendMeshAck(reqId, JSONObject().put("ok", env != null).apply { env?.let { put("envelope", it.toJson()) } })
+                            return
+                        }
                     }
                     val evType = ev.optString("event_type")
                     if (evType == "hermes_incoming_call" || evType == "hermes_call_ended" || evType == "wellbeing_sync") {

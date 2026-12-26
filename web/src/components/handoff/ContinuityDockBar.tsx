@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { DeviceMeshConnectPanel } from "./DeviceMeshConnectPanel";
+import { CreateSharedSessionModal } from "../sessions/CreateSharedSessionModal";
 import {
   Activity,
   ArrowDownToLine,
@@ -74,6 +76,8 @@ export function ContinuityDockBar({
 }) {
   const { t } = useI18n();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [meshOpen, setMeshOpen] = useState(false);
+  const [sessionModalOpen, setSessionModalOpen] = useState(false);
   const [clipInput, setClipInput] = useState("");
 
   const handleClipSubmit = (e: React.FormEvent) => {
@@ -98,6 +102,20 @@ export function ContinuityDockBar({
             <span className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-emerald-400" : "bg-zinc-500"}`} />
             {connected ? t("handoff.dock_live") : t("handoff.dock_offline")}
           </span>
+          <button
+            type="button"
+            onClick={() => setMeshOpen((v) => !v)}
+            className="rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] font-medium text-text hover:bg-surface-2"
+          >
+            {meshOpen ? "Hide Connect" : "Fleet Connect"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSessionModalOpen(true)}
+            className="rounded-full border border-[var(--faserf-accent)]/40 bg-[var(--faserf-accent-soft)] px-2.5 py-1 text-[11px] font-medium text-text hover:opacity-90"
+          >
+            Start Session
+          </button>
 
           {activities.length === 0 ? (
             <span className="text-xs text-text-subtle">{t("handoff.dock_empty")}</span>
@@ -248,6 +266,8 @@ export function ContinuityDockBar({
           )}
         </div>
       )}
+      {meshOpen && <DeviceMeshConnectPanel />}
+      <CreateSharedSessionModal open={sessionModalOpen} onClose={() => setSessionModalOpen(false)} />
     </section>
   );
 }

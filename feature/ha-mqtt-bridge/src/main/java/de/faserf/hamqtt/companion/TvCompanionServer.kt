@@ -67,6 +67,10 @@ class TvCompanionServer(
     var onSettingsPatch: ((JSONObject) -> JSONObject)? = null
     var onRemoteSettingsSchema: (() -> JSONObject)? = null
     var onRemoteSettingsMutate: ((JSONObject) -> JSONObject)? = null
+    var onMeshActivity: (() -> JSONObject?)? = null
+    var onMeshConnectCommand: ((JSONObject) -> JSONObject)? = null
+    var onMeshHandoff: ((JSONObject) -> JSONObject)? = null
+    var onMeshFileDrop: ((JSONObject) -> JSONObject)? = null
     var onBackupExport: (() -> JSONObject)? = null
     var onBackupRestore: ((JSONObject) -> JSONObject)? = null
 
@@ -343,6 +347,22 @@ class TvCompanionServer(
                 val body = readJsonBody(input, req.contentLength)
                 onRemoteSettingsMutate?.invoke(body)
                     ?: JSONObject().put("ok", false).put("error", "Remote settings mutator unavailable")
+            }
+            req.method == "GET" && path == "/api/v1/mesh/activity" -> {
+                val act = onMeshActivity?.invoke()
+                JSONObject().put("ok", true).apply { if (act != null) put("activity", act) }
+            }
+            req.method == "POST" && path == "/api/v1/mesh/connect" -> {
+                onMeshConnectCommand?.invoke(readJsonBody(input, req.contentLength))
+                    ?: JSONObject().put("ok", false).put("message", "Mesh connect handler unavailable")
+            }
+            req.method == "POST" && path == "/api/v1/mesh/handoff" -> {
+                onMeshHandoff?.invoke(readJsonBody(input, req.contentLength))
+                    ?: JSONObject().put("ok", false).put("message", "Mesh handoff handler unavailable")
+            }
+            req.method == "POST" && path == "/api/v1/mesh/file" -> {
+                onMeshFileDrop?.invoke(readJsonBody(input, req.contentLength))
+                    ?: JSONObject().put("ok", false).put("message", "Mesh file drop handler unavailable")
             }
             req.method == "POST" && path == "/api/v1/backup/export" -> onBackupExport?.invoke() ?: JSONObject().put("ok", false).put("error", "Backup handler unavailable")
             req.method == "POST" && path == "/api/v1/backup/restore" -> onBackupRestore?.invoke(readJsonBody(input, req.contentLength)) ?: JSONObject().put("ok", false).put("error", "Restore handler unavailable")

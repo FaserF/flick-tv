@@ -102,6 +102,79 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
         modifier = Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        val meshDevices by controller.deviceMeshManager.devices.collectAsState()
+        val selectedConnectId by controller.deviceMeshManager.activeConnectTargetId.collectAsState()
+        val remotePlayback by controller.deviceMeshManager.activePlayback.collectAsState()
+        val activeSession by controller.sharedSessionHost.activeSession.collectAsState()
+        val sessionDialogOpen by controller.sharedSessionHost.createDialogOpen.collectAsState()
+        activeSession?.let { sess ->
+            de.faserf.desktop.shell.DesktopActiveSessionBanner(
+                state = sess,
+                shareUrl = controller.sharedSessionHost.shareUrlFor(sess),
+                onCopyLink = { url -> controller.clipboardSync.applyRemoteText(url, "session") },
+                onApproveGuest = { gid -> scope.launch { controller.sharedSessionHost.approveGuest(sess.sessionId, gid) } },
+                onKickGuest = { gid -> scope.launch { controller.sharedSessionHost.kickGuest(sess.sessionId, gid) } },
+                onRotateLink = { scope.launch { controller.sharedSessionHost.rotateLink(sess.sessionId) } },
+                onEndSession = { scope.launch { controller.sharedSessionHost.endSession(sess.sessionId) } },
+            )
+        }
+        if (sessionDialogOpen) {
+            de.faserf.desktop.shell.DesktopCreateSessionDialog(
+                initialTitle = musicState.currentTrack?.let { "${it.title} Jam" } ?: "Music Jam",
+                onDismiss = controller.sharedSessionHost::closeCreateDialog,
+                onCreate = { title, cfg, pw ->
+                    scope.launch { controller.sharedSessionHost.createSession(title, cfg, pw) }
+                },
+            )
+        }
+        if (meshDevices.isNotEmpty()) {
+            de.faserf.desktop.shell.DesktopMeshDeviceStrip(
+                devices = meshDevices,
+                selectedDeviceId = selectedConnectId,
+                onSelectDevice = { dev ->
+                    controller.deviceMeshManager.selectConnectTarget(if (dev.isLocal) null else dev.deviceId)
+                },
+            )
+            de.faserf.desktop.shell.DesktopContinueHereBar(
+                devices = meshDevices,
+                onPullHere = { dev ->
+                    scope.launch {
+                        controller.deviceMeshManager.pullFromDevice(dev.deviceId).getOrNull()?.let { env ->
+                            controller.deviceMeshBridge.executeIncomingHandoff(env)
+                        }
+                    }
+                },
+            )
+            val remoteTarget = meshDevices.firstOrNull { !it.isLocal && it.deviceId == selectedConnectId }
+            val pb = remotePlayback
+            if (remoteTarget != null && pb != null) {
+                de.faserf.desktop.shell.DesktopMeshConnectMiniBar(
+                    targetDevice = remoteTarget,
+                    playback = pb,
+                    onCommand = { action, num, boolVal, strVal ->
+                        scope.launch {
+                            controller.deviceMeshManager.sendConnectCommand(
+                                de.faserf.mesh.MeshConnectCommand(
+                                    targetDeviceId = remoteTarget.deviceId,
+                                    action = action,
+                                    numberValue = num,
+                                    boolValue = boolVal,
+                                    stringValue = strVal,
+                                ),
+                            )
+                        }
+                    },
+                    onTransferHere = {
+                        scope.launch {
+                            controller.deviceMeshManager.pullFromDevice(remoteTarget.deviceId).getOrNull()?.let { env ->
+                                controller.deviceMeshBridge.executeIncomingHandoff(env)
+                                controller.deviceMeshManager.selectConnectTarget(null)
+                            }
+                        }
+                    },
+                )
+            }
+        }
         FaserfContextMenuArea(
             items = {
                 val track = musicState.currentTrack
@@ -153,6 +226,13 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
                         Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Audio Lab")
+                    }
+                }
+                FaserfTooltipBox(text = "Start a shareable Music Jam session via expiring link") {
+                    Button(modifier = Modifier.faserfPointerHand(), onClick = controller.sharedSessionHost::openCreateDialog) {
+                        Icon(Icons.Rounded.Groups, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Start Session")
                     }
                 }
                 if (musicState.pendingOutbox.isNotEmpty()) {

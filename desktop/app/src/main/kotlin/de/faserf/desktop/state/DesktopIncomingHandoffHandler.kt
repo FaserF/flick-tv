@@ -72,6 +72,14 @@ internal fun DesktopAppController.createDesktopUniversalHandoff(
     serverAccessProvider = { _state.value.vault.activeServer?.toCastServerAccess() },
     onPauseLocalSource = { _state.value.playback?.let { if (!it.paused) togglePause() } },
     onRemoteClipboard = { text, src -> clipboardSync.applyRemoteText(text, src) },
+    onIncomingHandoffJson = { json ->
+        val raw = json.optJSONObject("payload") ?: json
+        runCatching {
+            deviceMeshBridge.executeIncomingHandoff(de.faserf.mesh.MeshHandoffEnvelope.fromJson(raw))
+        }.onFailure { err ->
+            DesktopLog.w(TAG, err) { "Failed to execute incoming handoff payload" }
+        }
+    },
     onIncomingPullRequest = { _ -> cast.publishTransferState(exportTransferStateJson()) },
     onToast = { msg -> _state.update { it.copy(toast = msg) } },
 )
@@ -352,7 +360,7 @@ internal suspend fun downloadSharedFile(
 private fun defaultDownloadsDir(): Path =
     Paths.get(System.getProperty("user.home", "."), "Downloads")
 
-private fun openUrlInDefaultBrowser(url: String): Boolean {
+internal fun openUrlInDefaultBrowser(url: String): Boolean {
     if (GraphicsEnvironment.isHeadless()) return false
     return runCatching {
         if (Desktop.isDesktopSupported()) {

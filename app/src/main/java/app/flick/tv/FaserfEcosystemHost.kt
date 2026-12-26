@@ -134,6 +134,46 @@ class FaserfEcosystemHost(private val context: Context) {
         }
     }
     val googleCastBridge: GoogleCastNsdBridge by lazy { GoogleCastNsdBridge(context.applicationContext) }
+    val meshWsClient: de.faserf.hamqtt.HaRemoteSettingsWsClient by lazy {
+        de.faserf.hamqtt.HaRemoteSettingsWsClient(
+            localSchemaProvider = { null },
+            localMutator = { req ->
+                de.faserf.remotesettings.RemoteSettingsMutationResponse(
+                    ok = false,
+                    requestId = req.requestId,
+                    targetDeviceId = configStore.current.deviceId,
+                    entryId = req.entryId,
+                    error = "Settings provider unbound",
+                )
+            },
+        )
+    }
+    val deviceMeshBridge: app.flick.tv.cast.AndroidDeviceMeshBridge by lazy {
+        app.flick.tv.cast.AndroidDeviceMeshBridge(
+            context = context.applicationContext,
+            configStore = configStore,
+            playbackController = playbackController,
+            wsTransport = meshWsClient,
+            platform = if (de.faserf.common.DeviceModeHelper.isTvHardware(context)) {
+                de.faserf.mesh.MeshPlatform.ANDROID_TV
+            } else {
+                de.faserf.mesh.MeshPlatform.ANDROID_PHONE
+            },
+            onClipboardReceived = { text ->
+                runCatching {
+                    universalHandoff.clipboardService.ingestRemoteEntry(
+                        app.flick.tv.cast.ClipboardEntry(
+                            entryId = "mesh-${System.currentTimeMillis()}",
+                            text = text,
+                            kind = if (text.startsWith("http://") || text.startsWith("https://")) "url" else "text",
+                            sourceDevice = "fleet",
+                            timestampMs = System.currentTimeMillis(),
+                        ),
+                    )
+                }
+            },
+        )
+    }
     val universalHandoff: UniversalHandoffCoordinator by lazy {
         UniversalHandoffCoordinator(
             context = context.applicationContext,
@@ -312,6 +352,17 @@ class FaserfEcosystemHost(private val context: Context) {
             }
         }
         startCastReceiver()
+        meshWsClient.onIncomingConnectCommand = { cmd -> deviceMeshBridge.executeConnectCommand(cmd) }
+        meshWsClient.onIncomingHandoff = { env -> deviceMeshBridge.executeIncomingHandoff(env) }
+        meshWsClient.onIncomingPullRequest = { reqId -> deviceMeshBridge.buildCurrentPullEnvelope(reqId) }
+        val cfgMesh = configStore.current
+        val haPrefs = context.getSharedPreferences("ha_mqtt_bridge", android.content.Context.MODE_PRIVATE)
+        val meshDevId = haPrefs.getString("ha_device_id", null).orEmpty().ifBlank { cfgMesh.deviceId }
+        val meshDevSecret = haPrefs.getString("ha_device_secret", null).orEmpty()
+        if (cfgMesh.haUrl.isNotBlank() && cfgMesh.haToken.isNotBlank() && meshDevId.isNotBlank() && meshDevSecret.isNotBlank()) {
+            meshWsClient.connect(cfgMesh.haUrl, cfgMesh.haToken, meshDevId, meshDevSecret)
+        }
+        deviceMeshBridge.startObservingPlayback()
     }
 
     fun startCastReceiver() { if (isPluginActive("cast-handoff")) castHost.start() }

@@ -39,6 +39,10 @@ class DesktopCompanionServer(
     private val onSettingsPatch: (JSONObject) -> JSONObject = { JSONObject().put("ok", true) },
     private val onRemoteSettingsSchema: (() -> JSONObject)? = null,
     private val onRemoteSettingsMutate: ((JSONObject) -> JSONObject)? = null,
+    var onMeshActivity: (() -> JSONObject?)? = null,
+    var onMeshConnectCommand: ((JSONObject) -> JSONObject)? = null,
+    var onMeshHandoff: ((JSONObject) -> JSONObject)? = null,
+    var onMeshFileDrop: ((JSONObject) -> JSONObject)? = null,
     private val onOmniDeskStatus: () -> JSONObject = { JSONObject().put("ok", true) },
     private val onOmniDeskCommand: (String, JSONObject) -> JSONObject = { action, _ ->
         JSONObject().put("ok", false).put("action", action)
@@ -311,6 +315,25 @@ class DesktopCompanionServer(
             method == "POST" && path == "/api/v1/settings/mutate" -> {
                 val res = onRemoteSettingsMutate?.invoke(readJson(ex))
                     ?: JSONObject().put("ok", false).put("error", "Remote settings mutator unavailable")
+                sendJson(ex, if (res.optBoolean("ok", false)) 200 else 400, res)
+            }
+            method == "GET" && path == "/api/v1/mesh/activity" -> {
+                val act = onMeshActivity?.invoke()
+                sendJson(ex, 200, JSONObject().put("ok", true).apply { if (act != null) put("activity", act) })
+            }
+            method == "POST" && path == "/api/v1/mesh/connect" -> {
+                val res = onMeshConnectCommand?.invoke(readJson(ex))
+                    ?: JSONObject().put("ok", false).put("message", "Mesh connect handler unavailable")
+                sendJson(ex, if (res.optBoolean("ok", false)) 200 else 400, res)
+            }
+            method == "POST" && path == "/api/v1/mesh/handoff" -> {
+                val res = onMeshHandoff?.invoke(readJson(ex))
+                    ?: JSONObject().put("ok", false).put("message", "Mesh handoff handler unavailable")
+                sendJson(ex, if (res.optBoolean("ok", false)) 200 else 400, res)
+            }
+            method == "POST" && path == "/api/v1/mesh/file" -> {
+                val res = onMeshFileDrop?.invoke(readJson(ex))
+                    ?: JSONObject().put("ok", false).put("message", "Mesh file drop handler unavailable")
                 sendJson(ex, if (res.optBoolean("ok", false)) 200 else 400, res)
             }
             method == "GET" && path == "/api/v1/omnidesk/status" ->

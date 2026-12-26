@@ -158,6 +158,42 @@ class DesktopAppController(
     )
     val clipboardSync = createDesktopClipboardSync(scope, initialPrefs.receiverName, http)
     val universalHandoff = createDesktopUniversalHandoff(initialPrefs.receiverName, http)
+    val sharedSessionHost: DesktopSharedSessionHost by lazy {
+        DesktopSharedSessionHost(
+            hostDeviceId = initialPrefs.receiverName.lowercase().replace(Regex("[^a-z0-9]+"), "-"),
+            hostName = initialPrefs.receiverName,
+            baseUrlProvider = { _state.value.preferences.mediaHubBaseUrl },
+            tokenProvider = { getSecret("launcher_bearer_token") },
+        )
+    }
+    val deviceMeshBridge: DesktopDeviceMeshBridge by lazy {
+        DesktopDeviceMeshBridge(
+            localDeviceId = initialPrefs.receiverName.lowercase().replace(Regex("[^a-z0-9]+"), "-"),
+            musicController = musicController,
+            onNavigateRoute = { navigate(it) },
+            onPlayVideo = { title, url, startSec -> playVideo(title, url, startSec) },
+            onApplyClipboard = { text, src -> clipboardSync.applyRemoteText(text, src) },
+            onJoinTogether = { roomId, kind, itemId, startMs ->
+                universalHandoff.handleIncomingTogetherJoin(roomId, kind, itemId, startMs)
+            },
+            onToast = { msg -> _state.update { it.copy(toast = msg) } },
+        )
+    }
+    val deviceMeshManager: de.faserf.mesh.DeviceMeshSessionManager by lazy {
+        val localId = initialPrefs.receiverName.lowercase().replace(Regex("[^a-z0-9]+"), "-")
+        val hybrid = de.faserf.mesh.HybridDeviceMeshTransport(
+            primaryWs = haSyncClient,
+            companionUrlLookup = { targetId -> deviceMeshManager.companionUrlFor(targetId) },
+            companionTokenLookup = { getSecret("ha_access_token") },
+        )
+        de.faserf.mesh.DeviceMeshSessionManager(
+            localDeviceId = localId,
+            localDeviceName = initialPrefs.receiverName,
+            localPlatform = de.faserf.mesh.MeshPlatform.WINDOWS_DESKTOP,
+            transport = hybrid,
+            scope = scope,
+        )
+    }
 
     fun openHandoff(payload: UniversalHandoffPayload? = null) = universalHandoff.openModal(payload)
 
@@ -165,6 +201,16 @@ class DesktopAppController(
         pluginHost.initialize(initialPrefs, ::updatePreferences)
         cast.start()
         universalHandoff.start()
+        haSyncClient.onIncomingConnectCommand = { cmd -> deviceMeshBridge.executeConnectCommand(cmd) }
+        haSyncClient.onIncomingHandoff = { env -> deviceMeshBridge.executeIncomingHandoff(env) }
+        haSyncClient.onIncomingPullRequest = { requester -> deviceMeshBridge.buildPullEnvelope(requester) }
+        scope.launch {
+            musicController.state.collect { _ ->
+                deviceMeshBridge.currentActivity()?.let { act ->
+                    deviceMeshManager.reportLocalActivity(act)
+                }
+            }
+        }
         clipboardSync.setEnabled(true)
         roomAmbilight.updateConfig(
             DesktopAmbilightConfig(
@@ -237,7 +283,21 @@ class DesktopAppController(
         executeOmniDeskCommand(action, params)
 
     private fun startCompanionServer(prefs: DesktopPreferences) {
-        companionServer = createCompanionServer(prefs).startSafely()
+        companionServer = createCompanionServer(prefs).apply {
+            onMeshActivity = { deviceMeshBridge.currentActivity()?.toJson() }
+            onMeshConnectCommand = { json ->
+                deviceMeshBridge.executeConnectCommand(de.faserf.mesh.MeshConnectCommand.fromJson(json)).toJson()
+            }
+            onMeshHandoff = { json ->
+                deviceMeshBridge.executeIncomingHandoff(de.faserf.mesh.MeshHandoffEnvelope.fromJson(json)).toJson()
+            }
+            onMeshFileDrop = { json ->
+                val env = de.faserf.mesh.MeshHandoffEnvelope.fromJson(json).copy(
+                    kind = de.faserf.mesh.MeshHandoffKind.SHARED_FILE,
+                )
+                deviceMeshBridge.executeIncomingHandoff(env).toJson()
+            }
+        }.startSafely()
     }
 
     fun navigate(route: DesktopRoute) {

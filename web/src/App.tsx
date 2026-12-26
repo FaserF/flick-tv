@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  Bot, Compass, Disc3, Home, Library, MoreHorizontal, Radio, Search, Share2, Tv,
-} from "lucide-react";
+import { Bot, Compass, Disc3, Home, Library, MoreHorizontal, Radio, Search, Share2, Tv } from "lucide-react";
 import {
   LiquidMeshBackdrop,
   ResponsiveAppShell,
@@ -54,6 +52,8 @@ import { ImmersivePlayerOverlay } from "./components/media/ImmersivePlayerOverla
 import { MediaRightDrawer } from "./components/media/MediaRightDrawer";
 import { MediaCastModal } from "./components/media/MediaCastModal";
 import { ShortcutsModal } from "./components/media/ShortcutsModal";
+import { GuestSessionJoinView } from "./components/sessions/GuestSessionJoinView";
+import { extractSharedSessionToken } from "./lib/sharedSessionApi";
 
 export type RouteId = AppRouteId;
 
@@ -493,5 +493,7 @@ function AppShellInner() {
 }
 
 export function App() {
+  const shareToken = typeof window !== "undefined" ? extractSharedSessionToken(window.location.pathname) : null;
+  if (shareToken) return <GuestSessionJoinView shareToken={shareToken} />;
   return <MediaPlayerProvider><AppShellInner /></MediaPlayerProvider>;
 }
