@@ -350,40 +350,21 @@ fun UniversalWidgetsGrid(
                             },
                             customizeBar = customizeBar,
                         )
-                        SmartWidgetId.HERMES_AI -> RenderLiveIntegrationCard(
-                            id = id,
-                            live = liveCards[id],
-                            fallbackAccent = M3ExpressiveTokens.AccentPrimary,
-                            german = german,
-                            isPhone = isPhone,
-                            onClick = onOpenHermes,
-                            customizeBar = customizeBar,
-                        )
-                        SmartWidgetId.JELLYFIN_PICKS -> RenderLiveIntegrationCard(
-                            id = id,
-                            live = liveCards[id],
-                            fallbackAccent = M3ExpressiveTokens.AccentPrimary,
-                            german = german,
-                            isPhone = isPhone,
-                            onClick = onOpenMedia,
-                            customizeBar = customizeBar,
-                        )
-                        SmartWidgetId.LIVE_UPDATES -> RenderLiveIntegrationCard(
-                            id = id,
-                            live = liveCards[id],
-                            fallbackAccent = M3ExpressiveTokens.AccentWarning,
-                            german = german,
-                            isPhone = isPhone,
-                            onClick = onOpenHa,
-                            customizeBar = customizeBar,
-                        )
+                        SmartWidgetId.HERMES_AI,
+                        SmartWidgetId.JELLYFIN_PICKS,
+                        SmartWidgetId.LIVE_UPDATES,
                         SmartWidgetId.FLEET_STATUS -> RenderLiveIntegrationCard(
                             id = id,
                             live = liveCards[id],
-                            fallbackAccent = M3ExpressiveTokens.AccentPrimary,
+                            fallbackAccent = if (id == SmartWidgetId.LIVE_UPDATES) M3ExpressiveTokens.AccentWarning else M3ExpressiveTokens.AccentPrimary,
                             german = german,
                             isPhone = isPhone,
-                            onClick = onOpenRemote,
+                            onClick = when (id) {
+                                SmartWidgetId.HERMES_AI -> onOpenHermes
+                                SmartWidgetId.JELLYFIN_PICKS -> onOpenMedia
+                                SmartWidgetId.LIVE_UPDATES -> onOpenHa
+                                else -> onOpenRemote
+                            },
                             customizeBar = customizeBar,
                         )
                 }

@@ -9,16 +9,21 @@ import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Description
@@ -27,6 +32,7 @@ import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Security
@@ -43,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -210,4 +217,52 @@ private fun resolveSmartWidgetMeta(
     "LIVE_UPDATES" -> SmartWidgetMeta("Live Updates", "Alerts, packages & timers", Icons.Rounded.NotificationsActive, Color(0xFFFB923C))
     "FLEET_STATUS" -> SmartWidgetMeta("Fleet Status", "TV, Desktop & Virtual Android", Icons.Rounded.Hub, Color(0xFF94A3B8))
     else -> SmartWidgetMeta(widgetId.replace('_', ' '), "Launcher Smart Widget", Icons.Rounded.Widgets, Color(0xFF93C5FD))
+}
+
+@Composable
+internal fun WidgetResizeOverlay(
+    spanX: Int,
+    spanY: Int,
+    onGrowX: () -> Unit,
+    onShrinkX: () -> Unit,
+    onGrowY: () -> Unit,
+    onShrinkY: () -> Unit,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(Color(0xE60F172A))
+            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f), RoundedCornerShape(999.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ResizeChip(Icons.Rounded.Remove, onShrinkX)
+        Text("W$spanX", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) // i18n-ignore
+        ResizeChip(Icons.Rounded.Add, onGrowX)
+        ResizeChip(Icons.Rounded.Remove, onShrinkY)
+        Text("H$spanY", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) // i18n-ignore
+        ResizeChip(Icons.Rounded.Add, onGrowY)
+        ResizeChip(Icons.Rounded.Close, onRemove, tint = M3ExpressiveTokens.AccentDanger)
+    }
+}
+
+@Composable
+private fun ResizeChip(
+    icon: ImageVector,
+    onClick: () -> Unit,
+    tint: Color = Color.White,
+) {
+    Box(
+        modifier = Modifier
+            .size(26.dp)
+            .clip(CircleShape)
+            .background(Color(0x33FFFFFF))
+            .pointerInput(Unit) { detectTapGestures { onClick() } },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+    }
 }

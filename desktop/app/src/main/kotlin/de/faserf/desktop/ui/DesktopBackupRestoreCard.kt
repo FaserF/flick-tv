@@ -32,6 +32,8 @@ import de.faserf.desktop.i18n.tr
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopConfigBackupAdapter
 import de.faserf.desktop.state.DesktopUiState
+import de.faserf.desktop.state.backupNow
+import de.faserf.desktop.state.restoreLatestFromServer
 import kotlinx.coroutines.launch
 import java.awt.FileDialog
 import java.awt.Frame
@@ -66,7 +68,7 @@ fun DesktopBackupRestoreCard(
                     val ts = if (lastState.first > 0L) DateFormat.getDateTimeInstance().format(Date(lastState.first)) else "Never"
                     Text(
                         "$ts · ${lastState.second.take(8).ifBlank { "—" }}",
-                        color = DesktopColors.TextSecondary,
+                        color = DesktopColors.TextMuted,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }

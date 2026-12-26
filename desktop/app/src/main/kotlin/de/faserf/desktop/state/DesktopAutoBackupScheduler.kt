@@ -106,3 +106,20 @@ class DesktopAutoBackupScheduler(
         const val CHECK_INTERVAL_MS = 60L * 60L * 1000L
     }
 }
+
+suspend fun DesktopAppController.backupNow(): String = autoBackup.runOnce(
+    prefs = state.value.preferences,
+    token = getSecret("launcher_bearer_token"),
+    force = true,
+)
+
+suspend fun DesktopAppController.restoreLatestFromServer(): Result<de.faserf.configbackup.LauncherConfigDocument> {
+    val prefs = state.value.preferences
+    val url = prefs.mediaHubBaseUrl.trimEnd('/')
+    if (url.isBlank()) return Result.failure(IllegalStateException("Media Hub URL not configured"))
+    return de.faserf.configbackup.RemoteBackupClient().downloadLatest(
+        baseUrl = url,
+        token = getSecret("launcher_bearer_token"),
+        deviceId = DesktopConfigBackupAdapter.deviceId(),
+    ).mapCatching { bytes -> DesktopConfigBackupAdapter.parseBytes(bytes) }
+}

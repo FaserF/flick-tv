@@ -242,23 +242,6 @@ class DesktopAppController(
         )
     }
 
-    suspend fun backupNow(): String = autoBackup.runOnce(
-        prefs = _state.value.preferences,
-        token = getSecret("launcher_bearer_token"),
-        force = true,
-    )
-
-    suspend fun restoreLatestFromServer(): Result<de.faserf.configbackup.LauncherConfigDocument> {
-        val prefs = _state.value.preferences
-        val url = prefs.mediaHubBaseUrl.trimEnd('/')
-        if (url.isBlank()) return Result.failure(IllegalStateException("Media Hub URL not configured"))
-        return de.faserf.configbackup.RemoteBackupClient().downloadLatest(
-            baseUrl = url,
-            token = getSecret("launcher_bearer_token"),
-            deviceId = DesktopConfigBackupAdapter.deviceId(),
-        ).mapCatching { bytes -> DesktopConfigBackupAdapter.parseBytes(bytes) }
-    }
-
     suspend fun reconnectRelay() {
         val prefs = _state.value.preferences
         val mqttPw = getSecret("mqtt_password")
