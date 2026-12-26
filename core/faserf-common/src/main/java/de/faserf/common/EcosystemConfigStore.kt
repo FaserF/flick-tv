@@ -54,8 +54,13 @@ class EcosystemConfigStore(context: Context) {
     private fun load(): FaserfRuntimeConfig = FaserfRuntimeConfig(
         deviceId = prefs.getString("device_id", null)?.takeIf { it.isNotBlank() } ?: defaultDeviceId(),
         deviceName = prefs.getString("device_name", null)?.takeIf { it.isNotBlank() } ?: defaultDeviceName(),
-        topicPrefix = prefs.getString("topic_prefix", "faserf") ?: "faserf",
+        topicPrefix = prefs.getString("topic_prefix", "smarthome") ?: "smarthome",
         discoveryPrefix = prefs.getString("discovery_prefix", "homeassistant") ?: "homeassistant",
+        activePreset = LauncherPreset.fromId(prefs.getString("active_preset", LauncherPreset.DEFAULT.id)).id,
+        hideUnavailableFeatures = prefs.getBoolean("hide_unavailable_features", false),
+        localOverrideKeysJson = prefs.getString("local_override_keys_json", "[]").orEmpty().ifBlank { "[]" },
+        lastServerBootstrapSyncAt = prefs.getLong("last_server_bootstrap_sync_at", 0L),
+        serverEntityMappingsJson = prefs.getString("server_entity_mappings_json", "{}").orEmpty().ifBlank { "{}" },
         mqttHost = prefs.getString("mqtt_host", "") ?: "",
         mqttPort = prefs.getInt("mqtt_port", 1883),
         mqttUsername = prefs.getString("mqtt_username", "") ?: "",
@@ -118,7 +123,7 @@ class EcosystemConfigStore(context: Context) {
         jellyfinLibraryBadgeMappings = prefs.getString("jellyfin_library_badge_mappings", JellyfinLibraryBadgeMapper.DEFAULT_MAPPING_SPEC) ?: JellyfinLibraryBadgeMapper.DEFAULT_MAPPING_SPEC,
         tvMediaTabEnabled = prefs.getBoolean("tv_media_tab_enabled", true),
         tvHomeTabEnabled = prefs.getBoolean("tv_home_tab_enabled", true),
-        tvHermesTabEnabled = prefs.getBoolean("tv_hermes_tab_enabled", true),
+        tvHermesTabEnabled = prefs.getBoolean("tv_hermes_tab_enabled", false),
         tvWidgetsTabEnabled = prefs.getBoolean("tv_widgets_tab_enabled", true),
         wolMac = prefs.getString("wol_mac", "") ?: "",
         mediaHubNativeEnabled = prefs.getBoolean("media_hub_native_enabled", true),
@@ -130,7 +135,7 @@ class EcosystemConfigStore(context: Context) {
         mediaHubVideoPlayerMode = FaserfRuntimeConfig.normalizeVideoPlayerMode(
             prefs.getString("media_hub_video_player_mode", "auto").orEmpty(),
         ),
-        hermesIconEnabled = prefs.getBoolean("hermes_icon_enabled", true),
+        hermesIconEnabled = prefs.getBoolean("hermes_icon_enabled", false),
         oledBlackoutEnabled = prefs.getBoolean("oled_blackout_enabled", false),
         audioTransitionStyle = prefs.getString("audio_transition_style", "SMART").orEmpty().ifBlank { "SMART" },
         eqPresetName = prefs.getString("eq_preset_name", "Flat").orEmpty().ifBlank { "Flat" },
@@ -145,7 +150,7 @@ class EcosystemConfigStore(context: Context) {
         mdblistApiKey = prefs.getString("mdblist_api_key", "").orEmpty(),
         cinemaIconEnabled = prefs.getBoolean("cinema_icon_enabled", true),
         videoIconEnabled = prefs.getBoolean("video_icon_enabled", true),
-        shortsIconEnabled = prefs.getBoolean("shorts_icon_enabled", true),
+        shortsIconEnabled = prefs.getBoolean("shorts_icon_enabled", false),
         videoBackendPreference = prefs.getString("video_backend_preference", "auto").orEmpty().ifBlank { "auto" },
         videoSettingsJson = prefs.getString("video_settings_json", "{}").orEmpty().ifBlank { "{}" },
         shortsSettingsJson = prefs.getString("shorts_settings_json", "{}").orEmpty().ifBlank { "{}" },
@@ -184,7 +189,7 @@ class EcosystemConfigStore(context: Context) {
         agyProactiveAlertsEnabled = prefs.getBoolean("agy_proactive_alerts_enabled", true),
         agyLocalAndroidNodeEnabled = prefs.getBoolean("agy_local_android_node_enabled", true),
         streamingHubEnabled = prefs.getBoolean("streaming_hub_enabled", true),
-        messagingHubEnabled = prefs.getBoolean("messaging_hub_enabled", true),
+        messagingHubEnabled = prefs.getBoolean("messaging_hub_enabled", false),
         messagingTvPrivacyMode = prefs.getBoolean("messaging_tv_privacy_mode", true),
         appStoreEnabled = prefs.getBoolean("app_store_enabled", true),
         appStoreGplayApiEnabled = prefs.getBoolean("app_store_gplay_api_enabled", false),
@@ -217,6 +222,11 @@ class EcosystemConfigStore(context: Context) {
             .putString("device_name", next.deviceName)
             .putString("topic_prefix", next.topicPrefix)
             .putString("discovery_prefix", next.discoveryPrefix)
+            .putString("active_preset", next.activePreset)
+            .putBoolean("hide_unavailable_features", next.hideUnavailableFeatures)
+            .putString("local_override_keys_json", next.localOverrideKeysJson.ifBlank { "[]" })
+            .putLong("last_server_bootstrap_sync_at", next.lastServerBootstrapSyncAt)
+            .putString("server_entity_mappings_json", next.serverEntityMappingsJson.ifBlank { "{}" })
             .putString("mqtt_host", next.mqttHost)
             .putInt("mqtt_port", next.mqttPort)
             .putString("mqtt_username", next.mqttUsername)
@@ -371,6 +381,19 @@ class EcosystemConfigStore(context: Context) {
     }
 
     fun applyJsonPatch(obj: JSONObject) = update { cur -> FaserfRuntimeConfig.applyJsonPatch(cur, obj) }
+
+    fun applyPreset(
+        preset: LauncherPreset,
+        isTv: Boolean,
+        preserveConnections: Boolean = true,
+    ) = update { cur ->
+        LauncherPresetEngine.applyPreset(cur, preset, isTv = isTv, preserveConnections = preserveConnections)
+            .copy(localOverrideKeysJson = ServerBootstrapSyncClient.addOverrideKeys(cur.localOverrideKeysJson, "active_preset"))
+    }
+
+    fun markLocalOverride(vararg keys: String) = update { cur ->
+        cur.copy(localOverrideKeysJson = ServerBootstrapSyncClient.addOverrideKeys(cur.localOverrideKeysJson, *keys))
+    }
 
     /** Redacted diagnostics snapshot (never exposes secrets). */
     fun redactedSummaryJson(): JSONObject = current.toRedactedSummaryJson()

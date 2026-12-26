@@ -95,9 +95,9 @@ data class TuningConfig(
     val ambilightProfile: String = "calm",
     val ambilightWarmthBias: Float = 0.25f,
     val ambilightSegmentEntities: String = DEFAULT_SEGMENT_ENTITIES,
-    val ambilightParentEntity: String = "light.fernseher_leds",
-    val ambilightWholeEntities: String = "light.led_stehlampe,light.stehlampe_esstisch,light.stehlampe",
-    val ambilightRoomProfile: String = "wohnzimmer",
+    val ambilightParentEntity: String = "",
+    val ambilightWholeEntities: String = "",
+    val ambilightRoomProfile: String = "living_room",
     val ambilightLampsJson: String = "",
     val ambilightDynamicBrightness: Boolean = true,
     val ambilightNightMaxBrightness: Int = 45,
@@ -237,7 +237,7 @@ data class TuningConfig(
     }
 
     companion object {
-        val DEFAULT_SEGMENT_ENTITIES: String = (1..11).joinToString(",") { "light.fernseher_leds_segment_$it" }
+        const val DEFAULT_SEGMENT_ENTITIES: String = ""
         const val DEFAULT_LAYOUT = "start=bottom_left,dir=cw,left=3,top=5,right=3,bottom=0"
 
         val SPECS: List<SettingSpec> = listOf(
@@ -245,9 +245,9 @@ data class TuningConfig(
             SettingSpec("ambilight_profile", SettingType.Enum, "calm", enumValues = listOf("calm", "cinema", "dynamic"), description = "Ambilight pacing profile (calm|cinema|dynamic)"),
             SettingSpec("ambilight_warmth_bias", SettingType.Float, "0.25", 0.0, 0.5, description = "Warm white-balance correction for RGB LED strips"),
             SettingSpec("ambilight_segment_entities", SettingType.String, DEFAULT_SEGMENT_ENTITIES, description = "Comma-separated HA segment light entities (empty = whole-strip mode)"),
-            SettingSpec("ambilight_parent_entity", SettingType.String, "light.fernseher_leds", description = "Fallback whole-strip HA light entity"),
-            SettingSpec("ambilight_whole_entities", SettingType.String, "light.led_stehlampe,light.stehlampe_esstisch,light.stehlampe", description = "Comma-separated dominant-color HA lights"),
-            SettingSpec("ambilight_room_profile", SettingType.Enum, "wohnzimmer", enumValues = listOf("wohnzimmer", "schlafzimmer", "custom"), description = "Spatial room lighting preset"),
+            SettingSpec("ambilight_parent_entity", SettingType.String, "", description = "Fallback whole-strip HA light entity"),
+            SettingSpec("ambilight_whole_entities", SettingType.String, "", description = "Comma-separated dominant-color HA lights"),
+            SettingSpec("ambilight_room_profile", SettingType.Enum, "living_room", enumValues = listOf("living_room", "bedroom", "wohnzimmer", "schlafzimmer", "custom"), description = "Spatial room lighting preset"),
             SettingSpec("ambilight_lamps_json", SettingType.String, "", description = "JSON array of spatial lamp configs (empty = use room preset)"),
             SettingSpec("ambilight_dynamic_brightness", SettingType.Bool, "true", description = "Scale lamp brightness dynamically from zone luminance"),
             SettingSpec("ambilight_night_max_brightness", SettingType.Int, "45", 15.0, 100.0, description = "Night/sleep ceiling brightness (%) while honoring lamp min"),

@@ -11,8 +11,11 @@ object EcosystemConfigKeys {
     val SPECS: List<SettingSpec> = listOf(
         SettingSpec("device_id", SettingType.String, "", store = "ecosystem"),
         SettingSpec("device_name", SettingType.String, "Android TV", store = "ecosystem"),
-        SettingSpec("topic_prefix", SettingType.String, "faserf", store = "ecosystem"),
+        SettingSpec("topic_prefix", SettingType.String, "smarthome", store = "ecosystem"),
         SettingSpec("discovery_prefix", SettingType.String, "homeassistant", store = "ecosystem"),
+        SettingSpec("active_preset", SettingType.Enum, LauncherPreset.DEFAULT.id, enumValues = LauncherPreset.entries.map { it.id }, description = "Active launcher configuration preset", store = "ecosystem"),
+        SettingSpec("hide_unavailable_features", SettingType.Bool, "false", description = "Hide features requiring unconfigured servers instead of graying them out", store = "ecosystem"),
+        SettingSpec("server_entity_mappings_json", SettingType.String, "{}", description = "Non-secret HA entity mappings synced from central server", store = "ecosystem"),
         SettingSpec("mqtt_host", SettingType.String, "", store = "ecosystem"),
         SettingSpec("mqtt_port", SettingType.Int, "1883", 1.0, 65535.0, store = "ecosystem"),
         SettingSpec("mqtt_username", SettingType.String, "", store = "ecosystem"),
@@ -139,6 +142,9 @@ object EcosystemConfigKeys {
         "device_name" -> c.deviceName
         "topic_prefix" -> c.topicPrefix
         "discovery_prefix" -> c.discoveryPrefix
+        "active_preset" -> c.activePreset
+        "hide_unavailable_features" -> c.hideUnavailableFeatures
+        "server_entity_mappings_json" -> c.serverEntityMappingsJson
         "mqtt_host" -> c.mqttHost
         "mqtt_port" -> c.mqttPort
         "mqtt_username" -> c.mqttUsername

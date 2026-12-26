@@ -8,6 +8,9 @@ fun FaserfRuntimeConfig.toRedactedSummaryJson(): JSONObject = JSONObject().apply
     val c = this@toRedactedSummaryJson
     put("device_id", c.deviceId)
     put("device_name", c.deviceName)
+    put("active_preset", c.activePreset)
+    put("hide_unavailable_features", c.hideUnavailableFeatures)
+    put("last_server_bootstrap_sync_at", c.lastServerBootstrapSyncAt)
     put("mqtt_configured", c.mqttConfigured)
     put("mqtt_host", c.mqttHost)
     put("mqtt_port", c.mqttPort)

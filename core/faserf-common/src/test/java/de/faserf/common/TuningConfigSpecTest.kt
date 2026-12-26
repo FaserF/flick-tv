@@ -24,11 +24,12 @@ class TuningConfigSpecTest {
     }
 
     @Test
-    fun defaultsIncludeAllElevenSegments() {
+    fun defaultsAreNeutralAndGeneric() {
         val defaults = TuningConfig()
-        assertEquals(11, defaults.segmentEntityList().size)
-        assertEquals("light.fernseher_leds_segment_1", defaults.segmentEntityList().first())
-        assertEquals("light.fernseher_leds_segment_11", defaults.segmentEntityList().last())
+        assertEquals(0, defaults.segmentEntityList().size)
+        assertEquals("living_room", defaults.ambilightRoomProfile)
+        assertEquals("", defaults.ambilightParentEntity)
+        assertEquals("", defaults.ambilightWholeEntities)
         assertEquals(1.2f, defaults.uiTextScale, 0.001f)
     }
 }
