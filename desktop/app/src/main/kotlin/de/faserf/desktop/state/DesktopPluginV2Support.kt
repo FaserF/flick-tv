@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package de.faserf.desktop.state
+
+import de.faserf.plugin.PluginKind
+import de.faserf.plugin.PluginManifest
+import de.faserf.plugin.PluginPlatform
+import java.nio.file.Files
+import java.nio.file.Path
+
+/** Mini-OS Store category filters aligned across Android, Web PWA, and Compose Desktop. */
+enum class DesktopPluginFilter(val id: String, val labelKey: String) {
+    ALL("all", "desk_plugin_filter_all"),
+    VIRTUAL_APPS("virtual_apps", "desk_plugin_filter_virtual_apps"),
+    INTERFACES("interfaces", "desk_plugin_filter_interfaces"),
+    SYSTEM("system", "desk_plugin_filter_system"),
+    MEDIA_AUDIO("media_audio", "desk_plugin_filter_media_audio"),
+    COMMUNITY_AI("community_ai", "desk_plugin_filter_community_ai"),
+}
+
+internal object DesktopPluginV2Support {
+    val OFFICIAL_SLUGS = listOf(
+        "media-hub",
+        "jellyfin",
+        "seerr",
+        "homeassistant",
+        "antigravity",
+        "streaming-hub",
+        "messaging-hub",
+        "app-store",
+        "google-home",
+        "pwa-apps",
+        "omnidesk-peripherals",
+    )
+
+    fun normalizeManifestForV2(manifest: PluginManifest): PluginManifest {
+        val coreProtected = manifest.slug == "app-store" || manifest.coreProtected
+        val removable = if (coreProtected) false else manifest.removable
+        return manifest.copy(
+            coreProtected = coreProtected,
+            removable = removable,
+        )
+    }
+
+    fun matchesFilter(manifest: PluginManifest, filter: DesktopPluginFilter): Boolean = when (filter) {
+        DesktopPluginFilter.ALL -> true
+        DesktopPluginFilter.VIRTUAL_APPS ->
+            manifest.kind == PluginKind.VIRTUAL_APP ||
+                !manifest.virtualAppId.isNullOrBlank() ||
+                "virtual_app" in manifest.facets
+        DesktopPluginFilter.INTERFACES ->
+            manifest.kind == PluginKind.INTERFACE || "connector_interface" in manifest.facets
+        DesktopPluginFilter.SYSTEM ->
+            manifest.kind == PluginKind.SYSTEM_FEATURE ||
+                manifest.category.lowercase() in setOf("system", "wellbeing", "peripherals", "apps")
+        DesktopPluginFilter.MEDIA_AUDIO ->
+            manifest.category.equals("media", ignoreCase = true) ||
+                manifest.kind == PluginKind.MEDIA_PROVIDER ||
+                manifest.kind == PluginKind.AUDIO_PROVIDER ||
+                "media_provider" in manifest.facets ||
+                "audio_provider" in manifest.facets
+        DesktopPluginFilter.COMMUNITY_AI ->
+            !manifest.builtin || manifest.category.equals("ai", ignoreCase = true)
+    }
+
+    fun platformBadgeLabel(platform: PluginPlatform): String = when (platform) {
+        PluginPlatform.ANDROID_TV -> "TV"
+        PluginPlatform.ANDROID_PHONE -> "Phone"
+        PluginPlatform.WINDOWS -> "Win"
+        PluginPlatform.WEB -> "Web"
+    }
+
+    fun serializeManifestYaml(m: PluginManifest): String = buildString {
+        appendLine("name: \"${m.name.replace("\"", "\\\"")}\"")
+        appendLine("version: \"${m.version}\"")
+        appendLine("slug: \"${m.slug}\"")
+        appendLine("description: \"${m.description.replace("\"", "\\\"")}\"")
+        appendLine("author: \"${m.author.replace("\"", "\\\"")}\"")
+        if (m.allowedDomains.isNotEmpty()) {
+            appendLine("allowed_domains:")
+            m.allowedDomains.forEach { appendLine("  - \"$it\"") }
+        }
+        if (m.options.isNotEmpty()) {
+            appendLine("options:")
+            m.options.forEach { (k, v) -> appendLine("  $k: ${if (v is String) "\"$v\"" else v}") }
+        }
+    }
+
+    fun resolvePluginsRoot(override: Path?): Path? {
+        val candidates = buildList {
+            override?.let(::add)
+            System.getProperty("compose.application.resources.dir")?.takeIf { it.isNotBlank() }?.let {
+                add(Path.of(it, "plugins"))
+            }
+            System.getProperty("jpackage.app-path")?.takeIf { it.isNotBlank() }?.let { app ->
+                Path.of(app).parent?.let { p ->
+                    add(p.resolve("app").resolve("resources").resolve("plugins"))
+                    add(p.resolve("resources").resolve("plugins"))
+                }
+            }
+            add(Path.of("plugins"))
+            add(Path.of("..", "plugins"))
+            add(Path.of("..", "..", "plugins"))
+        }
+        return candidates.firstOrNull { Files.isDirectory(it) && Files.isRegularFile(it.resolve("repository.json")) }
+    }
+}

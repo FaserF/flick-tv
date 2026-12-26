@@ -2,11 +2,14 @@ package de.faserf.desktop
 
 import de.faserf.desktop.secrets.DesktopPluginSecretVault
 import de.faserf.desktop.secrets.InMemorySecretStore
+import de.faserf.desktop.state.DesktopPluginFilter
 import de.faserf.desktop.state.DesktopPluginHost
 import de.faserf.desktop.state.DesktopPluginPersistence
 import de.faserf.desktop.state.DesktopPluginSecretsCipher
+import de.faserf.desktop.state.DesktopPluginV2Support
 import de.faserf.desktop.state.DesktopPreferences
 import de.faserf.plugin.PluginHook
+import de.faserf.plugin.PluginPlatform
 import de.faserf.plugin.PluginUiDslCodec
 import de.faserf.plugin.PluginYamlParser
 import kotlinx.coroutines.test.runTest
@@ -29,7 +32,7 @@ class DesktopPluginStoreTest {
 
             val state = host.state.value
             val slugs = state.officialPlugins.map { it.slug }.toSet()
-            assertEquals(
+            assertTrue(
                 setOf(
                     "media-hub",
                     "jellyfin",
@@ -40,16 +43,41 @@ class DesktopPluginStoreTest {
                     "messaging-hub",
                     "app-store",
                     "google-home",
-                ),
-                slugs,
+                    "pwa-apps",
+                    "omnidesk-peripherals",
+                ).all { it in slugs },
+                "Expected core v2 catalog slugs in $slugs",
             )
             assertTrue(state.audioExtensions.isNotEmpty())
             assertEquals("http://media.local:8080", state.configs["media-hub"]?.options?.get("server_url"))
 
-            // Built-in official plugins must refuse uninstallation.
-            slugs.forEach { slug ->
-                assertTrue(host.uninstallPlugin(slug).isFailure, "Expected built-in '$slug' to refuse uninstall")
-            }
+            // Mini-OS kernel targets Windows platform and enforces Core OS lock on app-store.
+            assertEquals(PluginPlatform.WINDOWS, host.miniOsKernel.platform)
+            assertTrue(host.miniOsKernel.state.value.booted)
+            assertTrue(host.uninstallPlugin("app-store").isFailure, "Expected core-protected 'app-store' to refuse hard uninstall")
+            assertTrue(host.softUninstallPlugin("app-store").isFailure, "Expected core-protected 'app-store' to refuse soft uninstall")
+
+            // Removable official plugin supports soft-uninstall + reinstall while preserving options.
+            assertTrue(host.isPluginActive("pwa-apps"))
+            assertTrue(host.softUninstallPlugin("pwa-apps").isSuccess)
+            assertFalse(host.isPluginActive("pwa-apps"))
+            assertTrue(host.reinstallPlugin("pwa-apps").isSuccess)
+            assertTrue(host.isPluginActive("pwa-apps"))
+
+            // Platform gating: OmniDesk is Windows-supported, Android-only plugins are filtered out.
+            val omni = host.registry.get("omnidesk-peripherals")!!.manifest
+            assertTrue(host.supportsWindows(omni))
+            assertTrue(host.isPluginActive("omnidesk-peripherals"))
+            val kids = host.registry.get("kids-profiles")!!.manifest
+            assertFalse(host.supportsWindows(kids))
+            assertFalse(host.isPluginActive("kids-profiles"))
+            val notifBlocker = host.registry.get("notification-blocker")!!.manifest
+            assertFalse(host.supportsWindows(notifBlocker))
+            assertFalse(host.isPluginActive("notification-blocker"))
+
+            // Category filtering helper recognizes v2 kinds/facets.
+            assertTrue(DesktopPluginV2Support.matchesFilter(omni, DesktopPluginFilter.INTERFACES))
+            assertTrue(DesktopPluginV2Support.matchesFilter(host.registry.get("app-store")!!.manifest, DesktopPluginFilter.VIRTUAL_APPS))
 
             // Updating an option syncs back cleanly to DesktopPreferences.
             var syncedUrl = ""

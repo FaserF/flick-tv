@@ -1,6 +1,36 @@
 import { apiJson } from "./api";
+import {
+  loadPwaApps,
+  mergePwaApps,
+  normalizePwaApp,
+  savePwaApps,
+  type PwaAppEntry,
+} from "./pwaAppsApi";
+
+export {
+  PWA_STARTER_TEMPLATES,
+  isValidPwaUrl,
+  loadPwaApps,
+  mergePwaApps,
+  removePwaApp,
+  savePwaApps,
+  upsertPwaApp,
+  visiblePwaApps,
+  type PwaAppEntry,
+  type PwaStarterTemplate,
+} from "./pwaAppsApi";
 
 export type PluginCategory = "builtin" | "github" | "ai" | "audio";
+export type PluginPlatformId = "android_tv" | "android_phone" | "windows" | "web";
+export type PluginStoreFilter =
+  | "all"
+  | "virtual_apps"
+  | "interfaces"
+  | "system"
+  | "media_audio"
+  | "community_ai";
+
+export const ALL_PLATFORMS: PluginPlatformId[] = ["android_tv", "android_phone", "windows", "web"];
 
 export interface PluginSchemaField {
   key: string;
@@ -15,7 +45,17 @@ export interface SyncedPluginItem {
   name: string;
   version: string;
   enabled: boolean;
+  installed: boolean;
   category: PluginCategory;
+  kind?: string;
+  schema_version?: string;
+  platforms?: PluginPlatformId[];
+  platform_overrides?: Record<string, boolean>;
+  facets?: string[];
+  core_protected?: boolean;
+  removable?: boolean;
+  virtual_app_id?: string;
+  raw_category?: string;
   description?: string;
   repo_url?: string;
   pending_update?: { version: string } | null;
@@ -29,6 +69,7 @@ export interface PluginSyncState {
   lastSyncedAt: string | null;
   tombstones: string[];
   plugins: SyncedPluginItem[];
+  pwaApps: PwaAppEntry[];
 }
 
 const TOMBSTONES_KEY = "smarthome_plugin_tombstones";
@@ -51,12 +92,49 @@ export function writeLocalTombstones(ids: string[]): void {
   }
 }
 
+export function isPluginCoreProtected(plugin: SyncedPluginItem): boolean {
+  return Boolean(plugin.core_protected || plugin.removable === false || plugin.id === "app-store");
+}
+
+export function supportsWebPlatform(plugin: SyncedPluginItem): boolean {
+  if (!plugin.platforms || plugin.platforms.length === 0) return true;
+  return plugin.platforms.includes("web");
+}
+
+export function matchesStoreFilter(plugin: SyncedPluginItem, filter: PluginStoreFilter): boolean {
+  if (filter === "all") return true;
+  const kind = (plugin.kind ?? "").toLowerCase();
+  const rawCat = (plugin.raw_category ?? "").toLowerCase();
+  const facets = (plugin.facets ?? []).map((f) => f.toLowerCase());
+  switch (filter) {
+    case "virtual_apps":
+      return kind === "virtual_app" || Boolean(plugin.virtual_app_id) || facets.includes("virtual_app");
+    case "interfaces":
+      return kind === "interface" || facets.includes("connector_interface");
+    case "system":
+      return kind === "system_feature" || rawCat === "system" || rawCat === "wellbeing" || rawCat === "peripherals";
+    case "media_audio":
+      return (
+        plugin.category === "audio" ||
+        rawCat === "media" ||
+        kind === "media_provider" ||
+        kind === "audio_provider" ||
+        facets.includes("media_provider") ||
+        facets.includes("audio_provider")
+      );
+    case "community_ai":
+      return plugin.category === "github" || plugin.category === "ai" || rawCat === "ai";
+    default:
+      return true;
+  }
+}
+
 function classifyPlugin(raw: Record<string, unknown>): PluginCategory {
   const explicit = String(raw.category ?? "").toLowerCase();
   if (explicit === "builtin" || explicit === "github" || explicit === "ai" || explicit === "audio") {
     return explicit;
   }
-  const id = String(raw.id ?? "").toLowerCase();
+  const id = String(raw.id ?? raw.slug ?? "").toLowerCase();
   const repo = String(raw.repo_url ?? "").toLowerCase();
   if (id.includes("audio") || id.includes("music") || id.includes("lyric") || id.includes("stream")) return "audio";
   if (id.includes("ai") || id.includes("hermes") || id.includes("agy") || id.includes("llm")) return "ai";
@@ -64,20 +142,73 @@ function classifyPlugin(raw: Record<string, unknown>): PluginCategory {
   return "builtin";
 }
 
+function parsePlatforms(raw: unknown): PluginPlatformId[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out = raw
+    .map((p) => String(p).trim().toLowerCase())
+    .filter((p): p is PluginPlatformId => ALL_PLATFORMS.includes(p as PluginPlatformId));
+  return out.length > 0 ? out : undefined;
+}
+
 function normalizePlugin(raw: Record<string, unknown>): SyncedPluginItem {
+  const id = String(raw.id ?? raw.slug ?? "");
   const pending = raw.pending_update as { version?: string } | null | undefined;
+  const coreProtected = Boolean(raw.core_protected ?? id === "app-store");
+  const removable = raw.removable !== undefined ? Boolean(raw.removable) : !coreProtected;
   return {
-    id: String(raw.id ?? ""),
-    name: String(raw.name ?? raw.id ?? "Plugin"),
+    id,
+    name: String(raw.name ?? (id || "Plugin")),
     version: String(raw.version ?? "1.0.0"),
     enabled: Boolean(raw.enabled ?? true),
+    installed: raw.installed !== undefined ? Boolean(raw.installed) : true,
     category: classifyPlugin(raw),
+    kind: typeof raw.kind === "string" && raw.kind.trim() ? raw.kind.trim().toLowerCase() : undefined,
+    schema_version: typeof raw.schema_version === "string" ? raw.schema_version : undefined,
+    platforms: parsePlatforms(raw.platforms),
+    platform_overrides:
+      raw.platform_overrides && typeof raw.platform_overrides === "object"
+        ? (raw.platform_overrides as Record<string, boolean>)
+        : undefined,
+    facets: Array.isArray(raw.facets) ? raw.facets.map(String) : undefined,
+    core_protected: coreProtected,
+    removable,
+    virtual_app_id: typeof raw.virtual_app_id === "string" ? raw.virtual_app_id : undefined,
+    raw_category: typeof raw.category === "string" ? raw.category : undefined,
     description: typeof raw.description === "string" ? raw.description : undefined,
     repo_url: typeof raw.repo_url === "string" ? raw.repo_url : undefined,
     pending_update: pending?.version ? { version: String(pending.version) } : null,
-    settings: (raw.settings as Record<string, unknown>) ?? {},
+    settings: (raw.settings as Record<string, unknown>) ?? (raw.options as Record<string, unknown>) ?? {},
     schema: Array.isArray(raw.schema) ? (raw.schema as PluginSchemaField[]) : [],
   };
+}
+
+interface SyncResponseShape {
+  synced?: boolean;
+  last_synced_at?: string;
+  updated_at_ms?: number;
+  tombstones?: string[] | Record<string, number>;
+  plugins?: Array<Record<string, unknown>>;
+  entries?: Record<string, Record<string, unknown>>;
+  pwa_apps?: Array<Record<string, unknown>>;
+}
+
+function extractRawItems(res: SyncResponseShape): Array<Record<string, unknown>> {
+  if (Array.isArray(res.plugins)) return res.plugins;
+  if (res.entries && typeof res.entries === "object") {
+    return Object.entries(res.entries).map(([slug, entry]) => ({ id: slug, slug, ...entry }));
+  }
+  return [];
+}
+
+function extractPwaApps(res: SyncResponseShape): PwaAppEntry[] {
+  const remote = Array.isArray(res.pwa_apps)
+    ? res.pwa_apps
+        .map((item) => (item && typeof item === "object" ? normalizePwaApp(item) : null))
+        .filter((x): x is PwaAppEntry => x !== null)
+    : [];
+  const merged = mergePwaApps(loadPwaApps(), remote);
+  savePwaApps(merged);
+  return merged;
 }
 
 export async function fetchPluginSyncState(): Promise<PluginSyncState> {
@@ -85,17 +216,11 @@ export async function fetchPluginSyncState(): Promise<PluginSyncState> {
   let synced = false;
   let lastSyncedAt: string | null = null;
   let tombstones = [...localTombstones];
+  let pwaApps = loadPwaApps();
   const byId = new Map<string, SyncedPluginItem>();
 
   try {
-    const syncRes = await apiJson<{
-      synced?: boolean;
-      last_synced_at?: string;
-      updated_at_ms?: number;
-      tombstones?: string[] | Record<string, number>;
-      plugins?: Array<Record<string, unknown>>;
-      entries?: Record<string, Record<string, unknown>>;
-    }>("/api/v1/launcher/plugins/sync");
+    const syncRes = await apiJson<SyncResponseShape>("/api/v1/launcher/plugins/sync");
     synced = Boolean(syncRes.synced ?? true);
     lastSyncedAt =
       syncRes.last_synced_at ??
@@ -109,15 +234,11 @@ export async function fetchPluginSyncState(): Promise<PluginSyncState> {
       tombstones = Array.from(new Set([...localTombstones, ...Object.keys(syncRes.tombstones)]));
       writeLocalTombstones(tombstones);
     }
-    const rawItems = Array.isArray(syncRes.plugins)
-      ? syncRes.plugins
-      : syncRes.entries && typeof syncRes.entries === "object"
-        ? Object.entries(syncRes.entries).map(([slug, entry]) => ({ id: slug, slug, ...entry }))
-        : [];
-    for (const p of rawItems) {
+    for (const p of extractRawItems(syncRes)) {
       const item = normalizePlugin(p);
       if (item.id && !tombstones.includes(item.id)) byId.set(item.id, item);
     }
+    pwaApps = extractPwaApps(syncRes);
   } catch {
     // Backend sync endpoint unavailable; merge from extensions API below
   }
@@ -133,44 +254,43 @@ export async function fetchPluginSyncState(): Promise<PluginSyncState> {
     // Offline or unauthorized
   }
 
-  return { synced, lastSyncedAt, tombstones, plugins: Array.from(byId.values()) };
+  return { synced, lastSyncedAt, tombstones, plugins: Array.from(byId.values()), pwaApps };
 }
 
-export async function pushPluginSync(tombstones: string[], plugins?: SyncedPluginItem[]): Promise<PluginSyncState> {
+export async function pushPluginSync(
+  tombstones: string[],
+  plugins?: SyncedPluginItem[],
+  pwaApps?: PwaAppEntry[],
+): Promise<PluginSyncState> {
   const nowMs = Date.now();
   const cleanTombstones = Array.from(new Set([...readLocalTombstones(), ...tombstones]));
   writeLocalTombstones(cleanTombstones);
   const tombstonesMap: Record<string, number> = {};
-  for (const id of cleanTombstones) {
-    tombstonesMap[id] = nowMs;
-  }
+  for (const id of cleanTombstones) tombstonesMap[id] = nowMs;
   const entriesMap: Record<string, Record<string, unknown>> = {};
   for (const p of plugins ?? []) {
     entriesMap[p.id] = {
       slug: p.id,
-      kind: p.category === "audio" ? "AUDIO_EXTENSION" : "OFFICIAL",
+      schema_version: p.schema_version ?? "2.0",
+      kind: p.kind ?? (p.category === "audio" ? "AUDIO_EXTENSION" : "OFFICIAL"),
       version: p.version,
       repo_url: p.repo_url ?? "",
+      installed: p.installed,
       enabled: p.enabled,
+      platforms: p.platforms ?? [],
+      platform_overrides: p.platform_overrides ?? {},
       options: p.settings ?? {},
-      secrets_enc: "",
       updated_at_ms: nowMs,
-      permission_approval_token: "",
     };
   }
-  const res = await apiJson<{
-    synced?: boolean;
-    last_synced_at?: string;
-    updated_at_ms?: number;
-    tombstones?: string[] | Record<string, number>;
-    plugins?: Array<Record<string, unknown>>;
-    entries?: Record<string, Record<string, unknown>>;
-  }>("/api/v1/launcher/plugins/sync", {
+  const outgoingPwaApps = pwaApps ?? loadPwaApps();
+  const res = await apiJson<SyncResponseShape>("/api/v1/launcher/plugins/sync", {
     method: "POST",
     body: JSON.stringify({
       custom_repos: [],
       entries: entriesMap,
       tombstones: tombstonesMap,
+      pwa_apps: outgoingPwaApps,
       updated_at_ms: nowMs,
     }),
   });
@@ -181,11 +301,6 @@ export async function pushPluginSync(tombstones: string[], plugins?: SyncedPlugi
       : [];
   const mergedTombstones = Array.from(new Set([...cleanTombstones, ...serverTombstones]));
   writeLocalTombstones(mergedTombstones);
-  const rawItems = Array.isArray(res.plugins)
-    ? res.plugins
-    : res.entries && typeof res.entries === "object"
-      ? Object.entries(res.entries).map(([slug, entry]) => ({ id: slug, slug, ...entry }))
-      : [];
   return {
     synced: Boolean(res.synced ?? true),
     lastSyncedAt:
@@ -194,8 +309,31 @@ export async function pushPluginSync(tombstones: string[], plugins?: SyncedPlugi
         ? new Date(res.updated_at_ms).toISOString()
         : new Date().toISOString()),
     tombstones: mergedTombstones,
-    plugins: rawItems.map(normalizePlugin).filter((p) => p.id && !mergedTombstones.includes(p.id)),
+    plugins: extractRawItems(res).map(normalizePlugin).filter((p) => p.id && !mergedTombstones.includes(p.id)),
+    pwaApps: extractPwaApps(res),
   };
+}
+
+export async function softUninstallPlugin(id: string, plugins: SyncedPluginItem[]): Promise<SyncedPluginItem[]> {
+  const updated = plugins.map((p) => (p.id === id && !isPluginCoreProtected(p) ? { ...p, installed: false, enabled: false } : p));
+  try {
+    await pushPluginSync(readLocalTombstones(), updated);
+  } catch {
+    // Keep local soft-uninstall state until next sync
+  }
+  return updated;
+}
+
+export async function reinstallPlugin(id: string, plugins: SyncedPluginItem[]): Promise<SyncedPluginItem[]> {
+  const updated = plugins.map((p) => (p.id === id ? { ...p, installed: true, enabled: true } : p));
+  const nextTombstones = readLocalTombstones().filter((t) => t !== id);
+  writeLocalTombstones(nextTombstones);
+  try {
+    await pushPluginSync(nextTombstones, updated);
+  } catch {
+    // Keep local reinstall state until next sync
+  }
+  return updated;
 }
 
 export async function toggleExtensionState(extId: string, enabled: boolean): Promise<boolean> {

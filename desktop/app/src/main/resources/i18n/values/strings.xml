@@ -273,6 +273,16 @@
     <string name="desk_plugin_available_repo">Available in Repository</string>
     <string name="desk_plugin_install">Install</string>
     <string name="desk_plugin_uninstall">Uninstall</string>
+    <string name="desk_plugin_reinstall">Reinstall</string>
+    <string name="desk_plugin_core_os_badge">Core OS</string>
+    <string name="desk_plugin_not_windows">Not available on Windows</string>
+    <string name="desk_plugin_omnidesk_disabled">OmniDesk &amp; Peripherals plugin is disabled or uninstalled. Enable it in Plugins to manage peripherals.</string>
+    <string name="desk_plugin_filter_all">All</string>
+    <string name="desk_plugin_filter_virtual_apps">Virtual Apps</string>
+    <string name="desk_plugin_filter_interfaces">Interfaces</string>
+    <string name="desk_plugin_filter_system">System</string>
+    <string name="desk_plugin_filter_media_audio">Media &amp; Audio</string>
+    <string name="desk_plugin_filter_community_ai">Community / AI</string>
     <string name="desk_plugin_run_hook">Run Hook</string>
     <string name="desk_plugin_ai_endpoint">OpenAI-compatible Endpoint</string>
     <string name="desk_plugin_ai_model">Model</string>

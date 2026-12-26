@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.desktop.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -24,19 +26,23 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.DesktopCache
 import de.faserf.desktop.i18n.tr
 import de.faserf.desktop.state.DesktopAppController
+import de.faserf.desktop.state.DesktopPluginFilter
+import de.faserf.desktop.state.DesktopPluginV2Support
 import de.faserf.plugin.AudioExtensionCatalogEntry
 import de.faserf.plugin.PluginHook
+import de.faserf.plugin.PluginPlatform
 import kotlinx.coroutines.launch
 
 /**
- * SmartHome Launcher Store & Plugins section with dynamic options/DPAPI secrets,
- * Rhino JS hook execution, GitHub remote catalog install/uninstall, AI Studio 1-Click Local Install
- * & Customize Existing Plugin, Audio Extension verification details, and Fleet Account Sync.
+ * SmartHome Launcher Store & Plugins section with Plugin Standard v2 category filters,
+ * 4-platform badges, Core OS lock for `app-store`, soft-uninstall/reinstall for removable
+ * official plugins, options/DPAPI secrets, Rhino JS hooks, GitHub & AI Studio, and Fleet Sync.
  */
 @Composable
 fun PluginStoreView(controller: DesktopAppController) {
@@ -51,6 +57,7 @@ fun PluginStoreView(controller: DesktopAppController) {
     var aiPrompt by remember { mutableStateOf("") }
     var expandedSlug by remember { mutableStateOf<String?>(null) }
     var selectedExt by remember { mutableStateOf<AudioExtensionCatalogEntry?>(null) }
+    var activeFilter by remember { mutableStateOf(DesktopPluginFilter.ALL) }
 
     val tabs = listOf(
         "official" to tr("desk_plugin_tab_official"),
@@ -107,18 +114,58 @@ fun PluginStoreView(controller: DesktopAppController) {
 
             when (store.activeTab) {
                 "official" -> {
-                    for (plugin in store.officialPlugins) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        for (f in DesktopPluginFilter.entries) {
+                            ProviderPill(
+                                label = tr(f.labelKey),
+                                selected = activeFilter == f,
+                                onClick = { activeFilter = f },
+                            )
+                        }
+                    }
+                    val filteredOfficial = store.officialPlugins.filter {
+                        DesktopPluginV2Support.matchesFilter(it, activeFilter)
+                    }
+                    for (plugin in filteredOfficial) {
                         val cfg = store.configs[plugin.slug]
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val winSupported = host.supportsWindows(plugin)
+                        val isInstalled = cfg?.installed ?: true
+                        val isProtected = plugin.isProtected
+                        Column(
+                            modifier = Modifier.fillMaxWidth().alpha(if (winSupported) 1f else 0.55f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text("${plugin.name} (${plugin.version})", color = DesktopColors.TextPrimary, fontWeight = FontWeight.Medium)
                                     Text(plugin.description, color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
-                                    Text(tr("desk_plugin_builtin_locked"), color = DesktopColors.Accent, style = MaterialTheme.typography.labelSmall)
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        for (plat in PluginPlatform.entries) {
+                                            val supported = plat in plugin.platforms
+                                            Text(
+                                                text = DesktopPluginV2Support.platformBadgeLabel(plat),
+                                                color = if (supported) DesktopColors.AccentSecondary else DesktopColors.TextMuted,
+                                                style = MaterialTheme.typography.labelSmall,
+                                            )
+                                        }
+                                        if (isProtected) {
+                                            Text(tr("desk_plugin_core_os_badge"), color = DesktopColors.Accent, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        if (!winSupported) {
+                                            Text(tr("desk_plugin_not_windows"), color = DesktopColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     if (plugin.schema.isNotEmpty() || plugin.allSecretKeys().isNotEmpty()) {
@@ -126,10 +173,24 @@ fun PluginStoreView(controller: DesktopAppController) {
                                             Text(tr("desk_configure"))
                                         }
                                     }
-                                    Switch(
-                                        checked = cfg?.enabled ?: true,
-                                        onCheckedChange = { enabled -> host.setPluginEnabled(plugin.slug, enabled, controller::updatePreferences) },
-                                    )
+                                    if (!isProtected) {
+                                        if (isInstalled) {
+                                            OutlinedButton(onClick = { host.softUninstallPlugin(plugin.slug) }) {
+                                                Text(tr("desk_plugin_uninstall"))
+                                            }
+                                        } else {
+                                            Button(onClick = { host.reinstallPlugin(plugin.slug) }) {
+                                                Text(tr("desk_plugin_reinstall"))
+                                            }
+                                        }
+                                    }
+                                    if (isInstalled) {
+                                        Switch(
+                                            checked = cfg?.enabled ?: true,
+                                            enabled = !isProtected || !(cfg?.enabled ?: true),
+                                            onCheckedChange = { enabled -> host.setPluginEnabled(plugin.slug, enabled, controller::updatePreferences) },
+                                        )
+                                    }
                                 }
                             }
                             if (expandedSlug == plugin.slug) {
@@ -137,7 +198,7 @@ fun PluginStoreView(controller: DesktopAppController) {
                             }
                         }
                     }
-                    if (store.officialPlugins.isEmpty()) {
+                    if (filteredOfficial.isEmpty()) {
                         Text(tr("desk_plugin_none_loaded"), color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
                     }
                 }

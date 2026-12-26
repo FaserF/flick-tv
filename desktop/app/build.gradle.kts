@@ -71,6 +71,7 @@ dependencies {
     implementation("de.faserf:app-control-core:11.1.0")
     implementation("de.faserf:cast-core:11.1.0")
     implementation("de.faserf:plugin-core:11.1.0")
+    implementation("de.faserf:mini-os-kernel:11.1.0")
     implementation("de.faserf:agy-core:11.1.0")
     implementation("de.faserf:streaming-hub-core:11.1.0")
     implementation("de.faserf:messaging-hub-core:11.1.0")

@@ -273,6 +273,16 @@
     <string name="desk_plugin_available_repo">Im Repository verfügbar</string>
     <string name="desk_plugin_install">Installieren</string>
     <string name="desk_plugin_uninstall">Deinstallieren</string>
+    <string name="desk_plugin_reinstall">Neu installieren</string>
+    <string name="desk_plugin_core_os_badge">Core OS</string>
+    <string name="desk_plugin_not_windows">Unter Windows nicht verfügbar</string>
+    <string name="desk_plugin_omnidesk_disabled">Das Plugin OmniDesk &amp; Peripherie ist deaktiviert oder deinstalliert. Aktiviere es unter Plugins.</string>
+    <string name="desk_plugin_filter_all">Alle</string>
+    <string name="desk_plugin_filter_virtual_apps">Virtuelle Apps</string>
+    <string name="desk_plugin_filter_interfaces">Schnittstellen</string>
+    <string name="desk_plugin_filter_system">System</string>
+    <string name="desk_plugin_filter_media_audio">Medien &amp; Audio</string>
+    <string name="desk_plugin_filter_community_ai">Community / KI</string>
     <string name="desk_plugin_run_hook">Hook ausführen</string>
     <string name="desk_plugin_ai_endpoint">OpenAI-kompatibler Endpunkt</string>
     <string name="desk_plugin_ai_model">Modell</string>

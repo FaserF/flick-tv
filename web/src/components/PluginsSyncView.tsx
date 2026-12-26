@@ -4,45 +4,63 @@ import {
   CheckCircle2,
   CloudOff,
   Download,
+  Lock,
   RefreshCw,
+  RotateCcw,
   SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 import { useI18n } from "../i18n";
 import { AgyShowcaseCard } from "./AgyShowcaseCard";
+import { PwaAppsPanel } from "./PwaAppsPanel";
 import { HandoffActionButton } from "./handoff/HandoffActionButton";
 import type { UniversalHandoffPayload } from "../lib/handoffTypes";
 import {
+  ALL_PLATFORMS,
   checkExtensionUpdates,
   fetchPluginSyncState,
   installExtensionFromUrl,
+  isPluginCoreProtected,
+  matchesStoreFilter,
   pushPluginSync,
+  reinstallPlugin,
   saveExtensionOptions,
+  softUninstallPlugin,
+  supportsWebPlatform,
   toggleExtensionState,
   uninstallExtensionWithTombstone,
   updateAllExtensions,
   upgradeExtension,
-  type PluginCategory,
+  type PluginPlatformId,
+  type PluginStoreFilter,
+  type PwaAppEntry,
   type SyncedPluginItem,
 } from "../lib/pluginsApi";
 
-type FilterId = "all" | PluginCategory;
-
-const FILTERS: Array<{ id: FilterId; key: string }> = [
+const FILTERS: Array<{ id: PluginStoreFilter; key: string }> = [
   { id: "all", key: "plugins.filter_all" },
-  { id: "builtin", key: "plugins.filter_builtin" },
-  { id: "github", key: "plugins.filter_github" },
-  { id: "ai", key: "plugins.filter_ai" },
-  { id: "audio", key: "plugins.filter_audio" },
+  { id: "virtual_apps", key: "plugins.filter_virtual_apps" },
+  { id: "interfaces", key: "plugins.filter_interfaces" },
+  { id: "system", key: "plugins.filter_system" },
+  { id: "media_audio", key: "plugins.filter_media_audio" },
+  { id: "community_ai", key: "plugins.filter_community_ai" },
 ];
+
+const PLATFORM_LABELS: Record<PluginPlatformId, string> = {
+  android_tv: "TV",
+  android_phone: "Phone",
+  windows: "Win",
+  web: "Web",
+};
 
 export function PluginsSyncView({ onHandoff }: { onHandoff?: (payload: UniversalHandoffPayload) => void } = {}) {
   const { t } = useI18n();
   const [plugins, setPlugins] = useState<SyncedPluginItem[]>([]);
+  const [pwaApps, setPwaApps] = useState<PwaAppEntry[]>([]);
   const [synced, setSynced] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [tombstones, setTombstones] = useState<string[]>([]);
-  const [filter, setFilter] = useState<FilterId>("all");
+  const [filter, setFilter] = useState<PluginStoreFilter>("all");
   const [repoUrl, setRepoUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -52,6 +70,7 @@ export function PluginsSyncView({ onHandoff }: { onHandoff?: (payload: Universal
   const loadSync = useCallback(async () => {
     const st = await fetchPluginSyncState();
     setPlugins(st.plugins);
+    setPwaApps(st.pwaApps);
     setSynced(st.synced);
     setLastSyncedAt(st.lastSyncedAt);
     setTombstones(st.tombstones);
@@ -64,11 +83,12 @@ export function PluginsSyncView({ onHandoff }: { onHandoff?: (payload: Universal
   const handleSyncNow = async () => {
     setBusy(true);
     try {
-      const next = await pushPluginSync(tombstones, plugins);
+      const next = await pushPluginSync(tombstones, plugins, pwaApps);
       setSynced(next.synced);
       setLastSyncedAt(next.lastSyncedAt);
       setTombstones(next.tombstones);
       if (next.plugins.length > 0) setPlugins(next.plugins);
+      setPwaApps(next.pwaApps);
       setNotice(t("plugins.sync_badge_synced"));
     } catch {
       setSynced(false);
@@ -79,6 +99,7 @@ export function PluginsSyncView({ onHandoff }: { onHandoff?: (payload: Universal
   };
 
   const handleToggle = async (plugin: SyncedPluginItem) => {
+    if (isPluginCoreProtected(plugin) && plugin.enabled) return;
     const nextEnabled = !plugin.enabled;
     setPlugins((prev) => prev.map((p) => (p.id === plugin.id ? { ...p, enabled: nextEnabled } : p)));
     try {
@@ -104,11 +125,31 @@ export function PluginsSyncView({ onHandoff }: { onHandoff?: (payload: Universal
     }
   };
 
-  const handleUninstall = async (id: string) => {
-    setPlugins((prev) => prev.filter((p) => p.id !== id));
-    const nextTombstones = await uninstallExtensionWithTombstone(id);
+  const handleUninstall = async (plugin: SyncedPluginItem) => {
+    if (isPluginCoreProtected(plugin)) return;
+    if (plugin.kind && plugin.category === "builtin") {
+      const next = await softUninstallPlugin(plugin.id, plugins);
+      setPlugins(next);
+      setNotice(t("plugins.soft_uninstall_done"));
+      return;
+    }
+    setPlugins((prev) => prev.filter((p) => p.id !== plugin.id));
+    const nextTombstones = await uninstallExtensionWithTombstone(plugin.id);
     setTombstones(nextTombstones);
     setNotice(t("plugins.uninstall_done"));
+  };
+
+  const handleReinstall = async (id: string) => {
+    const next = await reinstallPlugin(id, plugins);
+    setPlugins(next);
+    setNotice(t("plugins.reinstall_done"));
+  };
+
+  const handlePwaAppsChange = (nextApps: PwaAppEntry[]) => {
+    setPwaApps(nextApps);
+    void pushPluginSync(tombstones, plugins, nextApps).catch(() => {
+      // Local state preserved for next manual sync
+    });
   };
 
   const handleCheckUpdates = async () => {
@@ -175,9 +216,12 @@ export function PluginsSyncView({ onHandoff }: { onHandoff?: (payload: Universal
     }
   };
 
-  const visible = filter === "all" ? plugins : plugins.filter((p) => p.category === filter);
-  const enabledCount = plugins.filter((p) => p.enabled).length;
+  const visible = plugins.filter((p) => matchesStoreFilter(p, filter));
+  const enabledCount = plugins.filter((p) => p.installed && p.enabled).length;
   const pendingUpdatesCount = plugins.filter((p) => p.pending_update).length;
+  const pwaPlugin = plugins.find((p) => p.id === "pwa-apps");
+  const pwaInstalled = pwaPlugin ? pwaPlugin.installed : true;
+  const pwaActive = pwaPlugin ? pwaPlugin.installed && pwaPlugin.enabled : true;
 
   return (
     <div className="space-y-6">
@@ -280,48 +324,117 @@ export function PluginsSyncView({ onHandoff }: { onHandoff?: (payload: Universal
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {visible.map((p) => (
-            <div key={p.id} className="rounded-2xl border border-border bg-surface/50 p-4 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-sm font-semibold text-text">{p.name}</span>
-                    <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-text-muted">v{p.version}</span>
-                    <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] uppercase text-accent-text">{p.category}</span>
+          {visible.map((p) => {
+            const coreProtected = isPluginCoreProtected(p);
+            const webSupported = supportsWebPlatform(p);
+            const platforms = p.platforms && p.platforms.length > 0 ? p.platforms : ALL_PLATFORMS;
+            return (
+              <div
+                key={p.id}
+                data-plugin-id={p.id}
+                data-web-supported={webSupported ? "true" : "false"}
+                className={`rounded-2xl border border-border bg-surface/50 p-4 space-y-3 ${
+                  webSupported ? "" : "opacity-60"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="truncate text-sm font-semibold text-text">{p.name}</span>
+                      <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-text-muted">v{p.version}</span>
+                      <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] uppercase text-accent-text">
+                        {p.kind ?? p.category}
+                      </span>
+                      {coreProtected && (
+                        <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-warn ring-1 ring-amber-400/30">
+                          <Lock className="h-3 w-3" aria-hidden="true" />
+                          {t("plugins.core_os_badge")}
+                        </span>
+                      )}
+                    </div>
+                    {p.description && <p className="mt-1 text-xs text-text-muted">{p.description}</p>}
+                    <div className="mt-2 flex flex-wrap items-center gap-1">
+                      {ALL_PLATFORMS.map((plat) => {
+                        const supported = platforms.includes(plat);
+                        return (
+                          <span
+                            key={plat}
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                              supported
+                                ? "bg-emerald-500/10 text-ok ring-1 ring-emerald-400/20"
+                                : "bg-surface-2 text-text-subtle line-through"
+                            }`}
+                          >
+                            {PLATFORM_LABELS[plat]}
+                          </span>
+                        );
+                      })}
+                      {!webSupported && (
+                        <span className="ml-1 text-[10px] text-text-subtle">{t("plugins.platform_unavailable_web")}</span>
+                      )}
+                    </div>
                   </div>
-                  {p.description && <p className="mt-1 text-xs text-text-muted">{p.description}</p>}
+                  {p.installed && (
+                    <button
+                      type="button"
+                      disabled={coreProtected && p.enabled}
+                      onClick={() => void handleToggle(p)}
+                      aria-pressed={p.enabled}
+                      className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                        p.enabled ? "bg-emerald-500/20 text-ok ring-1 ring-emerald-400/30" : "bg-surface-2 text-text-muted"
+                      }`}
+                    >
+                      {p.enabled ? t("common.enabled") : t("common.disabled")}
+                    </button>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void handleToggle(p)}
-                  aria-pressed={p.enabled}
-                  className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                    p.enabled ? "bg-emerald-500/20 text-ok ring-1 ring-emerald-400/30" : "bg-surface-2 text-text-muted"
-                  }`}
-                >
-                  {p.enabled ? t("common.enabled") : t("common.disabled")}
-                </button>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {p.pending_update?.version && (
-                  <button type="button" onClick={() => void handleUpgrade(p)} className="inline-flex items-center gap-1 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-amber-400">
-                    <ArrowUpCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t("plugins.upgrade", { version: p.pending_update.version })}
+                <div className="flex flex-wrap gap-2">
+                  {p.pending_update?.version && (
+                    <button type="button" onClick={() => void handleUpgrade(p)} className="inline-flex items-center gap-1 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-amber-400">
+                      <ArrowUpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t("plugins.upgrade", { version: p.pending_update.version })}
+                    </button>
+                  )}
+                  <button type="button" onClick={() => openOptions(p)} className="inline-flex items-center gap-1 rounded-xl border border-border bg-bg/70 px-3 py-1.5 text-xs text-text hover:bg-surface-2">
+                    <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t("plugins.options")}
                   </button>
-                )}
-                <button type="button" onClick={() => openOptions(p)} className="inline-flex items-center gap-1 rounded-xl border border-border bg-bg/70 px-3 py-1.5 text-xs text-text hover:bg-surface-2">
-                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t("plugins.options")}
-                </button>
-                <button type="button" onClick={() => void handleUninstall(p.id)} className="inline-flex items-center gap-1 rounded-xl border border-rose-500/25 bg-rose-950/40 px-3 py-1.5 text-xs text-err hover:bg-rose-900/50">
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t("plugins.uninstall")}
-                </button>
+                  {!coreProtected && p.installed && (
+                    <button type="button" onClick={() => void handleUninstall(p)} className="inline-flex items-center gap-1 rounded-xl border border-rose-500/25 bg-rose-950/40 px-3 py-1.5 text-xs text-err hover:bg-rose-900/50">
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t("plugins.uninstall")}
+                    </button>
+                  )}
+                  {!coreProtected && !p.installed && (
+                    <button type="button" onClick={() => void handleReinstall(p.id)} className="inline-flex items-center gap-1 rounded-xl bg-sky-500/20 px-3 py-1.5 text-xs font-semibold text-accent-text ring-1 ring-sky-400/30 hover:bg-sky-500/30">
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t("plugins.reinstall")}
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
+
+      <PwaAppsPanel
+        active={pwaActive}
+        installed={pwaInstalled}
+        apps={pwaApps}
+        onAppsChange={handlePwaAppsChange}
+        onEnableOrReinstall={
+          pwaPlugin
+            ? () => {
+                if (!pwaPlugin.installed) {
+                  void handleReinstall(pwaPlugin.id);
+                } else {
+                  void handleToggle(pwaPlugin);
+                }
+              }
+            : undefined
+        }
+      />
 
       {editing && (
         <form onSubmit={(e) => void saveOptions(e)} className="rounded-2xl border border-sky-400/30 bg-bg/90 p-5 space-y-3">

@@ -55,6 +55,7 @@ if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
             substitute(module("de.faserf:cinema-protocol-core")).using(project(":cinema-protocol-core"))
             substitute(module("de.faserf:cast-core")).using(project(":cast-core"))
             substitute(module("de.faserf:plugin-core")).using(project(":plugin-core"))
+            substitute(module("de.faserf:mini-os-kernel")).using(project(":mini-os-kernel"))
             substitute(module("de.faserf:agy-core")).using(project(":agy-core"))
             substitute(module("de.faserf:streaming-hub-core")).using(project(":streaming-hub-core"))
             substitute(module("de.faserf:messaging-hub-core")).using(project(":messaging-hub-core"))

@@ -21,13 +21,17 @@ _SEMVER_PART_RE = re.compile(r"\d+")
 
 class PluginSyncEntry(BaseModel):
     slug: str = Field(..., min_length=1, max_length=128)
-    kind: str = Field(default="AUDIO_EXTENSION", max_length=48)
+    schema_version: str = Field(default="2.0", max_length=16)
+    kind: str = Field(default="", max_length=48)
     version: str = Field(default="0.0.0", max_length=48)
     repo_url: str = Field(default="", max_length=512)
     download_url: str = Field(default="", max_length=512)
     bundle_sha256: str = Field(default="", max_length=128)
     inline_bundle_json: str = Field(default="", max_length=1_000_000)
+    installed: bool = True
     enabled: bool = True
+    platforms: list[str] = Field(default_factory=list)
+    platform_overrides: dict[str, bool] = Field(default_factory=dict)
     options: dict[str, Any] = Field(default_factory=dict)
     encrypted_secrets_blob: str = Field(default="", max_length=256_000)
     approved_domains: list[str] = Field(default_factory=list)
@@ -38,6 +42,7 @@ class PluginSyncLedgerPayload(BaseModel):
     custom_repos: list[str] = Field(default_factory=list)
     entries: dict[str, PluginSyncEntry] = Field(default_factory=dict)
     tombstones: dict[str, int] = Field(default_factory=dict)
+    pwa_apps: list[dict[str, Any]] = Field(default_factory=list)
     updated_at_ms: int = 0
 
 
@@ -55,19 +60,45 @@ def parse_semver(raw: str) -> tuple[int, int, int, int]:
 
 
 def empty_ledger() -> dict[str, Any]:
-    return {"custom_repos": [], "entries": {}, "tombstones": {}, "updated_at_ms": 0}
+    return {"custom_repos": [], "entries": {}, "tombstones": {}, "pwa_apps": [], "updated_at_ms": 0}
+
+
+def _normalize_schema_version(raw: Any) -> str:
+    ver = str(raw or "").strip()
+    return ver if ver in {"1.0", "2.0"} else "2.0"
+
+
+def _normalize_platform_overrides(raw: Any) -> dict[str, bool]:
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, bool] = {}
+    for k, v in raw.items():
+        key = str(k).strip().lower()
+        if key:
+            out[key] = bool(v)
+    return out
 
 
 def _normalize_entry(slug: str, raw: dict[str, Any]) -> dict[str, Any]:
+    raw_platforms = raw.get("platforms")
+    platforms = (
+        [str(p).strip().lower() for p in raw_platforms if str(p).strip()]
+        if isinstance(raw_platforms, list)
+        else []
+    )
     return {
         "slug": str(raw.get("slug") or slug).strip(),
-        "kind": str(raw.get("kind") or "AUDIO_EXTENSION").strip(),
+        "schema_version": _normalize_schema_version(raw.get("schema_version")),
+        "kind": str(raw.get("kind") or "").strip(),
         "version": str(raw.get("version") or "0.0.0").strip(),
         "repo_url": str(raw.get("repo_url") or "").strip(),
         "download_url": str(raw.get("download_url") or "").strip(),
         "bundle_sha256": str(raw.get("bundle_sha256") or "").strip(),
         "inline_bundle_json": str(raw.get("inline_bundle_json") or ""),
+        "installed": bool(raw.get("installed", True)),
         "enabled": bool(raw.get("enabled", True)),
+        "platforms": platforms,
+        "platform_overrides": _normalize_platform_overrides(raw.get("platform_overrides")),
         "options": dict(raw.get("options") or {}) if isinstance(raw.get("options"), dict) else {},
         "encrypted_secrets_blob": str(raw.get("encrypted_secrets_blob") or ""),
         "approved_domains": [str(d).strip() for d in (raw.get("approved_domains") or []) if str(d).strip()],
@@ -101,8 +132,41 @@ def _merge_entry(server_e: dict[str, Any], incoming_e: dict[str, Any]) -> dict[s
         winner["download_url"] = loser["download_url"]
     if not winner.get("bundle_sha256") and loser.get("bundle_sha256"):
         winner["bundle_sha256"] = loser["bundle_sha256"]
+    if not winner.get("kind") and loser.get("kind"):
+        winner["kind"] = loser["kind"]
+    if not winner.get("platforms") and loser.get("platforms"):
+        winner["platforms"] = list(loser["platforms"])
+    merged_overrides = dict(_normalize_platform_overrides(loser.get("platform_overrides")))
+    merged_overrides.update(_normalize_platform_overrides(winner.get("platform_overrides")))
+    winner["platform_overrides"] = merged_overrides
+    if winner.get("schema_version") == "1.0" and loser.get("schema_version") == "2.0":
+        winner["schema_version"] = "2.0"
+    winner["installed"] = bool(winner.get("installed", True))
     winner["updated_at_ms"] = max(s_ts, i_ts)
     return winner
+
+
+def _merge_pwa_apps(server_apps: Any, incoming_apps: Any) -> list[dict[str, Any]]:
+    """Deterministic LWW merge of user-configured generic PWA entries by ``id`` + ``updated_at_ms``."""
+    by_id: dict[str, dict[str, Any]] = {}
+    for source in (server_apps, incoming_apps):
+        if not isinstance(source, list):
+            continue
+        for raw in source:
+            if not isinstance(raw, dict):
+                continue
+            app_id = str(raw.get("id") or "").strip()
+            if not app_id:
+                continue
+            entry = dict(raw)
+            entry["id"] = app_id
+            entry["updated_at_ms"] = int(entry.get("updated_at_ms") or 0)
+            if "deleted" in entry:
+                entry["deleted"] = bool(entry["deleted"])
+            existing = by_id.get(app_id)
+            if existing is None or entry["updated_at_ms"] >= int(existing.get("updated_at_ms") or 0):
+                by_id[app_id] = entry
+    return [by_id[k] for k in sorted(by_id)]
 
 
 def merge_ledgers(server: dict[str, Any], incoming: dict[str, Any]) -> dict[str, Any]:
@@ -150,6 +214,7 @@ def merge_ledgers(server: dict[str, Any], incoming: dict[str, Any]) -> dict[str,
         "custom_repos": sorted(s_repos | i_repos),
         "entries": merged_entries,
         "tombstones": merged_tombs,
+        "pwa_apps": _merge_pwa_apps(server.get("pwa_apps"), incoming.get("pwa_apps")),
         "updated_at_ms": max(int(server.get("updated_at_ms") or 0), int(incoming.get("updated_at_ms") or 0), now_ms),
     }
 
@@ -170,6 +235,7 @@ def load_ledger(data_dir: Path, user_id: str) -> dict[str, Any]:
                 "custom_repos": list(raw.get("custom_repos") or []),
                 "entries": dict(raw.get("entries") or {}),
                 "tombstones": dict(raw.get("tombstones") or {}),
+                "pwa_apps": list(raw.get("pwa_apps") or []) if isinstance(raw.get("pwa_apps"), list) else [],
                 "updated_at_ms": int(raw.get("updated_at_ms") or 0),
             }
     except (OSError, ValueError) as exc:

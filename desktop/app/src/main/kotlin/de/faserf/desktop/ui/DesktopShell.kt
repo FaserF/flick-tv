@@ -71,7 +71,10 @@ fun DesktopShell(
             val musicCtl = controller.musicController
             val musicState by musicCtl.state.collectAsState()
 
-            val sections = desktopNavSections(state.preferences)
+            val sections = desktopNavSections(
+                prefs = state.preferences,
+                omniDeskPluginActive = controller.pluginHost.isPluginActive("omnidesk-peripherals"),
+            )
 
             Box(
                 modifier = Modifier

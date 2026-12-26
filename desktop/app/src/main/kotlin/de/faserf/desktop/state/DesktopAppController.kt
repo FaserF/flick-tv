@@ -67,6 +67,7 @@ class DesktopAppController(
     val musicController: DesktopMusicController by lazy { createSharedMusicController() }
     val trackMemory = settingsStore.loadTrackMemory()
     val pluginHost = DesktopPluginHost()
+    val pwaLauncher = DesktopPwaLauncher()
     val relayClient = DesktopRelayClient(http = http)
     internal val secretStore = launcherSecretStore()
     val okHttpClient: OkHttpClient get() = http
@@ -154,7 +155,7 @@ class DesktopAppController(
                 autoTurnOnDark = initialPrefs.lightingAutoTurnOnDark,
             ),
         )
-        if (initialPrefs.omnideskEnabled) {
+        if (initialPrefs.omnideskEnabled && pluginHost.isPluginActive("omnidesk-peripherals")) {
             scope.launch {
                 omnideskSidecar.ensureStarted()
                 refreshOmniDeskStatus()

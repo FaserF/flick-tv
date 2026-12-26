@@ -319,17 +319,51 @@ function createSandboxContext(payload, state) {
   };
 }
 
-function resolveHookFn(hookName, hooks, moduleObj) {
-  if (typeof hooks[hookName] === "function") return hooks[hookName];
+const V2_FACET_HOOKS = Object.freeze([
+  "onAudioSearch",
+  "onAudioResolveStream",
+  "onMediaBrowse",
+  "onMediaResolveStream",
+  "onConnectorCards",
+]);
+
+const HOOK_ALIASES = Object.freeze({
+  onAudioSearch: ["search", "audioSearch"],
+  onAudioResolveStream: ["resolveStream", "stream", "audioStream"],
+  onMediaBrowse: ["browse", "mediaBrowse"],
+  onMediaResolveStream: ["resolveMediaStream", "mediaStream", "resolveStream"],
+  onConnectorCards: ["connectorCards", "cards", "homeShelves"],
+});
+
+function lookupHook(name, hooks, moduleObj) {
+  if (typeof hooks[name] === "function") return hooks[name];
   const exp = moduleObj.exports;
   if (exp && typeof exp === "object") {
-    if (typeof exp[hookName] === "function") return exp[hookName];
-    if (exp.hooks && typeof exp.hooks[hookName] === "function") return exp.hooks[hookName];
-    if (typeof exp.default === "object" && exp.default && typeof exp.default[hookName] === "function") {
-      return exp.default[hookName];
+    if (typeof exp[name] === "function") return exp[name];
+    if (exp.hooks && typeof exp.hooks[name] === "function") return exp.hooks[name];
+    if (typeof exp.default === "object" && exp.default && typeof exp.default[name] === "function") {
+      return exp.default[name];
     }
-    if (typeof exp.run === "function") return exp.run;
   }
+  return null;
+}
+
+function resolveHookFn(hookName, hooks, moduleObj) {
+  const direct = lookupHook(hookName, hooks, moduleObj);
+  if (direct) return direct;
+  const aliases = HOOK_ALIASES[hookName] || [];
+  for (const alias of aliases) {
+    const found = lookupHook(alias, hooks, moduleObj);
+    if (found) return found;
+  }
+  if (V2_FACET_HOOKS.includes(hookName)) {
+    const exp = moduleObj.exports;
+    if (exp && typeof exp === "object" && typeof exp.run === "function") return exp.run;
+    if (typeof exp === "function") return exp;
+    return null;
+  }
+  const exp = moduleObj.exports;
+  if (exp && typeof exp === "object" && typeof exp.run === "function") return exp.run;
   if (typeof exp === "function") return exp;
   return null;
 }

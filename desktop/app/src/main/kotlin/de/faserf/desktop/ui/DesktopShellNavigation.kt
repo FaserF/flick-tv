@@ -66,12 +66,16 @@ import de.faserf.streaming.StreamingConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-private fun routeRequirementHint(route: DesktopRoute, prefs: DesktopPreferences): String? {
+private fun routeRequirementHint(
+    route: DesktopRoute,
+    prefs: DesktopPreferences,
+    omniDeskPluginActive: Boolean = true,
+): String? {
     val isMinimal = prefs.activePreset.equals("minimal_standalone", ignoreCase = true)
     val hasHub = prefs.launcherAccountBaseUrl.isNotBlank() || prefs.mediaHubBaseUrl.isNotBlank()
     val hasHa = prefs.haUrl.isNotBlank()
     return when (route) {
-        DesktopRoute.OMNIDESK -> if (!prefs.omnideskEnabled) "Off" else null
+        DesktopRoute.OMNIDESK -> if (!omniDeskPluginActive || !prefs.omnideskEnabled) "Off" else null
         DesktopRoute.GOOGLE_HOME, DesktopRoute.ROUTINES, DesktopRoute.TV_REMOTE ->
             if (!hasHa && isMinimal) "HA" else null
         DesktopRoute.HERMES_CHAT, DesktopRoute.AGENTS ->
@@ -81,10 +85,13 @@ private fun routeRequirementHint(route: DesktopRoute, prefs: DesktopPreferences)
 }
 
 @Composable
-internal fun desktopNavSections(prefs: DesktopPreferences = DesktopPreferences()): List<FaserfNavSection> {
+internal fun desktopNavSections(
+    prefs: DesktopPreferences = DesktopPreferences(),
+    omniDeskPluginActive: Boolean = true,
+): List<FaserfNavSection> {
     @Composable
     fun buildItems(routes: List<DesktopRoute>): List<FaserfNavItem> = routes.mapNotNull { route ->
-        val req = routeRequirementHint(route, prefs)
+        val req = routeRequirementHint(route, prefs, omniDeskPluginActive)
         if (req != null && prefs.hideUnavailableFeatures) null else navItemFor(route, req)
     }
 
@@ -225,7 +232,26 @@ internal fun DesktopRouteContent(
             },
         )
         DesktopRoute.HERMES_CHAT -> DesktopHermesChatView(controller)
-        DesktopRoute.OMNIDESK -> OmniDeskAndLightsView(controller)
+        DesktopRoute.OMNIDESK -> {
+            if (controller.pluginHost.isPluginActive("omnidesk-peripherals")) {
+                OmniDeskAndLightsView(controller)
+            } else {
+                GlassCard(modifier = androidx.compose.ui.Modifier.padding(24.dp)) {
+                    androidx.compose.foundation.layout.Column(
+                        modifier = androidx.compose.ui.Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        androidx.compose.material3.Text(
+                            tr("desk_plugin_omnidesk_disabled"),
+                            color = de.faserf.desktop.ui.DesktopColors.TextMuted,
+                        )
+                        androidx.compose.material3.OutlinedButton(onClick = { controller.navigate(DesktopRoute.STORE) }) {
+                            androidx.compose.material3.Text(tr("desk_store_tab_plugins"))
+                        }
+                    }
+                }
+            }
+        }
         DesktopRoute.TV_REMOTE -> TvRemoteView(state, controller)
         DesktopRoute.HUB -> HermesHubView(controller)
         DesktopRoute.SETTINGS -> SettingsView(state, controller, onOpenSetupWizard = onOpenSetupWizard)

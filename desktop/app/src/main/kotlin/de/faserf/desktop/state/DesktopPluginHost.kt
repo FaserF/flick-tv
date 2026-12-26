@@ -4,6 +4,7 @@ package de.faserf.desktop.state
 import de.faserf.desktop.DesktopCache
 import de.faserf.desktop.DesktopLog
 import de.faserf.desktop.secrets.DesktopPluginSecretVault
+import de.faserf.minios.MiniOsKernel
 import de.faserf.plugin.AiPluginStudioClient
 import de.faserf.plugin.AiStudioConfig
 import de.faserf.plugin.AudioExtensionCatalogEntry
@@ -16,6 +17,7 @@ import de.faserf.plugin.PluginHealthReport
 import de.faserf.plugin.PluginHealthStatus
 import de.faserf.plugin.PluginHook
 import de.faserf.plugin.PluginManifest
+import de.faserf.plugin.PluginPlatform
 import de.faserf.plugin.PluginRegistry
 import de.faserf.plugin.PluginRepositoryEntry
 import de.faserf.plugin.PluginRepositoryIndex
@@ -69,6 +71,11 @@ class DesktopPluginHost(
 ) {
     val registry = PluginRegistry()
     val configStore = PluginConfigStore(dataDir.toFile(), secretVault)
+    val miniOsKernel = MiniOsKernel(
+        platform = PluginPlatform.WINDOWS,
+        registry = registry,
+        configStore = configStore,
+    )
     val repoClient = GitHubPluginRepositoryClient(http)
     val sandbox = SandboxedPluginRuntime()
     private val persistence = DesktopPluginPersistence(dataDir)
@@ -104,7 +111,9 @@ class DesktopPluginHost(
                 val yamlFile = root.resolve(slug).resolve("config.yaml")
                 if (!Files.isRegularFile(yamlFile)) continue
                 val manifest = try {
-                    PluginYamlParser.parseManifest(Files.readString(yamlFile), defaultSlug = slug)
+                    DesktopPluginV2Support.normalizeManifestForV2(
+                        PluginYamlParser.parseManifest(Files.readString(yamlFile), defaultSlug = slug),
+                    )
                 } catch (e: RuntimeException) {
                     DesktopLog.w(TAG, e) { "Could not parse manifest for '$slug'" }
                     continue
@@ -131,6 +140,7 @@ class DesktopPluginHost(
             } else emptyList()
         }.orEmpty()
         refreshState(audioExtensions = audioExtensions, onSync = onPreferencesUpdated, sync = false)
+        miniOsKernel.boot()
     }
 
     private fun registerBuiltinPlugin(manifest: PluginManifest, preferences: DesktopPreferences) {
@@ -214,6 +224,40 @@ class DesktopPluginHost(
     }
 
     fun getPluginSecret(slug: String, key: String): String = secretVault.getSecret(slug, key).orEmpty()
+
+    fun isPluginActive(slug: String): Boolean {
+        val manifest = registry.get(slug)?.manifest ?: return false
+        return configStore.isEffectivelyActive(manifest, PluginPlatform.WINDOWS)
+    }
+
+    fun supportsWindows(manifest: PluginManifest): Boolean =
+        manifest.supportsPlatform(PluginPlatform.WINDOWS)
+
+    fun softUninstallPlugin(slug: String): Result<StoredPluginConfig> {
+        val result = miniOsKernel.softUninstall(slug)
+        if (result.isSuccess) {
+            tombstones.remove(slug)
+            saveTombstones()
+            _state.value = _state.value.copy(statusMessage = "Uninstalled '$slug' (settings preserved)")
+            refreshState()
+        } else {
+            _state.value = _state.value.copy(statusMessage = result.exceptionOrNull()?.message)
+        }
+        return result
+    }
+
+    fun reinstallPlugin(slug: String): Result<StoredPluginConfig> {
+        val result = miniOsKernel.reinstall(slug)
+        if (result.isSuccess) {
+            tombstones.remove(slug)
+            saveTombstones()
+            _state.value = _state.value.copy(statusMessage = "Reinstalled '$slug'")
+            refreshState()
+        } else {
+            _state.value = _state.value.copy(statusMessage = result.exceptionOrNull()?.message)
+        }
+        return result
+    }
 
     fun uninstallPlugin(slug: String): Result<PluginManifest> {
         val result = registry.uninstall(slug)
@@ -382,6 +426,7 @@ class DesktopPluginHost(
             configs = configs,
             audioExtensions = audioExtensions,
         )
+        miniOsKernel.refreshState()
     }
 
     private fun loadTombstones() {
@@ -403,49 +448,14 @@ class DesktopPluginHost(
         }
     }
 
-    private fun serializeManifestYaml(m: PluginManifest): String = buildString {
-        appendLine("name: \"${m.name.replace("\"", "\\\"")}\"")
-        appendLine("version: \"${m.version}\"")
-        appendLine("slug: \"${m.slug}\"")
-        appendLine("description: \"${m.description.replace("\"", "\\\"")}\"")
-        appendLine("author: \"${m.author.replace("\"", "\\\"")}\"")
-        if (m.allowedDomains.isNotEmpty()) {
-            appendLine("allowed_domains:")
-            m.allowedDomains.forEach { appendLine("  - \"$it\"") }
-        }
-        if (m.options.isNotEmpty()) {
-            appendLine("options:")
-            m.options.forEach { (k, v) -> appendLine("  $k: ${if (v is String) "\"$v\"" else v}") }
-        }
-    }
+    private fun serializeManifestYaml(m: PluginManifest): String =
+        DesktopPluginV2Support.serializeManifestYaml(m)
 
-    fun resolvePluginsRoot(): Path? {
-        val candidates = buildList {
-            pluginsRootOverride?.let(::add)
-            System.getProperty("compose.application.resources.dir")?.takeIf { it.isNotBlank() }?.let { add(Path.of(it, "plugins")) }
-            System.getProperty("jpackage.app-path")?.takeIf { it.isNotBlank() }?.let { app ->
-                Path.of(app).parent?.let { p ->
-                    add(p.resolve("app").resolve("resources").resolve("plugins"))
-                    add(p.resolve("resources").resolve("plugins"))
-                }
-            }
-            add(Path.of("plugins")); add(Path.of("..", "plugins")); add(Path.of("..", "..", "plugins"))
-        }
-        return candidates.firstOrNull { Files.isDirectory(it) && Files.isRegularFile(it.resolve("repository.json")) }
-    }
+    fun resolvePluginsRoot(): Path? =
+        DesktopPluginV2Support.resolvePluginsRoot(pluginsRootOverride)
 
     companion object {
         private const val TAG = "DesktopPluginHost"
-        val OFFICIAL_SLUGS = listOf(
-            "media-hub",
-            "jellyfin",
-            "seerr",
-            "homeassistant",
-            "antigravity",
-            "streaming-hub",
-            "messaging-hub",
-            "app-store",
-            "google-home",
-        )
+        val OFFICIAL_SLUGS = DesktopPluginV2Support.OFFICIAL_SLUGS
     }
 }
