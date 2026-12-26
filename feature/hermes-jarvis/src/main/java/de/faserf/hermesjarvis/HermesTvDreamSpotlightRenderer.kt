@@ -21,9 +21,9 @@ import de.faserf.notify.feed.ScreensaverStageSelection
 import de.faserf.notify.feed.UnifiedSurfaceFeedEngine
 import java.util.Calendar
 
-private val SPOTLIGHT_GLASS_FILL = Color.argb(168, 15, 23, 42)
-private val SPOTLIGHT_GLASS_BORDER = Color.argb(40, 255, 255, 255)
-private val SPOTLIGHT_URGENT_FILL = Color.argb(180, 69, 10, 10)
+private val SPOTLIGHT_GLASS_FILL = Color.argb(84, 15, 23, 42)
+private val SPOTLIGHT_GLASS_BORDER = Color.argb(38, 255, 255, 255)
+private val SPOTLIGHT_URGENT_FILL = Color.argb(108, 69, 10, 10)
 private val SPOTLIGHT_URGENT_BORDER = Color.argb(140, 248, 113, 113)
 
 internal fun buildDreamSpotlightStage(

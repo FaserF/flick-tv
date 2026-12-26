@@ -12,7 +12,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 import android.widget.TextView
 
-private val SCENARIO_GLASS_FILL = Color.argb(122, 11, 17, 32)
+private val SCENARIO_GLASS_FILL = Color.argb(72, 11, 17, 32)
 private val SCENARIO_GLASS_BORDER = Color.argb(36, 255, 255, 255)
 private val ENERGY_GREEN_BORDER = Color.argb(115, 52, 211, 153)
 private val LIGHTS_AMBER_BORDER = Color.argb(102, 251, 191, 36)

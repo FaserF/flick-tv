@@ -16,9 +16,9 @@ import android.widget.LinearLayout
 import android.widget.Space
 import android.widget.TextView
 
-private val GLASS_FILL = Color.argb(158, 15, 23, 42) // rgba(15, 23, 42, 0.62)
-private val GLASS_BORDER = Color.argb(31, 255, 255, 255) // white/12%
-private val PINNED_KPI_FILL = Color.argb(184, 15, 23, 42)
+private val GLASS_FILL = Color.argb(72, 15, 23, 42) // rgba(15, 23, 42, 0.28)
+private val GLASS_BORDER = Color.argb(28, 255, 255, 255) // white/11%
+private val PINNED_KPI_FILL = Color.argb(82, 15, 23, 42) // rgba(15, 23, 42, 0.32)
 private val PINNED_KPI_BORDER = Color.argb(66, 56, 189, 248)
 private val DWD_WARNING_FILL = Color.argb(148, 127, 29, 29) // red-900/58%
 private val DWD_WARNING_BORDER = Color.argb(166, 248, 113, 113) // red-400/65%
