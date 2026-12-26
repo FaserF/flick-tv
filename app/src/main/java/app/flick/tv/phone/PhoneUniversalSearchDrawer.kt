@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -464,46 +465,30 @@ fun PhoneUniversalSearchDrawer(
                     onQueryChange = { next -> if (next.isEmpty() && searchQuery.isNotEmpty()) activeChipScope = de.faserf.search.SearchScope.ALL; onSearchChange(next) },
                     onSubmit = {
                         app.flick.tv.phone.search.handleUniversalSearchSubmit(
-                            context = context,
-                            searchQuery = searchQuery,
-                            universalState = universalState,
+                            context = context, searchQuery = searchQuery, universalState = universalState,
                             topApp = universalState.sections.firstOrNull { it.scope == de.faserf.search.SearchScope.APPS }?.items?.firstOrNull()?.payload as? AppEntry,
-                            personalizer = personalizer,
-                            onRecentsUpdated = usSession.onRecentsUpdated,
-                            onHideKeyboard = { keyboard?.hide() },
-                            onLaunchApp = { onLaunchApp(it, null) },
-                            searchPool = searchPool,
-                            excludedPackages = excludedPkgs,
-                            searchIndex = searchIndex,
+                            personalizer = personalizer, onRecentsUpdated = usSession.onRecentsUpdated,
+                            onHideKeyboard = { keyboard?.hide() }, onLaunchApp = { onLaunchApp(it, null) },
+                            searchPool = searchPool, excludedPackages = excludedPkgs, searchIndex = searchIndex,
                         )
                     },
                     onVoiceClick = startDrawerVoiceSearch,
                     onClose = { activeChipScope = de.faserf.search.SearchScope.ALL; keyboard?.hide(); focusManager.clearFocus(); onClose() },
-                    isLiveSearching = universalState.isLoadingLive,
-                    reducedMotion = reducedMotion,
+                    isLiveSearching = universalState.isLoadingLive, reducedMotion = reducedMotion,
                 )
             }
         }
 
         app.flick.tv.phone.search.PhoneDrawerVaultHost(
-            openVaultKind = openVaultKind,
-            allApps = personalApps + workApps,
-            config = config,
-            prefsStore = prefsStore,
-            onLaunchApp = onLaunchApp,
-            onDismiss = { openVaultKind = null },
+            openVaultKind = openVaultKind, allApps = personalApps + workApps, config = config,
+            prefsStore = prefsStore, onLaunchApp = onLaunchApp, onDismiss = { openVaultKind = null },
         )
         configurePrompt?.let { target ->
             val eco = (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem
             app.flick.tv.ui.components.ConfigureFeaturePromptDialog(
-                availability = target,
-                isGerman = java.util.Locale.getDefault().language.equals("de", ignoreCase = true),
-                isTv = false,
+                availability = target, isGerman = java.util.Locale.getDefault().language.equals("de", ignoreCase = true), isTv = false,
                 onConfigureNow = { sec -> onClose(); eco?.openOverlay(app.flick.tv.EcosystemOverlay.LauncherSettings(initialSectionId = sec)) },
-                onToggleHideUnavailable = {
-                    eco?.configStore?.update { it.copy(hideUnavailableFeatures = true) }
-                    eco?.configStore?.markLocalOverride("hide_unavailable_features")
-                },
+                onToggleHideUnavailable = { eco?.configStore?.update { it.copy(hideUnavailableFeatures = true) }; eco?.configStore?.markLocalOverride("hide_unavailable_features") },
                 onDismiss = { configurePrompt = null },
             )
         }

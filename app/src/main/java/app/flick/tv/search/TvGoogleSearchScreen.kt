@@ -248,7 +248,6 @@ fun TvGoogleSearchScreen(
                         else runCatching { firstScopeFocus.requestFocus() }
                     },
                     onMoveDown = { runCatching { firstScopeFocus.requestFocus() } },
-                    accentColor = ambientGlow,
                     modifier = Modifier.weight(1f),
                 )
                 if (query.isNotEmpty()) {

@@ -114,6 +114,8 @@ internal fun TvShellCoordinator(
             activityChannel.trySend(Unit)
         }
     }
+    var selectedMediaDetail by remember { mutableStateOf<MediaDetailItem?>(null) }
+    var mediaRequestStatus by remember { mutableStateOf("") }
     var isSoftIdle by remember { mutableStateOf(false) }
     var isDeepIdle by remember { mutableStateOf(false) }
     var showGoogleTvSearch by remember { mutableStateOf(false) }
@@ -251,8 +253,6 @@ internal fun TvShellCoordinator(
         ecosystem.pluginRuntime.refreshShelves()
         ecosystem.pluginRuntime.shelves.collect { pluginShelvesFlow.value = it }
     }
-    var selectedMediaDetail by remember { mutableStateOf<MediaDetailItem?>(null) }
-    var mediaRequestStatus by remember { mutableStateOf("") }
     val jellyfinClientPkg = remember(ecoCfg.jellyfinClientPackage) { JellyfinRecommendationEngine.resolveClientPackage(ecoCfg, isPhone = false) }
     LaunchedEffect(jellyfinRecs.size, jellyfinClientPkg) {
         if (jellyfinRecs.isNotEmpty()) LauncherChannelPublisher.syncJellyfinRecommendations(context, jellyfinRecs, jellyfinClientPkg)

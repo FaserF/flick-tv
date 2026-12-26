@@ -38,7 +38,7 @@ import org.json.JSONObject
  * Connects [DeviceMeshSessionManager] to Android's [FaserfPlaybackController],
  * [CastLoadDispatcher], clipboard, and Together Mode drift synchronization.
  */
-class AndroidDeviceMeshBridge(
+class AndroidDeviceMeshBridge internal constructor(
     private val context: Context,
     private val configStore: EcosystemConfigStore,
     private val playbackController: FaserfPlaybackController,
@@ -280,32 +280,30 @@ class AndroidDeviceMeshBridge(
                     trackIds = ids,
                     startIndex = env.queueIndex,
                     startMs = env.positionMs,
-                    tracksMetaJson = if (env.queue.isNotEmpty()) meta.toString() else null,
+                    title = env.title,
+                    context = env.subtitle,
                     shuffle = env.shuffle,
                     repeatMode = env.repeatMode,
-                    title = env.title,
-                    artist = env.subtitle,
-                    artworkUrl = env.artworkUrl,
+                    provider = env.provider,
+                    tracksMetaJson = if (env.queue.isNotEmpty()) meta.toString() else null,
                 )
             }
             MeshHandoffKind.VIDEO_YOUTUBE -> CastItem.YouTubeVideo(
                 videoId = env.videoId ?: env.itemId.orEmpty(),
                 startMs = env.positionMs,
                 title = env.title,
-                artworkUrl = env.artworkUrl,
             )
             MeshHandoffKind.CINEMA_VIDEO -> CastItem.Video(
                 itemId = env.itemId.orEmpty(),
                 startMs = env.positionMs,
                 streamUrl = env.streamUrl,
                 title = env.title,
+                artworkUrl = env.artworkUrl,
                 audioStreamIndex = env.audioStreamIndex,
                 subtitleStreamIndex = env.subtitleStreamIndex,
             )
             MeshHandoffKind.LIVE_TV -> CastItem.LiveTv(
                 channelId = env.itemId.orEmpty(),
-                streamUrl = env.streamUrl.orEmpty(),
-                title = env.title,
             )
             MeshHandoffKind.CAMERA_STREAM -> CastItem.CameraStream(
                 entityId = env.itemId.orEmpty(),
@@ -320,12 +318,11 @@ class AndroidDeviceMeshBridge(
                 kind = if (env.kind == MeshHandoffKind.SHARED_FILE) "file" else "text",
                 text = env.clipboardText,
                 fileName = env.fileName,
-                fileUrl = env.fileUrl,
+                downloadUrl = env.fileUrl,
                 mimeType = env.fileMimeType,
             )
             MeshHandoffKind.SCREEN_MIRROR -> CastItem.ScreenMirror(
-                streamUrl = env.streamUrl.orEmpty(),
-                sourceName = env.title,
+                wsUrl = env.streamUrl.orEmpty(),
             )
             MeshHandoffKind.TOGETHER_JOIN -> CastItem.TogetherJoin(
                 roomId = env.togetherRoomId ?: env.itemId.orEmpty(),
@@ -334,8 +331,10 @@ class AndroidDeviceMeshBridge(
                 startMs = env.positionMs,
             )
             MeshHandoffKind.VOICE_CALL -> CastItem.VoiceCallTransfer(
-                threadId = env.itemId.orEmpty(),
-                title = env.title,
+                callId = env.itemId.orEmpty().ifBlank { "voice" },
+                mode = "audio",
+                streamUrl = env.streamUrl,
+                peerLabel = env.title,
             )
             MeshHandoffKind.VIRTUAL_APP -> CastItem.VirtualApp(
                 appId = env.virtualAppId ?: "hub",
