@@ -12,7 +12,10 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
-from server.bootstrap_config import load_server_config_state, run_startup_bootstrap_import
+from server.bootstrap_config import (
+    load_server_config_state,
+    run_startup_bootstrap_import,
+)
 from server.config import (
     DEFAULT_HERMES_INTERNAL_PORT,
     DEFAULT_MEDIA_INTERNAL_PORT,

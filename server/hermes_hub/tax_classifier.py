@@ -12,7 +12,11 @@ from typing import Any
 
 import aiohttp
 
-from server.shared_omniroute import omniroute_chat_text, parse_llm_json_object, strip_think_tags
+from server.shared_omniroute import (
+    omniroute_chat_text,
+    parse_llm_json_object,
+    strip_think_tags,
+)
 
 log = logging.getLogger("jarvis.tax_classifier")
 

@@ -260,9 +260,15 @@ async def update_setup(request: web.Request) -> web.Response:
         return web.json_response({"error": "json object required"}, status=400)
     updated = save_instance_config({**body, "setup_completed": True})
     if any(k in body for k in ("preset", "integrations", "smarthome", "features", "plugin_defaults")):
-        from server.bootstrap_config import STATE_FILENAME, _atomic_write_json, _deep_merge, load_server_config_state
-        from server.presets import get_preset, normalize_preset_id
         from pathlib import Path
+
+        from server.bootstrap_config import (
+            STATE_FILENAME,
+            _atomic_write_json,
+            _deep_merge,
+            load_server_config_state,
+        )
+        from server.presets import get_preset, normalize_preset_id
 
         state = load_server_config_state(DATA_DIR)
         preset_id = normalize_preset_id(body.get("preset") or state.get("preset") or "default")

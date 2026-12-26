@@ -227,7 +227,10 @@ def build_switchcraft_router(state: Any = None, get_user: Any | None = None) -> 
             return resp
         if not load_packaging_core():
             return JSONResponse({"error": "packaging_core_unavailable"}, status_code=503)
-        from faserf_packaging.generators import generate_intune_detection_ps1, generate_intune_ps1
+        from faserf_packaging.generators import (
+            generate_intune_detection_ps1,
+            generate_intune_ps1,
+        )
 
         body = await request.json()
         app_name = str(body.get("app_name") or "").strip()
@@ -294,7 +297,10 @@ def build_switchcraft_router(state: Any = None, get_user: Any | None = None) -> 
             return resp
         if not load_packaging_core():
             return JSONResponse({"error": "packaging_core_unavailable"}, status_code=503)
-        from faserf_packaging.generators import generate_macos_install_sh, generate_macos_mobileconfig
+        from faserf_packaging.generators import (
+            generate_macos_install_sh,
+            generate_macos_mobileconfig,
+        )
         from faserf_packaging.models import MacOsMetadata
 
         body = await request.json()

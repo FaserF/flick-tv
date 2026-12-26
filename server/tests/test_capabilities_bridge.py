@@ -14,14 +14,14 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from server.media_hub.capabilities_bridge import (
+from server.media_hub.capabilities_bridge import (  # noqa: E402
     ANDROID_SHORT_ID_MAP,
     UNIFIED_CAPABILITY_SPECS,
     build_capability_bridge_payload,
     build_capability_manifest,
     validate_capability_manifest,
 )
-from server.media_hub.routes_mcp import build_mcp_router
+from server.media_hub.routes_mcp import build_mcp_router  # noqa: E402
 
 SCHEMA_PATH = REPO_ROOT.parent / "repo-template" / "shared" / "ecosystem" / "capability-bridge.schema.json"
 

@@ -41,7 +41,7 @@
 - [Themes](themes.md) — Built-in & custom JSON theme palettes (`graphite.theme.json`)
 - [Backup & Restore](backup.md) — Archive format, privacy exclusions & migration
 - [Renaming Guide](RENAMING.md) — Single source of truth (`app-identity.json`)
-- [Screenshots Guide](screenshots/README.md) — Privacy-safe ADB `virtual` & TV screenshot workflow
+- [Screenshots Guide](https://github.com/FaserF/smarthome-launcher/blob/main/docs/screenshots/README.md) — Privacy-safe ADB `virtual` & TV screenshot workflow
 
 ---
 

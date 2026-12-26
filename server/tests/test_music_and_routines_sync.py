@@ -8,7 +8,7 @@ import base64
 import json
 import os
 import subprocess
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -47,7 +47,11 @@ from server.media_hub.lyrics_sources import (
     translate_lyrics_batch,
 )
 from server.media_hub.music_ai_pro import generate_ai_dj_commentary
-from server.media_hub.queue_history import ContentFilterStore, QueueHistoryStore, SleepTimerStore
+from server.media_hub.queue_history import (
+    ContentFilterStore,
+    QueueHistoryStore,
+    SleepTimerStore,
+)
 from server.media_hub.routes_library import build_library_router
 from server.media_hub.routes_music_pro import build_music_pro_router
 from server.media_hub.routes_playback import build_playback_router
@@ -293,7 +297,7 @@ def test_listenbrainz_queue_replay_ask_music_and_ai_dj(tmp_path: Path) -> None:
 
     # Replay, Ask Music, and AI DJ endpoints
     app, state = _build_media_test_app(tmp_path)
-    ts_2026 = datetime(2026, 6, 15, 21, 0, tzinfo=timezone.utc).timestamp()
+    ts_2026 = datetime(2026, 6, 15, 21, 0, tzinfo=UTC).timestamp()
     state.listening_stats.record(track_id="s1", title="Neon", artist="Pulse", album="Glow", listened_sec=240, played_at=ts_2026)
     state.listening_stats.record(track_id="s1", title="Neon", artist="Pulse", album="Glow", listened_sec=240, played_at=ts_2026 + 86400)
     client = FastApiTestClient(app)

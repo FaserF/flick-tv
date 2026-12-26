@@ -7,8 +7,6 @@ import asyncio
 import base64
 import io
 import struct
-import threading
-import time
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace

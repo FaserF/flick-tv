@@ -8,7 +8,7 @@ import json
 import logging
 import os
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -26,7 +26,7 @@ _LOGGER = logging.getLogger("media_hub.music_ai_pro")
 
 def build_replay_summary(events: list[dict[str, Any]], *, year: int | None = None) -> dict[str, Any]:
     """Compute Apple/Spotify-style Replay / Year-in-Review statistics from listening events."""
-    target_year = int(year) if year else datetime.now(tz=timezone.utc).year
+    target_year = int(year) if year else datetime.now(tz=UTC).year
     filtered: list[dict[str, Any]] = []
     for ev in events:
         if not isinstance(ev, dict):
@@ -34,7 +34,7 @@ def build_replay_summary(events: list[dict[str, Any]], *, year: int | None = Non
         ts = float(ev.get("played_at") or 0.0)
         if ts <= 0:
             continue
-        dt = datetime.fromtimestamp(ts, tz=timezone.utc)
+        dt = datetime.fromtimestamp(ts, tz=UTC)
         if dt.year == target_year:
             filtered.append({**ev, "_dt": dt})
 

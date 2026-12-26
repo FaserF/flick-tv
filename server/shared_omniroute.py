@@ -26,17 +26,19 @@ _FENCE_RE = re.compile(r"^\s*```(?:[a-zA-Z0-9_+-]+)?\s*\r?\n?(.*?)\r?\n?```\s*$"
 _EMBEDDED_FENCE_RE = re.compile(r"```(?:json|[a-zA-Z0-9_+-]+)?\s*\r?\n?(.*?)\r?\n?```", re.IGNORECASE | re.DOTALL)
 
 try:
+    from faserf_ai_core.omniroute import AsyncOmniRouteClient as _CoreAsyncClient
+    from faserf_ai_core.omniroute import OmniRouteConfig as _CoreOmniRouteConfig
+    from faserf_ai_core.omniroute import OmniRouteError as _CoreOmniRouteError
+    from faserf_ai_core.omniroute import TTLLRUCache as _CoreTTLLRUCache
     from faserf_ai_core.omniroute import (
-        AsyncOmniRouteClient as _CoreAsyncClient,
-        OmniRouteConfig as _CoreOmniRouteConfig,
-        OmniRouteError as _CoreOmniRouteError,
-        TTLLRUCache as _CoreTTLLRUCache,
         extract_balanced_json as _core_extract_balanced_json,
-        extract_choice_content as _core_extract_choice_content,
-        parse_llm_json as _core_parse_llm_json,
-        strip_code_fences as _core_strip_code_fences,
-        strip_think_tags as _core_strip_think_tags,
     )
+    from faserf_ai_core.omniroute import (
+        extract_choice_content as _core_extract_choice_content,
+    )
+    from faserf_ai_core.omniroute import parse_llm_json as _core_parse_llm_json
+    from faserf_ai_core.omniroute import strip_code_fences as _core_strip_code_fences
+    from faserf_ai_core.omniroute import strip_think_tags as _core_strip_think_tags
 
     USING_FASERF_OMNIROUTE = True
 except ImportError:

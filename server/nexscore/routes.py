@@ -11,7 +11,13 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, Response
 
-from .core import DECK_IDS, get_nexscore_data_dir, is_nexscore_enabled, list_decks, load_deck
+from .core import (
+    DECK_IDS,
+    get_nexscore_data_dir,
+    is_nexscore_enabled,
+    list_decks,
+    load_deck,
+)
 from .rooms import NexScoreRoomManager
 from .sync_store import SYNC_COLLECTIONS, NexScoreSyncStore
 from .volleyball_pdf import VALID_RULESETS, generate_volleyball_pdf

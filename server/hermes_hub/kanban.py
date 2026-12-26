@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import sqlite3
 import time
 import uuid
@@ -12,8 +13,6 @@ from typing import Any
 from .config import DATA_DIR
 
 log = logging.getLogger("hub.kanban")
-
-import os
 
 _HERMES_DATA_DIR = os.getenv("HERMES_DATA_DIR") or "/hermes-data"
 

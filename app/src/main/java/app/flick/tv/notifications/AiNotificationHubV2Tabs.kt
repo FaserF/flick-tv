@@ -240,7 +240,7 @@ internal fun EnvelopeV2Card(
             }
             envelope.aiDraftReply?.let { draft ->
                 Card(
-                    shape = LauncherShapeTokens.CardMedium,
+                    shape = LauncherShapeTokens.Group,
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2942)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -259,7 +259,7 @@ internal fun EnvelopeV2Card(
             }
             envelope.aiReflexPrompt?.let { reflex ->
                 Card(
-                    shape = LauncherShapeTokens.CardMedium,
+                    shape = LauncherShapeTokens.Group,
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF23203A)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {

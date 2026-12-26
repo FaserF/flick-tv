@@ -42,9 +42,8 @@ from .interactive_chat_routes import interactive_routes
 from .jobs_routes import jobs_routes
 from .kanban_routes import kanban_routes
 from .launcher_insights_routes import launcher_insights_routes
-from .mcp_fleet_server import mcp_fleet_routes
-from .shorts_vector_routes import shorts_vector_routes
 from .live_sync import live_sync_routes
+from .mcp_fleet_server import mcp_fleet_routes
 from .media_backdrop import media_backdrop_routes
 from .media_converter import media_converter_routes
 from .media_gateway import media_gateway_routes
@@ -82,6 +81,7 @@ from .savings_and_boundary import savings_boundary_routes
 from .security_guard import guard_routes
 from .seerr_interceptor import seerr_routes
 from .self_test import self_test_routes
+from .shorts_vector_routes import shorts_vector_routes
 from .smart_home import sync_ha_entities_from_mcp
 from .smarthome_routes import smarthome_routes
 from .surface_deliver import surface_deliver_routes

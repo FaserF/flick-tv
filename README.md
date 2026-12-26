@@ -235,4 +235,4 @@ Before submitting a PR (see [CONTRIBUTING.md](CONTRIBUTING.md)), run `python3 sc
 
 If you find this project useful: [![GitHub Sponsors](https://img.shields.io/badge/Sponsor%20on-GitHub-%23EA4AAA?style=flat-square&logo=github-sponsors&logoColor=white)](https://github.com/sponsors/FaserF) · [![PayPal](https://img.shields.io/badge/Donate%20via-PayPal-%2300457C?style=flat-square&logo=paypal&logoColor=white)](https://paypal.me/FaserF)
 
-Licensed under **[GPL-3.0-only](LICENSE)** (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). Built on upstream [alphasixtyfive/flick-tv](https://github.com/alphasixtyfive/flick-tv) and maintained by [@FaserF](https://github.com/FaserF).
+Licensed under **[GPL-3.0-only](https://github.com/FaserF/smarthome-launcher/blob/main/LICENSE)** (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). Built on upstream [alphasixtyfive/flick-tv](https://github.com/alphasixtyfive/flick-tv) and maintained by [@FaserF](https://github.com/FaserF).

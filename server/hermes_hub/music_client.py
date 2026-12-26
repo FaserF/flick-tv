@@ -15,7 +15,11 @@ from typing import Any
 
 import aiohttp
 
-from server.shared_omniroute import DEFAULT_CACHE_TTL_S, MUSIC_RECS_CACHE, omniroute_chat_json
+from server.shared_omniroute import (
+    DEFAULT_CACHE_TTL_S,
+    MUSIC_RECS_CACHE,
+    omniroute_chat_json,
+)
 
 from .config import OMNIROUTE_KEY, OMNIROUTE_URL
 from .smart_home import HA_MCP_URL

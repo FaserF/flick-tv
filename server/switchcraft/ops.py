@@ -16,7 +16,11 @@ from fastapi import HTTPException, UploadFile
 
 from server.shared_omniroute import normalize_omniroute_base_url, omniroute_chat_text
 
-from .core_loader import get_max_upload_bytes, get_switchcraft_data_dir, load_packaging_core
+from .core_loader import (
+    get_max_upload_bytes,
+    get_switchcraft_data_dir,
+    load_packaging_core,
+)
 
 _LOGGER = logging.getLogger("hub.switchcraft.ops")
 _UPLOAD_CHUNK = 1024 * 1024

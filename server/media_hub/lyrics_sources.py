@@ -18,16 +18,16 @@ from server.shared_omniroute import (
     omniroute_chat_json,
 )
 
+from .lyrics_providers import betterlyrics_fetch as _betterlyrics_fetch
 from .lyrics_providers import (
-    betterlyrics_fetch as _betterlyrics_fetch,
     detect_duet_lane,
-    kugou_fetch as _kugou_fetch,
-    lrcred_fetch as _lrcred_fetch,
     lyricsplus_fetch,
     parse_ruby_annotations,
     parse_ttml,
     paxsenix_ttml_fetch,
 )
+from .lyrics_providers import kugou_fetch as _kugou_fetch
+from .lyrics_providers import lrcred_fetch as _lrcred_fetch
 from .lyrics_romanize import romanize
 
 _LOGGER = logging.getLogger("media_hub.lyrics_sources")

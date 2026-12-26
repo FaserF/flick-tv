@@ -12,6 +12,8 @@ from typing import Any
 
 from aiohttp import web
 
+from server.bootstrap_config import get_configured_systemd_allowlist
+
 from .config import HERMES_KEY, HERMES_URL
 from .upstream import upstream
 
@@ -52,8 +54,6 @@ ALLOWED_HERMES_SCRIPTS: dict[str, set[str]] = {
     "youtube_upload_drainer.py": {""},
     "studio_i2v_queue.py": {"", "--drain --max-jobs 3"},
 }
-
-from server.bootstrap_config import get_configured_systemd_allowlist
 
 # Configurable allowlist of systemd .service units (empty by default for safety).
 # Populate via HUB_SYSTEMD_ALLOWLIST env var or server-config.yaml smarthome.systemd_allowlist.

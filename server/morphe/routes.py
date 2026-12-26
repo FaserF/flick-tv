@@ -95,7 +95,10 @@ def build_morphe_router(state: Any = None, get_user: Any | None = None) -> APIRo
                 await auth_result
         if not load_morphe_core():
             return JSONResponse({"error": "morphe_core_unavailable"}, status_code=503)
-        from faserf_morphe.publishers.fdroid import FDroidRepoConfig, generate_fdroid_index_v2
+        from faserf_morphe.publishers.fdroid import (
+            FDroidRepoConfig,
+            generate_fdroid_index_v2,
+        )
 
         entries = run_store.load_manifest_entries(cfg)
         repo_cfg = FDroidRepoConfig(name=cfg.repo_name, address=cfg.repo_address)

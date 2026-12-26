@@ -83,7 +83,7 @@ internal fun UnifiedEnvelopeCard(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (envelope.cameraEntityId.isNotBlank()) {
-                    DrawerActionChip("Live Camera") { onOpenCamera(envelope.title, envelope.cameraEntityId) }
+                    DrawerActionChip("Live Camera", onClick = { onOpenCamera(envelope.title, envelope.cameraEntityId) })
                 } else {
                     DrawerActionChip("Open HA", onOpenHa)
                 }

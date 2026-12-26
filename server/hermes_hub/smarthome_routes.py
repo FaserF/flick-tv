@@ -9,7 +9,10 @@ from typing import Any
 
 from aiohttp import web
 
-from server.bootstrap_config import get_configured_custom_integrations, get_configured_smarthome_entities
+from server.bootstrap_config import (
+    get_configured_custom_integrations,
+    get_configured_smarthome_entities,
+)
 
 from .smart_home import call_ha_mcp_service, render_ha_template
 

@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Idle-aware Desktop Wellbeing Coordinator managing Stand-Up/Posture & 20-20-20 Eye Care
- * via `de.faserf.notify.wellbeing.WellbeingReminderEngine`, synced with `/api/v1/wellbeing/*`.
+ * via `de.faserf.notify.wellbeing.WellbeingReminderEngine`, synced with `/api/v1/wellbeing/...`.
  */
 class DesktopWellbeingCoordinator(
     private val hubUrlProvider: () -> String = { "" },

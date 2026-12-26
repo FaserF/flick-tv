@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Integrates `de.faserf.notify.wellbeing.WellbeingReminderEngine` for Stand-Up/Posture,
- * 20-20-20 Eye Care, and Hydration/Stretch with `/api/v1/wellbeing/*` hub sync helpers.
+ * 20-20-20 Eye Care, and Hydration/Stretch with `/api/v1/wellbeing/` hub sync helpers.
  */
 class WellbeingReminderSync(
     private val baseUrlProvider: () -> String,

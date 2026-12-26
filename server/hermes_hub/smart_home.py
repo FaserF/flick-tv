@@ -17,7 +17,11 @@ from typing import Any
 
 import aiohttp
 
-from server.shared_omniroute import omniroute_chat_raw, parse_llm_json_object, strip_think_tags
+from server.shared_omniroute import (
+    omniroute_chat_raw,
+    parse_llm_json_object,
+    strip_think_tags,
+)
 
 from .config import MCPHUB_TOKEN, OMNIROUTE_KEY, OMNIROUTE_URL
 from .smart_home_catalog import (  # noqa: F401

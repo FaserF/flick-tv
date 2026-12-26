@@ -138,7 +138,7 @@ fun NotificationCenterDrawer(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (inboxItems.isNotEmpty()) {
-                        DrawerActionChip("Clear All") { LauncherNotificationHub.dismissAll() }
+                        DrawerActionChip("Clear All", onClick = { LauncherNotificationHub.dismissAll() })
                     }
                     Surface(
                         onClick = onDismiss,
@@ -209,8 +209,8 @@ fun NotificationCenterDrawer(
                                 Text(card.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(card.subtitle, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 11.5.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    DrawerActionChip("Open HA") { onDismiss(); onOpenHa() }
-                                    DrawerActionChip("2h Snooze") { if (card.target.isNotBlank()) onSnoozeAlert(card.target) }
+                                    DrawerActionChip("Open HA", onClick = { onDismiss(); onOpenHa() })
+                                    DrawerActionChip("2h Snooze", onClick = { if (card.target.isNotBlank()) onSnoozeAlert(card.target) })
                                 }
                             }
                         }

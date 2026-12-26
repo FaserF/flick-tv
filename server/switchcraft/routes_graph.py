@@ -11,7 +11,11 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from .core_loader import get_max_upload_bytes, is_switchcraft_enabled, load_packaging_core
+from .core_loader import (
+    get_max_upload_bytes,
+    is_switchcraft_enabled,
+    load_packaging_core,
+)
 from .graph_ops import get_exchange_client, get_intune_client, resolve_graph_token
 from .ops import resolve_artifact_path, save_upload_limited
 from .routes_relay import register_windows_relay_routes
