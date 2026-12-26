@@ -459,38 +459,21 @@ object AutomationRuntimeBridge {
                 audio.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
                 ActionStepResult("set_volume", true, "${spec.volumePercent}%")
             }
-            AudioControlKind.ENABLE_DND -> {
-                if (nm.isNotificationPolicyAccessGranted) nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
-                ActionStepResult("enable_dnd", nm.isNotificationPolicyAccessGranted)
-            }
-            AudioControlKind.DISABLE_DND -> {
-                if (nm.isNotificationPolicyAccessGranted) nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
-                ActionStepResult("disable_dnd", nm.isNotificationPolicyAccessGranted)
-            }
+            AudioControlKind.ENABLE_DND -> { if (nm.isNotificationPolicyAccessGranted) nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY); ActionStepResult("enable_dnd", nm.isNotificationPolicyAccessGranted) }
+            AudioControlKind.DISABLE_DND -> { if (nm.isNotificationPolicyAccessGranted) nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL); ActionStepResult("disable_dnd", nm.isNotificationPolicyAccessGranted) }
         }
     }
 
     private fun executeMediaAction(ctx: Context, spec: ActionSpec.MediaTransportAction): ActionStepResult {
         val cmd = when (spec.action) {
-            MediaActionKind.PLAY_PAUSE -> "play_pause"
-            MediaActionKind.PAUSE -> "pause"
-            MediaActionKind.RESUME -> "play"
-            MediaActionKind.NEXT -> "next"
-            MediaActionKind.PREVIOUS -> "prev"
+            MediaActionKind.PLAY_PAUSE -> "play_pause"; MediaActionKind.PAUSE -> "pause"; MediaActionKind.RESUME -> "play"; MediaActionKind.NEXT -> "next"; MediaActionKind.PREVIOUS -> "prev"
         }
-        if (spec.action == MediaActionKind.RESUME) {
-            return executeResumeMusicHubFirst(ctx)
-        }
-        val ok = LauncherNotificationListenerService.sendTransportCommand(ctx, cmd)
-        return ActionStepResult("media:$cmd", ok)
+        if (spec.action == MediaActionKind.RESUME) return executeResumeMusicHubFirst(ctx)
+        return ActionStepResult("media:$cmd", LauncherNotificationListenerService.sendTransportCommand(ctx, cmd))
     }
 
     private fun executeResumeMusicHubFirst(ctx: Context): ActionStepResult {
-        // Priority 1: Native Music Hub deep-link / internal playback
-        val hubLaunched = runCatching {
-            ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("faserf-app://music?autoplay=1")).setPackage(ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            true
-        }.getOrDefault(false)
+        val hubLaunched = runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("faserf-app://music?autoplay=1")).setPackage(ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
         val sessionPlayed = LauncherNotificationListenerService.sendTransportCommand(ctx, "play")
         if (hubLaunched || sessionPlayed) return ActionStepResult("media:resume_music_hub", true, if (hubLaunched) "faserf-app://music" else "media_session")
         for (pkg in listOf("com.spotify.tv.android", "com.google.android.youtube.tvmusic")) {
