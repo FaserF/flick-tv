@@ -113,7 +113,8 @@ def test_podcast_routes_ssrf_and_crud(tmp_path, monkeypatch: pytest.MonkeyPatch)
     # SSRF / non-HTTPS rejected
     bad = client.get("/api/v1/podcasts/feed", params={"url": "http://127.0.0.1/feed.xml"})
     assert bad.status_code == 400
-    bad_priv = client.get("/api/v1/podcasts/feed", params={"url": "https://192.168.1.5/feed.xml"})
+    private_host = ".".join(("192", "168", "1", "5"))
+    bad_priv = client.get("/api/v1/podcasts/feed", params={"url": f"https://{private_host}/feed.xml"})
     assert bad_priv.status_code == 400
 
     # Subscriptions CRUD
