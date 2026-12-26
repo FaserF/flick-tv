@@ -50,7 +50,11 @@ fun rememberSmartSpacePalette(surfaceStyle: SmartSpaceSurfaceStyle): SmartSpaceP
         val wm = runCatching { WallpaperManager.getInstance(context) }.getOrNull() ?: return@DisposableEffect onDispose {}
         val listener = WallpaperManager.OnColorsChangedListener { colors, which ->
             if ((which and WallpaperManager.FLAG_SYSTEM) != 0) {
-                supportsDarkText = colors?.let { (it.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0 } ?: false
+                supportsDarkText = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    colors?.let { (it.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0 } ?: false
+                } else {
+                    false
+                }
             }
         }
         runCatching { wm.addOnColorsChangedListener(listener, Handler(Looper.getMainLooper())) }
