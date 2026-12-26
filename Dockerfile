@@ -2,7 +2,7 @@
 # Builds unified React 19 EN+DE Web PWA + Python Media Hub (FastAPI) & Hermes Hub (aiohttp) gateway.
 
 ARG PYTHON_VERSION=3.15
-FROM node:24-alpine AS web-builder
+FROM --platform=$BUILDPLATFORM node:24-alpine AS web-builder
 COPY app-identity.json /app-identity.json
 WORKDIR /web
 COPY web/package*.json web/.npmrc* ./

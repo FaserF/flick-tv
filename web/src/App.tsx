@@ -474,50 +474,19 @@ function AppShellInner() {
         onToggleMesh={() => mp.setAppearance({ meshEnabled: !mp.appearance.meshEnabled })}
       />
 
-      <GlobalCommandPalette
-        open={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-        navCommands={commands}
-        onGoMedia={goMedia}
-        onPlayMusicTrack={(track) => void mp.playTrack(track)}
-      />
-
-      <HandoffPickerModal
-        open={pickerPayload !== null}
-        payload={pickerPayload}
-        targets={handoff.targets}
-        localDeviceId={handoff.deviceId}
-        onClose={() => setPickerPayload(null)}
-        onRefresh={() => void handoff.refreshTargets()}
-        onDispatch={handoff.sendHandoff}
-        onPull={(srcId) => handoff.pullHere(srcId)}
-      />
-
-      <WanApprovalDialog
-        request={handoff.pendingApproval}
-        onApprove={() => void handoff.approvePending()}
-        onReject={() => void handoff.rejectPending()}
-      />
-
+      <GlobalCommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} navCommands={commands} onGoMedia={goMedia} onPlayMusicTrack={(track) => void mp.playTrack(track)} />
+      <HandoffPickerModal open={pickerPayload !== null} payload={pickerPayload} targets={handoff.targets} localDeviceId={handoff.deviceId} onClose={() => setPickerPayload(null)} onRefresh={() => void handoff.refreshTargets()} onDispatch={handoff.sendHandoff} onPull={(srcId) => handoff.pullHere(srcId)} />
+      <WanApprovalDialog request={handoff.pendingApproval} onApprove={() => void handoff.approvePending()} onReject={() => void handoff.rejectPending()} />
       <ImmersivePlayerOverlay />
       <MediaRightDrawer />
       <MediaCastModal />
       <ShortcutsModal open={mp.shortcutsOpen} onClose={() => mp.setShortcutsOpen(false)} />
       <GlobalShortcutsModal open={globalShortcutsOpen} onClose={() => setGlobalShortcutsOpen(false)} />
-      <SetupWizardModal
-        open={showWizard}
-        initialConfig={setupStatus ?? { preset: activePreset }}
-        onClose={closeWizard}
-        onCompleted={handleSetupCompleted}
-      />
+      <SetupWizardModal open={showWizard} initialConfig={setupStatus ?? { preset: activePreset }} onClose={closeWizard} onCompleted={handleSetupCompleted} />
     </>
   );
 }
 
 export function App() {
-  return (
-    <MediaPlayerProvider>
-      <AppShellInner />
-    </MediaPlayerProvider>
-  );
+  return <MediaPlayerProvider><AppShellInner /></MediaPlayerProvider>;
 }

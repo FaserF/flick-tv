@@ -37,9 +37,7 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
-    <uses-permission
-        android:name="android.permission.WRITE_SECURE_SETTINGS"
-        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
@@ -143,14 +141,8 @@
         </receiver>
         <service android:name=".ambilight.ScreenCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <service android:name=".cast.PhoneCastService" android:exported="false" android:foregroundServiceType="mediaProjection" />
-        <activity android:name=".cast.TvCastReceiverActivity" android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
-        <activity
-            android:name=".cast.HandoffShareActivity"
-            android:label="FaserF Handoff"
-            android:exported="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar"
-            android:excludeFromRecents="true">
+        <activity android:name=".cast.TvCastReceiverActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".cast.HandoffShareActivity" android:label="FaserF Handoff" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -169,21 +161,8 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
-        <activity android:name=".ambilight.CapturePermissionActivity" android:exported="false"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" android:noHistory="true"
-            android:excludeFromRecents="true" android:launchMode="singleInstance" />
-        <activity
-            android:name=".VirtualAppHostActivity"
-            android:exported="true"
-            android:documentLaunchMode="intoExisting"
-            android:autoRemoveFromRecents="false"
-            android:maxRecents="25"
-            android:taskAffinity=""
-            android:windowSoftInputMode="adjustResize"
-            android:enableOnBackInvokedCallback="true" android:colorMode="hdr"
-            android:resizeableActivity="true" android:allowEmbedded="true"
-            android:supportsPictureInPicture="true"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden">
+        <activity android:name=".ambilight.CapturePermissionActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:noHistory="true" android:excludeFromRecents="true" android:launchMode="singleInstance" />
+        <activity android:name=".VirtualAppHostActivity" android:exported="true" android:documentLaunchMode="intoExisting" android:autoRemoveFromRecents="false" android:maxRecents="25" android:taskAffinity="" android:windowSoftInputMode="adjustResize" android:enableOnBackInvokedCallback="true" android:colorMode="hdr" android:resizeableActivity="true" android:allowEmbedded="true" android:supportsPictureInPicture="true" android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -199,13 +178,7 @@
                 <action android:name="android.app.appfunctions.AppFunctionService" />
             </intent-filter>
         </service>
-        <activity android:name=".MainActivity" android:label="@string/app_name" android:exported="true"
-            android:launchMode="singleTask"
-            android:stateNotNeeded="true"
-            android:windowSoftInputMode="adjustNothing"
-            android:enableOnBackInvokedCallback="true" android:colorMode="hdr"
-            android:supportsPictureInPicture="true"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation|uiMode" android:excludeFromRecents="true">
+        <activity android:name=".MainActivity" android:label="@string/app_name" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true" android:windowSoftInputMode="adjustNothing" android:enableOnBackInvokedCallback="true" android:colorMode="hdr" android:supportsPictureInPicture="true" android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation|uiMode" android:excludeFromRecents="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
@@ -286,26 +259,13 @@
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
-        <activity-alias
-            android:name=".BootstrapLauncherAlias"
-            android:targetActivity=".MainActivity"
-            android:label="@string/app_name"
-            android:icon="@mipmap/flick_launcher"
-            android:enabled="true"
-            android:exported="true">
+        <activity-alias android:name=".BootstrapLauncherAlias" android:targetActivity=".MainActivity" android:label="@string/app_name" android:icon="@mipmap/flick_launcher" android:enabled="true" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias
-            android:name=".LauncherSettingsAlias"
-            android:targetActivity=".VirtualAppHostActivity"
-            android:label="Launcher Settings"
-            android:icon="@drawable/ic_virtual_settings"
-            android:banner="@drawable/banner_virtual_settings"
-            android:enabled="false"
-            android:exported="true">
+        <activity-alias android:name=".LauncherSettingsAlias" android:targetActivity=".VirtualAppHostActivity" android:label="Launcher Settings" android:icon="@drawable/ic_virtual_settings" android:banner="@drawable/banner_virtual_settings" android:enabled="false" android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="settings" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -313,14 +273,7 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias
-            android:name=".RemoteControlLauncherAlias"
-            android:targetActivity=".VirtualAppHostActivity"
-            android:label="Remote Control"
-            android:icon="@drawable/ic_virtual_remote"
-            android:banner="@drawable/banner_virtual_remote"
-            android:enabled="false"
-            android:exported="true">
+        <activity-alias android:name=".RemoteControlLauncherAlias" android:targetActivity=".VirtualAppHostActivity" android:label="Remote Control" android:icon="@drawable/ic_virtual_remote" android:banner="@drawable/banner_virtual_remote" android:enabled="false" android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="tv_remote" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -328,14 +281,7 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias
-            android:name=".MediaLauncherAlias"
-            android:targetActivity=".VirtualAppHostActivity"
-            android:label="@string/vapp_mediahub_short"
-            android:icon="@drawable/ic_virtual_mediahub"
-            android:banner="@drawable/banner_virtual_cinema"
-            android:enabled="false"
-            android:exported="true">
+        <activity-alias android:name=".MediaLauncherAlias" android:targetActivity=".VirtualAppHostActivity" android:label="@string/vapp_mediahub_short" android:icon="@drawable/ic_virtual_mediahub" android:banner="@drawable/banner_virtual_cinema" android:enabled="false" android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="media" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -343,14 +289,7 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias
-            android:name=".CinemaLauncherAlias"
-            android:targetActivity=".VirtualAppHostActivity"
-            android:label="@string/vapp_cinema_long"
-            android:icon="@drawable/ic_virtual_cinema"
-            android:banner="@drawable/banner_virtual_cinema"
-            android:enabled="false"
-            android:exported="true">
+        <activity-alias android:name=".CinemaLauncherAlias" android:targetActivity=".VirtualAppHostActivity" android:label="@string/vapp_cinema_long" android:icon="@drawable/ic_virtual_cinema" android:banner="@drawable/banner_virtual_cinema" android:enabled="false" android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="cinema" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -358,14 +297,7 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias
-            android:name=".MusicLauncherAlias"
-            android:targetActivity=".VirtualAppHostActivity"
-            android:label="@string/vapp_music_long"
-            android:icon="@drawable/ic_virtual_music"
-            android:banner="@drawable/banner_virtual_music"
-            android:enabled="false"
-            android:exported="true">
+        <activity-alias android:name=".MusicLauncherAlias" android:targetActivity=".VirtualAppHostActivity" android:label="@string/vapp_music_long" android:icon="@drawable/ic_virtual_music" android:banner="@drawable/banner_virtual_music" android:enabled="false" android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="music" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -387,14 +319,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias
-            android:name=".HermesLauncherAlias"
-            android:targetActivity=".VirtualAppHostActivity"
-            android:label="Hermes"
-            android:icon="@drawable/ic_virtual_hermes"
-            android:banner="@drawable/banner_virtual_hermes"
-            android:enabled="false"
-            android:exported="true">
+        <activity-alias android:name=".HermesLauncherAlias" android:targetActivity=".VirtualAppHostActivity" android:label="Hermes" android:icon="@drawable/ic_virtual_hermes" android:banner="@drawable/banner_virtual_hermes" android:enabled="false" android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="hermes" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -402,14 +327,7 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias
-            android:name=".AgentsLauncherAlias"
-            android:targetActivity=".VirtualAppHostActivity"
-            android:label="Agents"
-            android:icon="@drawable/ic_virtual_agents"
-            android:banner="@drawable/banner_virtual_hermes"
-            android:enabled="false"
-            android:exported="true">
+        <activity-alias android:name=".AgentsLauncherAlias" android:targetActivity=".VirtualAppHostActivity" android:label="Agents" android:icon="@drawable/ic_virtual_agents" android:banner="@drawable/banner_virtual_hermes" android:enabled="false" android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="agents" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -417,14 +335,7 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias
-            android:name=".IntegrationsLauncherAlias"
-            android:targetActivity=".VirtualAppHostActivity"
-            android:label="Plugins"
-            android:icon="@drawable/ic_virtual_integrations"
-            android:banner="@drawable/banner_virtual_settings"
-            android:enabled="false"
-            android:exported="true">
+        <activity-alias android:name=".IntegrationsLauncherAlias" android:targetActivity=".VirtualAppHostActivity" android:label="Plugins" android:icon="@drawable/ic_virtual_integrations" android:banner="@drawable/banner_virtual_settings" android:enabled="false" android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="integrations" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -432,14 +343,7 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias
-            android:name=".UpdatesLauncherAlias"
-            android:targetActivity=".VirtualAppHostActivity"
-            android:label="Updates"
-            android:icon="@drawable/ic_virtual_updates"
-            android:banner="@drawable/banner_virtual_settings"
-            android:enabled="false"
-            android:exported="true">
+        <activity-alias android:name=".UpdatesLauncherAlias" android:targetActivity=".VirtualAppHostActivity" android:label="Updates" android:icon="@drawable/ic_virtual_updates" android:banner="@drawable/banner_virtual_settings" android:enabled="false" android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="updates" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -447,14 +351,7 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias
-            android:name=".StoreLauncherAlias"
-            android:targetActivity=".VirtualAppHostActivity"
-            android:label="@string/vapp_store_long"
-            android:icon="@drawable/ic_virtual_store"
-            android:banner="@drawable/banner_virtual_settings"
-            android:enabled="true"
-            android:exported="true">
+        <activity-alias android:name=".StoreLauncherAlias" android:targetActivity=".VirtualAppHostActivity" android:label="@string/vapp_store_long" android:icon="@drawable/ic_virtual_store" android:banner="@drawable/banner_virtual_settings" android:enabled="true" android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="store" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -462,14 +359,7 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias
-            android:name=".StreamingLauncherAlias"
-            android:targetActivity=".VirtualAppHostActivity"
-            android:label="@string/vapp_streaming_hub_long"
-            android:icon="@drawable/ic_virtual_cinema"
-            android:banner="@drawable/banner_virtual_video"
-            android:enabled="false"
-            android:exported="true">
+        <activity-alias android:name=".StreamingLauncherAlias" android:targetActivity=".VirtualAppHostActivity" android:label="@string/vapp_streaming_hub_long" android:icon="@drawable/ic_virtual_cinema" android:banner="@drawable/banner_virtual_video" android:enabled="false" android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="streaming_hub" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -477,14 +367,7 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias
-            android:name=".MessagingLauncherAlias"
-            android:targetActivity=".VirtualAppHostActivity"
-            android:label="@string/vapp_messaging_hub_long"
-            android:icon="@drawable/ic_virtual_messaging"
-            android:banner="@drawable/banner_virtual_hermes"
-            android:enabled="true"
-            android:exported="true">
+        <activity-alias android:name=".MessagingLauncherAlias" android:targetActivity=".VirtualAppHostActivity" android:label="@string/vapp_messaging_hub_long" android:icon="@drawable/ic_virtual_messaging" android:banner="@drawable/banner_virtual_hermes" android:enabled="true" android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="messaging_hub" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -492,14 +375,7 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias
-            android:name=".GoogleHomeLauncherAlias"
-            android:targetActivity=".VirtualAppHostActivity"
-            android:label="@string/vapp_google_home_long"
-            android:icon="@drawable/ic_virtual_google_home"
-            android:banner="@drawable/banner_virtual_remote"
-            android:enabled="true"
-            android:exported="true">
+        <activity-alias android:name=".GoogleHomeLauncherAlias" android:targetActivity=".VirtualAppHostActivity" android:label="@string/vapp_google_home_long" android:icon="@drawable/ic_virtual_google_home" android:banner="@drawable/banner_virtual_remote" android:enabled="true" android:exported="true">
             <meta-data android:name="faserf.start_surface" android:value="google_home" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -533,18 +409,14 @@
             <intent-filter>
                 <action android:name="android.service.wallpaper.WallpaperService" />
             </intent-filter>
-            <meta-data
-                android:name="android.service.wallpaper"
-                android:resource="@xml/media_adaptive_wallpaper" />
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/media_adaptive_wallpaper" />
         </service>
         <receiver
             android:name="de.faserf.hamqtt.AutomationDeviceAdminReceiver"
             android:exported="true"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_DEVICE_ADMIN">
-            <meta-data
-                android:name="android.app.device_admin"
-                android:resource="@xml/device_admin_policies" />
+            <meta-data android:name="android.app.device_admin" android:resource="@xml/device_admin_policies" />
             <intent-filter>
                 <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
                 <action android:name="android.app.action.ACTION_PASSWORD_FAILED" />

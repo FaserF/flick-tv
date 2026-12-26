@@ -489,15 +489,12 @@ class FaserfEcosystemHost(private val context: Context) {
             VirtualApps.TV_REMOTE_PKG -> "tv_remote"
             VirtualApps.PLAY_STORE_PKG -> {
                 if (configStore.current.appStoreEnabled) return openSurfaceById("app_store", standalone = false)
-                val intent = (context.packageManager.getLeanbackLaunchIntentForPackage(VirtualApps.REAL_PLAY_STORE_PKG) ?: Intent(Intent.ACTION_VIEW, Uri.parse("market://home"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                runCatching { context.startActivity(intent) }.onFailure { FaserfLogger.w("EcosystemHost", "Play Store launch failed", it) }
-                return true
+                val intent = (context.packageManager.getLeanbackLaunchIntentForPackage(VirtualApps.REAL_PLAY_STORE_PKG) ?: Intent(Intent.ACTION_VIEW, Uri.parse("market://home"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); runCatching { context.startActivity(intent) }.onFailure { FaserfLogger.w("EcosystemHost", "Play Store launch failed", it) }; return true
             }
             else -> return false
         }
         return openSurfaceById(surface, standalone = false)
     }
 
-    fun handleAuthCallback(uri: Uri?) =
-        NativeAuthClaimClient.handleCallback(uri, configStore, ioScope) { pluginRuntime.triggerPluginSync() }
+    fun handleAuthCallback(uri: Uri?) = NativeAuthClaimClient.handleCallback(uri, configStore, ioScope) { pluginRuntime.triggerPluginSync() }
 }
