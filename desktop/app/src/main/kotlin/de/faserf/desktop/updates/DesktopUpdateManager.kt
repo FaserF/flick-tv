@@ -270,7 +270,7 @@ class DesktopUpdateManager(
             if (!resp.isSuccessful) error("Feed returned HTTP ${resp.code}")
             resp.body?.string().orEmpty()
         }
-        val item = Appcast.parse(xml, WindowsUpdater.OS).firstOrNull() ?: return@withContext null
+        val item = Appcast.parse(xml, "windows").firstOrNull() ?: return@withContext null
         if (!DesktopUpdateLogic.isNewerVersion(item.version, currentVersionProvider())) return@withContext null
         DesktopAvailableUpdate(
             version = item.version,
@@ -282,9 +282,9 @@ class DesktopUpdateManager(
             sha256 = null,
             checksumsUrl = null,
             channel = channel,
-            changelogMarkdown = "See release notes: ${item.releaseNotes}",
+            changelogMarkdown = item.notesUrl?.let { "See release notes: $it" }.orEmpty(),
             changelogEntries = emptyList(),
-            releaseUrl = item.releaseNotes.orEmpty(),
+            releaseUrl = item.notesUrl.orEmpty(),
             appcastItem = item,
         )
     }

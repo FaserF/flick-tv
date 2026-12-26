@@ -23,7 +23,7 @@ internal class LauncherOtaUpdateProvider(
 
     override fun capabilities() = PluginUpdateSourceCapabilities(
         canInstall = true,
-        supportsSkip = true,
+        canSkip = true,
         supportsReleaseNotes = true,
     )
 
