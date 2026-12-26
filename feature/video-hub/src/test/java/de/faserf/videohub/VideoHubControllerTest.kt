@@ -228,6 +228,19 @@ class VideoHubControllerTest {
     }
 
     @Test
+    fun searchQuietlyNeverLaunchesExternalIntentOrMutatesUiState() = runTest {
+        val tier2Gateway = FakeGateway(installed = listOf(tier2))
+        val controller = VideoHubController(tier2Gateway)
+        val before = controller.uiState.value
+
+        val results = controller.searchQuietly("github")
+
+        assertTrue(results.isEmpty())
+        assertNull(tier2Gateway.lastSearchLaunched)
+        assertEquals(before, controller.uiState.value)
+    }
+
+    @Test
     fun playTrailerAlwaysSetsFinishOnEndedAndSupportsIncognito() = runTest {
         val gateway = FakeGateway(installed = listOf(tier1))
         val controller = VideoHubController(gateway)

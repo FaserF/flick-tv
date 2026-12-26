@@ -385,29 +385,29 @@ object AutomationRuntimeBridge {
 
     private suspend fun executeAction(rule: AutomationRule, action: ActionSpec): ActionStepResult {
         val ctx = appContext ?: return ActionStepResult(action::class.java.simpleName, false, "Context not ready")
-        val totalSteps = rule.actions.size
-        val stepIndex = rule.actions.indexOfFirst { it === action }.takeIf { it >= 0 } ?: 0
-        if (totalSteps >= 2) RoutineLiveProgressNotifier.publishStep(ctx, rule.id, rule.name, stepIndex, totalSteps)
-        val result = when (action) {
-            is ActionSpec.ExplicitBroadcastIntent -> executeExplicitIntent(ctx, action)
-            is ActionSpec.AudioVolumeDnd -> executeAudioControl(ctx, action)
-            is ActionSpec.MediaTransportAction -> executeMediaAction(ctx, action)
-            is ActionSpec.LocalOrTvNotice -> {
-                activeScope.launch(Dispatchers.Main) { Toast.makeText(ctx, action.message, Toast.LENGTH_SHORT).show() }
-                ActionStepResult("notice", true, action.message)
+        return RoutineLiveProgressNotifier.runWithProgress(ctx, rule, action) {
+            when (action) {
+                is ActionSpec.ExplicitBroadcastIntent -> executeExplicitIntent(ctx, action)
+                is ActionSpec.AudioVolumeDnd -> executeAudioControl(ctx, action)
+                is ActionSpec.MediaTransportAction -> executeMediaAction(ctx, action)
+                is ActionSpec.LocalOrTvNotice -> {
+                    activeScope.launch(Dispatchers.Main) { Toast.makeText(ctx, action.message, Toast.LENGTH_SHORT).show() }
+                    ActionStepResult("notice", true, action.message)
+                }
+                is ActionSpec.LoopbackAdbCommand -> {
+                    val cfg = configStore?.current
+                    val adb = adbClient
+                    if (adb == null || cfg == null) {
+                        ActionStepResult("adb", false, "ADB unavailable")
+                    } else {
+                        val res = adb.shell(action.command, cfg.localAdbHost.ifBlank { "127.0.0.1" }, cfg.localAdbPort.takeIf { it > 0 } ?: 5555)
+                        ActionStepResult("adb", res.isSuccess, res.getOrDefault(res.exceptionOrNull()?.message.orEmpty()))
+                    }
+                }
+                is ActionSpec.HaServiceCall -> executeHaCall(action)
+                else -> AutomationActionExecutors.executeExtended(ctx, action, engine?.variables ?: AutomationVariableStore(), configStore, adbClient, mqttClient)
             }
-            is ActionSpec.LoopbackAdbCommand -> {
-                val cfg = configStore?.current
-                val adb = adbClient
-                if (adb == null || cfg == null) return ActionStepResult("adb", false, "ADB unavailable")
-                val res = adb.shell(action.command, cfg.localAdbHost.ifBlank { "127.0.0.1" }, cfg.localAdbPort.takeIf { it > 0 } ?: 5555)
-                ActionStepResult("adb", res.isSuccess, res.getOrDefault(res.exceptionOrNull()?.message.orEmpty()))
-            }
-            is ActionSpec.HaServiceCall -> executeHaCall(action)
-            else -> AutomationActionExecutors.executeExtended(ctx, action, engine?.variables ?: AutomationVariableStore(), configStore, adbClient, mqttClient)
         }
-        if (totalSteps >= 2 && stepIndex >= totalSteps - 1) RoutineLiveProgressNotifier.finish(ctx, rule.id)
-        return result
     }
 
     private suspend fun executeExplicitIntent(ctx: Context, spec: ActionSpec.ExplicitBroadcastIntent): ActionStepResult {

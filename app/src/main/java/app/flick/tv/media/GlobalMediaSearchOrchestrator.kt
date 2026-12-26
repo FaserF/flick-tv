@@ -221,7 +221,7 @@ object GlobalMediaSearchOrchestrator {
 
     private suspend fun searchVideoHub(ecosystem: FaserfEcosystemHost, query: String): List<GlobalMediaSearchHit> =
         try {
-            ecosystem.videoHubController.search(query).take(8).map { vid ->
+            ecosystem.videoHubController.searchQuietly(query).take(8).map { vid ->
                 val vidId = vid.videoId.ifBlank { vid.id }
                 val enc = URLEncoder.encode(vidId, "UTF-8")
                 GlobalMediaSearchHit(

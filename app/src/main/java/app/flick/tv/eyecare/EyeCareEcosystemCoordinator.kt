@@ -101,6 +101,8 @@ class EyeCareEcosystemCoordinator(
         WellbeingReminderSync(
             baseUrlProvider = { ecosystem.configStore.current.hermesUrl },
             authTokenProvider = { ecosystem.configStore.current.hermesToken },
+            persistJson = { json -> prefs.edit().putString(KEY_WELLBEING_STATE, json).apply() },
+            loadJson = { prefs.getString(KEY_WELLBEING_STATE, null) },
         )
     }
 
@@ -118,10 +120,12 @@ class EyeCareEcosystemCoordinator(
             appContext = appContext,
             windowManager = windowManager,
             isTvProvider = { isTv },
-            onAcknowledge = { _, kind, isSnooze ->
-                tracker.onDismissed(System.currentTimeMillis())
+            onAcknowledge = { _, kind, isSnooze, minCooldownMinutes ->
+                val nowMs = System.currentTimeMillis()
+                tracker.onDismissed(nowMs)
+                lastAnyBreakPromptMs = maxOf(lastAnyBreakPromptMs, nowMs)
                 if (kind != null) {
-                    if (isSnooze) snoozeWellbeing(kind, 5) else acknowledgeWellbeing(kind)
+                    if (isSnooze) snoozeWellbeing(kind, 5) else acknowledgeWellbeing(kind, minCooldownMinutes)
                 }
             },
             onSnoozeTopic = { env, preset -> snoozeTopic(env.effectiveSnoozeTopic, preset) },
@@ -294,12 +298,18 @@ class EyeCareEcosystemCoordinator(
                     cinema = state.cinemaPaused || (isTv && usage?.suppressedByContext == true),
                     quietHours = zdt.hour >= 23 || zdt.hour < 6,
                 )
-                val dueEnvs = wellbeingSync.evaluateTick(deltaMin, nowMs, suppression, Locale.getDefault().language.equals("de", ignoreCase = true))
-                if (!breakPresenter.hasActiveOverlay && (lastAnyBreakPromptMs == 0L || nowMs - lastAnyBreakPromptMs >= MIN_GLOBAL_PROMPT_GAP_MS)) {
-                    dueEnvs.firstOrNull()?.let { env ->
-                        lastAnyBreakPromptMs = nowMs
-                        showBreakOverlay(env)
-                    }
+                val dueEnvs = wellbeingSync.evaluateTick(
+                    deltaMinutes = deltaMin,
+                    nowMs = nowMs,
+                    suppression = suppression,
+                    isGerman = Locale.getDefault().language.equals("de", ignoreCase = true),
+                    canTrigger = {
+                        !breakPresenter.hasActiveOverlay && (lastAnyBreakPromptMs == 0L || nowMs - lastAnyBreakPromptMs >= MIN_GLOBAL_PROMPT_GAP_MS)
+                    },
+                )
+                dueEnvs.firstOrNull()?.let { env ->
+                    lastAnyBreakPromptMs = nowMs
+                    showBreakOverlay(env)
                 }
             }
         }
@@ -422,9 +432,9 @@ class EyeCareEcosystemCoordinator(
         }
     }
 
-    fun acknowledgeWellbeing(kind: WellbeingKind) {
+    fun acknowledgeWellbeing(kind: WellbeingKind, minCooldownMinutes: Int = 0) {
         val devId = ecosystem.configStore.current.deviceId.ifBlank { if (isTv) "android_tv" else "android_phone" }
-        wellbeingSync.acknowledge(kind)
+        wellbeingSync.acknowledge(kind, minCooldownMinutes = minCooldownMinutes)
         scope.launch { wellbeingSync.pushAcknowledge(kind, devId) }
     }
 
@@ -467,6 +477,7 @@ class EyeCareEcosystemCoordinator(
     companion object {
         private const val PREFS_NAME = "faserf_eye_care_state"
         private const val KEY_SNOOZES = "topic_snoozes_json"
+        private const val KEY_WELLBEING_STATE = "wellbeing_state_json"
         private const val KEY_ENRICHMENT = "enrichment_profile_json"
         private const val TICK_INTERVAL_MS = 30_000L
         private const val MIN_GLOBAL_PROMPT_GAP_MS = 15L * 60_000L

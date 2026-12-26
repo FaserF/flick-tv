@@ -251,30 +251,71 @@ class VideoHubController(
         return sent
     }
 
-    suspend fun search(query: String): List<VideoHubItem> {
+    suspend fun search(query: String): List<VideoHubItem> =
+        executeSearch(query = query, allowExternalLaunch = true, updateUiState = true)
+
+    /**
+     * Side-effect-free search for background/global launcher autocomplete:
+     * never launches external apps (`launchSearch`) and never mutates interactive Video Hub [uiState].
+     */
+    suspend fun searchQuietly(query: String): List<VideoHubItem> =
+        executeSearch(query = query, allowExternalLaunch = false, updateUiState = false)
+
+    private suspend fun executeSearch(
+        query: String,
+        allowExternalLaunch: Boolean,
+        updateUiState: Boolean,
+    ): List<VideoHubItem> {
         val trimmed = query.trim()
-        _uiState.update { it.copy(searchQuery = query, activeFilter = VideoHubSection.SEARCH, errorMessage = null) }
-        if (trimmed.isEmpty()) return emptyList<VideoHubItem>().also { _uiState.update { s -> s.copy(searchResults = emptyList(), searchContinuation = "", isSearching = false) } }
+        if (updateUiState) {
+            _uiState.update { it.copy(searchQuery = query, activeFilter = VideoHubSection.SEARCH, errorMessage = null) }
+        }
+        if (trimmed.isEmpty()) {
+            if (updateUiState) {
+                _uiState.update { s -> s.copy(searchResults = emptyList(), searchContinuation = "", isSearching = false) }
+            }
+            return emptyList()
+        }
         val settings = _uiState.value.videoSettings
-        _uiState.update { it.copy(isSearching = true) }
+        if (updateUiState) _uiState.update { it.copy(isSearching = true) }
         if (settings.backendMode != VideoBackendMode.EXTERNAL_BRIDGE) {
             val (cards, cont) = safePairCall("native search") { gateway.searchNativePage(trimmed, "", settings) }
             val native = cards.map { it.toUiItem(VideoHubSection.SEARCH) }.filterWithSettings(settings)
-            if (native.isNotEmpty()) return native.also { _uiState.update { s -> s.copy(searchResults = native, searchContinuation = cont, isSearching = false) } }
+            if (native.isNotEmpty()) {
+                if (updateUiState) {
+                    _uiState.update { s -> s.copy(searchResults = native, searchContinuation = cont, isSearching = false) }
+                }
+                return native
+            }
         }
-        val active = ensureActiveBackend()
+        val active = if (updateUiState) ensureActiveBackend() else _uiState.value.activeBackend ?: gateway.resolveBackend(settings.preferredPackageOrTier)
         if (active == null || active.searchAuthority.isNullOrBlank()) {
             val fallback = safeCall("fallback search") { gateway.searchFallback(trimmed) }.map(VideoSearchResult::toUiItem).filterWithSettings(settings)
-            if (fallback.isNotEmpty() || active == null) {
-                _uiState.update { it.copy(searchResults = fallback, searchContinuation = "", isSearching = false, errorMessage = if (fallback.isEmpty()) "No supported video backend installed." else null) }
+            if (fallback.isNotEmpty() || active == null || !allowExternalLaunch) {
+                if (updateUiState) {
+                    _uiState.update { s ->
+                        s.copy(
+                            searchResults = fallback,
+                            searchContinuation = "",
+                            isSearching = false,
+                            errorMessage = if (fallback.isEmpty() && active == null) "No supported video backend installed." else null,
+                        )
+                    }
+                }
                 return fallback
             }
             val launched = gateway.launchSearch(active, trimmed)
-            _uiState.update { it.copy(searchResults = emptyList(), searchContinuation = "", isSearching = false, errorMessage = if (launched) null else "Could not open search in ${active.displayLabel}.") }
+            if (updateUiState) {
+                _uiState.update { it.copy(searchResults = emptyList(), searchContinuation = "", isSearching = false, errorMessage = if (launched) null else "Could not open search in ${active.displayLabel}.") }
+            }
             return emptyList()
         }
         return safeCall("provider search") { gateway.searchProvider(active, trimmed) }.map(VideoSearchResult::toUiItem).filterWithSettings(settings)
-            .also { res -> _uiState.update { s -> s.copy(searchResults = res, searchContinuation = "", isSearching = false) } }
+            .also { res ->
+                if (updateUiState) {
+                    _uiState.update { s -> s.copy(searchResults = res, searchContinuation = "", isSearching = false) }
+                }
+            }
     }
 
     suspend fun playVideoById(videoId: String, startSeconds: Long = 0L, finishOnEnded: Boolean = false): VideoHubActionResult {
