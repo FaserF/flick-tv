@@ -15,7 +15,18 @@ from collections.abc import Callable
 from typing import Any
 
 from .devices import normalize_device_id
+from .mobile_link_mesh_bridge import (
+    bridge_notification_to_mesh,
+    classify_mobile_action,
+    fanout_notification_push,
+)
 from .webhooks import TOPIC_OFFICE, _send_telegram
+
+__all__ = [
+    "classify_mobile_action",
+    "handle_incoming_event",
+    "passes_notification_filter",
+]
 
 log = logging.getLogger("hub.mobile_link.events")
 
@@ -39,88 +50,10 @@ def _spawn_dhl_extract(content: str, source: str) -> None:
                 timeout=30,
                 check=False,
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             log.debug("DHL extraction worker note: %s", exc)
 
     threading.Thread(target=_run, daemon=True, name="dhl-extract").start()
-
-
-def classify_mobile_action(action: str, params: dict[str, Any]) -> tuple[bool, str]:
-    """Classify device actions into safety risk categories."""
-    act = action.lower().strip()
-    op = str(params.get("operation") or params.get("mode") or "").lower()
-    sub_action = str(params.get("action") or "").lower().strip()
-    tweak_name = str(params.get("tweak") or "").lower().strip()
-    if (
-        act
-        in (
-            "cleanup_execute",
-            "file_delete",
-            "file_write",
-            "file_replace",
-            "tv_delete_file",
-            "tv_install_apk",
-            "tv_debloat_run",
-            "tv_launcher_switch",
-            "tv_push_file",
-            "set_secure_setting",
-            "trigger_update",
-            "app_self_update",
-            "check_and_install_update",
-        )
-        or (act == "tv_control_app" and sub_action in ("disable", "enable", "uninstall", "stop", "force_stop"))
-        or (
-            act == "tv_tweak"
-            and tweak_name in ("reboot", "private_dns", "animation_scale", "clear_cache", "screen_off")
-        )
-        or op == "delete_file"
-    ):
-        return True, "Destructive"
-    if (
-        act
-        in (
-            "ui_get_screen_state",
-            "ui_take_screenshot",
-            "screen_capture",
-            "camera_take_photo",
-            "take_photo",
-            "list_photos",
-            "camera_list",
-            "location_get",
-            "get_clipboard",
-            "set_clipboard",
-            "sms_list",
-            "get_messages",
-            "call_log_list",
-            "get_calls",
-            "list_calls",
-            "file_read",
-            "file_download",
-            "android_get_screen_state",
-        )
-        or (act == "tv_tweak" and tweak_name == "screenshot")
-        or op == "read_file"
-    ):
-        return True, "Privacy-Critical"
-    if (
-        act
-        in (
-            "send_sms",
-            "sms_send",
-            "notification_reply",
-            "place_call",
-            "browser_task",
-            "wake_sync",
-            "adb_shell",
-            "shell_exec",
-            "adb_command",
-            "tv_type_text",
-        )
-        or op in ("send_approved", "interact")
-        or (act.startswith("ui_") and act not in ("ui_find_nodes", "ui_wait_for_idle"))
-    ):
-        return True, "Critical Control"
-    return False, "Safe/Telemetry"
 
 
 def passes_notification_filter(payload: dict[str, Any], filter_script: str) -> bool:
@@ -152,7 +85,7 @@ def passes_notification_filter(payload: dict[str, Any], filter_script: str) -> b
                 ).returncode
                 == 0
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             log.debug("Filter script fallback: %s", exc)
     return pkg not in {
         "android",
@@ -253,23 +186,7 @@ def handle_incoming_event(
             append_ring_fn(notifications, item)
         else:
             notifications.append(item)
-        try:
-            from .notification_store import save_notification
-
-            save_notification(device_id, item)
-        except Exception as exc:
-            log.debug("Notification store save skipped: %s", exc)
-        try:
-            from .notification_ai_assistant import compute_content_fingerprint
-            from .notification_mesh import enqueue_mesh_ingest_background
-
-            src_pid = "source-windows-os" if "windows" in device_id.lower() else "source-android-os"
-            fp = compute_content_fingerprint(src_pid, item["id"], item["title"], item["text"])
-            enqueue_mesh_ingest_background(
-                {**item, "source_plugin_id": src_pid, "dedup_key": item["id"], "content_fingerprint": fp, "os_key": item["id"], "body": item["text"]}
-            )
-        except Exception as exc:
-            log.debug("Notification mesh enqueue skipped: %s", exc)
+        bridge_notification_to_mesh(device_id, item)
 
         # Trigger real-time DHL tracking extraction & enrollment immediately
         try:
@@ -278,69 +195,9 @@ def handle_incoming_event(
                 k in full_content.lower() for k in ("dhl", "paket", "sendung", "tracking", "lieferung", "zustellung")
             ):
                 _spawn_dhl_extract(full_content, f"phone:{device_id}")
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             log.debug("Realtime DHL extraction trigger note: %s", exc)
-        if "windows" not in device_id.lower():
-            push_payload = {
-                "id": item["id"],
-                "title": f"📱 {item['app_name'] or 'Android'}: {item['title']}",
-                "body": item["text"],
-                "app_name": item["app_name"],
-                "package_name": item["package_name"],
-                "timestamp": item["timestamp"],
-                "can_reply": item["can_reply"],
-                "actions": item["actions"],
-                "category": "phone_notification",
-            }
-            # Check if this is an incoming VOIP call (WhatsApp, Telegram, Signal)
-            pkg_lower = (item.get("package_name") or "").lower()
-            title_lower = (item.get("title") or "").lower()
-            text_lower = (item.get("text") or "").lower()
-            is_voip_call = any(
-                k in f"{title_lower} {text_lower}" for k in ("anruf", "calling", "call", "eingehend", "incoming")
-            ) and any(p in pkg_lower for p in ("whatsapp", "telegram", "signal", "teams", "skype"))
-
-            tv_payload = dict(push_payload)
-            if is_voip_call:
-                tv_payload["category"] = "incoming_call"
-                tv_payload["title"] = f"📞 {item['app_name']} Anruf: {item['title']}"
-
-            if batcher is not None and not is_voip_call:
-                asyncio.create_task(batcher.enqueue(push_payload, "windows"))
-                for cid in list(ws_connections.keys()):
-                    if any(k in cid.lower() for k in ("tv", "beyondtv", "smart-tv", "wohnzimmer", "schlafzimmer")):
-                        asyncio.create_task(batcher.enqueue(tv_payload, "tv"))
-                        break
-            else:
-                for cid, conn in list(ws_connections.items()):
-                    if not getattr(conn, "closed", True):
-                        if cid.startswith("windows-"):
-                            asyncio.create_task(conn.send_json({"type": "push_notification", "data": push_payload}))
-                        elif (
-                            any(k in cid.lower() for k in ("tv", "beyondtv", "smart-tv", "wohnzimmer", "schlafzimmer"))
-                            or cid != device_id
-                        ):
-                            asyncio.create_task(conn.send_json({"type": "push_notification", "data": tv_payload}))
-        else:
-            push_payload = {
-                "id": item["id"],
-                "title": f"💻 {item['app_name'] or 'Windows'}: {item['title']}",
-                "body": item["text"],
-                "app_name": item["app_name"] or "Windows",
-                "package_name": item["package_name"] or "com.microsoft.windows",
-                "timestamp": item["timestamp"],
-                "can_reply": item["can_reply"],
-                "actions": item["actions"],
-                "category": "windows_notification",
-            }
-            if batcher is not None:
-                asyncio.create_task(batcher.enqueue(push_payload, "android"))
-            else:
-                for cid, conn in list(ws_connections.items()):
-                    if (
-                        cid.startswith("pixel") or cid.startswith("android") or "android" in cid.lower()
-                    ) and not getattr(conn, "closed", True):
-                        asyncio.create_task(conn.send_json({"type": "push_notification", "data": push_payload}))
+        fanout_notification_push(device_id, item, ws_connections, batcher)
         # Smartphone & desktop notifications are internal telemetry/context only; never forward routinely to Telegram
         if (
             data.get("notify_telegram") is True
@@ -399,7 +256,7 @@ def handle_incoming_event(
         try:
             if any(k in body_txt.lower() for k in ("dhl", "paket", "sendung", "tracking", "lieferung", "zustellung")):
                 _spawn_dhl_extract(body_txt, f"sms:{sender_addr}")
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             log.debug("SMS DHL extraction note: %s", exc)
         return {"ok": True, "sms_id": msg_obj["id"]}
 
