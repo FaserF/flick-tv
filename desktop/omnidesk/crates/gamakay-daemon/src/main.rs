@@ -10,6 +10,10 @@ pub mod homeassistant;
 pub mod lighting_bridge;
 pub mod logitech;
 pub mod windows_pc;
+pub mod winrt_routes;
+pub mod winrt_smtc;
+pub mod winrt_system;
+pub mod winrt_toasts;
 
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
@@ -154,6 +158,7 @@ async fn main() -> Result<()> {
             let state = Arc::new(RwLock::new(SharedLightingState::new(&cfg)));
             let (cmd_tx, cmd_rx) = mpsc::unbounded_channel();
             let (event_tx, _) = broadcast::channel(128);
+            let (winrt_event_tx, _) = broadcast::channel(128);
 
             let ambilight_state = Arc::new(RwLock::new(ambilight::AmbilightRuntimeState::new(
                 cfg.ambilight.led_count,
@@ -204,6 +209,7 @@ async fn main() -> Result<()> {
                 state: Arc::clone(&state),
                 cmd_tx,
                 event_tx,
+                winrt_event_tx,
                 api_token: cfg.api_token.clone(),
                 ambilight_state: Arc::clone(&ambilight_state),
                 cfg: Arc::clone(&shared_cfg),

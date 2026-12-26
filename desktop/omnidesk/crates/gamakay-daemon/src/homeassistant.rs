@@ -29,6 +29,7 @@ pub struct ApiContext {
     pub state: Arc<RwLock<SharedLightingState>>,
     pub cmd_tx: mpsc::UnboundedSender<HardwareCommand>,
     pub event_tx: broadcast::Sender<DaemonEvent>,
+    pub winrt_event_tx: broadcast::Sender<serde_json::Value>,
     pub api_token: Option<String>,
     pub ambilight_state: Arc<RwLock<crate::ambilight::AmbilightRuntimeState>>,
     pub cfg: Arc<RwLock<crate::config::DaemonConfig>>,
@@ -304,6 +305,7 @@ pub fn build_http_router(ctx: ApiContext) -> Router {
         .route("/api/firmware/inspect", post(handle_firmware_inspect))
         .route("/ws", get(handle_ws_upgrade))
         .route("/ws/events", get(handle_ws_upgrade))
+        .merge(crate::winrt_routes::winrt_routes())
         .layer(axum::middleware::from_fn_with_state(
             ctx.clone(),
             auth_middleware,
@@ -1175,11 +1177,24 @@ async fn handle_ws_upgrade(
 
 async fn ws_client_loop(mut socket: WebSocket, ctx: ApiContext) {
     let mut rx = ctx.event_tx.subscribe();
-    while let Ok(ev) = rx.recv().await {
-        if let Ok(txt) = serde_json::to_string(&ev)
-            && socket.send(Message::Text(txt.into())).await.is_err()
-        {
-            break;
+    let mut winrt_rx = ctx.winrt_event_tx.subscribe();
+    loop {
+        tokio::select! {
+            Ok(ev) = rx.recv() => {
+                if let Ok(txt) = serde_json::to_string(&ev)
+                    && socket.send(Message::Text(txt.into())).await.is_err()
+                {
+                    break;
+                }
+            }
+            Ok(ev) = winrt_rx.recv() => {
+                if let Ok(txt) = serde_json::to_string(&ev)
+                    && socket.send(Message::Text(txt.into())).await.is_err()
+                {
+                    break;
+                }
+            }
+            else => break,
         }
     }
 }

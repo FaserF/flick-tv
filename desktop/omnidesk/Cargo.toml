@@ -37,7 +37,13 @@ serialport = "4.6"
 windows = { version = "0.101", features = [
     "Foundation",
     "Foundation_Collections",
+    "Data_Xml_Dom",
+    "Media",
+    "Media_Control",
+    "Media_Playback",
+    "Security_Credentials_UI",
     "UI",
+    "UI_Notifications",
     "UI_ViewManagement",
     "Win32_Foundation",
     "Win32_Security",
