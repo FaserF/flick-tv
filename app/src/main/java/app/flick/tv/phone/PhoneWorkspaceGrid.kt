@@ -338,6 +338,32 @@ fun PhoneWorkspaceGrid(
                         )
                     }
 
+                    is PhoneGridItem.SmartWidgetTile -> {
+                        val isResizing = resizingWidgetId == item.id
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            SmartWidgetGridCard(
+                                tile = item,
+                                isResizing = isResizing,
+                                onClick = {
+                                    if (isResizing) onSetResizingWidget(null)
+                                    else onSetResizingWidget(item.id)
+                                },
+                            )
+                            if (isResizing) {
+                                WidgetResizeOverlay(
+                                    spanX = item.spanX,
+                                    spanY = item.spanY,
+                                    onGrowX = { onResizeWidget(item.id, item.spanX + 1, item.spanY) },
+                                    onShrinkX = { onResizeWidget(item.id, item.spanX - 1, item.spanY) },
+                                    onGrowY = { onResizeWidget(item.id, item.spanX, item.spanY + 1) },
+                                    onShrinkY = { onResizeWidget(item.id, item.spanX, item.spanY - 1) },
+                                    onRemove = { onRemoveItem(item.id); onSetResizingWidget(null) },
+                                    modifier = Modifier.align(Alignment.BottomCenter).padding(6.dp),
+                                )
+                            }
+                        }
+                    }
+
                     is PhoneGridItem.WidgetTile -> {
                         val isResizing = resizingWidgetId == item.id
                         val widgetInfo = remember(item.appWidgetId) {
@@ -384,6 +410,24 @@ fun PhoneWorkspaceGrid(
                                         }
                                     },
                                     modifier = Modifier.fillMaxSize(),
+                                )
+                            } else if (item.provider.isNotBlank()) {
+                                val autoBound = remember(item.id, item.provider) {
+                                    if (item.appWidgetId < 0) trySilentBindOsWidget(context, widgetHost, item.provider) else null
+                                }
+                                if (autoBound != null) {
+                                    LaunchedEffect(autoBound) {
+                                        PhoneWorkspaceStore.get(context).update { st ->
+                                            st.copy(items = st.items.map {
+                                                if (it.id == item.id && it is PhoneGridItem.WidgetTile) it.copy(appWidgetId = autoBound) else it
+                                            })
+                                        }
+                                    }
+                                }
+                                UnboundOsWidgetPlaceholder(
+                                    provider = item.provider,
+                                    onTapBind = { launchInteractiveWidgetBind(context, widgetHost, item.provider) },
+                                    modifier = Modifier.align(Alignment.Center),
                                 )
                             } else {
                                 Text(

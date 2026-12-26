@@ -379,9 +379,12 @@ internal fun buildOsAndLauncherSections(
                     SettingsEntry.Toggle(
                         id = "auto_backup",
                         title = "Auto Backup to Media Hub",
-                        summary = "Periodically snapshot layout, themes & profiles",
+                        summary = "Every 24h · keeps strictly 1 latest snapshot per device",
                         checked = cfg.autoBackupEnabled,
-                        onCheckedChange = { v -> configStore.update { it.copy(autoBackupEnabled = v) } },
+                        onCheckedChange = { v ->
+                            configStore.update { it.copy(autoBackupEnabled = v) }
+                            app.flick.tv.backup.AutoBackupScheduler.syncWithConfig(context)
+                        },
                     ),
                     SettingsEntry.Action(
                         id = "backup_now",

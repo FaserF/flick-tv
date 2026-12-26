@@ -58,6 +58,30 @@ class FaserfConfigReceiver : BroadcastReceiver() {
         }
 
         val cmd = intent.getStringExtra("cmd").orEmpty()
+        if (cmd in ASYNC_CONFIG_CMDS) {
+            val pending = goAsync()
+            runtime.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                try {
+                    val res = handleAsyncConfigCmd(context, app, cmd, intent)
+                    val payload = res.toString()
+                    val ok = res.optBoolean("ok", false)
+                    pending.resultCode = if (ok) 1 else 0
+                    pending.resultData = payload
+                    if (ok) {
+                        FaserfLogger.i("ConfigReceiver", "SETTING_OK cmd=$cmd payload=${FaserfLogger.redact(payload)}")
+                    } else {
+                        FaserfLogger.w("ConfigReceiver", "SETTING_ERROR cmd=$cmd payload=${FaserfLogger.redact(payload)}")
+                    }
+                } catch (err: Exception) {
+                    val payload = JSONObject().put("ok", false).put("error", err.message ?: "Async command failed").toString()
+                    pending.resultCode = 0
+                    pending.resultData = payload
+                } finally {
+                    pending.finish()
+                }
+            }
+            return
+        }
         val response = runCatching {
             when (cmd) {
                 "control" -> {
@@ -250,7 +274,78 @@ class FaserfConfigReceiver : BroadcastReceiver() {
         resultData = payload
     }
 
+    private suspend fun handleAsyncConfigCmd(
+        context: Context,
+        app: FlickApplication,
+        cmd: String,
+        intent: Intent,
+    ): JSONObject {
+        val adapter = app.flickConfigAdapter()
+        return when (cmd) {
+            "export_full_config" -> {
+                val format = intent.getStringExtra("format").orEmpty().lowercase()
+                val asZip = format == "zip"
+                val ext = if (asZip) "zip" else "json"
+                val defaultFile = java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, "launcher-export.$ext")
+                val outPath = intent.getStringExtra("path")?.takeIf { it.isNotBlank() }?.let(::java.io.File) ?: defaultFile
+                val includeSecrets = intent.getStringExtra("include_secrets").equals("true", ignoreCase = true)
+                val passphrase = intent.getStringExtra("passphrase")
+                val sections = de.faserf.configbackup.ConfigSection.parseCsv(intent.getStringExtra("sections"))
+                val (doc, bytes) = adapter.exportBytes(asZip, includeSecrets, passphrase, sections)
+                outPath.parentFile?.mkdirs()
+                outPath.writeBytes(bytes)
+                JSONObject()
+                    .put("ok", true)
+                    .put("path", outPath.absolutePath)
+                    .put("sha256", doc.meta.contentSha256)
+                    .put("bytes", bytes.size)
+                    .put("format", ext)
+                    .put("platform", doc.meta.platform.wire)
+            }
+            "import_full_config" -> {
+                val sections = de.faserf.configbackup.ConfigSection.parseCsv(intent.getStringExtra("sections"))
+                val mode = de.faserf.configbackup.ImportMode.fromWire(intent.getStringExtra("mode"))
+                val passphrase = intent.getStringExtra("passphrase")
+                val fromServer = intent.getStringExtra("from_server").orEmpty()
+                val rawBytes: ByteArray = when {
+                    fromServer.equals("latest", ignoreCase = true) -> {
+                        val eco = app.ecosystem.configStore.current
+                        de.faserf.configbackup.RemoteBackupClient().downloadLatest(
+                            eco.mediaHubUrl,
+                            eco.mediaHubToken,
+                            eco.deviceId.ifBlank { "default" },
+                        ).getOrThrow()
+                    }
+                    !intent.getStringExtra("path").isNullOrBlank() -> {
+                        java.io.File(intent.getStringExtra("path")!!).readBytes()
+                    }
+                    !intent.getStringExtra("json").isNullOrBlank() -> {
+                        intent.getStringExtra("json")!!.toByteArray(Charsets.UTF_8)
+                    }
+                    else -> return JSONObject().put("ok", false).put("error", "Provide path, json, or from_server=latest")
+                }
+                val bundle = de.faserf.configbackup.LauncherConfigBundle.read(rawBytes)
+                adapter.importDocument(bundle.document, sections, mode, passphrase)
+            }
+            "backup_now" -> app.flick.tv.backup.AutoBackupWorker.runBackupNow(context, auto = false, force = true)
+            "backup_status" -> {
+                val eco = app.ecosystem.configStore.current
+                JSONObject()
+                    .put("ok", true)
+                    .put("auto_backup_enabled", eco.autoBackupEnabled)
+                    .put("last_uploaded_at", app.flick.tv.backup.AutoBackupScheduler.lastUploadedAt(context))
+                    .put("last_uploaded_sha256", app.flick.tv.backup.AutoBackupScheduler.lastUploadedSha256(context))
+                    .put("platform", adapter.detectPlatform().wire)
+                    .put("device_id", eco.deviceId)
+            }
+            else -> JSONObject().put("ok", false).put("error", "Unknown async cmd '$cmd'")
+        }
+    }
+
+    private fun FlickApplication.flickConfigAdapter() = app.flick.tv.backup.UnifiedLauncherConfigAdapter(this)
+
     companion object {
         const val ACTION_CONFIG_CMD = "de.fabiseitz.launcher.CONFIG_CMD"
+        private val ASYNC_CONFIG_CMDS = setOf("export_full_config", "import_full_config", "backup_now", "backup_status")
     }
 }

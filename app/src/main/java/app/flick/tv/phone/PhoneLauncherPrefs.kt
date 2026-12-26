@@ -329,6 +329,37 @@ class PhoneLauncherPrefsStore(context: Context) {
             .put("discover_smartspace_v1", DiscoverAndSmartSpaceStore.get(appContext).exportSyncJson())
     }
 
+    /** Full lossless export of every [PhoneLauncherConfig] property for v2 config backups. */
+    fun exportFullJson(): org.json.JSONObject {
+        val c = current
+        return exportSyncJson()
+            .put("phone_drawer_category_chips", c.drawerCategoryChips)
+            .put("phone_swipe_on_icon", c.swipeOnIconEnabled)
+            .put("phone_hidden_packages", org.json.JSONArray(c.hiddenPackages.sorted()))
+            .put("phone_hidden_apps_auth_required", c.hiddenAppsAuthRequired)
+            .put("phone_locked_packages", org.json.JSONArray(c.lockedPackages.sorted()))
+            .put("phone_locked_folder_ids", org.json.JSONArray(c.lockedFolderIds.sorted()))
+    }
+
+    /** Applies a full or partial JSON config patch onto [PhoneLauncherPrefsStore]. */
+    fun applyFullJson(obj: org.json.JSONObject) {
+        applySyncPatch(obj)
+        update { cur ->
+            fun strSet(key: String, fallback: Set<String>): Set<String> {
+                val arr = obj.optJSONArray(key) ?: return fallback
+                return (0 until arr.length()).mapNotNull { arr.optString(it).takeIf(String::isNotBlank) }.toSet()
+            }
+            cur.copy(
+                drawerCategoryChips = if (obj.has("phone_drawer_category_chips")) obj.optBoolean("phone_drawer_category_chips", cur.drawerCategoryChips) else cur.drawerCategoryChips,
+                swipeOnIconEnabled = if (obj.has("phone_swipe_on_icon")) obj.optBoolean("phone_swipe_on_icon", cur.swipeOnIconEnabled) else cur.swipeOnIconEnabled,
+                hiddenPackages = strSet("phone_hidden_packages", cur.hiddenPackages),
+                hiddenAppsAuthRequired = if (obj.has("phone_hidden_apps_auth_required")) obj.optBoolean("phone_hidden_apps_auth_required", cur.hiddenAppsAuthRequired) else cur.hiddenAppsAuthRequired,
+                lockedPackages = strSet("phone_locked_packages", cur.lockedPackages),
+                lockedFolderIds = strSet("phone_locked_folder_ids", cur.lockedFolderIds),
+            )
+        }
+    }
+
     fun applySyncPatch(obj: org.json.JSONObject) {
         obj.optJSONObject("discover_smartspace_v1")?.let { DiscoverAndSmartSpaceStore.get(appContext).applySyncPatch(it) }
         update { cur ->

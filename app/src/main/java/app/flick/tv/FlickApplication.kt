@@ -80,6 +80,7 @@ class FlickApplication : Application(), ImageLoaderFactory {
                 runCatching { ecosystem.eyeCare.start() }
             }
             runCatching { CinemaWatchNextSyncWorker.schedulePeriodic(this@FlickApplication) }
+            runCatching { app.flick.tv.backup.AutoBackupScheduler.syncWithConfig(this@FlickApplication) }
             runCatching { app.flick.tv.diagnostics.LauncherIssueReporterBridge.processPendingAsync(this@FlickApplication) }
             runCatching { PwaLauncherBridge.startMediaBridge(appScope) }
             runCatching {

@@ -15,6 +15,10 @@ internal enum class SmartWidgetId {
     SHIELD_DNS,
     AEGIS_BOT,
     PAPERLESS_NGX,
+    HERMES_AI,
+    JELLYFIN_PICKS,
+    LIVE_UPDATES,
+    FLEET_STATUS,
 }
 
 internal data class SmartWidgetContext(
@@ -76,6 +80,10 @@ internal fun contextualPriorityScore(id: SmartWidgetId, ctx: SmartWidgetContext)
     SmartWidgetId.AEGIS_BOT -> if (ctx.hasActiveAlert) 82 else 36
     SmartWidgetId.FINANCE_HUB -> if (ctx.hourOfDay in 18..22) 34 else 22
     SmartWidgetId.PAPERLESS_NGX -> 28
+    SmartWidgetId.HERMES_AI -> 72
+    SmartWidgetId.JELLYFIN_PICKS -> if (ctx.hourOfDay in 19..23) 68 else 30
+    SmartWidgetId.LIVE_UPDATES -> if (ctx.hasActiveAlert) 92 else 58
+    SmartWidgetId.FLEET_STATUS -> 40
 }
 
 internal fun greetingResKey(hourOfDay: Int): String = when (hourOfDay.mod(24)) {

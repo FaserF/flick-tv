@@ -206,6 +206,7 @@ dependencies {
     implementation("de.faserf:universal-search-core:11.2.0")
     implementation("de.faserf:pwa-engine-core:11.2.0")
     implementation("de.faserf:app-control-core:11.2.0")
+    implementation("de.faserf:config-backup-core:11.3.0")
     implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.32.0")
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.activity:activity-compose:1.13.1")

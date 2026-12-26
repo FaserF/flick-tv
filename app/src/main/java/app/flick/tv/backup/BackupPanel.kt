@@ -16,7 +16,8 @@ import app.flick.tv.ui.components.TvSettingRow
 
 @Composable
 fun BackupPanel(state: BackupState, onPrepare: () -> Unit, onSave: () -> Unit, onChoose: () -> Unit,
-    onRestore: (String?, (Result<Unit>) -> Unit) -> Unit, onDiscard: () -> Unit, onBack: () -> Unit) {
+    onRestore: (String?, (Result<Unit>) -> Unit) -> Unit, onDiscard: () -> Unit, onBack: () -> Unit,
+    onServerBackupNow: (() -> Unit)? = null, onServerRestoreLatest: (() -> Unit)? = null) {
     var enteringPin by remember(state.preview) { mutableStateOf(false) }
     val back = { if (state.preview != null && !state.busy) onDiscard() else onBack() }
     TvPanel("Backup & restore", onBack = back, focusKey = state.preview to state.busy) {
@@ -26,6 +27,12 @@ fun BackupPanel(state: BackupState, onPrepare: () -> Unit, onSave: () -> Unit, o
                 style = MaterialTheme.typography.bodySmall)
             TvSettingRow("Back up", icon = Icons.Default.FileUpload, onClick = onPrepare)
             TvSettingRow("Restore", icon = Icons.Default.FileDownload, onClick = onChoose)
+            if (onServerBackupNow != null) {
+                TvSettingRow("Back up latest to server (24h sync)", icon = Icons.Default.FileUpload, onClick = onServerBackupNow)
+            }
+            if (onServerRestoreLatest != null) {
+                TvSettingRow("Restore latest from server", icon = Icons.Default.Restore, onClick = onServerRestoreLatest)
+            }
         } else {
             state.summary?.let { summary ->
                 val profiles = if (summary.profileCount == 1) "profile" else "profiles"

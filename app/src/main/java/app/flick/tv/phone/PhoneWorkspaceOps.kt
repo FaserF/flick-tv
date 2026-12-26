@@ -217,15 +217,20 @@ object PhoneWorkspaceOps {
         cols: Int,
         rows: Int,
     ): PhoneWorkspaceState {
-        val widget = state.items.firstOrNull { it.id == widgetId } as? PhoneGridItem.WidgetTile ?: return state
+        val target = state.items.firstOrNull { it.id == widgetId } ?: return state
+        if (target !is PhoneGridItem.WidgetTile && target !is PhoneGridItem.SmartWidgetTile) return state
         val sx = newSpanX.coerceIn(1, cols)
         val sy = newSpanY.coerceIn(1, rows)
-        val cx = widget.cellX.coerceIn(0, cols - sx)
-        val cy = widget.cellY.coerceIn(0, rows - sy)
-        if (!isAreaFree(state.items, widget.page, cx, cy, sx, sy, cols, rows, ignoreId = widgetId)) {
+        val cx = target.cellX.coerceIn(0, cols - sx)
+        val cy = target.cellY.coerceIn(0, rows - sy)
+        if (!isAreaFree(state.items, target.page, cx, cy, sx, sy, cols, rows, ignoreId = widgetId)) {
             return state
         }
-        val resized = widget.copy(cellX = cx, cellY = cy, spanX = sx, spanY = sy)
+        val resized = when (target) {
+            is PhoneGridItem.WidgetTile -> target.copy(cellX = cx, cellY = cy, spanX = sx, spanY = sy)
+            is PhoneGridItem.SmartWidgetTile -> target.copy(cellX = cx, cellY = cy, spanX = sx, spanY = sy)
+            else -> return state
+        }
         return state.copy(items = state.items.map { if (it.id == widgetId) resized else it }).normalized()
     }
 
@@ -263,7 +268,7 @@ object PhoneWorkspaceOps {
             is PhoneGridItem.AppTile -> PhoneDockItem.App(item.packageName, item.userSerial)
             is PhoneGridItem.FolderTile -> PhoneDockItem.Folder(item.id, item.title, item.packages, item.swipeFirstApp)
             is PhoneGridItem.ShortcutTile -> PhoneDockItem.Shortcut(item.packageName, item.shortcutId, item.label, item.intentUri, item.userSerial)
-            is PhoneGridItem.WidgetTile -> return state
+            is PhoneGridItem.WidgetTile, is PhoneGridItem.SmartWidgetTile -> return state
         }
         dock[idx] = dockItem
         return pruneEmptyTrailingPages(state.copy(items = state.items.filterNot { it.id == itemId }, dock = dock).normalized())
@@ -375,9 +380,9 @@ object PhoneWorkspaceOps {
         val norm = state.normalized()
         if (pageIndex !in 0 until norm.pageCount) return norm
         val otherItems = norm.items.filter { it.page != pageIndex }
-        val widgets = norm.items.filter { it.page == pageIndex && it is PhoneGridItem.WidgetTile }
+        val widgets = norm.items.filter { it.page == pageIndex && (it is PhoneGridItem.WidgetTile || it is PhoneGridItem.SmartWidgetTile) }
         val movable = norm.items
-            .filter { it.page == pageIndex && it !is PhoneGridItem.WidgetTile }
+            .filter { it.page == pageIndex && it !is PhoneGridItem.WidgetTile && it !is PhoneGridItem.SmartWidgetTile }
             .sortedWith(compareBy({ it.cellY }, { it.cellX }))
         val placed = widgets.toMutableList()
         for (item in movable) {
@@ -406,10 +411,10 @@ object PhoneWorkspaceOps {
         val r = rows.coerceIn(4, 10)
         val norm = state.normalized()
         val widgets = norm.items
-            .filterIsInstance<PhoneGridItem.WidgetTile>()
+            .filter { it is PhoneGridItem.WidgetTile || it is PhoneGridItem.SmartWidgetTile }
             .sortedWith(compareBy({ it.page }, { it.cellY }, { it.cellX }))
         val movable = norm.items
-            .filterNot { it is PhoneGridItem.WidgetTile }
+            .filterNot { it is PhoneGridItem.WidgetTile || it is PhoneGridItem.SmartWidgetTile }
             .sortedWith(compareBy({ it.page }, { it.cellY }, { it.cellX }))
 
         val placed = mutableListOf<PhoneGridItem>()
@@ -423,7 +428,12 @@ object PhoneWorkspaceOps {
             } else {
                 findFirstFreeSlot(PhoneWorkspaceState(maxOf(norm.pageCount, w.page + 1), placed, norm.dock), sx, sy, c, r, w.page)
             }
-            placed.add(w.copy(page = tp, cellX = tx, cellY = ty, spanX = sx, spanY = sy))
+            val resized = when (w) {
+                is PhoneGridItem.WidgetTile -> w.copy(page = tp, cellX = tx, cellY = ty, spanX = sx, spanY = sy)
+                is PhoneGridItem.SmartWidgetTile -> w.copy(page = tp, cellX = tx, cellY = ty, spanX = sx, spanY = sy)
+                else -> relocate(w, tp, tx, ty)
+            }
+            placed.add(resized)
         }
         var nextPages = maxOf(1, norm.pageCount, (placed.maxOfOrNull { it.page + 1 } ?: 1))
         for (item in movable) {
@@ -441,6 +451,7 @@ object PhoneWorkspaceOps {
         is PhoneGridItem.ShortcutTile -> item.copy(page = page, cellX = x, cellY = y)
         is PhoneGridItem.FolderTile -> item.copy(page = page, cellX = x, cellY = y)
         is PhoneGridItem.WidgetTile -> item.copy(page = page, cellX = x, cellY = y)
+        is PhoneGridItem.SmartWidgetTile -> item.copy(page = page, cellX = x, cellY = y)
     }
 
     private fun shortId(): String = UUID.randomUUID().toString().take(6)

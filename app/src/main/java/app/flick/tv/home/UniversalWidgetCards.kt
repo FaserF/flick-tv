@@ -350,6 +350,42 @@ fun UniversalWidgetsGrid(
                             },
                             customizeBar = customizeBar,
                         )
+                        SmartWidgetId.HERMES_AI -> RenderLiveIntegrationCard(
+                            id = id,
+                            live = liveCards[id],
+                            fallbackAccent = M3ExpressiveTokens.AccentPrimary,
+                            german = german,
+                            isPhone = isPhone,
+                            onClick = onOpenHermes,
+                            customizeBar = customizeBar,
+                        )
+                        SmartWidgetId.JELLYFIN_PICKS -> RenderLiveIntegrationCard(
+                            id = id,
+                            live = liveCards[id],
+                            fallbackAccent = M3ExpressiveTokens.AccentPrimary,
+                            german = german,
+                            isPhone = isPhone,
+                            onClick = onOpenMedia,
+                            customizeBar = customizeBar,
+                        )
+                        SmartWidgetId.LIVE_UPDATES -> RenderLiveIntegrationCard(
+                            id = id,
+                            live = liveCards[id],
+                            fallbackAccent = M3ExpressiveTokens.AccentWarning,
+                            german = german,
+                            isPhone = isPhone,
+                            onClick = onOpenHa,
+                            customizeBar = customizeBar,
+                        )
+                        SmartWidgetId.FLEET_STATUS -> RenderLiveIntegrationCard(
+                            id = id,
+                            live = liveCards[id],
+                            fallbackAccent = M3ExpressiveTokens.AccentPrimary,
+                            german = german,
+                            isPhone = isPhone,
+                            onClick = onOpenRemote,
+                            customizeBar = customizeBar,
+                        )
                 }
                 }
             }

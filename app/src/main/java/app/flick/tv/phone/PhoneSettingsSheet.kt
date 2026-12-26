@@ -234,6 +234,8 @@ fun PhoneSettingsSheet(
                     }
                 }
             }
+            SectionLabel("Backup & Restore")
+            app.flick.tv.backup.PhoneBackupRestoreCard()
         }
     }
 }

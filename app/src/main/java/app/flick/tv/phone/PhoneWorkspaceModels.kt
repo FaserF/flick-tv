@@ -79,6 +79,19 @@ sealed interface PhoneGridItem {
         override val spanX: Int,
         override val spanY: Int,
     ) : PhoneGridItem
+
+    /** Declarative native Launcher Smart Widget (zero OS bind permissions required). */
+    data class SmartWidgetTile(
+        override val id: String,
+        val widgetId: String,
+        val titleOverride: String = "",
+        val configJson: String = "{}",
+        override val page: Int,
+        override val cellX: Int,
+        override val cellY: Int,
+        override val spanX: Int,
+        override val spanY: Int,
+    ) : PhoneGridItem
 }
 
 sealed interface PhoneDockItem {
@@ -147,6 +160,16 @@ object PhoneWorkspaceCodec {
                     .put("provider", item.provider)
                     .put("sx", item.spanX)
                     .put("sy", item.spanY)
+                is PhoneGridItem.SmartWidgetTile -> o.put("type", "smart_widget")
+                    .put("swid", item.widgetId)
+                    .apply {
+                        if (item.titleOverride.isNotBlank()) put("title", item.titleOverride)
+                        if (item.configJson.isNotBlank() && item.configJson != "{}") {
+                            runCatching { JSONObject(item.configJson) }.getOrNull()?.let { put("cfg", it) }
+                        }
+                    }
+                    .put("sx", item.spanX)
+                    .put("sy", item.spanY)
             }
             itemsArr.put(o)
         }
@@ -173,7 +196,7 @@ object PhoneWorkspaceCodec {
             dockArr.put(o)
         }
         return JSONObject()
-            .put("version", 4)
+            .put("version", 5)
             .put("pageCount", norm.pageCount)
             .put("gridCols", norm.gridCols)
             .put("gridRows", norm.gridRows)
@@ -244,6 +267,21 @@ object PhoneWorkspaceCodec {
                             spanY = o.optInt("sy", 1).coerceAtLeast(1),
                         ),
                     )
+                    "smart_widget" -> o.optString("swid").takeIf { it.isNotBlank() }?.let { swid ->
+                        add(
+                            PhoneGridItem.SmartWidgetTile(
+                                id = id,
+                                widgetId = swid,
+                                titleOverride = o.optString("title"),
+                                configJson = o.optJSONObject("cfg")?.toString() ?: "{}",
+                                page = page,
+                                cellX = x,
+                                cellY = y,
+                                spanX = o.optInt("sx", 2).coerceIn(1, 8),
+                                spanY = o.optInt("sy", 1).coerceIn(1, 10),
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -328,6 +366,11 @@ class PhoneWorkspaceStore(context: Context) {
 
     fun update(transform: (PhoneWorkspaceState) -> PhoneWorkspaceState) {
         save(transform(_state.value).normalized())
+    }
+
+    /** Atomically replaces the entire workspace state (used by declarative config import/restore). */
+    fun replaceState(next: PhoneWorkspaceState) {
+        save(next.normalized())
     }
 
     fun reset(apps: List<AppEntry>, cfg: FaserfRuntimeConfig, cols: Int, rows: Int) {
