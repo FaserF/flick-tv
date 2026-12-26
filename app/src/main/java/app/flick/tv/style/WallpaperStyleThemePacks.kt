@@ -21,7 +21,7 @@ data class WallpaperThemePack(
     val colorSource: MaterialYouColorSource,
     val paletteStyle: MaterialYouPaletteStyle,
     val themeMode: MaterialYouThemeMode,
-    val contrast: MaterialYouContrast = MaterialYouContrast.DEFAULT,
+    val contrast: MaterialYouContrast = MaterialYouContrast.STANDARD,
     val seedArgb: Int = 0xFF6B8AE8.toInt(),
 )
 
@@ -44,7 +44,7 @@ object WallpaperThemePacks {
             previewHex = 0xFF8AB4F8,
             secondaryHex = 0xFF1D2025,
             colorSource = MaterialYouColorSource.BASIC_COLOR,
-            paletteStyle = MaterialYouPaletteStyle.NEUTRAL,
+            paletteStyle = MaterialYouPaletteStyle.MONOCHROME,
             themeMode = MaterialYouThemeMode.DARK,
             seedArgb = 0xFF8AB4F8.toInt(),
         ),

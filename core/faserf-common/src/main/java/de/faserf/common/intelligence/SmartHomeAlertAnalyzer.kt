@@ -212,8 +212,12 @@ object SmartHomeAlertAnalyzer {
                     val dc = e.deviceClass.lowercase(Locale.ROOT)
                     if (stLow == "on") {
                         when {
-                            dc in SECURITY_CLASSES -> {
+                            dc in SECURITY_CLASSES || dc == "problem" -> {
                                 val resolvedDetail = resolveProblemDetail(e, allSensorsByPrefix, german, dc)
+                                if (dc == "problem" && resolvedDetail.isBlank()) {
+                                    // Drop vague detail-less diagnostic problems so users never see meaningless alarms.
+                                    continue
+                                }
                                 alerts.add(
                                     SmartHomeAlert(
                                         id = "sec_${e.entityId}",
@@ -356,6 +360,7 @@ object SmartHomeAlertAnalyzer {
         }
         if (parts.isNotEmpty()) return parts.joinToString(" · ")
         return when (deviceClass) {
+            "problem" -> ""
             "smoke" -> if (german) "Rauchmelder ausgelöst" else "Smoke alarm triggered"
             "gas" -> if (german) "Gasalarm aktiv" else "Gas alert active"
             "moisture" -> if (german) "Wasserleck erkannt" else "Water leak detected"
