@@ -35,16 +35,16 @@ class _FakeSpotify:
 def test_connect_register_transfer_and_audio_only_command() -> None:
     async def _run() -> None:
         reg = MediaHubConnectRegistry(spotify_client=_FakeSpotify())
-        pushed: dict[str, list[dict[str, object]]] = {"phone-1": [], "tv-wz": []}
+        pushed: dict[str, list[dict[str, object]]] = {"phone-1": [], "tv-living": []}
 
         async def _send_phone(payload: dict[str, object]) -> None:
             pushed["phone-1"].append(payload)
 
         async def _send_tv(payload: dict[str, object]) -> None:
-            pushed["tv-wz"].append(payload)
+            pushed["tv-living"].append(payload)
 
         reg.attach_ws("phone-1", _send_phone)
-        reg.attach_ws("tv-wz", _send_tv)
+        reg.attach_ws("tv-living", _send_tv)
         reg.register_device("phone-1", "Pixel 10 Pro", device_type="phone", is_playing=True, playback={"position_ms": 12345})
         reg.register_device("tv-living", "Living Room TV", device_type="tv", supports_audio_only=True)
 
