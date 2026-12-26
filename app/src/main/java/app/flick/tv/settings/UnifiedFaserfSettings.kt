@@ -340,6 +340,7 @@ fun UnifiedFaserfSettingsHost(
                 iconTint = if (hasUpdate) SettingsTone.PRIMARY else SettingsTone.INFO,
                 badge = if (hasUpdate) SettingsBadge("Update", SettingsTone.PRIMARY) else SettingsBadge("v${BuildConfig.VERSION_NAME}", SettingsTone.SUCCESS),
                 order = 5,
+                categoryGroup = "system",
                 groups = listOf(
                     SettingsCardGroup(
                         id = "phone_ota_top",

@@ -142,13 +142,15 @@ internal fun MainActivityRootContent(
         }
         val baseDensity = LocalDensity.current
         val eyeCareTarget by ecosystem.eyeCare.targetState.collectAsStateWithLifecycle()
-        val effectiveTextScale = (tuning.uiTextScale * eyeCareTarget.readingScaleMultiplier).coerceIn(0.8f, 1.75f)
-        val scaledDensity = remember(baseDensity, effectiveTextScale) {
-            Density(baseDensity.density, baseDensity.fontScale * effectiveTextScale)
-        }
         val localizedContext = remember(activity, ecoCfg.appLanguage) { activity.withAppLocale(ecoCfg.appLanguage) }
         val isPhoneDevice = remember(activity, ecoCfg.formFactorOverride) {
             DeviceModeHelper.isPhoneMode(activity, ecoCfg.formFactorOverride)
+        }
+        // Apply TV viewing-distance text scaling only on TV; Phone keeps native 1.0x M3 Expressive scale.
+        val baseTextScale = if (isPhoneDevice) 1.0f else tuning.uiTextScale
+        val effectiveTextScale = (baseTextScale * eyeCareTarget.readingScaleMultiplier).coerceIn(0.8f, 1.75f)
+        val scaledDensity = remember(baseDensity, effectiveTextScale) {
+            Density(baseDensity.density, baseDensity.fontScale * effectiveTextScale)
         }
         val detectedGlassTier = if (isPhoneDevice) {
             rememberAdaptiveGlassTier()

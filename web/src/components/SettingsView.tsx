@@ -241,14 +241,14 @@ export function SettingsView({
       ) : (
         <>
       <div>
-        <h1 className="text-3xl font-bold tracking-tight text-[var(--faserf-text)] sm:text-4xl">{t("settings.title")}</h1>
-        <p className="mt-0.5 text-sm text-[var(--faserf-text-muted)]">{t("settings.subtitle")}</p>
+        <h1 className="text-[2rem] leading-[2.375rem] font-normal tracking-tight text-[var(--faserf-text)]">{t("settings.title")}</h1>
+        <p className="mt-1 text-[0.8125rem] text-[var(--faserf-text-muted)]">{t("settings.subtitle")}</p>
       </div>
 
       {/* Canonical 4-Pillar Web/PWA Navigation (omits OS Settings) */}
       <nav
         aria-label="Settings pillars"
-        className="flex flex-wrap gap-2 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-2 backdrop-blur-xl"
+        className="flex flex-wrap gap-2 rounded-full bg-[var(--faserf-settings-card)] p-1.5"
       >
         {WEB_PWA_SETTINGS_PILLARS.map((pillar) => {
           const active = activePillar === pillar.id;
@@ -273,13 +273,13 @@ export function SettingsView({
 
       {/* Pillar 1: Launcher Settings */}
       <section id="settings-pillar-launcher_settings" className="space-y-4 scroll-mt-4">
-        <h2 className="flex items-center gap-2 text-base font-bold text-[var(--faserf-text)]">
+        <h2 className="flex items-center gap-2 px-4 text-[0.8125rem] font-medium tracking-wide text-[var(--faserf-accent)]">
           <Sliders className="h-4 w-4 text-[var(--faserf-accent)]" aria-hidden="true" />
           Launcher Settings
         </h2>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl">
-            <h3 className="mb-3 text-sm font-semibold text-[var(--faserf-text)]">{t("settings.language")}</h3>
+          <div className="rounded-[24px] bg-[var(--faserf-settings-card)] p-5">
+            <h3 className="mb-3 text-base font-normal text-[var(--faserf-text)]">{t("settings.language")}</h3>
             <div className="flex flex-wrap gap-2">
               {langs.map((l) => (
                 <button
@@ -301,8 +301,8 @@ export function SettingsView({
             </div>
           </div>
 
-          <div className="rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl">
-            <h3 className="mb-3 text-sm font-semibold text-[var(--faserf-text)]">{t("settings.theme")}</h3>
+          <div className="rounded-[24px] bg-[var(--faserf-settings-card)] p-5">
+            <h3 className="mb-3 text-base font-normal text-[var(--faserf-text)]">{t("settings.theme")}</h3>
             <div className="flex flex-wrap gap-2">
               {themes.map((th) => (
                 <button
@@ -322,7 +322,7 @@ export function SettingsView({
               ))}
             </div>
           </div>
-          <div className="space-y-3 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl lg:col-span-2">
+          <div className="space-y-3 rounded-[24px] bg-[var(--faserf-settings-card)] p-5 lg:col-span-2">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold text-[var(--faserf-text)]">{t("settings.preset_title")}</h3>
@@ -430,7 +430,7 @@ export function SettingsView({
 
       {/* Pillar 2: In-App Settings */}
       <section id="settings-pillar-in_app_settings" className="space-y-4 scroll-mt-4">
-        <h2 className="flex items-center gap-2 text-base font-bold text-[var(--faserf-text)]">
+        <h2 className="flex items-center gap-2 px-4 text-[0.8125rem] font-medium tracking-wide text-[var(--faserf-accent)]">
           <Sparkles className="h-4 w-4 text-[var(--faserf-accent)]" aria-hidden="true" />
           In-App Settings
         </h2>

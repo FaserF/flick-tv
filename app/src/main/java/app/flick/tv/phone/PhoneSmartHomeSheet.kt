@@ -217,7 +217,7 @@ fun PhoneSmartHomeSheet(
                 )
             } else if (!cfg.haConfigured && filtered.isEmpty()) {
                 val haAvail = de.faserf.common.FeatureAvailabilityResolver.forFeature(cfg, "tab_home")
-                val isDe = java.util.Locale.getDefault().language.equals("de", ignoreCase = true)
+                val isDe = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0)?.language.equals("de", ignoreCase = true)
                 app.flick.tv.ui.components.FeatureAvailabilityNoticeBanner(
                     availability = haAvail,
                     isGerman = isDe,

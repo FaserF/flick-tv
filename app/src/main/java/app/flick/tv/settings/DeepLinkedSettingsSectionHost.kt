@@ -3,7 +3,6 @@ package app.flick.tv.settings
 
 import android.os.Build
 import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -30,17 +29,23 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -60,9 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.flick.tv.R
 import app.flick.tv.phone.PhoneHaptics
-import de.faserf.designsystem.tokens.FaserfEco
 import de.faserf.designsystem.tokens.FaserfShapes
-import de.faserf.designsystem.tokens.FaserfTheme
 import de.faserf.designsystem.tokens.FaserfTypography
 import de.faserf.settingsui.SettingsCardGroup
 import de.faserf.settingsui.SettingsEntry
@@ -90,39 +93,31 @@ fun DeepLinkedSettingsSectionHost(
     val context = LocalContext.current
     val isDark = isTv || isSystemInDarkTheme()
     val useSystemDynamic = useDynamicColor && !isTv && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
-    if (useSystemDynamic) {
-        val dynamicScheme = remember(isDark, context) {
-            if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    val colorScheme = remember(useSystemDynamic, isDark, context) {
+        when {
+            useSystemDynamic && isDark -> dynamicDarkColorScheme(context)
+            useSystemDynamic -> dynamicLightColorScheme(context)
+            isDark -> SettingsIconsAndPalette.PixelNeutralDarkScheme
+            else -> SettingsIconsAndPalette.PixelNeutralLightScheme
         }
-        MaterialTheme(
-            colorScheme = dynamicScheme,
-            typography = FaserfTypography,
-            shapes = FaserfShapes,
-        ) {
-            DeepLinkedSettingsContent(
-                section = section,
-                isTv = isTv,
-                isDark = isDark,
-                onOpenAllSettings = onOpenAllSettings,
-                onExit = onExit,
-                modifier = modifier,
-            )
-        }
-    } else {
-        FaserfTheme(eco = FaserfEco.APP, darkTheme = isDark) {
-            DeepLinkedSettingsContent(
-                section = section,
-                isTv = isTv,
-                isDark = isDark,
-                onOpenAllSettings = onOpenAllSettings,
-                onExit = onExit,
-                modifier = modifier,
-            )
-        }
+    }
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = FaserfTypography,
+        shapes = FaserfShapes,
+    ) {
+        DeepLinkedSettingsContent(
+            section = section,
+            isTv = isTv,
+            isDark = isDark,
+            onOpenAllSettings = onOpenAllSettings,
+            onExit = onExit,
+            modifier = modifier,
+        )
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DeepLinkedSettingsContent(
     section: SettingsSection,
@@ -174,92 +169,60 @@ private fun DeepLinkedSettingsContent(
 
     val displayTitle = activeSubPage?.title ?: section.title
     val groups = activeSubPage?.groups ?: section.groups
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
-    Column(
+    Scaffold(
         modifier = modifier
             .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
             .graphicsLayer {
                 val s = 1f - backProgress * 0.05f
                 scaleX = s
                 scaleY = s
                 alpha = 1f - backProgress * 0.14f
-            }
-            .background(scheme.surfaceContainerLowest)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 8.dp, end = 16.dp, top = 10.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f),
-            ) {
-                IconButton(onClick = { if (activeSubPageId != null) activeSubPageId = null else onExit() }) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
-                        tint = scheme.onSurface,
-                    )
-                }
-                Spacer(Modifier.width(4.dp))
-                Column(modifier = Modifier.weight(1f)) {
+            },
+        containerColor = scheme.surfaceContainerLowest,
+        topBar = {
+            LargeTopAppBar(
+                title = {
                     Text(
                         text = displayTitle,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = scheme.onSurface,
+                        fontWeight = FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    val sub = activeSubPage?.summary ?: section.subtitle
-                    if (!sub.isNullOrBlank()) {
-                        Text(
-                            text = sub,
-                            fontSize = 13.sp,
-                            color = scheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                },
+                navigationIcon = {
+                    IconButton(onClick = { if (activeSubPageId != null) activeSubPageId = null else onExit() }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Back",
+                            tint = scheme.onSurface,
                         )
                     }
-                }
-            }
-            Spacer(Modifier.width(8.dp))
-            Surface(
-                onClick = onOpenAllSettings,
-                shape = RoundedCornerShape(999.dp),
-                color = scheme.surfaceContainerHigh,
-                border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.5f)),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Tune,
-                        contentDescription = stringResource(R.string.settings_all_settings),
-                        tint = scheme.onSurface,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_all_settings),
-                        color = scheme.onSurface,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-
+                },
+                actions = {
+                    IconButton(onClick = onOpenAllSettings) {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = stringResource(R.string.settings_all_settings),
+                            tint = scheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = scheme.surfaceContainerLowest,
+                    scrolledContainerColor = scheme.surfaceContainerLow,
+                ),
+            )
+        },
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(innerPadding)
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = if (isTv) 32.dp else 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.GROUP_GAP_DP.dp),

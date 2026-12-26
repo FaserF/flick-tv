@@ -125,7 +125,7 @@ internal fun DeepLinkEntryCard(
             .clip(shape)
             .then(if (onRowClick != null) Modifier.clickable(onClick = onRowClick) else Modifier),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
@@ -138,7 +138,7 @@ internal fun DeepLinkEntryCard(
                         imageVector = SettingsIconsAndPalette.iconFor(entry.iconKey),
                         contentDescription = null,
                         tint = iconTint,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 Spacer(Modifier.width(14.dp))
@@ -146,7 +146,8 @@ internal fun DeepLinkEntryCard(
                     Text(
                         text = entry.title,
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.Normal,
                         color = if (entry is SettingsEntry.Action && entry.destructive) scheme.error else scheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -154,8 +155,8 @@ internal fun DeepLinkEntryCard(
                     if (!subtitle.isNullOrBlank()) {
                         Text(
                             text = subtitle,
-                            fontSize = 13.5.sp,
-                            lineHeight = 18.sp,
+                            fontSize = 13.sp,
+                            lineHeight = 17.sp,
                             color = scheme.onSurfaceVariant,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
