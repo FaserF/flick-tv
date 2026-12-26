@@ -67,6 +67,7 @@ internal object NexScoreDigitalActions {
     }
 
     fun stepArschlochBot(c: NexScoreController, st: ArschlochState, diff: BotDifficulty): ArschlochState = when (st.phase) {
+        ArschlochPhase.CARD_SWAP -> c.arschlochDigital.autoCompletePendingSwaps(st)
         ArschlochPhase.PLAYING -> {
             val move = c.arschlochDigital.chooseBotMove(st, st.currentPlayerId, diff)
             if (move != null) c.arschlochDigital.playCards(st, st.currentPlayerId, move)

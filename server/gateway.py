@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -156,6 +157,16 @@ async def _probe(session: aiohttp.ClientSession, url: str) -> dict[str, Any]:
         return {"ok": False, "error": type(exc).__name__}
 
 
+_SENSITIVE_QUERY_RE = re.compile(
+    r"([?&](?:api[_-]?key|token|auth|access[_-]?token|password|secret|x-emby-token)=)[^&]+",
+    re.IGNORECASE,
+)
+
+
+def _redact_url(url: str) -> str:
+    return _SENSITIVE_QUERY_RE.sub(r"\1[REDACTED]", url)
+
+
 def create_gateway_app(
     media_url: str | None = None,
     hermes_url: str | None = None,
@@ -235,12 +246,12 @@ def create_gateway_app(
             ws_client = await session.ws_connect(ws_target, headers=headers, heartbeat=25)
         except aiohttp.WSServerHandshakeError as exc:
             if exc.status >= 500:
-                log.warning("Upstream WS %s rejected handshake (%s): %s", ws_target, exc.status, exc.message)
+                log.warning("Upstream WS %s rejected handshake (%s): %s", _redact_url(ws_target), exc.status, exc.message)
             else:
-                log.debug("Upstream WS %s rejected handshake (%s): %s", ws_target, exc.status, exc.message)
+                log.debug("Upstream WS %s rejected handshake (%s): %s", _redact_url(ws_target), exc.status, exc.message)
             return web.json_response({"error": exc.message or "upstream rejected websocket"}, status=exc.status)
         except (aiohttp.ClientError, TimeoutError, OSError) as exc:
-            log.warning("Upstream WS %s unavailable (%s): %s", ws_target, type(exc).__name__, exc)
+            log.warning("Upstream WS %s unavailable (%s): %s", _redact_url(ws_target), type(exc).__name__, exc)
             return web.json_response({"error": f"upstream websocket unavailable: {type(exc).__name__}"}, status=502)
 
         async with ws_client:
@@ -316,12 +327,18 @@ def create_gateway_app(
                     )
                     stream.headers.add("Set-Cookie", rewritten)
                 await stream.prepare(request)
-                async for chunk in upstream_resp.content.iter_chunked(64 * 1024):
-                    await stream.write(chunk)
-                await stream.write_eof()
+                try:
+                    async for chunk in upstream_resp.content.iter_chunked(64 * 1024):
+                        await stream.write(chunk)
+                    await stream.write_eof()
+                except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, RuntimeError) as exc:
+                    msg = str(exc).lower()
+                    if isinstance(exc, RuntimeError) and "closing transport" not in msg and "client disconnected" not in msg:
+                        raise
+                    log.debug("Client disconnected during proxied %s stream (%s)", service, _redact_url(target_url))
                 return stream
         except aiohttp.ClientError as exc:
-            log.warning("Upstream %s unavailable (%s): %s", service, target_url, exc)
+            log.warning("Upstream %s unavailable (%s): %s", service, _redact_url(target_url), exc)
             return web.json_response({"error": "upstream_unavailable", "service": service}, status=502)
 
     def _active_subapp(request: web.Request):

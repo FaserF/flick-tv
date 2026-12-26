@@ -12,7 +12,7 @@ import aiohttp
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from server.gateway import create_gateway_app, get_feature_flags, resolve_upstream
+from server.gateway import _redact_url, create_gateway_app, get_feature_flags, resolve_upstream
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -70,6 +70,17 @@ def test_server_has_no_private_hostnames_or_domains() -> None:
         if pat.search(txt):
             hits.append(str(fp.relative_to(ROOT)))
     assert hits == [], f"Private tokens found in public server/: {hits}"
+
+
+def test_redact_url_strips_sensitive_query_params() -> None:
+    raw = "http://127.0.0.1:8199/api/media/stream_redirect?item_id=abc&ApiKey=secret123&token=tok999&Container=mkv"
+    redacted = _redact_url(raw)
+    assert "secret123" not in redacted
+    assert "tok999" not in redacted
+    assert "ApiKey=[REDACTED]" in redacted
+    assert "token=[REDACTED]" in redacted
+    assert "item_id=abc" in redacted
+    assert "Container=mkv" in redacted
 
 
 def _ws_upgrade_headers() -> dict[str, str]:

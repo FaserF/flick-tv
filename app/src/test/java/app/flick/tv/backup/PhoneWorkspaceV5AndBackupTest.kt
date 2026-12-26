@@ -87,4 +87,21 @@ class PhoneWorkspaceV5AndBackupTest {
         assertTrue(SmartWidgetId.LIVE_UPDATES in ranked)
         assertTrue(SmartWidgetId.FLEET_STATUS in ranked)
     }
+
+    @Test
+    fun normalizesSmartSpaceKeyForDiscoverStore() {
+        val camel = org.json.JSONObject()
+            .put("discover", org.json.JSONObject().put("preset", "ALL_IN"))
+            .put("smartSpace", org.json.JSONObject().put("surface_style", "LIQUID_GLASS_PILL"))
+        val patched = UnifiedLauncherConfigSections.buildDiscoverSmartSpacePatch(camel)
+        assertNotNull(patched)
+        assertEquals("LIQUID_GLASS_PILL", patched!!.getJSONObject("smart_space").getString("surface_style"))
+        assertEquals("ALL_IN", patched.getJSONObject("discover").getString("preset"))
+
+        val snake = org.json.JSONObject()
+            .put("smart_space", org.json.JSONObject().put("alignment", "CENTER"))
+        val patchedSnake = UnifiedLauncherConfigSections.buildDiscoverSmartSpacePatch(snake)
+        assertNotNull(patchedSnake)
+        assertEquals("CENTER", patchedSnake!!.getJSONObject("smart_space").getString("alignment"))
+    }
 }

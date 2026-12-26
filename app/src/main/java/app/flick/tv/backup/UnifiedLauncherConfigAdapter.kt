@@ -72,9 +72,14 @@ class UnifiedLauncherConfigAdapter(private val context: Context) {
         }
         common.put("ecosystem", ecoObj)
         common.put("materialYou", WallpaperStyleJsonCodec.encodeConfig(MaterialYouPrefsStore.get(appContext).current))
-        host?.tuning?.let { common.put("tuning", JSONObject().put("items", it.listSpecsWithValues())) }
+        host?.tuning?.let { UnifiedLauncherConfigSections.exportTuning(it)?.let { t -> common.put("tuning", t) } }
         common.put("locale", FaserfLocaleManager.readPersistedMode(appContext))
         common.put("wallpaper", UnifiedWallpaperStore.summaryJson(appContext))
+        UnifiedLauncherConfigSections.exportCinema(appContext)?.let { common.put("cinema", it) }
+        UnifiedLauncherConfigSections.exportNotificationHider(appContext)?.let { common.put("notificationHider", it) }
+        UnifiedLauncherConfigSections.exportPhoneLink(appContext)?.let { common.put("phoneLink", it) }
+        UnifiedLauncherConfigSections.exportPerDeviceAudio(appContext)?.let { common.put("perDeviceAudio", it) }
+        UnifiedLauncherConfigSections.exportButtonMapper(appContext)?.let { common.put("buttonMapper", it) }
 
         val tv = JSONObject()
         runtime?.store?.state?.value?.let { ls ->
@@ -105,15 +110,15 @@ class UnifiedLauncherConfigAdapter(private val context: Context) {
         phone.put("phonePrefs", PhoneLauncherPrefsStore.get(appContext).exportFullJson())
         val dsJson = DiscoverAndSmartSpaceStore.get(appContext).exportSyncJson()
         phone.put("discover", dsJson.optJSONObject("discover") ?: dsJson)
-        dsJson.optJSONObject("smartSpace")?.let { phone.put("smartSpace", it) }
+        (dsJson.optJSONObject("smart_space") ?: dsJson.optJSONObject("smartSpace"))?.let { phone.put("smartSpace", it) }
         phone.put("smartWidgets", exportSmartWidgets())
-        exportPrefsAsJson(PREFS_PRIVATE_DNS)?.let { phone.put("privateDns", it) }
-        exportPrefsAsJson(PREFS_HANDOFF_RULES)?.let { phone.put("handoffRoomRules", it) }
-        exportPrefsAsJson(PREFS_CLIPBOARD)?.let { phone.put("clipboardPrefs", it) }
-        exportPrefsAsJson(PREFS_ALIASES)?.let { phone.put("aliases", it) }
-        exportPrefsAsJson(PREFS_PC_REMOTE)?.let { phone.put("pcRemoteHosts", it) }
+        UnifiedLauncherConfigSections.exportPrefsSafe(appContext, PREFS_PRIVATE_DNS)?.let { phone.put("privateDns", it) }
+        UnifiedLauncherConfigSections.exportPrefsSafe(appContext, PREFS_HANDOFF_RULES)?.let { phone.put("handoffRoomRules", it) }
+        UnifiedLauncherConfigSections.exportPrefsSafe(appContext, PREFS_CLIPBOARD)?.let { phone.put("clipboardPrefs", it) }
+        UnifiedLauncherConfigSections.exportPrefsSafe(appContext, PREFS_ALIASES)?.let { phone.put("aliases", it) }
+        UnifiedLauncherConfigSections.exportPrefsSafe(appContext, PREFS_PC_REMOTE)?.let { phone.put("pcRemoteHosts", it) }
 
-        val plugins = exportPluginsSummary()
+        val plugins = UnifiedLauncherConfigSections.exportPlugins(app)
         val rawSections = JSONObject()
             .put("common", common)
             .put("tv", tv)
@@ -219,6 +224,34 @@ class UnifiedLauncherConfigAdapter(private val context: Context) {
                     applied.put("common.wallpaper")
                 }
             }
+            common.optJSONObject("tuning")?.let { tuningObj ->
+                if (UnifiedLauncherConfigSections.importTuning(host?.tuning, tuningObj, warnings)) {
+                    applied.put("common.tuning")
+                }
+            }
+            common.optJSONObject("cinema")?.let { cinemaObj ->
+                if (UnifiedLauncherConfigSections.importCinema(appContext, cinemaObj, warnings)) {
+                    applied.put("common.cinema")
+                }
+            }
+            common.optJSONObject("notificationHider")?.let { nhObj ->
+                if (UnifiedLauncherConfigSections.importNotificationHider(appContext, nhObj, warnings)) {
+                    applied.put("common.notificationHider")
+                }
+            }
+            common.optJSONObject("phoneLink")?.let { plObj ->
+                if (UnifiedLauncherConfigSections.importPhoneLink(appContext, plObj)) {
+                    applied.put("common.phoneLink")
+                }
+            }
+            common.optJSONObject("perDeviceAudio")?.let { audioObj ->
+                UnifiedLauncherConfigSections.importPerDeviceAudio(appContext, audioObj)
+                applied.put("common.perDeviceAudio")
+            }
+            common.optJSONObject("buttonMapper")?.let { bmObj ->
+                UnifiedLauncherConfigSections.importButtonMapper(appContext, bmObj)
+                applied.put("common.buttonMapper")
+            }
         }
 
         // TV settings & channels
@@ -292,13 +325,7 @@ class UnifiedLauncherConfigAdapter(private val context: Context) {
                 PhoneLauncherPrefsStore.get(appContext).applyFullJson(pp)
                 applied.put("phone.phonePrefs")
             }
-            val discoverObj = phone.optJSONObject("discover")
-            val smartSpaceObj = phone.optJSONObject("smartSpace")
-            if (discoverObj != null || smartSpaceObj != null) {
-                val combined = JSONObject().apply {
-                    discoverObj?.let { put("discover", it) }
-                    smartSpaceObj?.let { put("smartSpace", it) }
-                }
+            UnifiedLauncherConfigSections.buildDiscoverSmartSpacePatch(phone)?.let { combined ->
                 DiscoverAndSmartSpaceStore.get(appContext).applySyncPatch(combined)
                 applied.put("phone.discoverSmartSpace")
             }
@@ -306,11 +333,18 @@ class UnifiedLauncherConfigAdapter(private val context: Context) {
                 importSmartWidgets(it)
                 applied.put("phone.smartWidgets")
             }
-            phone.optJSONObject("privateDns")?.let { importPrefsFromJson(PREFS_PRIVATE_DNS, it); applied.put("phone.privateDns") }
-            phone.optJSONObject("handoffRoomRules")?.let { importPrefsFromJson(PREFS_HANDOFF_RULES, it); applied.put("phone.handoffRoomRules") }
-            phone.optJSONObject("clipboardPrefs")?.let { importPrefsFromJson(PREFS_CLIPBOARD, it); applied.put("phone.clipboardPrefs") }
-            phone.optJSONObject("aliases")?.let { importPrefsFromJson(PREFS_ALIASES, it); applied.put("phone.aliases") }
-            phone.optJSONObject("pcRemoteHosts")?.let { importPrefsFromJson(PREFS_PC_REMOTE, it); applied.put("phone.pcRemoteHosts") }
+            phone.optJSONObject("privateDns")?.let { UnifiedLauncherConfigSections.importPrefsSafe(appContext, PREFS_PRIVATE_DNS, it); applied.put("phone.privateDns") }
+            phone.optJSONObject("handoffRoomRules")?.let { UnifiedLauncherConfigSections.importPrefsSafe(appContext, PREFS_HANDOFF_RULES, it); applied.put("phone.handoffRoomRules") }
+            phone.optJSONObject("clipboardPrefs")?.let { UnifiedLauncherConfigSections.importPrefsSafe(appContext, PREFS_CLIPBOARD, it); applied.put("phone.clipboardPrefs") }
+            phone.optJSONObject("aliases")?.let { UnifiedLauncherConfigSections.importPrefsSafe(appContext, PREFS_ALIASES, it); applied.put("phone.aliases") }
+            phone.optJSONObject("pcRemoteHosts")?.let { UnifiedLauncherConfigSections.importPrefsSafe(appContext, PREFS_PC_REMOTE, it); applied.put("phone.pcRemoteHosts") }
+        }
+
+        // Plugins (enabled/disabled flags, platform overrides, non-secret options)
+        filtered.optJSONObject("plugins")?.let { pluginsObj ->
+            if (UnifiedLauncherConfigSections.importPlugins(app, pluginsObj, warnings)) {
+                applied.put("plugins")
+            }
         }
 
         // Sync 24h auto-backup scheduler state after import
@@ -340,41 +374,6 @@ class UnifiedLauncherConfigAdapter(private val context: Context) {
             }.apply()
     }
 
-    private fun exportPrefsAsJson(name: String): JSONObject? {
-        val prefs = appContext.getSharedPreferences(name, Context.MODE_PRIVATE)
-        val all = prefs.all
-        if (all.isEmpty()) return null
-        val out = JSONObject()
-        for ((k, v) in all) {
-            if (de.faserf.configbackup.SecretCrypto.isSecretKey(k)) continue
-            when (v) {
-                is Boolean, is Int, is Long, is Float, is Double, is String -> out.put(k, v)
-                is Set<*> -> out.put(k, JSONArray(v.filterIsInstance<String>().sorted()))
-            }
-        }
-        return if (out.length() > 0) out else null
-    }
-
-    private fun importPrefsFromJson(name: String, obj: JSONObject) {
-        val editor = appContext.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
-        val keys = obj.keys()
-        while (keys.hasNext()) {
-            val k = keys.next()
-            when (val v = obj.opt(k)) {
-                is Boolean -> editor.putBoolean(k, v)
-                is Int -> editor.putInt(k, v)
-                is Long -> editor.putLong(k, v)
-                is Double -> editor.putFloat(k, v.toFloat())
-                is String -> editor.putString(k, v)
-                is JSONArray -> editor.putStringSet(k, (0 until v.length()).mapNotNull { v.optString(it) }.toSet())
-            }
-        }
-        editor.apply()
-    }
-
-    private fun exportPluginsSummary(): JSONObject =
-        JSONObject().put("enabledIds", JSONArray()).put("configs", JSONObject())
-
     private fun applySecretPaths(target: JSONObject, prefix: String, flatSecrets: JSONObject) {
         val keys = flatSecrets.keys()
         while (keys.hasNext()) {
@@ -386,9 +385,9 @@ class UnifiedLauncherConfigAdapter(private val context: Context) {
     }
 
     companion object {
-        private const val PREFS_PRIVATE_DNS = "private_dns_tile_prefs"
-        private const val PREFS_HANDOFF_RULES = "universal_handoff_room_rules"
-        private const val PREFS_CLIPBOARD = "universal_clipboard_prefs"
+        private const val PREFS_PRIVATE_DNS = "faserf_privatedns_tile_prefs"
+        private const val PREFS_HANDOFF_RULES = "faserf_handoff_room_rules"
+        private const val PREFS_CLIPBOARD = "faserf_universal_clipboard"
         private const val PREFS_ALIASES = "alias_icon_manager"
         private const val PREFS_PC_REMOTE = "windows_pc_remote_prefs"
     }
