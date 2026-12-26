@@ -447,23 +447,12 @@ function AppShellInner() {
         backdrop={shellBackdrop}
         headerActions={
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-3 text-xs font-medium text-[var(--faserf-text)] backdrop-blur-xl transition hover:bg-[var(--faserf-glass-surface-3)]"
-            >
-              <Search className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="sr-only sm:not-sr-only">Search</span>
+            <button type="button" onClick={() => setPaletteOpen(true)} className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-3 text-xs font-medium text-[var(--faserf-text)] backdrop-blur-xl transition hover:bg-[var(--faserf-glass-surface-3)]">
+              <Search className="h-3.5 w-3.5" aria-hidden="true" /><span className="sr-only sm:not-sr-only">Search</span>
               <kbd aria-hidden="true" className="hidden rounded bg-[var(--faserf-glass-surface-3)] px-1.5 py-0.5 font-mono text-[10px] md:inline">⌘K</kbd>
             </button>
             <NotificationCenterHost />
-            <button
-              type="button"
-              onClick={() => openHandoffPicker()}
-              aria-label={t("handoff.button")}
-              title={t("handoff.button")}
-              className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] backdrop-blur-xl transition hover:border-[var(--faserf-accent)]/50"
-            >
+            <button type="button" onClick={() => openHandoffPicker()} aria-label={t("handoff.button")} title={t("handoff.button")} className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] backdrop-blur-xl transition hover:border-[var(--faserf-accent)]/50">
               <Share2 className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
@@ -477,15 +466,9 @@ function AppShellInner() {
       )}
 
       <MoreNavigationSheet
-        open={moreOpen}
-        onClose={() => setMoreOpen(false)}
-        activeRoute={route}
-        onNavigate={setRoute}
-        onOpenHandoff={() => openHandoffPicker()}
-        theme={theme}
-        onThemeChange={handleThemeChange}
-        meshEnabled={mp.appearance.meshEnabled}
-        onToggleMesh={() => mp.setAppearance({ meshEnabled: !mp.appearance.meshEnabled })}
+        open={moreOpen} onClose={() => setMoreOpen(false)} activeRoute={route} onNavigate={setRoute}
+        onOpenHandoff={() => openHandoffPicker()} theme={theme} onThemeChange={handleThemeChange}
+        meshEnabled={mp.appearance.meshEnabled} onToggleMesh={() => mp.setAppearance({ meshEnabled: !mp.appearance.meshEnabled })}
       />
 
       <GlobalCommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} navCommands={commands} onGoMedia={goMedia} onPlayMusicTrack={(track) => void mp.playTrack(track)} />

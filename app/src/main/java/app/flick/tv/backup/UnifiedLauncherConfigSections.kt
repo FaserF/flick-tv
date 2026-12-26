@@ -4,7 +4,7 @@ package app.flick.tv.backup
 import android.content.Context
 import app.flick.tv.FlickApplication
 import de.faserf.cinema.state.CinemaSettingsStore
-import de.faserf.common.TuningStore
+import de.faserf.common.TuningConfigStore
 import de.faserf.configbackup.SecretCrypto
 import de.faserf.hamqtt.AndroidNotificationHiderPrefs
 import de.faserf.hamqtt.NotificationHideRule
@@ -23,7 +23,7 @@ internal object UnifiedLauncherConfigSections {
     private const val PREFS_PHONE_LINK = "faserf_phone_link_prefs"
     private const val PREFS_BUTTON_MAPPER = "faserf_button_mapper_prefs"
 
-    fun exportTuning(tuning: TuningStore?): JSONObject? {
+    fun exportTuning(tuning: TuningConfigStore?): JSONObject? {
         tuning ?: return null
         val values = JSONObject()
         val items = tuning.listSpecsWithValues()
@@ -37,7 +37,7 @@ internal object UnifiedLauncherConfigSections {
         return JSONObject().put("values", values).put("items", items)
     }
 
-    fun importTuning(tuning: TuningStore?, obj: JSONObject, warnings: JSONArray): Boolean {
+    fun importTuning(tuning: TuningConfigStore?, obj: JSONObject, warnings: JSONArray): Boolean {
         tuning ?: return false
         var changed = false
         val valuesObj = obj.optJSONObject("values")
