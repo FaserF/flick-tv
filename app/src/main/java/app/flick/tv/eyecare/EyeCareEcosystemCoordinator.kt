@@ -243,7 +243,7 @@ class EyeCareEcosystemCoordinator(
             usageMonitor.sample(nowMs, appContext.packageName)
         } else null
         if (isTv && usage != null) {
-            driver.setSensitivePackagePaused(TvHardwareColorDriver.isSensitivePackage(usage.currentPackage))
+            driver.setSensitivePackagePaused(TvHardwareColorDriver.isSensitivePackage(usage.foregroundPackage))
         }
 
         if (tuning.pgvectorEnrichmentEnabled && usage != null && usage.appSwitched && usage.dwellSecondsOnPrevious >= 30) {

@@ -34,6 +34,7 @@ data class SeerrWallpaperItem(
     val source: String = "seerr",
     val libraryName: String = "",
     val jellyfinItemId: String = "",
+    val logoUrl: String = "",
 )
 
 /**

@@ -135,7 +135,7 @@ describe("notifications mesh & Wave 3 web integration", () => {
     expect(screen.getByText("Hold (2s)")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /Notification Center/i }));
-    expect(screen.getByRole("dialog", { name: "Notification Center" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Notification Center" })).toBeTruthy();
     expect(screen.getByText("Push Unavailable")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "AI Drafts & Digest" }));
@@ -312,7 +312,7 @@ describe("notifications mesh & Wave 3 web integration", () => {
     await waitFor(() => expect(screen.getByTestId("notification-bell-badge").textContent).toBe("2"));
     fireEvent.click(screen.getByRole("button", { name: /Notification Center/i }));
 
-    expect(screen.getByText("READ-ONLY")).toBeTruthy();
+    expect(await screen.findByText("READ-ONLY")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Upvote Deal" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Send Draft" })).toBeNull();
     expect(screen.getByRole("button", { name: "Archive" })).toBeTruthy();
