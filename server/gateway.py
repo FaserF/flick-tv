@@ -28,7 +28,19 @@ from server.config import (
     get_app_identity,
     get_feature_flags,
     get_stream_gateway_url,
+    get_subapp_yaml_config,
     get_upstream_hub_url,
+)
+from server.subapps import (
+    build_public_subapp_config,
+    build_subapp_manifest,
+    find_subapp,
+    inject_subapp_head,
+    load_subapp_config,
+    render_subapp_icon_svg,
+    render_subapp_sw,
+    resolve_subapp_from_host,
+    rewrite_sso_set_cookie,
 )
 
 __all__ = [
@@ -290,10 +302,18 @@ def create_gateway_app(
                 data=body,
                 allow_redirects=False,
             ) as upstream_resp:
-                resp_headers = {k: v for k, v in upstream_resp.headers.items() if k.lower() not in HOP_BY_HOP_HEADERS}
+                resp_headers = {k: v for k, v in upstream_resp.headers.items() if k.lower() not in HOP_BY_HOP_HEADERS and k.lower() != "set-cookie"}
                 if request.path.startswith("/api/v1/stream/"):
                     resp_headers.setdefault("Access-Control-Expose-Headers", "Content-Range, Accept-Ranges, Content-Length")
                 stream = web.StreamResponse(status=upstream_resp.status, headers=resp_headers)
+                subapp_cfg = load_subapp_config(get_subapp_yaml_config())
+                for cookie_val in upstream_resp.headers.getall("Set-Cookie", []):
+                    rewritten = (
+                        rewrite_sso_set_cookie(cookie_val, subapp_cfg.sso_cookie_domain)
+                        if subapp_cfg.sso_cookie_domain
+                        else cookie_val
+                    )
+                    stream.headers.add("Set-Cookie", rewritten)
                 await stream.prepare(request)
                 async for chunk in upstream_resp.content.iter_chunked(64 * 1024):
                     await stream.write(chunk)
@@ -303,18 +323,79 @@ def create_gateway_app(
             log.warning("Upstream %s unavailable (%s): %s", service, target_url, exc)
             return web.json_response({"error": "upstream_unavailable", "service": service}, status=502)
 
+    def _active_subapp(request: web.Request):
+        cfg = load_subapp_config(get_subapp_yaml_config())
+        host_hdr = request.headers.get("X-Forwarded-Host") or request.host
+        return cfg, resolve_subapp_from_host(host_hdr, cfg)
+
+    async def handle_subapp_config(request: web.Request) -> web.Response:
+        cfg, active = _active_subapp(request)
+        payload = build_public_subapp_config(cfg)
+        payload["activeSubAppId"] = active.id if active else None
+        return web.json_response(payload)
+
+    async def handle_subapp_icon(request: web.Request) -> web.Response:
+        app_id = request.match_info.get("app_id", "").strip().lower()
+        spec = find_subapp(app_id)
+        if spec is None:
+            return web.json_response({"error": "unknown_subapp"}, status=404)
+        return web.Response(
+            text=render_subapp_icon_svg(spec),
+            content_type="image/svg+xml",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+
+    async def handle_manifest(request: web.Request) -> web.StreamResponse:
+        _, active = _active_subapp(request)
+        if active is not None:
+            return web.json_response(
+                build_subapp_manifest(active),
+                content_type="application/manifest+json",
+                headers={"Cache-Control": "no-cache"},
+            )
+        manifest_file = resolved_static / "manifest.webmanifest"
+        if manifest_file.is_file():
+            return web.FileResponse(manifest_file)
+        return web.json_response({"name": identity.display_name, "short_name": identity.short_name, "start_url": "./"}, content_type="application/manifest+json")
+
+    async def handle_sw(request: web.Request) -> web.StreamResponse:
+        _, active = _active_subapp(request)
+        if active is not None:
+            return web.Response(
+                text=render_subapp_sw(active),
+                content_type="application/javascript",
+                headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"},
+            )
+        sw_file = resolved_static / "sw.js"
+        if sw_file.is_file():
+            return web.FileResponse(sw_file)
+        return web.Response(text="", content_type="application/javascript")
+
     async def handle_spa(request: web.Request) -> web.StreamResponse:
         rel = request.match_info.get("tail", "").lstrip("/")
-        if rel:
+        if rel and rel != "index.html":
             candidate = (resolved_static / rel).resolve()
             if resolved_static.resolve() in candidate.parents and candidate.is_file():
                 return web.FileResponse(candidate)
         index = resolved_static / "index.html"
         if index.is_file():
+            cfg, active = _active_subapp(request)
+            if active is not None:
+                raw_html = index.read_text(encoding="utf-8")
+                return web.Response(
+                    text=inject_subapp_head(raw_html, active, cfg),
+                    content_type="text/html",
+                    charset="utf-8",
+                    headers={"Cache-Control": "no-cache"},
+                )
             return web.FileResponse(index)
         return web.json_response({"service": identity.service_id, "canonical_name": identity.slug, "status": "spa_not_built"}, status=200)
 
     app.router.add_get("/api/health", handle_health)
+    app.router.add_get("/api/v1/subapps/config", handle_subapp_config)
+    app.router.add_get("/subapp-icon/{app_id}.svg", handle_subapp_icon)
+    app.router.add_get("/manifest.webmanifest", handle_manifest)
+    app.router.add_get("/sw.js", handle_sw)
     app.router.add_route("*", "/api/{tail:.*}", handle_proxy)
     app.router.add_route("*", "/a2a/{tail:.*}", handle_proxy)
     app.router.add_route("*", "/ws/{tail:.*}", handle_proxy)

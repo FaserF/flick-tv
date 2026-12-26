@@ -1,0 +1,352 @@
+{
+  "schemaVersion": "1.0.0",
+  "description": "Canonical SSoT catalog for Smart Home Launcher Virtual Apps (13 Core + 12 Hermes Domain) and 3 optional Plugin Sub-Apps across Android 18 Beta 1, Android TV, and Subdomain PWAs.",
+  "deepLinkScheme": "faserf-app",
+  "virtualTaskScheme": "faserf-vapp",
+  "apps": [
+    {
+      "id": "settings", "virtualPackage": "de.faserf.virtual.settings", "title": "Settings", "shortTitle": "Settings",
+      "subtitle": "Unified Pixel & Google TV preferences", "category": "CORE", "iconKey": "settings",
+      "accentColorHex": "#334155", "backgroundColorHex": "#0A0F1A", "pwaSubdomainSlug": "settings",
+      "webRoute": "settings", "webTab": null, "hasSystemAlias": true, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": true, "defaultAliasOnPhone": true, "defaultAliasOnTv": true,
+      "notificationChannel": { "channelId": "vapp_settings", "groupId": "group_vapp_core", "importance": "low", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "settings_display", "label": "Display & Theme", "deepLinkUri": "faserf-app://settings?section=appearance" },
+        { "id": "settings_servers", "label": "Servers & Sync", "deepLinkUri": "faserf-app://settings?section=servers" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "tv_remote", "virtualPackage": "de.faserf.virtual.tvremote", "title": "Remote", "shortTitle": "Remote",
+      "subtitle": "D-Pad, apps, files & debloat", "category": "CORE", "iconKey": "tv_remote",
+      "accentColorHex": "#0891B2", "backgroundColorHex": "#06151C", "pwaSubdomainSlug": "remote",
+      "webRoute": "smarthome", "webTab": "remote", "hasSystemAlias": true, "supportsPhone": true, "supportsTv": false,
+      "supportsOffline": true, "defaultAliasOnPhone": true, "defaultAliasOnTv": false,
+      "notificationChannel": { "channelId": "vapp_tv_remote", "groupId": "group_vapp_core", "importance": "low", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": false },
+      "shortcuts": [
+        { "id": "remote_dpad", "label": "D-Pad", "deepLinkUri": "faserf-app://tv_remote" },
+        { "id": "remote_apps", "label": "TV Apps", "deepLinkUri": "faserf-app://tv_remote?tab=apps" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "media", "virtualPackage": "de.faserf.virtual.media", "title": "Media", "shortTitle": "Media",
+      "subtitle": "Movies, series, YouTube, Live TV & downloads", "category": "CORE", "iconKey": "media",
+      "accentColorHex": "#4F46E5", "backgroundColorHex": "#0C0A1F", "pwaSubdomainSlug": "media",
+      "webRoute": "media", "webTab": "discover", "hasSystemAlias": true, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": true, "defaultAliasOnPhone": true, "defaultAliasOnTv": true,
+      "notificationChannel": { "channelId": "vapp_media", "groupId": "group_vapp_core", "importance": "default", "supportsLiveUpdates": true, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "media_cinema", "label": "Cinema", "deepLinkUri": "faserf-app://media?tab=cinema" },
+        { "id": "media_video", "label": "Videos", "deepLinkUri": "faserf-app://media?tab=video" },
+        { "id": "media_live", "label": "Live TV", "deepLinkUri": "faserf-app://media?tab=live_offline" }
+      ],
+      "shareTargetMimeTypes": ["text/plain", "video/*"]
+    },
+    {
+      "id": "music", "virtualPackage": "de.faserf.virtual.music", "title": "Music", "shortTitle": "Music",
+      "subtitle": "Music libraries, radio, queue & synced lyrics", "category": "CORE", "iconKey": "music",
+      "accentColorHex": "#059669", "backgroundColorHex": "#051912", "pwaSubdomainSlug": "music",
+      "webRoute": "media", "webTab": "library", "hasSystemAlias": true, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": false, "defaultAliasOnPhone": true, "defaultAliasOnTv": true,
+      "notificationChannel": { "channelId": "vapp_music", "groupId": "group_vapp_core", "importance": "low", "supportsLiveUpdates": true, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "music_radio", "label": "Live Radio", "deepLinkUri": "faserf-app://music?tab=radio" },
+        { "id": "music_library", "label": "Library", "deepLinkUri": "faserf-app://music?tab=library" }
+      ],
+      "shareTargetMimeTypes": ["text/plain", "audio/*"]
+    },
+    {
+      "id": "shorts", "virtualPackage": "de.faserf.virtual.shorts", "title": "Shorts", "shortTitle": "Shorts",
+      "subtitle": "YouTube Shorts, Reels & TikTok with focus limits", "category": "CORE", "iconKey": "shorts",
+      "accentColorHex": "#E11D48", "backgroundColorHex": "#1A050B", "pwaSubdomainSlug": "shorts",
+      "webRoute": "media", "webTab": "video", "hasSystemAlias": true, "supportsPhone": true, "supportsTv": false,
+      "supportsOffline": false, "defaultAliasOnPhone": true, "defaultAliasOnTv": false,
+      "notificationChannel": { "channelId": "vapp_shorts", "groupId": "group_vapp_core", "importance": "default", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "shorts_feed", "label": "Open Feed", "deepLinkUri": "faserf-app://shorts" }
+      ],
+      "shareTargetMimeTypes": ["text/plain"]
+    },
+    {
+      "id": "hermes", "virtualPackage": "de.faserf.virtual.hermes", "title": "Hermes", "shortTitle": "Hermes",
+      "subtitle": "AI agent hub & connected domain apps", "category": "CORE", "iconKey": "hermes",
+      "accentColorHex": "#2563EB", "backgroundColorHex": "#081226", "pwaSubdomainSlug": "hermes",
+      "webRoute": "hermes", "webTab": null, "hasSystemAlias": true, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": true, "defaultAliasOnPhone": true, "defaultAliasOnTv": true,
+      "notificationChannel": { "channelId": "vapp_hermes", "groupId": "group_vapp_core", "importance": "high", "supportsLiveUpdates": false, "supportsBubbles": true, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "hermes_chat", "label": "New Chat", "deepLinkUri": "faserf-app://chats" },
+        { "id": "hermes_monitor", "label": "Monitor", "deepLinkUri": "faserf-app://monitor" }
+      ],
+      "shareTargetMimeTypes": ["text/plain", "image/*", "*/*"]
+    },
+    {
+      "id": "agents", "virtualPackage": "de.faserf.virtual.hermes.agy", "title": "Agents", "shortTitle": "Agents",
+      "subtitle": "Antigravity fleet, chat, quota & Android node", "category": "CORE", "iconKey": "agents",
+      "accentColorHex": "#7C3AED", "backgroundColorHex": "#100B1F", "pwaSubdomainSlug": "agents",
+      "webRoute": "antigravity", "webTab": null, "hasSystemAlias": true, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": false, "defaultAliasOnPhone": true, "defaultAliasOnTv": true,
+      "notificationChannel": { "channelId": "vapp_agents", "groupId": "group_vapp_core", "importance": "default", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "agents_fleet", "label": "Fleet Status", "deepLinkUri": "faserf-app://agents" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "integrations", "virtualPackage": "de.faserf.virtual.integrations", "title": "Plugins", "shortTitle": "Plugins",
+      "subtitle": "Connected servers, plugins & extensions", "category": "CORE", "iconKey": "integrations",
+      "accentColorHex": "#0D9488", "backgroundColorHex": "#051917", "pwaSubdomainSlug": "plugins",
+      "webRoute": "plugins", "webTab": null, "hasSystemAlias": true, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": true, "defaultAliasOnPhone": true, "defaultAliasOnTv": true,
+      "notificationChannel": { "channelId": "vapp_integrations", "groupId": "group_vapp_core", "importance": "low", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "plugins_sync", "label": "Sync Plugins", "deepLinkUri": "faserf-app://integrations" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "updates", "virtualPackage": "de.faserf.virtual.updates", "title": "Updates", "shortTitle": "Updates",
+      "subtitle": "App updates, release notes & channel manager", "category": "CORE", "iconKey": "updates",
+      "accentColorHex": "#16A34A", "backgroundColorHex": "#06190D", "pwaSubdomainSlug": "updates",
+      "webRoute": "settings", "webTab": "updates", "hasSystemAlias": true, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": true, "defaultAliasOnPhone": false, "defaultAliasOnTv": false,
+      "notificationChannel": { "channelId": "vapp_updates", "groupId": "group_vapp_core", "importance": "default", "supportsLiveUpdates": true, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "updates_check", "label": "Check Updates", "deepLinkUri": "faserf-app://updates" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "store", "virtualPackage": "de.faserf.virtual.store", "title": "Store", "shortTitle": "Store",
+      "subtitle": "F-Droid, GitHub Releases, Play Market & WinGet apps", "category": "CORE", "iconKey": "store",
+      "accentColorHex": "#1D4ED8", "backgroundColorHex": "#081024", "pwaSubdomainSlug": "store",
+      "webRoute": "apps", "webTab": null, "hasSystemAlias": true, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": true, "defaultAliasOnPhone": true, "defaultAliasOnTv": true,
+      "notificationChannel": { "channelId": "vapp_store", "groupId": "group_vapp_core", "importance": "default", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "store_apps", "label": "Browse Apps", "deepLinkUri": "faserf-app://store" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "messaging_hub", "virtualPackage": "de.faserf.virtual.messaginghub", "title": "Messages", "shortTitle": "Messages",
+      "subtitle": "Unified inbox across WhatsApp, Telegram & Signal", "category": "CORE", "iconKey": "messaging_hub",
+      "accentColorHex": "#0284C7", "backgroundColorHex": "#051520", "pwaSubdomainSlug": "messages",
+      "webRoute": "comms", "webTab": null, "hasSystemAlias": true, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": true, "defaultAliasOnPhone": true, "defaultAliasOnTv": true,
+      "notificationChannel": { "channelId": "vapp_messaging_hub", "groupId": "group_vapp_core", "importance": "high", "supportsLiveUpdates": false, "supportsBubbles": true, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "msg_inbox", "label": "Inbox", "deepLinkUri": "faserf-app://messaging-hub" }
+      ],
+      "shareTargetMimeTypes": ["text/plain", "image/*"]
+    },
+    {
+      "id": "google_home", "virtualPackage": "de.faserf.virtual.googlehome", "title": "Google Home", "shortTitle": "Home",
+      "subtitle": "Smart home rooms, devices & Gemini assistant", "category": "CORE", "iconKey": "google_home",
+      "accentColorHex": "#0EA5E9", "backgroundColorHex": "#061621", "pwaSubdomainSlug": "home",
+      "webRoute": "smarthome", "webTab": null, "hasSystemAlias": true, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": false, "defaultAliasOnPhone": true, "defaultAliasOnTv": true,
+      "notificationChannel": { "channelId": "vapp_google_home", "groupId": "group_vapp_core", "importance": "default", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "gh_rooms", "label": "Rooms", "deepLinkUri": "faserf-app://google-home" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "virtual_android", "virtualPackage": "de.faserf.virtual.android", "title": "Cloud Phone", "shortTitle": "Cloud Phone",
+      "subtitle": "Remote cloud Android screen, apps & notifications", "category": "CORE", "iconKey": "virtual_android",
+      "accentColorHex": "#3B82F6", "backgroundColorHex": "#091326", "pwaSubdomainSlug": "cloudphone",
+      "webRoute": "apps", "webTab": "cloud", "hasSystemAlias": true, "supportsPhone": true, "supportsTv": false,
+      "supportsOffline": false, "defaultAliasOnPhone": false, "defaultAliasOnTv": false,
+      "notificationChannel": { "channelId": "vapp_virtual_android", "groupId": "group_vapp_core", "importance": "default", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "va_screen", "label": "Open Screen", "deepLinkUri": "faserf-app://virtual-android" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "chats", "virtualPackage": "de.faserf.virtual.hermes.chats", "title": "Chats", "shortTitle": "Chats",
+      "subtitle": "Main & specialist threads synced with Telegram", "category": "HERMES_ASSISTANT", "iconKey": "chats",
+      "accentColorHex": "#2563EB", "backgroundColorHex": "#081226", "pwaSubdomainSlug": "chats",
+      "webRoute": "hermes", "webTab": "chats", "hasSystemAlias": false, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": true, "defaultAliasOnPhone": false, "defaultAliasOnTv": false,
+      "notificationChannel": { "channelId": "vapp_chats", "groupId": "group_vapp_hermes", "importance": "high", "supportsLiveUpdates": false, "supportsBubbles": true, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "chats_new", "label": "New Thread", "deepLinkUri": "faserf-app://chats" }
+      ],
+      "shareTargetMimeTypes": ["text/plain"]
+    },
+    {
+      "id": "monitor", "virtualPackage": "de.faserf.virtual.hermes.monitor", "title": "Monitor", "shortTitle": "Monitor",
+      "subtitle": "Live services, stacks, schedules & health", "category": "HERMES_FLEET", "iconKey": "monitor",
+      "accentColorHex": "#0891B2", "backgroundColorHex": "#06151C", "pwaSubdomainSlug": "monitor",
+      "webRoute": "hermes", "webTab": "monitor", "hasSystemAlias": false, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": false, "defaultAliasOnPhone": false, "defaultAliasOnTv": false,
+      "notificationChannel": { "channelId": "vapp_monitor", "groupId": "group_vapp_hermes", "importance": "default", "supportsLiveUpdates": true, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "monitor_health", "label": "Health", "deepLinkUri": "faserf-app://monitor" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "automations", "virtualPackage": "de.faserf.virtual.hermes.automations", "title": "Routines", "shortTitle": "Routines",
+      "subtitle": "Scenes, routines & cross-device schedules", "category": "HERMES_FLEET", "iconKey": "automations",
+      "accentColorHex": "#D97706", "backgroundColorHex": "#1C1205", "pwaSubdomainSlug": "routines",
+      "webRoute": "routines", "webTab": null, "hasSystemAlias": false, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": true, "defaultAliasOnPhone": false, "defaultAliasOnTv": false,
+      "notificationChannel": { "channelId": "vapp_automations", "groupId": "group_vapp_hermes", "importance": "default", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "routines_studio", "label": "Routine Studio", "deepLinkUri": "faserf-app://routines" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "news", "virtualPackage": "de.faserf.virtual.hermes.news", "title": "News", "shortTitle": "News",
+      "subtitle": "Personalized feed, Reader & daily briefing", "category": "HERMES_KNOWLEDGE", "iconKey": "news",
+      "accentColorHex": "#6366F1", "backgroundColorHex": "#0E0F24", "pwaSubdomainSlug": "news",
+      "webRoute": "hermes", "webTab": "news", "hasSystemAlias": false, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": true, "defaultAliasOnPhone": false, "defaultAliasOnTv": false,
+      "notificationChannel": { "channelId": "vapp_news", "groupId": "group_vapp_hermes", "importance": "low", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "news_brief", "label": "Daily Briefing", "deepLinkUri": "faserf-app://news" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "coding_fleet", "virtualPackage": "de.faserf.virtual.hermes.coding", "title": "Coding", "shortTitle": "Coding",
+      "subtitle": "Remote coding sessions, PRs & checks", "category": "HERMES_FLEET", "iconKey": "coding_fleet",
+      "accentColorHex": "#9333EA", "backgroundColorHex": "#150924", "pwaSubdomainSlug": "coding",
+      "webRoute": "hermes", "webTab": "coding", "hasSystemAlias": false, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": false, "defaultAliasOnPhone": false, "defaultAliasOnTv": false,
+      "notificationChannel": { "channelId": "vapp_coding_fleet", "groupId": "group_vapp_hermes", "importance": "default", "supportsLiveUpdates": true, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "coding_sessions", "label": "Sessions", "deepLinkUri": "faserf-app://coding_fleet" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "team_agora", "virtualPackage": "de.faserf.virtual.hermes.agora", "title": "Agora", "shortTitle": "Agora",
+      "subtitle": "Specialists, Council threads & Kanban tasks", "category": "HERMES_ASSISTANT", "iconKey": "team_agora",
+      "accentColorHex": "#4338CA", "backgroundColorHex": "#0C0A24", "pwaSubdomainSlug": "agora",
+      "webRoute": "hermes", "webTab": "agora", "hasSystemAlias": false, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": false, "defaultAliasOnPhone": false, "defaultAliasOnTv": false,
+      "notificationChannel": { "channelId": "vapp_team_agora", "groupId": "group_vapp_hermes", "importance": "default", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "agora_board", "label": "Council Board", "deepLinkUri": "faserf-app://team_agora" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "knowledge_memory", "virtualPackage": "de.faserf.virtual.hermes.memory", "title": "Memory", "shortTitle": "Memory",
+      "subtitle": "Hybrid RAG search, notes & action receipts", "category": "HERMES_KNOWLEDGE", "iconKey": "knowledge_memory",
+      "accentColorHex": "#0F766E", "backgroundColorHex": "#051917", "pwaSubdomainSlug": "memory",
+      "webRoute": "hermes", "webTab": "memory", "hasSystemAlias": false, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": true, "defaultAliasOnPhone": false, "defaultAliasOnTv": false,
+      "notificationChannel": { "channelId": "vapp_knowledge_memory", "groupId": "group_vapp_hermes", "importance": "low", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "memory_search", "label": "Search Memory", "deepLinkUri": "faserf-app://knowledge_memory" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "finance", "virtualPackage": "de.faserf.virtual.hermes.finance", "title": "Finance", "shortTitle": "Finance",
+      "subtitle": "Portfolio X-Ray, cashflow & savings analytics", "category": "HERMES_LIFESTYLE", "iconKey": "finance",
+      "accentColorHex": "#15803D", "backgroundColorHex": "#061A0D", "pwaSubdomainSlug": "finance",
+      "webRoute": "hermes", "webTab": "finance", "hasSystemAlias": false, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": false, "defaultAliasOnPhone": false, "defaultAliasOnTv": false,
+      "notificationChannel": { "channelId": "vapp_finance", "groupId": "group_vapp_hermes", "importance": "default", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "finance_overview", "label": "Overview", "deepLinkUri": "faserf-app://finance" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "gameseerr", "virtualPackage": "de.faserf.virtual.hermes.gameseerr", "title": "GameSeerr", "shortTitle": "GameSeerr",
+      "subtitle": "Discover PC/Switch games & 1-tap requests", "category": "HERMES_LIFESTYLE", "iconKey": "gameseerr",
+      "accentColorHex": "#DB2777", "backgroundColorHex": "#1D0712", "pwaSubdomainSlug": "gameseerr",
+      "webRoute": "hermes", "webTab": "gameseerr", "hasSystemAlias": false, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": false, "defaultAliasOnPhone": false, "defaultAliasOnTv": false,
+      "notificationChannel": { "channelId": "vapp_gameseerr", "groupId": "group_vapp_hermes", "importance": "default", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "gameseerr_discover", "label": "Discover", "deepLinkUri": "faserf-app://gameseerr" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "shop_studio", "virtualPackage": "de.faserf.virtual.hermes.shop", "title": "Shop Studio", "shortTitle": "Shop",
+      "subtitle": "Digital product drafts & publish queue", "category": "HERMES_LIFESTYLE", "iconKey": "shop_studio",
+      "accentColorHex": "#EA580C", "backgroundColorHex": "#1D0D05", "pwaSubdomainSlug": "shop",
+      "webRoute": "hermes", "webTab": "shop", "hasSystemAlias": false, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": false, "defaultAliasOnPhone": false, "defaultAliasOnTv": false,
+      "notificationChannel": { "channelId": "vapp_shop_studio", "groupId": "group_vapp_hermes", "importance": "default", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "shop_queue", "label": "Publish Queue", "deepLinkUri": "faserf-app://shop_studio" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "omnidesk", "virtualPackage": "de.faserf.virtual.hermes.omnidesk", "title": "OmniDesk", "shortTitle": "OmniDesk",
+      "subtitle": "8000 Hz keyboard, Desk Glow & Ambilight", "category": "HERMES_FLEET", "iconKey": "omnidesk",
+      "accentColorHex": "#06B6D4", "backgroundColorHex": "#05191F", "pwaSubdomainSlug": "omnidesk",
+      "webRoute": "hermes", "webTab": "omnidesk", "hasSystemAlias": false, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": true, "defaultAliasOnPhone": false, "defaultAliasOnTv": false,
+      "notificationChannel": { "channelId": "vapp_omnidesk", "groupId": "group_vapp_hermes", "importance": "low", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": false },
+      "shortcuts": [
+        { "id": "omnidesk_glow", "label": "Desk Glow", "deepLinkUri": "faserf-app://omnidesk" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "pwa_host", "virtualPackage": "de.faserf.virtual.hermes.pwa", "title": "Web Apps", "shortTitle": "Web Apps",
+      "subtitle": "Self-hosted web panels & pinned shortcuts", "category": "HERMES_WEB", "iconKey": "pwa_host",
+      "accentColorHex": "#475569", "backgroundColorHex": "#0B1018", "pwaSubdomainSlug": "webapps",
+      "webRoute": "apps", "webTab": "pwa", "hasSystemAlias": false, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": true, "defaultAliasOnPhone": false, "defaultAliasOnTv": false,
+      "notificationChannel": { "channelId": "vapp_pwa_host", "groupId": "group_vapp_hermes", "importance": "low", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "pwa_manager", "label": "Manage Web Apps", "deepLinkUri": "faserf-app://pwa_host" }
+      ],
+      "shareTargetMimeTypes": []
+    }
+  ],
+  "pluginSubApps": [
+    {
+      "id": "nexscore", "virtualPackage": "de.faserf.virtual.nexscore", "title": "NexScore", "shortTitle": "NexScore",
+      "subtitle": "Live scoreboards, game rooms & digital decks", "category": "PLUGIN", "iconKey": "nexscore",
+      "accentColorHex": "#4F46E5", "backgroundColorHex": "#0C0A24", "pwaSubdomainSlug": "nexscore",
+      "webRoute": "nexscore", "webTab": null, "hasSystemAlias": false, "supportsPhone": true, "supportsTv": true,
+      "supportsOffline": true, "defaultAliasOnPhone": false, "defaultAliasOnTv": false,
+      "notificationChannel": { "channelId": "vapp_nexscore", "groupId": "group_vapp_hermes", "importance": "default", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "nexscore_open", "label": "Scoreboard", "deepLinkUri": "faserf-app://nexscore" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "switchcraft", "virtualPackage": "de.faserf.virtual.switchcraft", "title": "SwitchCraft", "shortTitle": "SwitchCraft",
+      "subtitle": "Silent installer packaging, WinGet & Intune tools", "category": "PLUGIN", "iconKey": "switchcraft",
+      "accentColorHex": "#0EA5E9", "backgroundColorHex": "#061621", "pwaSubdomainSlug": "switchcraft",
+      "webRoute": "switchcraft", "webTab": null, "hasSystemAlias": false, "supportsPhone": true, "supportsTv": false,
+      "supportsOffline": false, "defaultAliasOnPhone": false, "defaultAliasOnTv": false,
+      "notificationChannel": { "channelId": "vapp_switchcraft", "groupId": "group_vapp_hermes", "importance": "default", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "switchcraft_open", "label": "Open SwitchCraft", "deepLinkUri": "faserf-app://switchcraft" }
+      ],
+      "shareTargetMimeTypes": []
+    },
+    {
+      "id": "morphe", "virtualPackage": "de.faserf.virtual.morphe", "title": "Morphe", "shortTitle": "Morphe",
+      "subtitle": "Managed APK patching, updates & fleet sync", "category": "PLUGIN", "iconKey": "morphe",
+      "accentColorHex": "#A855F7", "backgroundColorHex": "#140A24", "pwaSubdomainSlug": "morphe",
+      "webRoute": "plugins", "webTab": "morphe", "hasSystemAlias": false, "supportsPhone": true, "supportsTv": false,
+      "supportsOffline": false, "defaultAliasOnPhone": false, "defaultAliasOnTv": false,
+      "notificationChannel": { "channelId": "vapp_morphe", "groupId": "group_vapp_hermes", "importance": "default", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
+      "shortcuts": [
+        { "id": "morphe_open", "label": "Patch Manager", "deepLinkUri": "faserf-app://integrations" }
+      ],
+      "shareTargetMimeTypes": []
+    }
+  ]
+}

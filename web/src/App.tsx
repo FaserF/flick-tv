@@ -44,6 +44,8 @@ import { GlobalShortcutsModal } from "./components/pwa/GlobalShortcutsModal";
 import { usePwaRuntime } from "./lib/usePwaRuntime";
 import { isEditableTarget, matchesShortcutEvent } from "@faserf/pwa-core";
 import { NotificationCenterHost } from "./components/NotificationCenterHost";
+import { SubAppShellChrome } from "./components/SubAppShellChrome";
+import { fetchSubAppConfig, type SubAppPublicConfig } from "./lib/subAppBridge";
 import { APP_IDENTITY } from "./config/appIdentity";
 import { MediaPlayerProvider, useMediaPlayer } from "./media/MediaPlayerContext";
 import { MediaPlayerBar } from "./components/media/MediaPlayerBar";
@@ -85,7 +87,13 @@ function AppShellInner() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [globalShortcutsOpen, setGlobalShortcutsOpen] = useState(false);
+  const [subAppConfig, setSubAppConfig] = useState<SubAppPublicConfig | null>(null);
   const pwaRuntime = usePwaRuntime({ keepAwakeReason: route === "media" ? "media-hub" : null });
+  const activeSubApp = initialCtx.subAppContext?.isSubApp ? initialCtx.subAppContext.subApp : null;
+
+  useEffect(() => {
+    void fetchSubAppConfig().then((cfg) => { if (cfg) setSubAppConfig(cfg); });
+  }, []);
 
   useEffect(() => {
     applyTheme(readStoredTheme());
@@ -283,75 +291,35 @@ function AppShellInner() {
   }, [route, mediaEnabled, hermesEnabled, commsEnabled, appsEnabled, hideUnavailableFeatures]);
 
   const activeRequirement = routeRequirement[route] ?? null;
-
-  return (
+  const shellBackdrop = (
+    <LiquidMeshBackdrop
+      enabled={mp.appearance.meshEnabled}
+      amoledBlack={mp.appearance.amoledBlack}
+      dominantHex={mp.artworkPalette.dominant}
+      vibrantHex={mp.artworkPalette.vibrant}
+      mutedHex={mp.artworkPalette.muted}
+      intensity={mp.appearance.animationIntensity}
+    />
+  );
+  const shellBanners = (
     <>
-      <ResponsiveAppShell
-        brandTitle={t("app.title")}
-        brandSubtitle={shellMode === "music" ? "Music & Media" : t("app.subtitle")}
-        brandIcon={<Disc3 className="h-5 w-5" />}
-        navItems={flatNavItems}
-        navGroups={navGroups}
-        dockTabs={dockTabs}
-        activeTab={route === "media" ? `media:${mediaTab}` : route}
-        onSelectTab={handleDockSelect}
-        pageTitle={pageTitle}
-        amoled={mp.appearance.amoledBlack}
-        density={mp.appearance.density}
-        backdrop={
-          <LiquidMeshBackdrop
-            enabled={mp.appearance.meshEnabled}
-            amoledBlack={mp.appearance.amoledBlack}
-            dominantHex={mp.artworkPalette.dominant}
-            vibrantHex={mp.artworkPalette.vibrant}
-            mutedHex={mp.artworkPalette.muted}
-            intensity={mp.appearance.animationIntensity}
-          />
-        }
-        headerActions={
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-3 text-xs font-medium text-[var(--faserf-text)] backdrop-blur-xl transition hover:bg-[var(--faserf-glass-surface-3)]"
-            >
-              <Search className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="sr-only sm:not-sr-only">Search</span>
-              <kbd aria-hidden="true" className="hidden rounded bg-[var(--faserf-glass-surface-3)] px-1.5 py-0.5 font-mono text-[10px] md:inline">⌘K</kbd>
-            </button>
-            <NotificationCenterHost />
-            <button
-              type="button"
-              onClick={() => openHandoffPicker()}
-              aria-label={t("handoff.button")}
-              title={t("handoff.button")}
-              className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] backdrop-blur-xl transition hover:border-[var(--faserf-accent)]/50"
-            >
-              <Share2 className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        }
-        banners={
-          <>
-            <PwaInstallBanner />
-            <ProximityHandoffBanner
-              suggestion={handoff.proximitySuggestion}
-              onAccept={(s) => void handleAcceptProximity(s)}
-              onDismiss={handoff.dismissProximity}
-              onToggleAutoSwitch={(r, tid, en) => void handoff.setRoomAutoSwitch(r, tid, en)}
-            />
-            <ActiveHandoffBar
-              session={handoff.activeSession}
-              onControl={(action, extra) => void handoff.sendControl(action, extra)}
-              onPullHere={(targetId) => void handoff.pullHere(targetId)}
-              onSyncVirtualApp={(s) => setRoute(resolveRouteFromPayload(s.payload))}
-              onDisconnect={handoff.disconnectSession}
-            />
-          </>
-        }
-        mobileMiniBar={hasTrack ? <MediaPlayerBar variant="pill" /> : undefined}
-        bottomBar={hasTrack ? <MediaPlayerBar variant="bar" /> : undefined}
-      >
+      <PwaInstallBanner />
+      <ProximityHandoffBanner
+        suggestion={handoff.proximitySuggestion}
+        onAccept={(s) => void handleAcceptProximity(s)}
+        onDismiss={handoff.dismissProximity}
+        onToggleAutoSwitch={(r, tid, en) => void handoff.setRoomAutoSwitch(r, tid, en)}
+      />
+      <ActiveHandoffBar
+        session={handoff.activeSession}
+        onControl={(action, extra) => void handoff.sendControl(action, extra)}
+        onPullHere={(targetId) => void handoff.pullHere(targetId)}
+        onSyncVirtualApp={(s) => setRoute(resolveRouteFromPayload(s.payload))}
+        onDisconnect={handoff.disconnectSession}
+      />
+    </>
+  );
+  const shellBody = (
         <div className="mx-auto w-full max-w-6xl space-y-6">
           <PwaStatusBanners runtime={pwaRuntime} />
           {activeRequirement && (
@@ -431,7 +399,68 @@ function AppShellInner() {
             />
           )}
         </div>
+  );
+
+  return (
+    <>
+      {activeSubApp ? (
+        <SubAppShellChrome
+          subApp={activeSubApp}
+          launcherOrigin={initialCtx.subAppContext?.launcherOrigin ?? subAppConfig?.launcherOrigin ?? null}
+          subAppConfig={subAppConfig}
+          backdrop={shellBackdrop}
+          banners={shellBanners}
+          mobileMiniBar={hasTrack ? <MediaPlayerBar variant="pill" /> : undefined}
+          bottomBar={hasTrack ? <MediaPlayerBar variant="bar" /> : undefined}
+          onOpenPalette={() => setPaletteOpen(true)}
+          onOpenHandoff={() => openHandoffPicker()}
+        >
+          {shellBody}
+        </SubAppShellChrome>
+      ) : (
+      <ResponsiveAppShell
+        brandTitle={t("app.title")}
+        brandSubtitle={shellMode === "music" ? "Music & Media" : t("app.subtitle")}
+        brandIcon={<Disc3 className="h-5 w-5" />}
+        navItems={flatNavItems}
+        navGroups={navGroups}
+        dockTabs={dockTabs}
+        activeTab={route === "media" ? `media:${mediaTab}` : route}
+        onSelectTab={handleDockSelect}
+        pageTitle={pageTitle}
+        amoled={mp.appearance.amoledBlack}
+        density={mp.appearance.density}
+        backdrop={shellBackdrop}
+        headerActions={
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-3 text-xs font-medium text-[var(--faserf-text)] backdrop-blur-xl transition hover:bg-[var(--faserf-glass-surface-3)]"
+            >
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Search</span>
+              <kbd aria-hidden="true" className="hidden rounded bg-[var(--faserf-glass-surface-3)] px-1.5 py-0.5 font-mono text-[10px] md:inline">⌘K</kbd>
+            </button>
+            <NotificationCenterHost />
+            <button
+              type="button"
+              onClick={() => openHandoffPicker()}
+              aria-label={t("handoff.button")}
+              title={t("handoff.button")}
+              className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] backdrop-blur-xl transition hover:border-[var(--faserf-accent)]/50"
+            >
+              <Share2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        }
+        banners={shellBanners}
+        mobileMiniBar={hasTrack ? <MediaPlayerBar variant="pill" /> : undefined}
+        bottomBar={hasTrack ? <MediaPlayerBar variant="bar" /> : undefined}
+      >
+        {shellBody}
       </ResponsiveAppShell>
+      )}
 
       <MoreNavigationSheet
         open={moreOpen}

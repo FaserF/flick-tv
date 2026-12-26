@@ -118,6 +118,25 @@ def get_upstream_hub_url() -> str:
     return os.environ.get("HUB_UPSTREAM_URL", "").strip().rstrip("/")
 
 
+def get_subapp_yaml_config() -> dict[str, Any]:
+    """Read optional ``subapps:`` mapping from ``SERVER_CONFIG_PATH`` if PyYAML is available."""
+    cfg_path_raw = os.environ.get("SERVER_CONFIG_PATH", "").strip()
+    if not cfg_path_raw:
+        return {}
+    cfg_path = Path(cfg_path_raw)
+    if not cfg_path.is_file():
+        return {}
+    try:
+        import yaml  # type: ignore[import-untyped]
+
+        loaded = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict) and isinstance(loaded.get("subapps"), dict):
+            return dict(loaded["subapps"])
+    except (OSError, ValueError, ImportError):
+        return {}
+    return {}
+
+
 def get_stream_gateway_url() -> str:
     """Return optional external stream gateway URL (e.g. nginx stream_gateway :8097)."""
     return os.environ.get("STREAM_GATEWAY_URL", "").strip().rstrip("/")

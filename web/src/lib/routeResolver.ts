@@ -25,10 +25,17 @@ export type MediaSuiteTab =
   | "vault";
 export type ShellMode = "music" | "hub";
 
+import {
+  mapSubAppMediaTab,
+  resolveSubAppContext,
+  type ResolvedSubAppContext,
+} from "./subAppBridge";
+
 export interface InitialShellContext {
   initialRoute: AppRouteId;
   initialMediaTab: MediaSuiteTab;
   mode: ShellMode;
+  subAppContext?: ResolvedSubAppContext;
 }
 
 export interface LocationLike {
@@ -50,7 +57,8 @@ const MEDIA_TABS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Resolves the initial shell route and mode from generic hostname/path/query heuristics.
+ * Resolves the initial shell route and mode from Sub-App context (`window.__FASERF_SUBAPP__`,
+ * `?subapp=`, configured wildcard/explicit domains) plus generic hostname/path/query heuristics.
  * Preserves Home Assistant Ingress prefixes (`/api/hassio_ingress/...`) without mutating them.
  */
 export function resolveInitialShellContext(loc?: LocationLike): InitialShellContext {
@@ -62,7 +70,26 @@ export function resolveInitialShellContext(loc?: LocationLike): InitialShellCont
   const modeParam = params.get("mode")?.toLowerCase();
   const viewParam = params.get("view")?.toLowerCase();
   const tabParam = params.get("tab")?.toLowerCase() ?? "";
-  const initialMediaTab: MediaSuiteTab = MEDIA_TABS.has(tabParam) ? (tabParam as MediaSuiteTab) : "discover";
+  const explicitMediaTab = MEDIA_TABS.has(tabParam) ? (tabParam as MediaSuiteTab) : null;
+
+  const subAppContext = resolveSubAppContext({
+    hostname: source.hostname,
+    pathname: source.pathname,
+    search: source.search,
+  });
+
+  if (subAppContext.isSubApp && subAppContext.subApp) {
+    const spec = subAppContext.subApp;
+    const isMedia = spec.webRoute === "media";
+    return {
+      initialRoute: spec.webRoute,
+      initialMediaTab: explicitMediaTab ?? mapSubAppMediaTab(spec) ?? "discover",
+      mode: isMedia ? "music" : "hub",
+      subAppContext,
+    };
+  }
+
+  const initialMediaTab: MediaSuiteTab = explicitMediaTab ?? "discover";
 
   const isMusicHost = hostname.startsWith("music.") || hostname.startsWith("media.");
   const isMediaPath = /^\/media(\/|$)/.test(pathname) || pathname.endsWith("/media");
