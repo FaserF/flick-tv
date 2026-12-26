@@ -1,5 +1,6 @@
 use super::*;
 
+#[derive(Default)]
 pub(super) struct BorderTracker {
     current: Option<[f32; 4]>,
     shrink_hold: [u8; 4],

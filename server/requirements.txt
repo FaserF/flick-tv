@@ -26,7 +26,7 @@ yt-dlp>=2026.1.0
 zeroconf>=0.135.0
 faserf-ai-core @ https://github.com/FaserF/repo-template/releases/download/v11.0.0/faserf_ai_core-11.0.0-py3-none-any.whl
 faserf-addon-sdk @ https://github.com/FaserF/repo-template/releases/download/v11.0.0/faserf_addon_sdk-11.0.0-py3-none-any.whl
-faserf-update-core @ https://github.com/FaserF/repo-template/releases/download/v11.0.0/faserf_update_core-11.0.0-py3-none-any.whl
+faserf-update-core @ git+https://github.com/FaserF/repo-template.git@v11#subdirectory=packages/faserf-update-core
 # Optional SwitchCraft & Morphe single-container dependencies (opt-in at runtime)
 boto3>=1.35.0
 olefile>=0.47

@@ -19,6 +19,7 @@ import de.faserf.mediacore.sync.MusicSourceProvider
 import de.faserf.mediacore.sync.PlaybackTrack
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.controller.refreshRadioTop
+import de.faserf.mediahub.controller.toPlaybackTrack
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.ConcurrentHashMap
@@ -249,10 +250,9 @@ internal class FaserfLibraryCallback(
                 val remote = runCatching {
                     ctrl.multiProviderApi.searchFiltered(
                         query = query.trim(),
-                        provider = ctrl.uiState.value.activeProviderFilter.let {
-                            MusicSourceProvider.fromRaw(it.name)
-                        },
-                    )
+                        limit = 30,
+                        source = ctrl.uiState.value.activeProviderFilter.apiProvider,
+                    ).items.map { it.toPlaybackTrack() }
                 }.getOrDefault(emptyList())
                 if (remote.isNotEmpty()) {
                     remoteSearchCache[key] = remote

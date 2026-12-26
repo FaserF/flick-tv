@@ -274,6 +274,7 @@ mod helpers;
 pub use self::adalight::AdalightStreamer;
 use self::capture::{DxgiScreenCapture, GdiScreenCapture};
 pub use self::viewport::ActiveViewport;
+use self::viewport::{detect_active_viewport, sample_display_edges_with_viewport};
 pub use self::worker::spawn_ambilight_worker;
 use self::helpers::{is_secure_desktop_active, post_process_sampled_leds};
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Disc3, FastForward, Headphones, Loader2, Lock, Pause, Play,
   Radio, SkipBack, SkipForward, Users, Volume2, VolumeX,
@@ -37,6 +37,7 @@ export function GuestSessionJoinView({ shareToken }: { shareToken: string }) {
   const [guestToken, setGuestToken] = useState<string>(() => {
     try { return sessionStorage.getItem(storageKey) ?? ""; } catch { return ""; }
   });
+  const skipNextFetchRef = useRef(false);
   const [preview, setPreview] = useState<SessionJoinPreview | null>(null);
   const [state, setState] = useState<SharedSessionState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -54,6 +55,10 @@ export function GuestSessionJoinView({ shareToken }: { shareToken: string }) {
   useEffect(() => { applyTheme(readStoredTheme()); }, []);
 
   const loadPreviewOrSession = useCallback(async () => {
+    if (skipNextFetchRef.current) {
+      skipNextFetchRef.current = false;
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -112,6 +117,7 @@ export function GuestSessionJoinView({ shareToken }: { shareToken: string }) {
         return;
       }
       if (res.guestToken) {
+        if (res.state) skipNextFetchRef.current = true;
         setGuestToken(res.guestToken);
         try { sessionStorage.setItem(storageKey, res.guestToken); } catch { /* ignore */ }
       }

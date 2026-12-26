@@ -371,5 +371,4 @@ mod discovery;
 mod usb_worker;
 pub(crate) use self::audio::WasapiAudioVisualizer;
 pub use self::discovery::{now_rtc_timestamp, spawn_peripheral_discovery_worker};
-pub(super) use self::discovery::boost_keyboard_ambilight;
 pub use self::usb_worker::spawn_usb_hardware_worker;

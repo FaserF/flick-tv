@@ -322,6 +322,8 @@ jobs:
           DATA_DIR: "/tmp/shl-web-e2e-data"
           HUB_URL: "http://127.0.0.1:18198"
           DEMO_URL: "http://127.0.0.1:18200"
+          ADDON_API_TOKEN: "ci-e2e-ephemeral-token"
+          API_TOKEN: "ci-e2e-ephemeral-token"
         run: |
           mkdir -p "$DATA_DIR"
           python3 -m server.entrypoint > /tmp/shl-hub-e2e.log 2>&1 &

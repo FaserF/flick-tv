@@ -87,6 +87,7 @@ import de.faserf.mediahub.R
 import de.faserf.mediahub.cast.MusicCastBar
 import de.faserf.mediahub.cast.MusicCastPickerDialog
 import de.faserf.mediahub.controller.FaserfPlaybackController
+import de.faserf.mediahub.controller.registerAudioDeviceAutoSwitch
 import de.faserf.mediahub.controller.MusicProviderFilter
 import de.faserf.mediahub.controller.providerBadgeLabel
 import de.faserf.mediahub.controller.refreshHomeAndLibrary
@@ -130,7 +131,7 @@ fun MusicPhoneScreen(
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     androidx.compose.runtime.DisposableEffect(ctx, controller) {
-        val cb = de.faserf.mediahub.controller.registerAudioDeviceAutoSwitch(ctx)
+        val cb = controller.registerAudioDeviceAutoSwitch(ctx)
         onDispose {
             if (cb != null) {
                 (ctx.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager)
