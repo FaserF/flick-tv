@@ -214,7 +214,7 @@ async def api_send_notification(request: web.Request) -> web.Response:
         return web.json_response({"error": "unauthorized"}, status=401)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     res = await route_user_notification(
         user_id=uid,
@@ -236,7 +236,7 @@ async def api_update_notification_state(request: web.Request) -> web.Response:
     nid = request.match_info["nid"]
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     new_state = str(body.get("state") or "dismissed").strip().lower()
     if new_state not in ("read", "unread", "dismissed", "snoozed", "replied"):
@@ -282,7 +282,7 @@ async def api_patch_notification_prefs(request: web.Request) -> web.Response:
         return web.json_response({"error": "unauthorized"}, status=401)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     prefs = save_notification_prefs(uid, body)
     await publish_sync_event(uid, "notification.preferences_updated", prefs)

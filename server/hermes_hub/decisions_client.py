@@ -40,7 +40,7 @@ def _is_credit_cutoff_active() -> bool:
                 data = json.loads(Path(p).read_text(encoding="utf-8"))
                 if data.get("cutoff_active"):
                     return True
-            except OSError, ValueError:
+            except (OSError, ValueError):
                 pass
     return False
 

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -266,7 +267,7 @@ async def build_intunewin_from_uploads(
             package_name=package_name,
             output_filename=resolved_out,
         )
-        raw_bytes = Path(pkg.output_path).read_bytes()
+        raw_bytes = await asyncio.to_thread(Path(pkg.output_path).read_bytes)
         out_name = Path(pkg.output_path).name
         meta = {
             "package_name": pkg.package_name,

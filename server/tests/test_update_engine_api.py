@@ -87,21 +87,33 @@ class TestUpdateEngineApi(AioHTTPTestCase):
         return app
 
     async def test_items_and_ha_loop_exclusion(self) -> None:
-        resp = await self.client.get("/api/v1/updates/items")
-        assert resp.status == 200
-        data = await resp.json()
-        assert {i["id"] for i in data["items"]} == {"smarttube", "update.ha_core"}
+        from unittest.mock import patch
 
-        export_resp = await self.client.get("/api/v1/updates/items?exclude_ha=true")
-        assert export_resp.status == 200
-        export_data = await export_resp.json()
-        assert [i["id"] for i in export_data["items"]] == ["smarttube"]
+        unauth_resp = await self.client.get("/api/v1/updates/items")
+        assert unauth_resp.status == 401
+
+        with patch.object(update_engine_api, "request_user", return_value="owner"):
+            resp = await self.client.get("/api/v1/updates/items")
+            assert resp.status == 200
+            data = await resp.json()
+            assert {i["id"] for i in data["items"]} == {"smarttube", "update.ha_core"}
+
+            export_resp = await self.client.get("/api/v1/updates/items?exclude_ha=true")
+            assert export_resp.status == 200
+            export_data = await export_resp.json()
+            assert [i["id"] for i in export_data["items"]] == ["smarttube"]
 
     async def test_release_notes_and_unauthenticated_install_guard(self) -> None:
-        notes_resp = await self.client.get("/api/v1/updates/items/update.ha_core/release-notes")
-        assert notes_resp.status == 200
-        notes = await notes_resp.json()
-        assert "Full Changelog" in notes["release_notes"]
+        from unittest.mock import patch
+
+        unauth_notes = await self.client.get("/api/v1/updates/items/update.ha_core/release-notes")
+        assert unauth_notes.status == 401
+
+        with patch.object(update_engine_api, "request_user", return_value="owner"):
+            notes_resp = await self.client.get("/api/v1/updates/items/update.ha_core/release-notes")
+            assert notes_resp.status == 200
+            notes = await notes_resp.json()
+            assert "Full Changelog" in notes["release_notes"]
 
         unauth_resp = await self.client.post("/api/v1/updates/items/update.ha_core/install", json={"backup": True})
         assert unauth_resp.status == 401

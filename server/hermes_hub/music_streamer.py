@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import os
 import shutil
@@ -168,7 +169,15 @@ async def _ensure_mp3_transcode(
         ffmpeg, "-y", "-loglevel", "error", "-i", source_url, "-vn", "-acodec", "libmp3lame", "-ab", bitrate, tmp_path,
         stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
     )
-    _, err = await asyncio.wait_for(proc.communicate(), timeout=45.0)
+    try:
+        _, err = await asyncio.wait_for(proc.communicate(), timeout=45.0)
+    except TimeoutError:
+        with contextlib.suppress(ProcessLookupError):
+            proc.kill()
+        await proc.wait()
+        if os.path.isfile(tmp_path):
+            os.remove(tmp_path)
+        return None
     if proc.returncode == 0 and os.path.isfile(tmp_path):
         os.replace(tmp_path, out_path)
         evict_lru_cache(max_mb=max_mb, max_files=max_files, ttl_hours=ttl_hours)

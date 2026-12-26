@@ -85,7 +85,7 @@ async def get_db_delay(token: str | None = None) -> int:
     delay = attrs.get("delay", 0)
     try:
         return int(delay)
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return await _fetch_db_rest_api_fallback()
 
 
@@ -103,13 +103,13 @@ async def get_rain_probability(token: str | None = None) -> int:
         if prob is not None:
             try:
                 return int(prob)
-            except ValueError, TypeError:
+            except (ValueError, TypeError):
                 pass
     # Try global attributes if forecast doesn't have it
     prob = attrs.get("precipitation_probability", 0)
     try:
         return int(prob)
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return 0
 
 

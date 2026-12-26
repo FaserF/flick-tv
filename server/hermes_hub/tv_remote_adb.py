@@ -364,7 +364,7 @@ async def api_pair_adb_tv(request: web.Request) -> web.Response:
         return web.json_response({"error": "forbidden"}, status=403)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     host = str(body.get("host") or "").strip()
     code = str(body.get("code") or "").strip()
@@ -385,7 +385,7 @@ async def api_disconnect_adb_tv(request: web.Request) -> web.Response:
         return web.json_response({"error": "forbidden"}, status=403)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     host = str(body.get("host") or "").removeprefix("adb:").strip()
     if not _SAFE_HOST_RE.match(host):
@@ -415,7 +415,7 @@ async def api_connect_adb_tv(request: web.Request) -> web.Response:
         return web.json_response({"error": "forbidden"}, status=403)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     host = str(body.get("host") or "").strip()
     if not _SAFE_HOST_RE.match(host):
@@ -436,7 +436,7 @@ async def api_adb_tv_command(request: web.Request) -> web.Response:
         return web.json_response({"error": "forbidden"}, status=403)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     serial = str(body.get("serial") or "").removeprefix("adb:").strip()
     action = str(body.get("action") or "").strip()

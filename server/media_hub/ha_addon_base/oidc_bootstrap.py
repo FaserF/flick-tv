@@ -25,8 +25,12 @@ async def _run(client_name: str, redirect_uris: list[str], env_file: str) -> int
     env_vars = cfg.build_oauth2_proxy_env(creds)
     if env_file:
         lines = [f'{k}="{v}"\n' for k, v in env_vars.items()]
-        with open(env_file, "w", encoding="utf-8") as handle:
-            handle.writelines(lines)
+
+        def _write_env() -> None:
+            with open(env_file, "w", encoding="utf-8") as handle:
+                handle.writelines(lines)
+
+        await asyncio.to_thread(_write_env)
     else:
         print(json.dumps(env_vars))
     return 0

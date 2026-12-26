@@ -74,7 +74,7 @@ class BaseAgent:
         )
         try:
             return resp["choices"][0]["message"]["content"]
-        except KeyError, IndexError:
+        except (KeyError, IndexError):
             return ""
 
     async def send_handoff(

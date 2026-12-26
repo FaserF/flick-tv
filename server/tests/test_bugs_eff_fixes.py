@@ -252,6 +252,14 @@ def test_ha_bridge_digest_ignores_ts_and_ws_sends_only_deltas() -> None:
     app = FastAPI()
     app.include_router(routes_ha_bridge.build_ha_bridge_router(state))
 
+    from starlette.websockets import WebSocketDisconnect
+
+    client = TestClient(app)
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect("/api/ws/ha-bridge"):
+            pass
+
+    state.auth = types.SimpleNamespace(resolve_request=lambda *_a, **_kw: {"user_id": "owner"}, verify_token=lambda _t: None)
     sleep_calls = 0
 
     async def _fast_sleep(_sec: float) -> None:
@@ -263,7 +271,6 @@ def test_ha_bridge_digest_ignores_ts_and_ws_sends_only_deltas() -> None:
             raise RuntimeError("stop-test-loop")
 
     with patch.object(routes_ha_bridge.asyncio, "sleep", side_effect=_fast_sleep):
-        client = TestClient(app)
         with client.websocket_connect("/api/ws/ha-bridge") as ws:
             first = ws.receive_json()
             second = ws.receive_json()

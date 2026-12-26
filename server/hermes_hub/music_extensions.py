@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import os
+import shutil
 import time
 from typing import Any
 
@@ -87,13 +88,16 @@ async def run_music_hook(
         ext_dir = os.path.join(EXT_DIR, uid, eid)
         m_path = os.path.join(ext_dir, "manifest.json")
         c_path = os.path.join(ext_dir, rec.get("main") or "main.js")
-        if not (os.path.isfile(m_path) and os.path.isfile(c_path)):
-            continue
-        def _load_ext(mp: str = m_path, cp: str = c_path) -> tuple[dict[str, Any], str]:
+        def _load_ext(mp: str = m_path, cp: str = c_path) -> tuple[dict[str, Any], str] | None:
+            if not (os.path.isfile(mp) and os.path.isfile(cp)):
+                return None
             with open(mp, encoding="utf-8") as mf, open(cp, encoding="utf-8") as cf:
                 return json.load(mf), cf.read()
 
-        manifest, code = await asyncio.to_thread(_load_ext)
+        loaded = await asyncio.to_thread(_load_ext)
+        if loaded is None:
+            continue
+        manifest, code = loaded
 
         host_ctx = _build_host_context(uid, manifest, bucket)
         res = await _exec_sandbox(
@@ -206,14 +210,23 @@ async def api_delete_hermes_music_extension(request: web.Request) -> web.Respons
     removed = bucket["extensions"].pop(ext_id, None)
     bucket["order"] = [x for x in bucket["order"] if x != ext_id]
     _write_state(state)
-    if isinstance(removed, dict) and removed.get("main"):
-        code_path = os.path.realpath(str(removed["main"]))
-        ext_root = os.path.realpath(EXT_DIR)
-        if code_path.startswith(ext_root + os.sep) and os.path.isfile(code_path):
-            try:
-                os.remove(code_path)
-            except OSError as exc:
-                log.debug("Failed removing orphaned extension file %s: %s", code_path, exc)
+    if isinstance(removed, dict) and ext_id and "/" not in ext_id and "\\" not in ext_id and ".." not in ext_id:
+        uid_clean = os.path.basename(str(uid or "default"))
+
+        def _rm_ext_dir() -> None:
+            ext_root = os.path.realpath(EXT_DIR)
+            target_dir = os.path.realpath(os.path.join(EXT_DIR, uid_clean, ext_id))
+            if not target_dir.startswith(ext_root + os.sep):
+                return
+            if os.path.isdir(target_dir):
+                shutil.rmtree(target_dir)
+            elif os.path.isfile(target_dir):
+                os.remove(target_dir)
+
+        try:
+            await asyncio.to_thread(_rm_ext_dir)
+        except OSError as exc:
+            log.debug("Failed removing uninstalled extension dir for %s: %s", ext_id, exc)
     return web.json_response(list_user_extensions(uid))
 
 
@@ -313,13 +326,16 @@ async def api_hermes_music_extension_page(request: web.Request) -> web.Response:
     ext_dir = os.path.join(EXT_DIR, uid, ext_id)
     m_path = os.path.join(ext_dir, "manifest.json")
     c_path = os.path.join(ext_dir, rec.get("main") or "main.js")
-    if not (os.path.isfile(m_path) and os.path.isfile(c_path)):
-        return web.json_response({"error": "extension files missing"}, status=404)
-    def _load_page_ext() -> tuple[dict[str, Any], str]:
+    def _load_page_ext() -> tuple[dict[str, Any], str] | None:
+        if not (os.path.isfile(m_path) and os.path.isfile(c_path)):
+            return None
         with open(m_path, encoding="utf-8") as mf, open(c_path, encoding="utf-8") as cf:
             return json.load(mf), cf.read()
 
-    manifest, code = await asyncio.to_thread(_load_page_ext)
+    loaded_page = await asyncio.to_thread(_load_page_ext)
+    if loaded_page is None:
+        return web.json_response({"error": "extension files missing"}, status=404)
+    manifest, code = loaded_page
     host_ctx = _build_host_context(uid, manifest, bucket)
     res = await _exec_sandbox(
         manifest,

@@ -290,7 +290,7 @@ class Upstream(OmniRouteMixin, CloudflareMemoryMixin):
             idx = text.find("{")
             try:
                 return json.loads(text[idx:] if idx > 0 else text)
-            except json.JSONDecodeError, ValueError:
+            except (json.JSONDecodeError, ValueError):
                 return text
         return result
 

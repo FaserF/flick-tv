@@ -3,20 +3,31 @@
  * Isolated Node.js VM sandbox host for hermes_music / Music Extension API v1.
  *
  * Contract: reads one JSON payload on stdin and writes one JSON response on stdout.
- * Enforces strict frozen globals (no process/require/fs/child_process), execution
- * timeouts, manifest network allowlisting, and SSRF protection blocking loopback,
- * link-local, RFC1918, CGNAT, ULA, and cloud metadata addresses.
+ * Uses Node --permission, inner-realm-only closures over serialized JSON bridges
+ * (preventing .constructor escapes), execution timeouts, manifest network allowlisting,
+ * and SSRF protection blocking loopback, link-local, RFC1918, CGNAT, ULA, NAT64,
+ * 6to4, Teredo, IPv4-mapped IPv6 (dotted & hex), and cloud metadata addresses.
  */
 
 import dns from "node:dns/promises";
 import net from "node:net";
 import vm from "node:vm";
 
+import { INNER_PRELUDE_JS } from "./sandbox_prelude.mjs";
+
 const SYNC_TIMEOUT_MS = 5000;
 const HOOK_TIMEOUT_MS = 10000;
 const MAX_FETCH_CALLS = 16;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const MAX_LOGS = 50;
+
+function writeAndExit(obj, code) {
+  process.stdout.write(JSON.stringify(obj), () => {
+    process.exit(code);
+  });
+  // Safety net if stdout callback stalls
+  setTimeout(() => process.exit(code), 250).unref();
+}
 
 function readStdin() {
   return new Promise((resolve, reject) => {
@@ -46,12 +57,7 @@ function collectAllowedDomains(manifest) {
         }
       }
     }
-    const direct = [
-      manifest.network,
-      manifest.allowed_domains,
-      manifest.permissions && manifest.permissions.network,
-    ];
-    for (const list of direct) {
+    for (const list of [manifest.network, manifest.allowed_domains, manifest.permissions?.network]) {
       if (Array.isArray(list)) {
         for (const h of list) {
           const clean = String(h || "").trim().toLowerCase().replace(/\.$/, "");
@@ -91,17 +97,54 @@ function isBlockedIpv4(ip) {
   return false;
 }
 
+function expandIpv6(ip) {
+  let clean = ip.toLowerCase().split("%")[0];
+  if (clean.includes(".")) {
+    const lastColon = clean.lastIndexOf(":");
+    const v4 = clean.slice(lastColon + 1).split(".").map((n) => Number.parseInt(n, 10));
+    if (v4.length !== 4 || v4.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+    const h1 = ((v4[0] << 8) | v4[1]).toString(16);
+    const h2 = ((v4[2] << 8) | v4[3]).toString(16);
+    clean = `${clean.slice(0, lastColon)}:${h1}:${h2}`;
+  }
+  const halves = clean.split("::");
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(":").filter(Boolean) : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(":").filter(Boolean) : [];
+  const fill = 8 - (left.length + right.length);
+  if (halves.length === 1 && left.length !== 8) return null;
+  if (halves.length === 2 && fill < 0) return null;
+  const groups = halves.length === 2 ? [...left, ...Array(fill).fill("0"), ...right] : left;
+  if (groups.length !== 8) return null;
+  return groups.map((g) => Number.parseInt(g || "0", 16));
+}
+
 function isBlockedIp(rawIp) {
   const ip = String(rawIp || "").trim().toLowerCase().replace(/^\[|\]$/g, "");
   const version = net.isIP(ip);
   if (version === 4) return isBlockedIpv4(ip);
   if (version === 6) {
-    if (ip === "::" || ip === "::1") return true;
-    const mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
-    if (mapped) return isBlockedIpv4(mapped[1]);
-    if (ip.startsWith("fe8") || ip.startsWith("fe9") || ip.startsWith("fea") || ip.startsWith("feb")) return true;
-    if (ip.startsWith("fc") || ip.startsWith("fd")) return true;
-    if (ip.startsWith("ff")) return true;
+    const groups = expandIpv6(ip);
+    if (!groups) return true;
+    const isZero = groups.slice(0, 7).every((g) => g === 0);
+    if (isZero && (groups[7] === 0 || groups[7] === 1)) return true; // :: and ::1
+    const isMapped = groups.slice(0, 5).every((g) => g === 0) && groups[5] === 0xffff;
+    if (isMapped) {
+      const a = (groups[6] >> 8) & 0xff;
+      const b = groups[6] & 0xff;
+      const c = (groups[7] >> 8) & 0xff;
+      const d = groups[7] & 0xff;
+      return isBlockedIpv4(`${a}.${b}.${c}.${d}`);
+    }
+    // NAT64 well-known (64:ff9b::/96) and local-use (64:ff9b:1::/48)
+    if (groups[0] === 0x0064 && groups[1] === 0xff9b) return true;
+    // 6to4 (2002::/16) and Teredo (2001:0000::/32)
+    if (groups[0] === 0x2002) return true;
+    if (groups[0] === 0x2001 && groups[1] === 0x0000) return true;
+    // Link-local fe80::/10, ULA fc00::/7, Multicast ff00::/8
+    if ((groups[0] & 0xffc0) === 0xfe80) return true;
+    if ((groups[0] & 0xfe00) === 0xfc00) return true;
+    if ((groups[0] & 0xff00) === 0xff00) return true;
     return false;
   }
   return true;
@@ -142,70 +185,6 @@ async function assertSafePublicUrl(rawUrl, allowedDomains) {
   return parsed;
 }
 
-function createSafeFetch(allowedDomains, onNetworkError) {
-  let calls = 0;
-  return async function sandboxFetch(url, options = {}) {
-    calls += 1;
-    if (calls > MAX_FETCH_CALLS) {
-      onNetworkError();
-      throw new Error(`Fetch call limit exceeded (${MAX_FETCH_CALLS})`);
-    }
-    let parsed;
-    try {
-      parsed = await assertSafePublicUrl(url, allowedDomains);
-    } catch (err) {
-      onNetworkError();
-      throw err;
-    }
-    const method = String((options && options.method) || "GET").toUpperCase();
-    const headers = {};
-    if (options && options.headers && typeof options.headers === "object") {
-      for (const [k, v] of Object.entries(options.headers)) {
-        headers[String(k)] = String(v);
-      }
-    }
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
-    try {
-      const resp = await globalThis.fetch(parsed.toString(), {
-        method,
-        headers,
-        body: options && options.body !== undefined ? options.body : undefined,
-        redirect: "manual",
-        signal: controller.signal,
-      });
-      if (resp.status >= 300 && resp.status < 400) {
-        onNetworkError();
-        throw new Error(`Blocked HTTP redirect (${resp.status})`);
-      }
-      const rawBuf = Buffer.from(await resp.arrayBuffer());
-      if (rawBuf.length > MAX_RESPONSE_BYTES) {
-        onNetworkError();
-        throw new Error("Response exceeds 2 MB sandbox limit");
-      }
-      const bodyText = rawBuf.toString("utf8");
-      const respHeaders = {};
-      resp.headers.forEach((v, k) => {
-        respHeaders[k] = v;
-      });
-      return Object.freeze({
-        ok: resp.ok,
-        status: resp.status,
-        statusText: resp.statusText,
-        url: resp.url,
-        headers: Object.freeze(respHeaders),
-        text: async () => bodyText,
-        json: async () => JSON.parse(bodyText),
-      });
-    } catch (err) {
-      onNetworkError();
-      throw err;
-    } finally {
-      clearTimeout(timer);
-    }
-  };
-}
-
 function deepCloneJson(value, fallback) {
   try {
     return value === undefined ? fallback : JSON.parse(JSON.stringify(value));
@@ -214,227 +193,225 @@ function deepCloneJson(value, fallback) {
   }
 }
 
-function createSandboxContext(payload, state) {
-  const logs = state.logs;
-  const storageObj = state.storage;
-  const mutations = state.mutations;
-  const allowedDomains = collectAllowedDomains(payload.manifest);
-  const safeFetch = createSafeFetch(allowedDomains, () => {
+async function performSafeFetch(allowedDomains, url, options, state) {
+  state.fetchCalls += 1;
+  if (state.fetchCalls > MAX_FETCH_CALLS) {
     state.networkError = true;
-  });
-  const pushLog = (level, args) => {
-    if (logs.length >= MAX_LOGS) return;
-    const msg = args.map((a) => (typeof a === "string" ? a : JSON.stringify(a))).join(" ");
-    logs.push(`[${level}] ${msg.slice(0, 300)}`);
-  };
-
-  const sandboxConsole = Object.freeze({
-    log: (...args) => pushLog("info", args),
-    info: (...args) => pushLog("info", args),
-    warn: (...args) => pushLog("warn", args),
-    error: (...args) => pushLog("error", args),
-  });
-
-  const hooks = Object.create(null);
-  const moduleObj = { exports: Object.create(null) };
-  const apiObj = Object.freeze({
-    settings: Object.freeze(deepCloneJson(payload.settings, {})),
-    storage: Object.freeze({
-      get: (k, d = null) => (Object.prototype.hasOwnProperty.call(storageObj, k) ? storageObj[k] : d),
-      set: (k, v) => {
-        storageObj[String(k)] = deepCloneJson(v, null);
-      },
-      remove: (k) => {
-        delete storageObj[String(k)];
-      },
-      all: () => deepCloneJson(storageObj, {}),
-    }),
-    locale: String(payload.locale || "en"),
-    hostContext: Object.freeze(deepCloneJson(payload.hostContext, {})),
-    fetch: safeFetch,
-    log: (...args) => pushLog("info", args),
-    on: (name, fn) => {
-      if (typeof fn === "function") hooks[String(name)] = fn;
-    },
-    mutate: Object.freeze({
-      saveTrack: (track) => mutations.library.push({ op: "save", track: deepCloneJson(track, {}) }),
-      removeTrack: (trackId) => mutations.library.push({ op: "remove", trackId: String(trackId) }),
-      addPlaylist: (op) => mutations.playlists.push(deepCloneJson(op, {})),
-      playback: (cmd) => mutations.playback.push(deepCloneJson(cmd, {})),
-    }),
-  });
-
-  const sandboxGlobals = Object.create(null);
-  sandboxGlobals.Object = Object;
-  sandboxGlobals.Array = Array;
-  sandboxGlobals.String = String;
-  sandboxGlobals.Number = Number;
-  sandboxGlobals.Boolean = Boolean;
-  sandboxGlobals.JSON = JSON;
-  sandboxGlobals.Math = Math;
-  sandboxGlobals.Date = Date;
-  sandboxGlobals.RegExp = RegExp;
-  sandboxGlobals.Map = Map;
-  sandboxGlobals.Set = Set;
-  sandboxGlobals.Promise = Promise;
-  sandboxGlobals.Error = Error;
-  sandboxGlobals.TypeError = TypeError;
-  sandboxGlobals.RangeError = RangeError;
-  sandboxGlobals.URL = URL;
-  sandboxGlobals.URLSearchParams = URLSearchParams;
-  sandboxGlobals.TextEncoder = TextEncoder;
-  sandboxGlobals.TextDecoder = TextDecoder;
-  sandboxGlobals.encodeURIComponent = encodeURIComponent;
-  sandboxGlobals.decodeURIComponent = decodeURIComponent;
-  sandboxGlobals.parseInt = parseInt;
-  sandboxGlobals.parseFloat = parseFloat;
-  sandboxGlobals.isNaN = isNaN;
-  sandboxGlobals.isFinite = isFinite;
-  sandboxGlobals.console = sandboxConsole;
-  sandboxGlobals.fetch = safeFetch;
-  sandboxGlobals.api = apiObj;
-  sandboxGlobals.module = moduleObj;
-  sandboxGlobals.exports = moduleObj.exports;
-  sandboxGlobals.registerHook = (name, fn) => {
-    if (typeof fn === "function") hooks[String(name)] = fn;
-  };
-  sandboxGlobals.setTimeout = (fn, ms) => {
-    const delay = Math.min(Math.max(0, Number(ms) || 0), HOOK_TIMEOUT_MS);
-    return setTimeout(fn, delay);
-  };
-  sandboxGlobals.clearTimeout = clearTimeout;
-  // Explicitly shadow host escapes so scripts cannot probe them.
-  sandboxGlobals.process = undefined;
-  sandboxGlobals.require = undefined;
-  sandboxGlobals.Buffer = undefined;
-  sandboxGlobals.global = undefined;
-  sandboxGlobals.Function = undefined;
-  sandboxGlobals.eval = undefined;
-
-  return {
-    context: vm.createContext(sandboxGlobals, { codeGeneration: { strings: false, wasm: false } }),
-    hooks,
-    moduleObj,
-    apiObj,
-  };
-}
-
-const V2_FACET_HOOKS = Object.freeze([
-  "onAudioSearch",
-  "onAudioResolveStream",
-  "onMediaBrowse",
-  "onMediaResolveStream",
-  "onConnectorCards",
-]);
-
-const HOOK_ALIASES = Object.freeze({
-  onAudioSearch: ["search", "audioSearch"],
-  onAudioResolveStream: ["resolveStream", "stream", "audioStream"],
-  onMediaBrowse: ["browse", "mediaBrowse"],
-  onMediaResolveStream: ["resolveMediaStream", "mediaStream", "resolveStream"],
-  onConnectorCards: ["connectorCards", "cards", "homeShelves"],
-});
-
-function lookupHook(name, hooks, moduleObj) {
-  if (typeof hooks[name] === "function") return hooks[name];
-  const exp = moduleObj.exports;
-  if (exp && typeof exp === "object") {
-    if (typeof exp[name] === "function") return exp[name];
-    if (exp.hooks && typeof exp.hooks[name] === "function") return exp.hooks[name];
-    if (typeof exp.default === "object" && exp.default && typeof exp.default[name] === "function") {
-      return exp.default[name];
+    throw new Error(`Fetch call limit exceeded (${MAX_FETCH_CALLS})`);
+  }
+  let parsed;
+  try {
+    parsed = await assertSafePublicUrl(url, allowedDomains);
+  } catch (err) {
+    state.networkError = true;
+    throw err;
+  }
+  const method = String(options?.method || "GET").toUpperCase();
+  const headers = {};
+  if (options?.headers && typeof options.headers === "object") {
+    for (const [k, v] of Object.entries(options.headers)) {
+      headers[String(k)] = String(v);
     }
   }
-  return null;
-}
-
-function resolveHookFn(hookName, hooks, moduleObj) {
-  const direct = lookupHook(hookName, hooks, moduleObj);
-  if (direct) return direct;
-  const aliases = HOOK_ALIASES[hookName] || [];
-  for (const alias of aliases) {
-    const found = lookupHook(alias, hooks, moduleObj);
-    if (found) return found;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const resp = await globalThis.fetch(parsed.toString(), {
+      method,
+      headers,
+      body: options?.body !== undefined ? options.body : undefined,
+      redirect: "manual",
+      signal: controller.signal,
+    });
+    if (resp.status >= 300 && resp.status < 400) {
+      state.networkError = true;
+      throw new Error(`Blocked HTTP redirect (${resp.status})`);
+    }
+    const rawBuf = Buffer.from(await resp.arrayBuffer());
+    if (rawBuf.length > MAX_RESPONSE_BYTES) {
+      state.networkError = true;
+      throw new Error("Response exceeds 2 MB sandbox limit");
+    }
+    const respHeaders = {};
+    resp.headers.forEach((v, k) => {
+      respHeaders[k] = v;
+    });
+    return {
+      ok: resp.ok,
+      status: resp.status,
+      statusText: resp.statusText,
+      url: resp.url,
+      headers: respHeaders,
+      bodyText: rawBuf.toString("utf8"),
+    };
+  } catch (err) {
+    state.networkError = true;
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
-  if (V2_FACET_HOOKS.includes(hookName)) {
-    const exp = moduleObj.exports;
-    if (exp && typeof exp === "object" && typeof exp.run === "function") return exp.run;
-    if (typeof exp === "function") return exp;
-    return null;
-  }
-  const exp = moduleObj.exports;
-  if (exp && typeof exp === "object" && typeof exp.run === "function") return exp.run;
-  if (typeof exp === "function") return exp;
-  return null;
 }
 
 async function main() {
   const raw = await readStdin();
   const payload = JSON.parse(raw || "{}");
+  const allowedDomains = collectAllowedDomains(payload.manifest);
   const state = {
     logs: [],
     storage: deepCloneJson(payload.storage, {}),
     mutations: { playlists: [], library: [], playback: [] },
     networkError: false,
+    fetchCalls: 0,
   };
+  const activeTimers = new Map();
+  let ctl = null;
 
-  const { context, hooks, moduleObj, apiObj } = createSandboxContext(payload, state);
+  function hostBridge(op, argJson) {
+    try {
+      const arg = argJson ? JSON.parse(argJson) : {};
+      if (op === "log") {
+        if (state.logs.length < MAX_LOGS) {
+          state.logs.push(`[${String(arg.level || "info")}] ${String(arg.message || "").slice(0, 300)}`);
+        }
+        return JSON.stringify({ ok: true, value: null });
+      }
+      if (op === "storage.get") {
+        const k = String(arg.key || "");
+        const val = Object.prototype.hasOwnProperty.call(state.storage, k) ? state.storage[k] : arg.defaultValue;
+        return JSON.stringify({ ok: true, value: val });
+      }
+      if (op === "storage.set") {
+        state.storage[String(arg.key || "")] = deepCloneJson(arg.value, null);
+        return JSON.stringify({ ok: true, value: null });
+      }
+      if (op === "storage.remove") {
+        delete state.storage[String(arg.key || "")];
+        return JSON.stringify({ ok: true, value: null });
+      }
+      if (op === "storage.all") {
+        return JSON.stringify({ ok: true, value: deepCloneJson(state.storage, {}) });
+      }
+      if (op === "mutate.library") {
+        state.mutations.library.push(deepCloneJson(arg, {}));
+        return JSON.stringify({ ok: true, value: null });
+      }
+      if (op === "mutate.playlists") {
+        state.mutations.playlists.push(deepCloneJson(arg, {}));
+        return JSON.stringify({ ok: true, value: null });
+      }
+      if (op === "mutate.playback") {
+        state.mutations.playback.push(deepCloneJson(arg, {}));
+        return JSON.stringify({ ok: true, value: null });
+      }
+      if (op === "timer.set") {
+        const tid = Number(arg.id);
+        const delay = Math.min(Math.max(0, Number(arg.ms) || 0), HOOK_TIMEOUT_MS);
+        const handle = setTimeout(() => {
+          activeTimers.delete(tid);
+          if (ctl) ctl.fireTimer(tid);
+        }, delay);
+        activeTimers.set(tid, handle);
+        return JSON.stringify({ ok: true, value: null });
+      }
+      if (op === "timer.clear") {
+        const tid = Number(arg.id);
+        const handle = activeTimers.get(tid);
+        if (handle) {
+          clearTimeout(handle);
+          activeTimers.delete(tid);
+        }
+        return JSON.stringify({ ok: true, value: null });
+      }
+      if (op === "fetch") {
+        const fid = Number(arg.id);
+        performSafeFetch(allowedDomains, arg.url, arg.options, state).then(
+          (res) => {
+            if (ctl) ctl.resolveFetch(fid, true, JSON.stringify(res));
+          },
+          (err) => {
+            if (ctl) ctl.resolveFetch(fid, false, JSON.stringify({ error: String(err?.message || err) }));
+          }
+        );
+        return JSON.stringify({ ok: true, value: null });
+      }
+      return JSON.stringify({ ok: false, error: `Unknown bridge op: ${op}` });
+    } catch (err) {
+      return JSON.stringify({ ok: false, error: String(err?.message || err) });
+    }
+  }
+
+  const globals = Object.create(null);
+  globals.__mhBridge = hostBridge;
+  globals.__mhInitJson = JSON.stringify({
+    settings: deepCloneJson(payload.settings, {}),
+    locale: String(payload.locale || "en"),
+    hostContext: deepCloneJson(payload.hostContext, {}),
+  });
+
+  const context = vm.createContext(globals, { codeGeneration: { strings: false, wasm: false } });
+  ctl = vm.runInContext(INNER_PRELUDE_JS, context, { filename: "prelude.js", timeout: SYNC_TIMEOUT_MS });
+
   const code = String(payload.code || "");
   const script = new vm.Script(code, { filename: String(payload.manifest?.main || "main.js") });
   script.runInContext(context, { timeout: SYNC_TIMEOUT_MS });
 
   const hookName = String(payload.hook || "").trim();
-  const fn = resolveHookFn(hookName, hooks, moduleObj);
-  if (!fn) {
-    process.stdout.write(
-      JSON.stringify({
-        ok: true,
-        network: false,
-        outcome: "not-found",
+  const inputJson = JSON.stringify(deepCloneJson(payload.input, {}));
+
+  const hookOutcome = await new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      state.networkError = true;
+      resolve({ outcome: "timeout", json: JSON.stringify({ error: `Hook '${hookName}' timed out` }) });
+    }, HOOK_TIMEOUT_MS);
+    ctl.runHook(hookName, inputJson, (outcome, outJson) => {
+      clearTimeout(timer);
+      resolve({ outcome, json: outJson });
+    });
+  });
+
+  for (const handle of activeTimers.values()) clearTimeout(handle);
+  activeTimers.clear();
+
+  if (hookOutcome.outcome === "error" || hookOutcome.outcome === "timeout") {
+    const errObj = JSON.parse(hookOutcome.json || "{}");
+    const message = String(errObj.error || "Extension error");
+    writeAndExit(
+      {
+        ok: false,
+        network: state.networkError || /domain|blocked|dns|fetch|redirect|timed out|abort|ssrf|network/i.test(message),
+        outcome: "error",
         result: null,
-        storage: state.storage,
-        logs: state.logs,
-        mutations: state.mutations,
-      })
+        error: message.slice(0, 300),
+      },
+      1
     );
     return;
   }
 
-  const input = deepCloneJson(payload.input, {});
-  const hookTimer = { id: null };
-  const result = await Promise.race([
-    Promise.resolve().then(() => fn(input, apiObj, hookName)),
-    new Promise((_, reject) => {
-      hookTimer.id = setTimeout(() => {
-        state.networkError = true;
-        reject(new Error(`Hook '${hookName}' timed out`));
-      }, HOOK_TIMEOUT_MS);
-    }),
-  ]);
-  if (hookTimer.id) clearTimeout(hookTimer.id);
-
-  process.stdout.write(
-    JSON.stringify({
+  writeAndExit(
+    {
       ok: true,
       network: false,
-      outcome: result === null || result === undefined ? "empty" : "found",
-      result: deepCloneJson(result, null),
+      outcome: hookOutcome.outcome,
+      result: hookOutcome.json ? JSON.parse(hookOutcome.json) : null,
       storage: state.storage,
       logs: state.logs,
       mutations: state.mutations,
-    })
+    },
+    0
   );
 }
 
 main().catch((err) => {
-  const message = err && err.message ? String(err.message) : String(err);
-  process.stdout.write(
-    JSON.stringify({
+  const message = err?.message ? String(err.message) : String(err);
+  writeAndExit(
+    {
       ok: false,
       network: /domain|blocked|dns|fetch|redirect|timed out|abort|ssrf|network/i.test(message),
       outcome: "error",
       result: null,
       error: message.slice(0, 300),
-    })
+    },
+    1
   );
 });

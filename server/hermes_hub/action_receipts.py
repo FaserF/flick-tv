@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import json
@@ -155,10 +156,13 @@ async def rollback_receipt_route(request: web.Request) -> web.Response:
         target["status"] = "rolled_back"
         target["rolled_back_at"] = time.time()
         # Persist updated status
-        try:
+        def _persist_receipts() -> None:
             with open(RECEIPTS_FILE, "w", encoding="utf-8") as f:
                 for item in receipts:
                     f.write(json.dumps(item, ensure_ascii=False) + "\n")
+
+        try:
+            await asyncio.to_thread(_persist_receipts)
         except OSError as exc:
             log.warning("Failed updating receipts file on rollback: %s", exc)
         return web.json_response({"ok": True, "message": msg, "receipt": target})

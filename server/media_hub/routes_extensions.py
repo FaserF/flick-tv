@@ -288,21 +288,69 @@ def build_extensions_router(state: Any, get_admin: Any) -> APIRouter:
             await state.ws_bus.broadcast("extensions_updated", state.status_payload())
             return {"installed": installed.manifest.id, "version": installed.manifest.version}
         if req.url:
+            import asyncio
+            import socket
+
             parsed_url = urlparse(req.url.strip())
-            host = (parsed_url.hostname or "").lower()
+            host = (parsed_url.hostname or "").lower().rstrip(".")
             if parsed_url.scheme not in ("http", "https") or not host:
                 raise HTTPException(status_code=400, detail="Invalid extension URL")
-            try:
-                ip_obj = ipaddress.ip_address(host)
-                if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved:
-                    raise HTTPException(status_code=400, detail="Forbidden extension host")
-            except ValueError:
-                if host in ("localhost", "localhost.localdomain") or host.endswith(".local"):
-                    raise HTTPException(status_code=400, detail="Forbidden extension host")
+            if host in ("localhost", "localhost.localdomain") or host.endswith((".local", ".internal")):
+                raise HTTPException(status_code=400, detail="Forbidden extension host")
+
+            def _validate_ext_host(h: str) -> None:
+                try:
+                    ip_obj = ipaddress.ip_address(h.strip("[]"))
+                    if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None:
+                        ip_obj = ip_obj.ipv4_mapped
+                    if (
+                        ip_obj.is_private
+                        or ip_obj.is_loopback
+                        or ip_obj.is_link_local
+                        or ip_obj.is_reserved
+                        or ip_obj.is_multicast
+                        or ip_obj.is_unspecified
+                    ):
+                        raise HTTPException(status_code=400, detail="Forbidden extension host")
+                    return
+                except ValueError:
+                    pass
+                try:
+                    infos = socket.getaddrinfo(h, None, type=socket.SOCK_STREAM)
+                except OSError as exc:
+                    raise HTTPException(status_code=400, detail="Extension host DNS resolution failed") from exc
+                for info in infos:
+                    raw_ip = str(info[4][0]).split("%")[0]
+                    try:
+                        ip_obj = ipaddress.ip_address(raw_ip)
+                    except ValueError:
+                        raise HTTPException(status_code=400, detail="Forbidden extension host") from None
+                    if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None:
+                        ip_obj = ip_obj.ipv4_mapped
+                    if (
+                        ip_obj.is_private
+                        or ip_obj.is_loopback
+                        or ip_obj.is_link_local
+                        or ip_obj.is_reserved
+                        or ip_obj.is_multicast
+                        or ip_obj.is_unspecified
+                    ):
+                        raise HTTPException(status_code=400, detail="Forbidden extension host")
+
+            await asyncio.to_thread(_validate_ext_host, host)
+            max_zip_bytes = 10 * 1024 * 1024
+            buf = bytearray()
             async with httpx.AsyncClient(timeout=20.0, follow_redirects=False) as client:
-                resp = await client.get(parsed_url.geturl())
-                resp.raise_for_status()
-            installed = state.extensions.install_zip_bytes(resp.content, approve_escalations=req.approve_escalations)
+                async with client.stream("GET", parsed_url.geturl()) as resp:
+                    resp.raise_for_status()
+                    cl = resp.headers.get("content-length")
+                    if cl and cl.isdigit() and int(cl) > max_zip_bytes:
+                        raise HTTPException(status_code=413, detail="Extension ZIP exceeds 10 MB limit")
+                    async for chunk in resp.aiter_bytes(chunk_size=65536):
+                        buf.extend(chunk)
+                        if len(buf) > max_zip_bytes:
+                            raise HTTPException(status_code=413, detail="Extension ZIP exceeds 10 MB limit")
+            installed = state.extensions.install_zip_bytes(bytes(buf), approve_escalations=req.approve_escalations)
             await state.ws_bus.broadcast("extensions_updated", state.status_payload())
             return {"installed": installed.manifest.id, "version": installed.manifest.version}
         raise HTTPException(status_code=400, detail="Provide extension id or zip url")

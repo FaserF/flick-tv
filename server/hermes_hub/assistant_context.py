@@ -66,7 +66,7 @@ def get_assistant_context(user_id: str | None = None) -> dict[str, Any]:
             elif isinstance(default_val, int):
                 try:
                     prefs[k] = int(raw_prefs[k])
-                except TypeError, ValueError:
+                except (TypeError, ValueError):
                     prefs[k] = default_val
             else:
                 val = str(raw_prefs[k]).strip()

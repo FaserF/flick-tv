@@ -17,6 +17,7 @@ def create_addon_app(
     title: str,
     version: str,
     ws_bus: WebSocketBus | None = None,
+    ws_auth: Callable[[WebSocket], Any] | None = None,
     lifespan_hook: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None = None,
     health_provider: Callable[[], dict[str, Any]] | None = None,
 ) -> FastAPI:
@@ -45,6 +46,24 @@ def create_addon_app(
 
     @app.websocket("/ws")
     async def _ws_endpoint(websocket: WebSocket) -> None:
+        auth_check = ws_auth or getattr(app.state, "ws_auth", None)
+        if auth_check is not None:
+            if not auth_check(websocket):
+                await websocket.close(code=1008)
+                return
+        elif getattr(app.state, "auth", None) is not None:
+            import os
+
+            sup_tok = os.getenv("SUPERVISOR_TOKEN", "")
+            principal = app.state.auth.resolve_request(websocket, supervisor_token=sup_tok)
+            if principal is None:
+                tok = (websocket.query_params.get("token") or "").strip()
+                if not (tok and app.state.auth.verify_token(tok)):
+                    await websocket.close(code=1008)
+                    return
+        else:
+            await websocket.close(code=1008)
+            return
         await bus.connect(websocket)
         try:
             while True:

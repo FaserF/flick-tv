@@ -78,7 +78,7 @@ def _parse_ts(raw_pub: str) -> int:
         return int(time.time())
     try:
         return int(parsedate_to_datetime(raw_pub).timestamp())
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return int(time.time())
 
 
@@ -402,7 +402,7 @@ async def api_save_news_article(request: web.Request) -> web.Response:
     uid = str(request_user(request) or "default")
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     if not isinstance(body, dict) or not str(body.get("url") or "").strip():
         return web.json_response({"error": "url required"}, status=400)

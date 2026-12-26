@@ -131,6 +131,10 @@ async def security_status(request: web.Request) -> web.Response:
 @guard_routes.post("/api/security/evaluate")
 async def evaluate_input(request: web.Request) -> web.Response:
     """Evaluate external text before agent consumption."""
+    from .auth import request_user
+
+    if not request_user(request):
+        return web.json_response({"error": "unauthorized"}, status=401)
     try:
         body = await request.json()
     except Exception:

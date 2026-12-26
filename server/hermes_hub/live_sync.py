@@ -146,7 +146,7 @@ async def api_sync_presence(request: web.Request) -> web.Response:
         return web.json_response({"error": "unauthorized"}, status=401)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     dev_id = str(request.get("auth_device_id") or body.get("device_id") or "web-client")
     rec = update_device_presence(

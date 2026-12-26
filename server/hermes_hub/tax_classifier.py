@@ -189,7 +189,7 @@ async def classify_tax_document(doc_id: Any, *, force: bool = False) -> dict[str
         return None
     try:
         numeric_id = int(doc_id)
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         return None
 
     paperless_url = (

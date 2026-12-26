@@ -238,7 +238,7 @@ async def stream_hermes_with_omniroute_fallback(
                 await resp.drain()
                 assistant_buf.append(_extract_sse_deltas(chunk))
                 streamed_successfully = True
-        except ConnectionResetError, asyncio.CancelledError:
+        except (ConnectionResetError, asyncio.CancelledError):
             log.info("Client disconnected during fallback streaming")
         except Exception as fallback_exc:
             log.warning("OmniRoute fallback also failed: %s", fallback_exc)
@@ -246,6 +246,6 @@ async def stream_hermes_with_omniroute_fallback(
                 await resp.write(f'event: run.failed\ndata: {{"error": "{str(fallback_exc)[:200]}"}}\n\n'.encode())
             except (ConnectionResetError, asyncio.CancelledError) as write_exc:
                 log.debug("Failed writing fallback error frame: %s", write_exc)
-    except ConnectionResetError, asyncio.CancelledError:
+    except (ConnectionResetError, asyncio.CancelledError):
         log.info("Client disconnected during Hermes chat SSE stream")
     return streamed_successfully, assistant_buf

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import os
 import time
 from typing import Any
 
@@ -50,6 +51,18 @@ def build_ha_bridge_router(state: Any) -> APIRouter:
 
     @router.websocket("/api/ws/ha-bridge")
     async def ha_bridge_ws(websocket: WebSocket) -> None:
+        auth = getattr(state, "auth", None)
+        principal = None
+        if auth is not None:
+            sup_tok = os.getenv("SUPERVISOR_TOKEN", "")
+            principal = auth.resolve_request(websocket, supervisor_token=sup_tok)
+            if principal is None:
+                tok = (websocket.query_params.get("token") or "").strip()
+                if tok and auth.verify_token(tok):
+                    principal = True
+        if principal is None:
+            await websocket.close(code=1008)
+            return
         await websocket.accept()
         last_digest: str | None = None
         try:

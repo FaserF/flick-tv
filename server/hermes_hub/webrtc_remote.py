@@ -48,7 +48,7 @@ async def api_start_remote_webrtc(request: web.Request) -> web.Response:
         return web.json_response({"error": "unauthorized"}, status=401)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
 
     target_id = str(body.get("target_device_id") or "").strip()
@@ -117,7 +117,7 @@ async def api_relay_webrtc_signal(request: web.Request) -> web.Response:
         return web.json_response({"error": "unauthorized"}, status=401)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
 
     session_id = str(body.get("session_id") or "").strip()
@@ -190,7 +190,7 @@ async def api_remote_input_fallback(request: web.Request) -> web.Response:
         return web.json_response({"error": "unauthorized"}, status=401)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     target_id = str(body.get("target_device_id") or "").strip()
     action = str(body.get("action") or "").strip()

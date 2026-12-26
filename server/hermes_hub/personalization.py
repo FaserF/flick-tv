@@ -212,7 +212,7 @@ async def api_post_personalization_feedback(request: web.Request) -> web.Respons
     uid = request_user(request)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     if not isinstance(body, dict):
         return web.json_response({"error": "json object required"}, status=400)

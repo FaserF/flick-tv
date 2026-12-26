@@ -1,5 +1,6 @@
 """Company hierarchy, organigram structure, and dynamic staff management for FaserF."""
 
+import asyncio
 import glob
 import json
 import logging
@@ -270,25 +271,18 @@ async def get_team_endpoint(_request: web.Request) -> web.Response:
     return web.json_response({"team": organigram.get("employees", [])})
 
 
-@company_routes.get("/api/company/proposals")
-async def get_hiring_proposals(_request: web.Request) -> web.Response:
+def _read_proposals_sync() -> list[dict]:
     for p in PROPOSALS_PATHS:
         if os.path.isfile(p):
             try:
                 with open(p, encoding="utf-8") as f:
-                    return web.json_response({"proposals": json.load(f)})
+                    return json.load(f)
             except Exception as exc:
                 log.warning("Failed reading hiring proposals: %s", exc)
-    return web.json_response({"proposals": []})
+    return []
 
 
-@company_routes.post("/api/company/proposals/{pid}/approve")
-async def approve_hiring_proposal(request: web.Request) -> web.Response:
-    raw_pid = request.match_info.get("pid", "")
-    pid = os.path.basename(raw_pid).strip()
-    if not pid or pid != raw_pid or "/" in raw_pid or "\\" in raw_pid:
-        return web.json_response({"error": "Invalid proposal ID"}, status=400)
-    # Autonomously onboard employee from proposal into registry
+def _approve_proposal_sync(pid: str) -> None:
     proposals = []
     found_p = None
     target_prop_path = None
@@ -299,8 +293,8 @@ async def approve_hiring_proposal(request: web.Request) -> web.Response:
                     proposals = json.load(f)
                     target_prop_path = p
                     break
-            except Exception:
-                pass
+            except Exception as exc:
+                log.debug("Failed reading proposals from %s: %s", p, exc)
 
     if proposals:
         for p in proposals:
@@ -309,7 +303,6 @@ async def approve_hiring_proposal(request: web.Request) -> web.Response:
                 break
 
     if found_p:
-        # 1. Update registry
         reg = load_raw_registry()
         if not any(e.get("id") == pid for e in reg):
             reg.append(
@@ -332,7 +325,6 @@ async def approve_hiring_proposal(request: web.Request) -> web.Response:
                     except Exception as exc:
                         log.warning("Could not write registry to %s: %s", reg_path, exc)
 
-        # 2. Create initial memory file if missing
         for sdir in STAFF_DIRS:
             if os.path.isdir(sdir):
                 mem_file = os.path.join(sdir, f"{pid}.md")
@@ -348,15 +340,44 @@ async def approve_hiring_proposal(request: web.Request) -> web.Response:
                     except Exception as exc:
                         log.warning("Could not write initial memory %s: %s", mem_file, exc)
 
-        # 3. Remove approved proposal
         remaining = [p for p in proposals if p.get("id") != pid]
         if target_prop_path:
             try:
                 with open(target_prop_path, "w", encoding="utf-8") as f:
                     json.dump(remaining, f, indent=2, ensure_ascii=False)
-            except Exception:
-                pass
+            except Exception as exc:
+                log.debug("Could not persist remaining proposals to %s: %s", target_prop_path, exc)
 
+
+def _reject_proposal_sync(pid: str) -> tuple[bool, str | None]:
+    for p in PROPOSALS_PATHS:
+        if os.path.isfile(p):
+            try:
+                with open(p, encoding="utf-8") as f:
+                    proposals = json.load(f)
+                remaining = [item for item in proposals if item.get("id") != pid]
+                with open(p, "w", encoding="utf-8") as f:
+                    json.dump(remaining, f, indent=2, ensure_ascii=False)
+                return True, None
+            except Exception as exc:
+                log.warning("Failed rejecting proposal %s: %s", pid, exc)
+                return False, str(exc)
+    return True, None
+
+
+@company_routes.get("/api/company/proposals")
+async def get_hiring_proposals(_request: web.Request) -> web.Response:
+    proposals = await asyncio.to_thread(_read_proposals_sync)
+    return web.json_response({"proposals": proposals})
+
+
+@company_routes.post("/api/company/proposals/{pid}/approve")
+async def approve_hiring_proposal(request: web.Request) -> web.Response:
+    raw_pid = request.match_info.get("pid", "")
+    pid = os.path.basename(raw_pid).strip()
+    if not pid or pid != raw_pid or "/" in raw_pid or "\\" in raw_pid:
+        return web.json_response({"error": "Invalid proposal ID"}, status=400)
+    await asyncio.to_thread(_approve_proposal_sync, pid)
     return web.json_response(
         {
             "ok": True,
@@ -371,16 +392,7 @@ async def reject_hiring_proposal(request: web.Request) -> web.Response:
     pid = os.path.basename(raw_pid).strip()
     if not pid or pid != raw_pid or "/" in raw_pid or "\\" in raw_pid:
         return web.json_response({"error": "Invalid proposal ID"}, status=400)
-    for p in PROPOSALS_PATHS:
-        if os.path.isfile(p):
-            try:
-                with open(p, encoding="utf-8") as f:
-                    proposals = json.load(f)
-                remaining = [item for item in proposals if item.get("id") != pid]
-                with open(p, "w", encoding="utf-8") as f:
-                    json.dump(remaining, f, indent=2, ensure_ascii=False)
-                return web.json_response({"ok": True, "rejected": pid})
-            except Exception as exc:
-                log.warning("Failed rejecting proposal %s: %s", pid, exc)
-                return web.json_response({"error": str(exc)}, status=500)
+    ok, err = await asyncio.to_thread(_reject_proposal_sync, pid)
+    if not ok:
+        return web.json_response({"error": err or "failed"}, status=500)
     return web.json_response({"ok": True, "rejected": pid})

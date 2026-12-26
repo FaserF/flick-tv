@@ -247,7 +247,7 @@ async def api_pairing_create(request: web.Request) -> web.Response:
         return web.json_response({"error": "unauthorized"}, status=401)
     try:
         body = await request.json() if request.can_read_body else {}
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         body = {}
     target_name = str(body.get("target_name") or "") if isinstance(body, dict) else ""
     hub_url = str(body.get("hub_url") or "") if isinstance(body, dict) else ""
@@ -258,7 +258,7 @@ async def api_pairing_create(request: web.Request) -> web.Response:
 async def api_pairing_claim(request: web.Request) -> web.Response:
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     if not isinstance(body, dict):
         return web.json_response({"error": "invalid payload"}, status=400)
@@ -297,7 +297,7 @@ async def api_pairing_revoke(request: web.Request) -> web.Response:
         return web.json_response({"error": "unauthorized"}, status=401)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     dev_id = str(body.get("device_id") or "").strip()
     if not dev_id:
@@ -323,7 +323,7 @@ async def api_local_register(request: web.Request) -> web.Response:
         return web.json_response({"error": "local auth disabled"}, status=403)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     try:
         user = create_local_user(
@@ -348,7 +348,7 @@ async def api_local_login(request: web.Request) -> web.Response:
         return web.json_response({"error": "local auth disabled"}, status=403)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     user = authenticate_local_user(str(body.get("username") or ""), str(body.get("password") or ""))
     if not user:
@@ -389,7 +389,7 @@ async def tv_approve_code(request: web.Request) -> web.Response:
         body = await request.json() if request.can_read_body else {}
         if not isinstance(body, dict):
             body = {}
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         body = {}
     code = str(body.get("code") or request.query.get("code") or "").strip()
     entry = _TV_PAIRING_CODES.get(code)

@@ -46,7 +46,7 @@ def _load_runs() -> dict[str, list[dict[str, Any]]]:
         with open(RUNS_FILE, encoding="utf-8") as f:
             data = json.load(f)
             return data if isinstance(data, dict) else {}
-    except OSError, ValueError:
+    except (OSError, ValueError):
         return {}
 
 
@@ -311,7 +311,7 @@ async def api_save_flow(request: web.Request) -> web.Response:
         return web.json_response({"error": "unauthorized"}, status=401)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     if not isinstance(body, dict):
         return web.json_response({"error": "json object required"}, status=400)
@@ -395,7 +395,7 @@ async def api_import_automation(request: web.Request) -> web.Response:
         return web.json_response({"error": "unauthorized"}, status=401)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     xml_text = str(body.get("xml") or "").strip()
     if not xml_text:

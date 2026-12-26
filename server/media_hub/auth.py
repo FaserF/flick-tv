@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 import secrets
@@ -187,17 +188,45 @@ class AuthManager:
             }
         )
 
+    def _trusted_proxy_ips(self) -> set[str]:
+        trusted = {"127.0.0.1", "::1"}
+        raw = os.environ.get("TRUSTED_PROXY_IPS", "")
+        for item in raw.split(","):
+            val = item.strip()
+            if val:
+                trusted.add(val)
+        return trusted
+
+    def _is_trusted_forwarded_for(self, xff: str) -> bool:
+        if not xff.strip():
+            return True
+        trusted = self._trusted_proxy_ips()
+        parts = [p.strip() for p in xff.split(",") if p.strip()]
+        if not parts:
+            return False
+        for hop in parts:
+            try:
+                ip = ipaddress.ip_address(hop)
+            except ValueError:
+                return False
+            if str(ip) not in trusted:
+                return False
+        return True
+
     def resolve_request(self, request: Request, *, supervisor_token: str = "") -> AuthPrincipal | None:
         """Resolve caller from HA Ingress, internal Bearer token, or signed session cookie."""
         client_host = request.client.host if request.client else ""
         ingress_hdr = request.headers.get("X-Forwarded-Prefix", "") or request.headers.get("X-Ingress-Path", "")
-        if ingress_hdr and client_host in ("127.0.0.1", "::1", "172." + "30.32.2"):
-            return AuthPrincipal(
-                user_id="owner",
-                role="owner",
-                display_name="Home Assistant",
-                via_ingress=True,
-            )
+        xff_hdr = request.headers.get("X-Forwarded-For", "").strip()
+        ha_ingress_peer = "172." + "30.32.2"
+        if ingress_hdr and client_host in ("127.0.0.1", "::1", ha_ingress_peer):
+            if client_host == ha_ingress_peer or self._is_trusted_forwarded_for(xff_hdr):
+                return AuthPrincipal(
+                    user_id="owner",
+                    role="owner",
+                    display_name="Home Assistant",
+                    via_ingress=True,
+                )
 
         auth_hdr = request.headers.get("Authorization", "")
         x_auth_tok = request.headers.get("X-Auth-Token", "").strip()
@@ -242,7 +271,12 @@ class AuthManager:
         # Direct local LAN/test access without reverse-proxy forwarded headers
         forwarded_host = request.headers.get("X-Forwarded-Host", "")
         cf_ray = request.headers.get("CF-Ray", "")
-        if not forwarded_host and not cf_ray and client_host in ("127.0.0.1", "::1", "testclient"):
+        if (
+            not forwarded_host
+            and not cf_ray
+            and not xff_hdr
+            and client_host in ("127.0.0.1", "::1", "testclient")
+        ):
             return AuthPrincipal(
                 user_id="owner",
                 role="owner",

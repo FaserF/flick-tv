@@ -99,7 +99,7 @@ class AudioPipeline:
         proc = await asyncio.create_subprocess_exec(
             *cmd,
             stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
         )
         try:
             assert proc.stdout is not None
@@ -115,6 +115,7 @@ class AudioPipeline:
                     await asyncio.wait_for(proc.wait(), timeout=2.0)
                 except TimeoutError:
                     proc.kill()
+                    await proc.wait()
 
     def discover_chromecasts(self, timeout: float = 3.5, *, force_refresh: bool = False) -> list[dict[str, Any]]:
         """Discover Cast targets on the LAN using pychromecast (>=14 safe, 30s cache)."""

@@ -326,7 +326,7 @@ async def api_link_account(request: web.Request) -> web.Response:
     provider = request.match_info["provider"]
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     if not isinstance(body, dict):
         return web.json_response({"error": "json object required"}, status=400)
@@ -421,7 +421,7 @@ async def api_ytmusic_verify(request: web.Request) -> web.Response:
     uid = request_user(request)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     if not isinstance(body, dict):
         return web.json_response({"error": "json object required"}, status=400)
@@ -460,7 +460,7 @@ async def api_soundcloud_verify(request: web.Request) -> web.Response:
     uid = request_user(request)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     if not isinstance(body, dict):
         return web.json_response({"error": "json object required"}, status=400)

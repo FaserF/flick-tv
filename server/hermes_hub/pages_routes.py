@@ -247,7 +247,7 @@ async def api_create_page(request: web.Request) -> web.Response:
         return web.json_response({"error": "Unauthorized"}, status=401)
     try:
         payload = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "Invalid JSON"}, status=400)
     page = save_page(payload)
     return web.json_response({"ok": True, "page": page})

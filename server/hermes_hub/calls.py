@@ -454,7 +454,7 @@ async def events_stream(request: web.Request):
                 await resp.write(f"event: {item['event']}\ndata: {json.dumps(item['data'])}\n\n".encode())
             except TimeoutError:
                 await resp.write(b": keepalive\n\n")
-    except ConnectionResetError, asyncio.CancelledError:
+    except (ConnectionResetError, asyncio.CancelledError):
         log.debug("SSE client disconnected from /api/events")
     finally:
         unsubscribe_events(q)

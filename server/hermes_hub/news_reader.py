@@ -232,7 +232,7 @@ async def api_summarize_news_article(request: web.Request) -> web.Response:
     """Generate a crisp 3-bullet summary strictly grounded in extracted article text."""
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     if not isinstance(body, dict):
         return web.json_response({"error": "json object required"}, status=400)

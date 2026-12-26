@@ -115,7 +115,7 @@ async def api_inspect_pwa(request: web.Request) -> web.Response:
         return web.json_response({"error": "unauthorized"}, status=401)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     url = str(body.get("url") or "").strip()
     if not url:
@@ -143,7 +143,7 @@ async def api_install_pwa(request: web.Request) -> web.Response:
         return web.json_response({"error": "unauthorized"}, status=401)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     url = str(body.get("url") or "").strip()
     if not url:
@@ -256,7 +256,7 @@ async def api_add_repo(request: web.Request) -> web.Response:
         return web.json_response({"error": "unauthorized"}, status=401)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     repo_url = str(body.get("url") or "").strip()
     if not repo_url:

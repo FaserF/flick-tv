@@ -117,7 +117,7 @@ async def conductor_events(request: web.Request) -> web.StreamResponse:
                 await response.write(msg.encode("utf-8"))
             except TimeoutError:
                 await response.write(b": keep-alive\n\n")
-    except asyncio.CancelledError, ConnectionResetError:
+    except (asyncio.CancelledError, ConnectionResetError):
         log.debug("Conductor SSE client disconnected")
     finally:
         if q in _event_subscribers:

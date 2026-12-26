@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from pathlib import Path
@@ -198,12 +199,16 @@ async def execute_music_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         except Exception as exc:
             log.debug("Liked tracks fetch note: %s", exc)
         manifest = {"sp_dc_configured": bool(creds.get("sp_dc")), "oauth_configured": bool(creds.get("client_id") and creds.get("refresh_token")), "liked_count": len(liked_tracks), "liked_tracks": liked_tracks}
-        for target_dir in (SPOTUBE_CONFIG_DIR, Path("/data")):
-            if target_dir.is_dir():
-                try:
-                    (target_dir / "hermes_spotify_sync.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-                except OSError as exc:
-                    log.debug("Spotify sync manifest write skipped for %s: %s", target_dir, exc)
+        def _write_sync_manifests() -> None:
+            payload = json.dumps(manifest, indent=2)
+            for target_dir in (SPOTUBE_CONFIG_DIR, Path("/data")):
+                if target_dir.is_dir():
+                    try:
+                        (target_dir / "hermes_spotify_sync.json").write_text(payload, encoding="utf-8")
+                    except OSError as exc:
+                        log.debug("Spotify sync manifest write skipped for %s: %s", target_dir, exc)
+
+        await asyncio.to_thread(_write_sync_manifests)
         return {"ok": True, "sp_dc_configured": manifest["sp_dc_configured"], "oauth_configured": manifest["oauth_configured"], "synced_liked_tracks": len(liked_tracks), "spotube_connect": spotube_state}
 
     raise ValueError(f"Unknown music tool: {name}")

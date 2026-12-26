@@ -91,16 +91,19 @@ async def test_settings_rest_api_auth_and_persistence(monkeypatch):
     app.router.add_routes(update_engine_api.update_engine_routes)
 
     async with TestClient(TestServer(app)) as client:
+        r_unauth_get = await client.get("/api/v1/updates/settings")
+        assert r_unauth_get.status == 401
+
+        r_unauth = await client.put("/api/v1/updates/settings", json={"channel": "dev"})
+        assert r_unauth.status == 401
+
+        authed["user"] = {"id": "tester"}
         r_get = await client.get("/api/v1/updates/settings")
         assert r_get.status == 200
         data = await r_get.json()
         assert data["settings"]["channel"] == "stable"
         assert data["settings"]["check_interval_hours"] == 24
 
-        r_unauth = await client.put("/api/v1/updates/settings", json={"channel": "dev"})
-        assert r_unauth.status == 401
-
-        authed["user"] = {"id": "tester"}
         r_put = await client.put("/api/v1/updates/settings", json={"channel": "dev"})
         assert r_put.status == 200
         put_data = await r_put.json()

@@ -97,6 +97,8 @@ async def api_list_update_items(request: web.Request) -> web.Response:
 
     Pass `?exclude_ha=true` (or `?export_for_ha=true`) for loop-safe export to Home Assistant.
     """
+    if not request_user(request):
+        return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
     exclude_ha = request.query.get("exclude_ha", "").lower() in ("1", "true", "yes") or (
         request.query.get("export_for_ha", "").lower() in ("1", "true", "yes")
     )
@@ -116,6 +118,8 @@ async def api_list_update_items(request: web.Request) -> web.Response:
 @update_engine_routes.post("/api/v1/updates/check")
 async def api_check_all_updates(request: web.Request) -> web.Response:
     """Trigger concurrent check across all enabled update-source providers."""
+    if not request_user(request):
+        return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
     body: dict[str, Any] = {}
     if request.can_read_body:
         try:
@@ -199,13 +203,17 @@ async def api_refresh_update_item(request: web.Request) -> web.Response:
 
 @update_engine_routes.get("/api/v1/updates/items/{item_id:.+}/release-notes")
 async def api_release_notes_update_item(request: web.Request) -> web.Response:
+    if not request_user(request):
+        return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
     engine = await get_update_engine()
     notes = await engine.fetch_release_notes(request.match_info["item_id"])
     return web.json_response({"ok": True, "item_id": request.match_info["item_id"], "release_notes": notes or ""})
 
 
 @update_engine_routes.get("/api/v1/updates/settings")
-async def api_get_update_settings(_request: web.Request) -> web.Response:
+async def api_get_update_settings(request: web.Request) -> web.Response:
+    if not request_user(request):
+        return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
     from .update_scheduler import get_update_settings
 
     return web.json_response({"ok": True, "settings": get_update_settings()})
@@ -229,6 +237,8 @@ async def api_put_update_settings(request: web.Request) -> web.Response:
 
 @update_engine_routes.get("/api/v1/updates/changelog")
 async def api_get_aggregated_changelog(request: web.Request) -> web.Response:
+    if not request_user(request):
+        return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
     from .update_scheduler import fetch_aggregated_changelog, get_update_settings
 
     cfg = get_update_settings()
@@ -246,6 +256,8 @@ async def api_get_aggregated_changelog(request: web.Request) -> web.Response:
 
 @update_engine_routes.get("/api/ws/updates")
 async def api_updates_ws(request: web.Request) -> web.WebSocketResponse:
+    if not request_user(request):
+        return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
     ws = web.WebSocketResponse(heartbeat=30)
     await ws.prepare(request)
     engine = await get_update_engine()

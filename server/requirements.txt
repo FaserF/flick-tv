@@ -33,5 +33,5 @@ olefile>=0.47
 pefile>=2024.8.26
 py7zr>=0.22.0
 requests>=2.32.0
-git+https://github.com/FaserF/repo-template.git@main#subdirectory=packages/faserf-packaging-core
-git+https://github.com/FaserF/repo-template.git@main#subdirectory=packages/faserf-morphe-core
+git+https://github.com/FaserF/repo-template.git@v11.3.0#subdirectory=packages/faserf-packaging-core
+git+https://github.com/FaserF/repo-template.git@v11.3.0#subdirectory=packages/faserf-morphe-core

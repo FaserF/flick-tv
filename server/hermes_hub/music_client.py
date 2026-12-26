@@ -79,9 +79,14 @@ async def get_spotify_access_token(session: aiohttp.ClientSession) -> str:
         if _MEM_TOKEN["access_token"] and now < float(_MEM_TOKEN["expires_at"]) - 60:
             return str(_MEM_TOKEN["access_token"])
 
-        if TOKEN_CACHE_PATH.is_file():
-            try:
-                cached = json.loads(TOKEN_CACHE_PATH.read_text(encoding="utf-8"))
+        def _read_token_cache() -> dict[str, Any] | None:
+            if not TOKEN_CACHE_PATH.is_file():
+                return None
+            return json.loads(TOKEN_CACHE_PATH.read_text(encoding="utf-8"))
+
+        try:
+            cached = await asyncio.to_thread(_read_token_cache)
+            if cached:
                 exp = float(cached.get("expires_at", 0))
                 if exp > 1e11:
                     exp /= 1000.0
@@ -90,8 +95,8 @@ async def get_spotify_access_token(session: aiohttp.ClientSession) -> str:
                     return str(_MEM_TOKEN["access_token"])
                 if cached.get("refresh_token"):
                     _MEM_TOKEN["refresh_token"] = cached["refresh_token"]
-            except (OSError, ValueError, json.JSONDecodeError) as exc:
-                log.debug("Spotify token cache load note: %s", exc)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            log.debug("Spotify token cache load note: %s", exc)
 
         creds = get_spotify_credentials()
         cid, csec, rtok = creds["client_id"], creds["client_secret"], creds["refresh_token"] or str(_MEM_TOKEN.get("refresh_token", ""))
@@ -107,9 +112,15 @@ async def get_spotify_access_token(session: aiohttp.ClientSession) -> str:
 
         access_token, new_refresh, expires_at = str(data["access_token"]), str(data.get("refresh_token") or rtok), now + float(data.get("expires_in", 3600))
         _MEM_TOKEN.update(access_token=access_token, expires_at=expires_at, refresh_token=new_refresh)
-        try:
+        def _write_token_cache() -> None:
             TOKEN_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
-            TOKEN_CACHE_PATH.write_text(json.dumps({"access_token": access_token, "refresh_token": new_refresh, "expires_at": int(expires_at * 1000)}, indent=2), encoding="utf-8")
+            TOKEN_CACHE_PATH.write_text(
+                json.dumps({"access_token": access_token, "refresh_token": new_refresh, "expires_at": int(expires_at * 1000)}, indent=2),
+                encoding="utf-8",
+            )
+
+        try:
+            await asyncio.to_thread(_write_token_cache)
         except OSError as exc:
             log.debug("Spotify token cache write skipped: %s", exc)
         return access_token

@@ -53,7 +53,7 @@ def verify_asset_signature(rel_path: str, exp_str: str, sig: str) -> bool:
         msg = f"{rel_path}:{exp}".encode()
         expected = hmac.new(ASSET_SECRET, msg, hashlib.sha256).hexdigest()
         return hmac.compare_digest(sig, expected)
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return False
 
 
@@ -130,7 +130,7 @@ async def handle_patch_draft(request: web.Request) -> web.Response:
     if "price_eur" in body:
         try:
             draft["price_eur"] = round(float(body["price_eur"]), 2)
-        except ValueError, TypeError:
+        except (ValueError, TypeError):
             return web.json_response({"error": "Invalid price_eur format"}, status=400)
     if "description" in body:
         draft["description"] = str(body["description"])
@@ -169,8 +169,8 @@ async def handle_publish_draft(request: web.Request) -> web.Response:
         body = await request.json()
         if "dry_run" in body:
             dry_run = bool(body["dry_run"])
-    except Exception:
-        pass
+    except Exception as exc:
+        log.debug("No optional JSON body for publish_draft %s: %s", draft_id, exc)
 
     try:
         result = await publish_draft(draft_id, dry_run=dry_run, enforce_qa=True)
@@ -212,8 +212,8 @@ async def handle_generate(request: web.Request) -> web.Response:
     body = {}
     try:
         body = await request.json()
-    except Exception:
-        pass
+    except Exception as exc:
+        log.debug("No JSON body for shop generate: %s", exc)
 
     product_type = body.get("product_type", "planner")
     theme = body.get("theme")

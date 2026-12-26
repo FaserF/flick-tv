@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 from pathlib import Path
@@ -108,15 +109,18 @@ class SupervisorOidcAutoConfigurator:
             "oidc_client_secret": client_secret,
             "oidc_redirect_uri": redirect_uris[0] if redirect_uris else "",
         }
-        path = Path(cache_file)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        payload = json.dumps(creds, indent=2)
-        if os.name != "nt":
-            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                handle.write(payload)
-        else:
-            path.write_text(payload, encoding="utf-8")
+        def _write_creds() -> None:
+            path = Path(cache_file)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            payload = json.dumps(creds, indent=2)
+            if os.name != "nt":
+                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                    handle.write(payload)
+            else:
+                path.write_text(payload, encoding="utf-8")
+
+        await asyncio.to_thread(_write_creds)
         return creds
 
     @staticmethod

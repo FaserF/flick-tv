@@ -19,6 +19,8 @@ agy_routes = web.RouteTableDef()
 _DATA_DIR = os.environ.get("HUB_DATA_DIR") or os.environ.get("DATA_DIR") or "/data"
 STATE_FILE = Path(os.environ.get("AGY_QUOTA_STATE_FILE", os.path.join(_DATA_DIR, ".agy_quota_state.json")))
 OVERVIEW_FILE = Path(os.environ.get("AGY_OVERVIEW_FILE", os.path.join(_DATA_DIR, "agy_overview.json")))
+MODES_FILE = Path(os.environ.get("AGY_MODES_FILE", os.path.join(_DATA_DIR, "agy_modes.json")))
+DEFAULT_MODES: dict[str, Any] = {"default_mode": "standard", "relay_fallback": "auto"}
 NODE_STATUS_URLS = {
     "oracle": os.environ.get("AGY_ORACLE_URL", "http://127.0.0.1:7681"),
     "dell": os.environ.get("AGY_DELL_URL", "http://127.0.0.1:7681"),
@@ -189,26 +191,103 @@ async def get_agy_node_status(request: web.Request) -> web.Response:
     return web.json_response(payload)
 
 
-@agy_routes.post("/api/agy/switch")
-async def switch_agy_account(request: web.Request) -> web.Response:
-    """Switch active account selector for a node (with explicit confirmation)."""
+def _load_modes() -> dict[str, Any]:
+    data = dict(DEFAULT_MODES)
+    try:
+        if MODES_FILE.exists():
+            raw = json.loads(MODES_FILE.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                if isinstance(raw.get("default_mode"), str) and raw["default_mode"].strip():
+                    data["default_mode"] = raw["default_mode"].strip()
+                if isinstance(raw.get("relay_fallback"), str) and raw["relay_fallback"].strip():
+                    data["relay_fallback"] = raw["relay_fallback"].strip()
+    except (OSError, json.JSONDecodeError) as exc:
+        log.warning("Failed to read agy modes: %s", exc)
+    return data
+
+
+def _save_modes(modes: dict[str, Any]) -> dict[str, Any]:
+    MODES_FILE.parent.mkdir(parents=True, exist_ok=True)
+    clean = {
+        "default_mode": str(modes.get("default_mode") or DEFAULT_MODES["default_mode"]).strip(),
+        "relay_fallback": str(modes.get("relay_fallback") or DEFAULT_MODES["relay_fallback"]).strip(),
+        "updated_at": int(time.time()),
+    }
+    MODES_FILE.write_text(json.dumps(clean, indent=2), encoding="utf-8")
+    return clean
+
+
+@agy_routes.get("/api/agy/modes")
+async def get_agy_modes(_request: web.Request) -> web.Response:
+    """Return persisted Antigravity default_mode and relay_fallback configuration."""
+    modes = await asyncio.to_thread(_load_modes)
+    return web.json_response({"ok": True, **modes})
+
+
+@agy_routes.post("/api/agy/modes")
+async def set_agy_modes(request: web.Request) -> web.Response:
+    """Persist default_mode and relay_fallback for Launcher/Web/Desktop mode sync."""
     try:
         body = await request.json()
-    except Exception:
+    except (ValueError, aiohttp.ContentTypeError):
         return web.json_response({"error": "invalid_json"}, status=400)
-    node = str(body.get("node", "")).strip().lower()
-    account = str(body.get("account", "")).strip()
-    if node not in NODE_KEYS or not account:
+    if not isinstance(body, dict):
+        return web.json_response({"error": "invalid_payload"}, status=400)
+    current = await asyncio.to_thread(_load_modes)
+    if "default_mode" in body and body["default_mode"] is not None:
+        val = str(body["default_mode"]).strip()
+        if not val:
+            return web.json_response({"error": "invalid_default_mode"}, status=400)
+        current["default_mode"] = val
+    if "relay_fallback" in body and body["relay_fallback"] is not None:
+        val = str(body["relay_fallback"]).strip()
+        if not val:
+            return web.json_response({"error": "invalid_relay_fallback"}, status=400)
+        current["relay_fallback"] = val
+    saved = await asyncio.to_thread(_save_modes, current)
+    return web.json_response({"ok": True, **saved})
+
+
+@agy_routes.post("/api/agy/switch")
+async def switch_agy_account(request: web.Request) -> web.Response:
+    """Switch active account selector for one node (or active/all nodes when omitted)."""
+    try:
+        body = await request.json()
+    except (ValueError, aiohttp.ContentTypeError):
+        return web.json_response({"error": "invalid_json"}, status=400)
+    if not isinstance(body, dict):
+        return web.json_response({"error": "invalid_payload"}, status=400)
+    node = str(body.get("node") or "").strip().lower()
+    account = str(body.get("account") or "").strip()
+    if not account:
+        return web.json_response({"error": "invalid_node_or_account"}, status=400)
+    if node and node != "all" and node not in NODE_KEYS:
         return web.json_response({"error": "invalid_node_or_account"}, status=400)
 
-    sel_key = NODE_KEYS[node]
+    if not node or node == "all":
+        overview = await asyncio.to_thread(build_agy_overview)
+        active_nodes = [
+            n
+            for n, info in (overview.get("nodes") or {}).items()
+            if n in NODE_KEYS and isinstance(info, dict) and info.get("active_account")
+        ]
+        target_nodes = active_nodes or list(NODE_KEYS.keys())
+    else:
+        target_nodes = [node]
+
+    for target_node in target_nodes:
+        await asyncio.to_thread(_patch_overview_active_account, target_node, account)
+
+    primary_node = target_nodes[0]
+    sel_key = NODE_KEYS[primary_node]
     return web.json_response(
         {
             "ok": True,
-            "node": node,
+            "node": node or "all",
+            "nodes": target_nodes,
             "selector_key": sel_key,
             "account": account,
-            "note": "Queued for Infisical /agy-accounts sync",
+            "note": "Updated overview cache and queued for Infisical /agy-accounts sync",
         }
     )
 
@@ -330,7 +409,7 @@ async def agy_node_action(request: web.Request) -> web.Response:
                 async with session.post(target_url, timeout=aiohttp.ClientTimeout(total=req_timeout)) as resp:
                     try:
                         data = await resp.json()
-                    except aiohttp.ContentTypeError, ValueError:
+                    except (aiohttp.ContentTypeError, ValueError):
                         data = {"ok": resp.status < 400, "status": resp.status}
                     if not isinstance(data, dict):
                         data = {"ok": resp.status < 400}

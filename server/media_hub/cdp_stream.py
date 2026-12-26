@@ -5,10 +5,13 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import logging
 import time
 from typing import Any
 
 from fastapi import WebSocket, WebSocketDisconnect
+
+log = logging.getLogger("media_hub.cdp_stream")
 
 
 async def _send_screenshot_frame(state: Any, websocket: WebSocket) -> bool:
@@ -132,9 +135,9 @@ async def handle_provider_login_stream(state: Any, websocket: WebSocket) -> None
                     timeout_s=2.0,
                 )
     except WebSocketDisconnect:
-        pass
-    except Exception:  # noqa: BLE001
-        pass
+        log.debug("CDP stream websocket disconnected")
+    except Exception as exc:  # noqa: BLE001
+        log.debug("CDP stream loop terminated: %s", exc)
     finally:
         closed = True
         fallback_task.cancel()

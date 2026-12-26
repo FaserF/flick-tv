@@ -94,21 +94,24 @@ async def _bootstrap(
 
     # Auto-populate MCP config if requested
     if mcp_config_path:
-        mcp_path = Path(mcp_config_path)
-        existing: dict[str, Any] = {}
-        if mcp_path.is_file():
-            try:
-                existing = json.loads(mcp_path.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                existing = {}
-        merged_mcp = build_mcp_config(
-            companions,
-            existing,
-            ha_mcp_url=os.environ.get("HA_MCP_URL", ""),
-            ha_mcp_token=os.environ.get("HA_MCP_TOKEN", ""),
-        )
-        mcp_path.parent.mkdir(parents=True, exist_ok=True)
-        mcp_path.write_text(json.dumps(merged_mcp, indent=2), encoding="utf-8")
+        def _update_mcp_config() -> None:
+            mcp_path = Path(mcp_config_path)
+            existing: dict[str, Any] = {}
+            if mcp_path.is_file():
+                try:
+                    existing = json.loads(mcp_path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    existing = {}
+            merged_mcp = build_mcp_config(
+                companions,
+                existing,
+                ha_mcp_url=os.environ.get("HA_MCP_URL", ""),
+                ha_mcp_token=os.environ.get("HA_MCP_TOKEN", ""),
+            )
+            mcp_path.parent.mkdir(parents=True, exist_ok=True)
+            mcp_path.write_text(json.dumps(merged_mcp, indent=2), encoding="utf-8")
+
+        await asyncio.to_thread(_update_mcp_config)
 
     # Resolve terminal targets (Paseo -> SSH -> VSCode)
     terminals = [asdict(t) for t in TerminalBridge(companions).discover_targets()]
@@ -122,9 +125,12 @@ async def _bootstrap(
         token = os.environ.get("AGY_HA_TOKEN", "") or os.environ.get("AGY_CLUSTER_TOKEN", "")
         result["companion_check"] = await verify_ha_agy_companion(ha_url, token)
     if out_file:
-        out_path = Path(out_file)
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
+        def _write_out() -> None:
+            out_path = Path(out_file)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
+
+        await asyncio.to_thread(_write_out)
     return result
 
 

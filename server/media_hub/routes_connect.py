@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
@@ -142,6 +143,18 @@ def build_connect_router(state: Any, get_user: Any) -> APIRouter:
 
     @router.websocket("/api/v1/connect/ws/{device_id}")
     async def connect_ws(ws: WebSocket, device_id: str) -> None:
+        auth = getattr(state, "auth", None)
+        principal = None
+        if auth is not None:
+            sup_tok = os.getenv("SUPERVISOR_TOKEN", "")
+            principal = auth.resolve_request(ws, supervisor_token=sup_tok)
+            if principal is None:
+                tok = (ws.query_params.get("token") or "").strip()
+                if tok and auth.verify_token(tok):
+                    principal = True
+        if principal is None:
+            await ws.close(code=1008)
+            return
         await ws.accept()
         reg = get_connect_registry(state)
         reg.attach_ws(device_id, ws.send_json)

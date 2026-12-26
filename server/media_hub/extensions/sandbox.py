@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import socket
 import subprocess
 import tempfile
@@ -80,16 +81,37 @@ if (isMainThread) {
   const { preludePath, mainPath, sab } = workerData;
   const ctrl = new Int32Array(sab, 0, 1);
   const lenView = new Int32Array(sab, 4, 1);
-  const sandbox = vm.createContext({
-    __mediahubHostRpc: (op, payloadJson) => {
-      Atomics.store(ctrl, 0, 0);
-      parentPort.postMessage({ type: 'rpc', op, payloadJson });
-      Atomics.wait(ctrl, 0, 0);
-      const byteLen = lenView[0];
-      return Buffer.from(sab, 8, byteLen).toString('utf8');
-    }
+  const sandbox = vm.createContext(Object.create(null), {
+    codeGeneration: { strings: false, wasm: false },
   });
-  sandbox.globalThis = sandbox;
+  sandbox.__mediahubHostRpc = (op, payloadJson) => {
+    Atomics.store(ctrl, 0, 0);
+    parentPort.postMessage({ type: 'rpc', op: String(op), payloadJson: String(payloadJson || '') });
+    Atomics.wait(ctrl, 0, 0);
+    const byteLen = lenView[0];
+    return Buffer.from(sab, 8, byteLen).toString('utf8');
+  };
+  const _ctl = vm.runInContext(`
+    "use strict";
+    (function () {
+      const _rpc = globalThis.__mediahubHostRpc;
+      delete globalThis.__mediahubHostRpc;
+      globalThis.__mediahubHostRpc = function (op, payloadJson) {
+        return String(_rpc(String(op), String(payloadJson || "")));
+      };
+      globalThis.process = undefined;
+      globalThis.require = undefined;
+      globalThis.Buffer = undefined;
+      globalThis.global = undefined;
+      globalThis.Function = undefined;
+      globalThis.eval = undefined;
+      return {
+        invoke: (h, a) => String(globalThis.__mediahubInvokeHook(String(h), String(a))),
+        emit: (e, p) => String(globalThis.__mediahubEmitEvent(String(e), String(p))),
+        has: (h) => Boolean(globalThis.__mediahubHasHook(String(h))),
+      };
+    })();
+  `, sandbox, { filename: 'inner_guard.js' });
   try {
     vm.runInContext(fs.readFileSync(preludePath, 'utf8'), sandbox, { filename: 'prelude.js' });
     vm.runInContext(fs.readFileSync(mainPath, 'utf8'), sandbox, { filename: 'main.js' });
@@ -100,13 +122,13 @@ if (isMainThread) {
   parentPort.on('message', (msg) => {
     try {
       if (msg.type === 'invoke') {
-        const out = sandbox.__mediahubInvokeHook(msg.hook, JSON.stringify(msg.arg === undefined ? null : msg.arg));
+        const out = _ctl.invoke(msg.hook, JSON.stringify(msg.arg === undefined ? null : msg.arg));
         parentPort.postMessage({ type: 'reply', id: msg.id, ok: true, data: JSON.parse(out) });
       } else if (msg.type === 'event') {
-        const out = sandbox.__mediahubEmitEvent(msg.event, JSON.stringify(msg.payload === undefined ? null : msg.payload));
+        const out = _ctl.emit(msg.event, JSON.stringify(msg.payload === undefined ? null : msg.payload));
         parentPort.postMessage({ type: 'reply', id: msg.id, ok: true, data: JSON.parse(out) });
       } else if (msg.type === 'has_hook') {
-        const has = Boolean(sandbox.__mediahubHasHook(msg.hook));
+        const has = _ctl.has(msg.hook);
         parentPort.postMessage({ type: 'reply', id: msg.id, ok: true, data: { has } });
       }
     } catch (err) {
@@ -172,28 +194,51 @@ class _NodeSyncRuntime:
         self._host = host
         self._lock = threading.Lock()
         self._req_id = 0
-        self._tmp_runner = Path(tempfile.gettempdir()) / "mediahub_node_sync_runner.js"
-        self._tmp_runner.write_text(_NODE_RUNNER_JS, encoding="utf-8")
+        self._conn: socket.socket | None = None
+        self._rfile: Any = None
+        self._proc: subprocess.Popen[str] | None = None
+        with tempfile.NamedTemporaryFile(
+            mode="w", suffix=".js", prefix="mediahub_node_sync_", delete=False, encoding="utf-8"
+        ) as tmp_f:
+            tmp_f.write(_NODE_RUNNER_JS)
+            self._tmp_runner = Path(tmp_f.name)
 
+        allowed_reads = f"{self._tmp_runner},{PRELUDE_PATH},{script_path}"
+        scrubbed_env = {"PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"), "NODE_ENV": "production"}
         srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        srv.bind(("127.0.0.1", 0))
-        srv.listen(1)
-        port = srv.getsockname()[1]
-
-        self._proc = subprocess.Popen(  # noqa: S603
-            ["node", str(self._tmp_runner), str(PRELUDE_PATH), str(script_path), str(port)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        srv.settimeout(10.0)
-        self._conn, _ = srv.accept()
-        srv.close()
-        self._rfile = self._conn.makefile("r", encoding="utf-8")
-        ready = self._pump_until("ready")
-        if not ready.get("ok"):
+        try:
+            srv.bind(("127.0.0.1", 0))
+            srv.listen(1)
+            port = srv.getsockname()[1]
+            self._proc = subprocess.Popen(  # noqa: S603
+                [
+                    "node",
+                    "--permission",
+                    f"--allow-fs-read={allowed_reads}",
+                    str(self._tmp_runner),
+                    str(PRELUDE_PATH),
+                    str(script_path),
+                    str(port),
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env=scrubbed_env,
+                text=True,
+            )
+            srv.settimeout(10.0)
+            self._conn, _ = srv.accept()
+            self._rfile = self._conn.makefile("r", encoding="utf-8")
+            ready = self._pump_until("ready")
+            if not ready.get("ok"):
+                raise ExtensionSandboxError(ready.get("error") or "Extension script load failed")
+        except Exception:
             self.close()
-            raise ExtensionSandboxError(ready.get("error") or "Extension script load failed")
+            raise
+        finally:
+            try:
+                srv.close()
+            except OSError:
+                _LOGGER.debug("Ignoring socket close error during sandbox init cleanup")
 
     def _pump_until(self, expected_type: str, req_id: int | None = None) -> dict[str, Any]:
         while True:
@@ -239,16 +284,30 @@ class _NodeSyncRuntime:
         return int(data.get("called", 0))
 
     def close(self) -> None:
-        try:
-            self._conn.close()
-        except OSError:
-            pass
-        if self._proc.poll() is None:
+        if self._rfile is not None:
+            try:
+                self._rfile.close()
+            except OSError:
+                _LOGGER.debug("Sandbox rfile close ignored")
+            self._rfile = None
+        if self._conn is not None:
+            try:
+                self._conn.close()
+            except OSError:
+                _LOGGER.debug("Sandbox conn close ignored")
+            self._conn = None
+        if self._proc is not None and self._proc.poll() is None:
             self._proc.terminate()
             try:
                 self._proc.wait(timeout=2)
             except subprocess.TimeoutExpired:
                 self._proc.kill()
+                self._proc.wait(timeout=2)
+        try:
+            if self._tmp_runner.exists():
+                self._tmp_runner.unlink()
+        except OSError:
+            _LOGGER.debug("Sandbox temp runner cleanup ignored")
 
 
 class ExtensionRuntime:

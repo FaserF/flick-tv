@@ -65,7 +65,7 @@ def verify_login_widget(data: dict) -> str | None:
         return None
     try:
         auth_ts = int(data.get("auth_date", 0))
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return None
     now = time.time()
     if now - auth_ts > MAX_AUTH_AGE or auth_ts > now + 300:
@@ -94,7 +94,7 @@ def verify_init_data(init_data: str) -> str | None:
         return None
     try:
         auth_ts = int(pairs.get("auth_date", 0))
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return None
     now = time.time()
     if now - auth_ts > MAX_AUTH_AGE or auth_ts > now + 300:
@@ -241,18 +241,16 @@ async def auth_middleware(request: web.Request, handler):
                     "/api/v1/tv/",
                     "/api/tv/",
                     "/api/updates/",
-                    "/api/v1/updates/",
                     "/api/newsletter/",
                     "/api/media/",
-                    "/api/mcp",
                 )
             )
+            and not (path == "/api/mcp" or path.startswith("/api/mcp/"))
             and path
             not in (
                 "/api/health",
                 "/api/messages",
                 "/api/teams/package",
-                "/api/security/evaluate",
                 "/api/v1/capabilities",
                 "/api/v1/setup",
             )

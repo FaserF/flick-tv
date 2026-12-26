@@ -61,7 +61,7 @@ async def kanban_create_task_endpoint(request: web.Request) -> web.Response:
         return web.json_response({"error": "unauthorized"}, status=401)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     title = str(body.get("title") or "").strip()
     if not title:
@@ -85,7 +85,7 @@ async def kanban_update_task_endpoint(request: web.Request) -> web.Response:
     tid = request.match_info["tid"]
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     res = update_kanban_task(tid, body if isinstance(body, dict) else {})
     status = 200 if res.get("ok") else (404 if "not found" in str(res.get("error", "")).lower() else 400)

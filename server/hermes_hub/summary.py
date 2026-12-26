@@ -26,7 +26,7 @@ def _ago(ts) -> str:
         if isinstance(ts, str):
             ts = datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
         diff = int(time.time() - float(ts))
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         return "?"
     if diff < 3600:
         return f"vor {diff // 60} min"

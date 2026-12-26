@@ -100,7 +100,7 @@ def load_subscriptions() -> list[dict]:
         with open(SUBS_FILE, encoding="utf-8") as f:
             data = json.load(f)
             return data if isinstance(data, list) else []
-    except OSError, json.JSONDecodeError:
+    except (OSError, json.JSONDecodeError):
         return []
 
 

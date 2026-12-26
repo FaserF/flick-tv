@@ -3,18 +3,23 @@
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import os
+import socket
 import time
 from collections import OrderedDict
 from collections.abc import Iterable
 from typing import Any
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urljoin, urlparse
 from xml.sax.saxutils import quoteattr
 
 import httpx
 from fastapi import HTTPException, Request
 from fastapi.responses import StreamingResponse
+
+_MAX_REDIRECTS = 5
+_MAX_VIDEO_PROXY_BYTES = int(os.getenv("VIDEO_PROXY_MAX_BYTES", str(2 * 1024 * 1024 * 1024)))
 
 DEFAULT_VIDEO_PROXY_ALLOWED_SUFFIXES: tuple[str, ...] = (
     "googlevideo.com",
@@ -110,15 +115,54 @@ def is_allowed_video_proxy_url(raw_url: str, *, extra_hosts: Iterable[str] | Non
     return any(host == suffix or host.endswith(f".{suffix}") for suffix in allowed if suffix)
 
 
+def _is_blocked_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_reserved
+        or ip.is_multicast
+        or ip.is_unspecified
+    )
+
+
+def _resolves_to_public_ip(host: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(host.strip("[]"))
+        return not _is_blocked_ip(ip)
+    except ValueError:
+        pass
+    try:
+        infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    except OSError:
+        return False
+    if not infos:
+        return False
+    for info in infos:
+        raw_ip = str(info[4][0]).split("%")[0]
+        try:
+            ip = ipaddress.ip_address(raw_ip)
+        except ValueError:
+            return False
+        if _is_blocked_ip(ip):
+            return False
+    return True
+
+
 async def proxy_video_stream(
     url: str,
     request: Request,
     *,
     extra_hosts: Iterable[str] | None = None,
 ) -> StreamingResponse:
-    """Range-aware streaming proxy for allowlisted media CDN URLs."""
+    """Range-aware streaming proxy for allowlisted media CDN URLs with DNS SSRF & redirect checks."""
     if not is_allowed_video_proxy_url(url, extra_hosts=extra_hosts):
         raise HTTPException(status_code=403, detail="Video proxy target URL is not in the allowed CDN list")
+    initial_host = (urlparse(url.strip()).hostname or "").lower().rstrip(".")
+    if not await asyncio.to_thread(_resolves_to_public_ip, initial_host):
+        raise HTTPException(status_code=403, detail="Blocked video proxy target resolving to non-public IP")
 
     fwd_headers: dict[str, str] = {"User-Agent": "SmartHomeLauncher-MediaHub/1.0"}
     fwd_headers.update(get_registered_video_headers(url))
@@ -126,11 +170,37 @@ async def proxy_video_stream(
     if range_hdr:
         fwd_headers["Range"] = range_hdr
 
-    client = httpx.AsyncClient(timeout=30.0, follow_redirects=True)
+    client = httpx.AsyncClient(timeout=30.0, follow_redirects=False)
+    current_url = url
+    upstream: httpx.Response | None = None
     try:
-        req = client.build_request("GET", url, headers=fwd_headers)
-        upstream = await client.send(req, stream=True)
+        for _ in range(_MAX_REDIRECTS + 1):
+            req = client.build_request("GET", current_url, headers=fwd_headers)
+            upstream = await client.send(req, stream=True)
+            if upstream.status_code in (301, 302, 303, 307, 308):
+                loc = upstream.headers.get("location", "").strip()
+                await upstream.aclose()
+                upstream = None
+                if not loc:
+                    await client.aclose()
+                    raise HTTPException(status_code=502, detail="Upstream redirect missing Location header")
+                next_url = urljoin(current_url, loc)
+                if not is_allowed_video_proxy_url(next_url, extra_hosts=extra_hosts):
+                    await client.aclose()
+                    raise HTTPException(status_code=403, detail="Blocked redirect outside allowed CDN list")
+                next_host = (urlparse(next_url).hostname or "").lower().rstrip(".")
+                if not await asyncio.to_thread(_resolves_to_public_ip, next_host):
+                    await client.aclose()
+                    raise HTTPException(status_code=403, detail="Blocked redirect resolving to non-public IP")
+                current_url = next_url
+                continue
+            break
+        if upstream is None:
+            await client.aclose()
+            raise HTTPException(status_code=502, detail="Too many upstream video redirects")
     except httpx.HTTPError as exc:
+        if upstream is not None:
+            await upstream.aclose()
         await client.aclose()
         raise HTTPException(status_code=502, detail=f"Upstream video stream error: {exc}") from exc
 
@@ -143,8 +213,12 @@ async def proxy_video_stream(
     resp_headers["access-control-expose-headers"] = "Content-Range, Accept-Ranges, Content-Length"
 
     async def _iter_chunks():
+        total = 0
         try:
             async for chunk in upstream.aiter_bytes(chunk_size=65536):
+                total += len(chunk)
+                if total > _MAX_VIDEO_PROXY_BYTES:
+                    break
                 yield chunk
         finally:
             await upstream.aclose()

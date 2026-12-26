@@ -6,10 +6,12 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import ipaddress
+import os
+import socket
 import time
 from collections import OrderedDict
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 from fastapi import HTTPException, Request
@@ -17,6 +19,8 @@ from fastapi.responses import StreamingResponse
 
 _HEADER_CACHE_MAX = 200
 _HEADER_CACHE_TTL_S = 1800.0
+_MAX_REDIRECTS = 5
+_MAX_PROXY_BYTES = int(os.getenv("STREAM_PROXY_MAX_BYTES", str(512 * 1024 * 1024)))
 _STREAM_HEADER_CACHE: OrderedDict[str, tuple[float, dict[str, str]]] = OrderedDict()
 
 
@@ -50,18 +54,62 @@ def get_cached_stream_headers(url: str) -> dict[str, str]:
     return dict(hdrs)
 
 
-def is_safe_public_url(raw_url: str) -> bool:
+def _is_blocked_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_reserved
+        or ip.is_multicast
+        or ip.is_unspecified
+    )
+
+
+def _check_resolved_host(host: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(host.strip("[]"))
+        return not _is_blocked_ip(ip)
+    except ValueError:
+        pass
+    try:
+        infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    except OSError:
+        return False
+    if not infos:
+        return False
+    for info in infos:
+        raw_ip = str(info[4][0]).split("%")[0]
+        try:
+            ip = ipaddress.ip_address(raw_ip)
+        except ValueError:
+            return False
+        if _is_blocked_ip(ip):
+            return False
+    return True
+
+
+def is_safe_public_url(raw_url: str, *, resolve_dns: bool = False) -> bool:
     parsed = urlparse(raw_url.strip())
-    host = (parsed.hostname or "").lower()
+    host = (parsed.hostname or "").lower().rstrip(".")
     if parsed.scheme not in ("http", "https") or not host:
+        return False
+    if parsed.username or parsed.password:
         return False
     if host in ("localhost", "localhost.localdomain") or host.endswith((".local", ".internal")):
         return False
     try:
         ip = ipaddress.ip_address(host.strip("[]"))
-        return not (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast)
+        return not _is_blocked_ip(ip)
     except ValueError:
+        if resolve_dns:
+            return _check_resolved_host(host)
         return True
+
+
+async def assert_safe_public_url(raw_url: str) -> bool:
+    return await asyncio.to_thread(is_safe_public_url, raw_url, resolve_dns=True)
 
 
 def parse_bitrate_choice(bitrate: str = "", quality: str = "", quality_kbps: int = 0) -> tuple[bool, str]:
@@ -87,6 +135,8 @@ async def transcode_hls_stream(url: str, headers: dict[str, str]) -> StreamingRe
         cmd.extend(["-headers", header_blob])
     cmd.extend(
         [
+            "-protocol_whitelist",
+            "file,http,https,tcp,tls,crypto",
             "-reconnect",
             "1",
             "-reconnect_streamed",
@@ -109,17 +159,21 @@ async def transcode_hls_stream(url: str, headers: dict[str, str]) -> StreamingRe
         proc = await asyncio.create_subprocess_exec(
             *cmd,
             stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
         )
     except OSError as exc:
         raise HTTPException(status_code=503, detail=f"ffmpeg unavailable for HLS transcoding: {exc}") from exc
 
     async def _iter_mp3():
         assert proc.stdout is not None
+        total = 0
         try:
             while True:
                 chunk = await proc.stdout.read(65536)
                 if not chunk:
+                    break
+                total += len(chunk)
+                if total > _MAX_PROXY_BYTES:
                     break
                 yield chunk
         finally:
@@ -131,6 +185,7 @@ async def transcode_hls_stream(url: str, headers: dict[str, str]) -> StreamingRe
                 except TimeoutError:
                     with contextlib.suppress(ProcessLookupError):
                         proc.kill()
+                    await proc.wait()
 
     return StreamingResponse(
         _iter_mp3(),
@@ -140,8 +195,8 @@ async def transcode_hls_stream(url: str, headers: dict[str, str]) -> StreamingRe
 
 
 async def proxy_upstream_stream(url: str, request: Request) -> StreamingResponse:
-    """Range-aware upstream audio proxy with SSRF guard and HLS fallback."""
-    if not is_safe_public_url(url):
+    """Range-aware upstream audio proxy with DNS-resolving SSRF guard, safe redirects, and byte cap."""
+    if not await assert_safe_public_url(url):
         raise HTTPException(status_code=400, detail="Forbidden or invalid stream URL")
     fwd_headers: dict[str, str] = {"User-Agent": "SmartHomeLauncher-MediaHub/1.0"}
     fwd_headers.update(get_cached_stream_headers(url))
@@ -150,18 +205,40 @@ async def proxy_upstream_stream(url: str, request: Request) -> StreamingResponse
     range_hdr = request.headers.get("range")
     if range_hdr:
         fwd_headers["Range"] = range_hdr
-    client = httpx.AsyncClient(timeout=30.0, follow_redirects=True)
+    client = httpx.AsyncClient(timeout=30.0, follow_redirects=False)
+    current_url = url
+    upstream: httpx.Response | None = None
     try:
-        req = client.build_request("GET", url, headers=fwd_headers)
-        upstream = await client.send(req, stream=True)
+        for _ in range(_MAX_REDIRECTS + 1):
+            req = client.build_request("GET", current_url, headers=fwd_headers)
+            upstream = await client.send(req, stream=True)
+            if upstream.status_code in (301, 302, 303, 307, 308):
+                loc = upstream.headers.get("location", "").strip()
+                await upstream.aclose()
+                upstream = None
+                if not loc:
+                    await client.aclose()
+                    raise HTTPException(status_code=502, detail="Upstream redirect missing Location header")
+                next_url = urljoin(current_url, loc)
+                if not await assert_safe_public_url(next_url):
+                    await client.aclose()
+                    raise HTTPException(status_code=403, detail="Blocked unsafe upstream redirect")
+                current_url = next_url
+                continue
+            break
+        if upstream is None:
+            await client.aclose()
+            raise HTTPException(status_code=502, detail="Too many upstream redirects")
     except httpx.HTTPError as exc:
+        if upstream is not None:
+            await upstream.aclose()
         await client.aclose()
         raise HTTPException(status_code=502, detail=f"Upstream stream error: {exc}") from exc
     ctype = upstream.headers.get("content-type", "")
     if "mpegurl" in ctype.lower():
         await upstream.aclose()
         await client.aclose()
-        return await transcode_hls_stream(url, fwd_headers)
+        return await transcode_hls_stream(current_url, fwd_headers)
     resp_headers: dict[str, str] = {}
     for h in ("content-type", "content-length", "content-range", "accept-ranges", "cache-control"):
         val = upstream.headers.get(h)
@@ -170,8 +247,12 @@ async def proxy_upstream_stream(url: str, request: Request) -> StreamingResponse
     resp_headers.setdefault("accept-ranges", "bytes")
 
     async def _iter_bytes():
+        total = 0
         try:
             async for chunk in upstream.aiter_bytes(chunk_size=65536):
+                total += len(chunk)
+                if total > _MAX_PROXY_BYTES:
+                    break
                 yield chunk
         finally:
             await upstream.aclose()

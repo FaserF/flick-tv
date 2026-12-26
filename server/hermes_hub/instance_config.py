@@ -254,7 +254,7 @@ async def update_setup(request: web.Request) -> web.Response:
         return web.json_response({"error": "forbidden"}, status=403)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
     if not isinstance(body, dict):
         return web.json_response({"error": "json object required"}, status=400)

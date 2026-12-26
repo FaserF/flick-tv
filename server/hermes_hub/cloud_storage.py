@@ -1,9 +1,12 @@
 """Cloud storage quota and balance provider for Google Drive / Rclone pool."""
 
+import logging
 import time
 from typing import Any
 
 import aiohttp
+
+log = logging.getLogger("hub.cloud_storage")
 
 _CACHE: dict[str, Any] = {}
 _CACHE_EXPIRES_AT = 0.0
@@ -89,8 +92,8 @@ async def get_cloud_storage_status() -> dict[str, Any]:
                     _CACHE = res
                     _CACHE_EXPIRES_AT = now + _CACHE_TTL_SEC
                     return res
-    except Exception:
-        pass
+    except Exception as exc:
+        log.debug("Cloud storage live rclone probe failed, using fallback: %s", exc)
 
     _CACHE = fallback
     _CACHE_EXPIRES_AT = now + 30.0

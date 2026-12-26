@@ -208,7 +208,7 @@ async def api_import_template(request: web.Request) -> web.Response:
         return web.json_response({"error": "Unauthorized"}, status=401)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "Malformed JSON"}, status=400)
 
     recipe_payload = body.get("recipe") if isinstance(body.get("recipe"), dict) else body

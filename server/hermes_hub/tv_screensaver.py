@@ -113,7 +113,7 @@ async def _compute_tv_screensaver_payload(
     power_raw = states.get("power_watts", "unavailable")
     try:
         power_str = f"{round(float(str(power_raw).strip()))} W"
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         power_str = "Standby" if power_raw in ("unavailable", "unknown", "") else f"{power_raw} W"
 
     lights_on: list[str] = ha_live.get("lights") or []

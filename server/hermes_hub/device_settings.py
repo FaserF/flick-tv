@@ -95,7 +95,7 @@ async def api_register_device_schema(request: web.Request) -> web.Response:
         return web.json_response({"error": "forbidden"}, status=403)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
 
     shadows = _load_shadows()
@@ -177,7 +177,7 @@ async def api_patch_device_settings(request: web.Request) -> web.Response:
         return web.json_response({"error": "forbidden"}, status=403)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
 
     patch = body.get("desired") if isinstance(body.get("desired"), dict) else body
@@ -218,7 +218,7 @@ async def api_ack_device_reported(request: web.Request) -> web.Response:
         return web.json_response({"error": "forbidden"}, status=403)
     try:
         body = await request.json()
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return web.json_response({"error": "invalid json"}, status=400)
 
     reported = body.get("reported") if isinstance(body.get("reported"), dict) else body

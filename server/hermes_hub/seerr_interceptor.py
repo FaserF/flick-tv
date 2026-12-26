@@ -16,6 +16,7 @@ import aiohttp
 from aiohttp import web
 
 from .telegram_notify import send_telegram
+from .webhooks import _check_webhook_guard
 
 log = logging.getLogger("hub.seerr_interceptor")
 
@@ -134,6 +135,8 @@ async def jellyseerr_webhook_status(_request: web.Request) -> web.Response:
 @seerr_routes.post("/api/webhook/jellyseerr")
 async def jellyseerr_webhook_handler(request: web.Request) -> web.Response:
     """Handle Jellyseerr request webhooks and intercept titles available on streaming."""
+    if err := _check_webhook_guard(request, "jellyseerr"):
+        return err
     try:
         payload = await request.json()
     except Exception:

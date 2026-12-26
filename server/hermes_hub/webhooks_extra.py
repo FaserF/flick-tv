@@ -71,10 +71,11 @@ async def _forward_whatsapp_to_hermes(prompt: str, sender_name: str) -> dict:
         return await upstream.hermes("POST", f"/api/sessions/{sid}/chat", {"message": prompt, "source": "whatsapp"})
 
 
-@extra_webhook_routes.get("/api/webhook/cloudplow")
 @extra_webhook_routes.post("/api/webhook/cloudplow")
 async def cloudplow_webhook(request: web.Request) -> web.Response:
     """Trigger immediate Cloudplow evacuation (local NVMe -> Google Drive)."""
+    if err := _check_webhook_guard(request, "cloudplow"):
+        return err
     trigger_file = "/data/cloudplow.trigger"
     try:
         def _append_cloudplow() -> None:
@@ -166,13 +167,14 @@ async def whatsapp_webhook(request: web.Request) -> web.Response:
         ):
             if not path:
                 continue
+            def _append_wa(target: str = path) -> bool:
+                if not os.path.isdir(os.path.dirname(target)):
+                    return False
+                with open(target, "a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+                return True
             try:
-                if os.path.isdir(os.path.dirname(path)):
-                    def _append_wa(target: str = path) -> None:
-                        with open(target, "a", encoding="utf-8") as fh:
-                            fh.write(json.dumps(record, ensure_ascii=False) + "\n")
-
-                    await asyncio.to_thread(_append_wa)
+                if await asyncio.to_thread(_append_wa):
                     logged = True
                     break
             except Exception as exc:

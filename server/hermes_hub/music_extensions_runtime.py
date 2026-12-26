@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import io
 import json
 import logging
@@ -209,7 +210,7 @@ async def _exec_sandbox(
     locale: str,
     host_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    if not os.path.isfile(SANDBOX_HOST):
+    if not await asyncio.to_thread(os.path.isfile, SANDBOX_HOST):
         return {"ok": False, "network": False, "error": "Sandbox host script missing"}
     payload = json.dumps({
         "manifest": manifest,
@@ -221,17 +222,27 @@ async def _exec_sandbox(
         "locale": locale,
         "hostContext": host_context or {},
     }).encode("utf-8")
+    sandbox_dir = os.path.dirname(await asyncio.to_thread(os.path.realpath, SANDBOX_HOST))
+    scrubbed_env = {
+        "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
+        "NODE_ENV": "production",
+    }
     proc = await asyncio.create_subprocess_exec(
         "node",
+        "--permission",
+        f"--allow-fs-read={sandbox_dir}",
         SANDBOX_HOST,
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
+        env=scrubbed_env,
     )
     try:
         out, err = await asyncio.wait_for(proc.communicate(payload), timeout=16.0)
     except TimeoutError:
-        proc.kill()
+        with contextlib.suppress(ProcessLookupError):
+            proc.kill()
+        await proc.wait()
         return {"ok": False, "network": True, "error": "Extension hook timed out"}
     if not out:
         return {"ok": False, "network": False, "error": err.decode("utf-8", errors="replace")[:200]}

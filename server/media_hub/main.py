@@ -308,10 +308,19 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     await state.db.close()
 
 
+def _authorize_ws(websocket: Any) -> bool:
+    sup_tok = os.getenv("SUPERVISOR_TOKEN", "")
+    if state.auth.resolve_request(websocket, supervisor_token=sup_tok) is not None:
+        return True
+    tok = (websocket.query_params.get("token") or "").strip()
+    return bool(tok and state.auth.verify_token(tok))
+
+
 app = create_addon_app(
     title=APP_DISPLAY_NAME,
     version=APP_VERSION,
     ws_bus=state.ws_bus,
+    ws_auth=_authorize_ws,
     lifespan_hook=_lifespan,
     health_provider=lambda: {
         "capabilities": state.extensions.private_capabilities_status(),
@@ -340,16 +349,16 @@ if STATIC_DIR.is_dir():
 @app.get("/favicon.ico")
 async def serve_icon() -> Response:
     icon_file = STATIC_DIR / "icon.png"
-    if icon_file.is_file():
-        return Response(content=icon_file.read_bytes(), media_type="image/png")
+    if await asyncio.to_thread(icon_file.is_file):
+        return Response(content=await asyncio.to_thread(icon_file.read_bytes), media_type="image/png")
     raise HTTPException(status_code=404, detail="icon.png not found")
 
 
 @app.get("/logo.png")
 async def serve_logo() -> Response:
     logo_file = STATIC_DIR / "logo.png"
-    if logo_file.is_file():
-        return Response(content=logo_file.read_bytes(), media_type="image/png")
+    if await asyncio.to_thread(logo_file.is_file):
+        return Response(content=await asyncio.to_thread(logo_file.read_bytes), media_type="image/png")
     raise HTTPException(status_code=404, detail="logo.png not found")
 
 
@@ -357,6 +366,6 @@ async def serve_logo() -> Response:
 @app.get("/index.html", response_class=HTMLResponse)
 async def serve_index() -> HTMLResponse:
     index_file = STATIC_DIR / "index.html"
-    if index_file.is_file():
-        return HTMLResponse(index_file.read_text(encoding="utf-8"))
+    if await asyncio.to_thread(index_file.is_file):
+        return HTMLResponse(await asyncio.to_thread(index_file.read_text, encoding="utf-8"))
     return HTMLResponse(f"<h1>{APP_DISPLAY_NAME}</h1>")

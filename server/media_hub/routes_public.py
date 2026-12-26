@@ -137,7 +137,7 @@ def _guest_landing_html(sess: dict[str, Any], prefix: str = "") -> str:
     const dedupEl = document.getElementById('dedupToggle');
     dedupEl.checked = dedupEnabled;
     dedupEl.onchange = async () => {{
-      await fetch(`${{BASE}}/api/v1/sessions/${{TOKEN}}/dedup`, {{
+      await fetch(`${{BASE}}/api/v1/group-sessions/${{TOKEN}}/dedup`, {{
         method: 'POST', headers: {{ 'Content-Type': 'application/json' }},
         body: JSON.stringify({{ enabled: dedupEl.checked }})
       }});
@@ -146,7 +146,7 @@ def _guest_landing_html(sess: dict[str, Any], prefix: str = "") -> str:
 
     const mk = (tag, cls, txt) => {{ const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }};
     async function loadQueue() {{
-      const res = await fetch(`${{BASE}}/api/v1/sessions/${{TOKEN}}`);
+      const res = await fetch(`${{BASE}}/api/v1/group-sessions/${{TOKEN}}`);
       if (!res.ok) return;
       const data = await res.json();
       dedupEl.checked = Boolean(data.deduplication_enabled);
@@ -168,7 +168,7 @@ def _guest_landing_html(sess: dict[str, Any], prefix: str = "") -> str:
 
     async function addTrack(item) {{
       const gname = document.getElementById('guestName').value.trim() || 'Guest';
-      await fetch(`${{BASE}}/api/v1/sessions/${{TOKEN}}/tracks`, {{
+      await fetch(`${{BASE}}/api/v1/group-sessions/${{TOKEN}}/tracks`, {{
         method: 'POST', headers: {{ 'Content-Type': 'application/json' }},
         body: JSON.stringify({{
           title: item.title || 'Unknown',
@@ -187,7 +187,7 @@ def _guest_landing_html(sess: dict[str, Any], prefix: str = "") -> str:
     document.getElementById('searchBtn').onclick = async () => {{
       const q = document.getElementById('searchQ').value.trim();
       if (!q) return;
-      const res = await fetch(`${{BASE}}/api/v1/sessions/${{TOKEN}}/search?q=` + encodeURIComponent(q));
+      const res = await fetch(`${{BASE}}/api/v1/group-sessions/${{TOKEN}}/search?q=` + encodeURIComponent(q));
       const data = await res.json();
       const box = document.getElementById('searchResults');
       const items = data.items || [];
@@ -277,7 +277,7 @@ self.addEventListener('fetch', (e) => {{
 
         return await proxy_signed_cast_stream(state, token, request)
 
-    @router.post("/api/v1/sessions")
+    @router.post("/api/v1/group-sessions")
     async def create_group_session(req: CreateSessionRequest, request: Request) -> dict[str, Any]:
         sup_tok = os.getenv("SUPERVISOR_TOKEN", "")
         principal = require_principal(state.auth.resolve_request(request, supervisor_token=sup_tok))
@@ -320,11 +320,12 @@ self.addEventListener('fetch', (e) => {{
 
     @router.get("/tv", response_class=HTMLResponse)
     async def tv_view() -> HTMLResponse:
+        import asyncio
         from pathlib import Path
 
         index_file = Path(__file__).parent / "static" / "index.html"
-        if index_file.is_file():
-            return HTMLResponse(index_file.read_text(encoding="utf-8"))
+        if await asyncio.to_thread(index_file.is_file):
+            return HTMLResponse(await asyncio.to_thread(index_file.read_text, encoding="utf-8"))
         return HTMLResponse("<h1>Media Hub TV</h1>")
 
     @router.get("/cast-receiver", response_class=HTMLResponse)
@@ -379,14 +380,14 @@ self.addEventListener('fetch', (e) => {{
         prefix = request.headers.get("X-Ingress-Path", "").rstrip("/")
         return HTMLResponse(_guest_landing_html(sess.to_dict(), prefix=prefix))
 
-    @router.get("/api/v1/sessions/{token}")
+    @router.get("/api/v1/group-sessions/{token}")
     async def get_group_session(token: str) -> dict[str, Any]:
         sess = state.group_sessions.get_session(token)
         if not sess:
             raise HTTPException(status_code=404, detail="Group session not found or expired")
         return sess.to_dict()
 
-    @router.get("/api/v1/sessions/{token}/search")
+    @router.get("/api/v1/group-sessions/{token}/search")
     async def search_group_session(token: str, q: str = "", limit: int = 12) -> dict[str, Any]:
         if not state.group_sessions.get_session(token):
             raise HTTPException(status_code=404, detail="Group session not found or expired")
@@ -409,7 +410,7 @@ self.addEventListener('fetch', (e) => {{
                     )
         return {"query": q, "items": items}
 
-    @router.post("/api/v1/sessions/{token}/tracks")
+    @router.post("/api/v1/group-sessions/{token}/tracks")
     async def add_session_track(token: str, req: SessionTrackRequest) -> dict[str, Any]:
         if not state.group_sessions.get_session(token):
             raise HTTPException(status_code=404, detail="Group session not found or expired")
@@ -437,21 +438,21 @@ self.addEventListener('fetch', (e) => {{
             "session": sess.to_dict(),
         }
 
-    @router.post("/api/v1/sessions/{token}/dedup")
+    @router.post("/api/v1/group-sessions/{token}/dedup")
     async def toggle_session_dedup(token: str, req: SessionDedupRequest) -> dict[str, Any]:
         if not state.group_sessions.get_session(token):
             raise HTTPException(status_code=404, detail="Group session not found or expired")
         sess = await state.group_sessions.set_deduplication(token, req.enabled)
         return {"ok": True, "deduplication_enabled": sess.deduplication_enabled}
 
-    @router.post("/api/v1/sessions/{token}/reorder")
+    @router.post("/api/v1/group-sessions/{token}/reorder")
     async def reorder_session(token: str, req: SessionReorderRequest) -> dict[str, Any]:
         if not state.group_sessions.get_session(token):
             raise HTTPException(status_code=404, detail="Group session not found or expired")
         changed = await state.group_sessions.apply_manual_reorder(token, req.provider, req.item_ids)
         return {"ok": True, "changed": changed, "session": state.group_sessions.get_session(token).to_dict()}
 
-    @router.post("/api/v1/sessions/{token}/finish/{item_id}")
+    @router.post("/api/v1/group-sessions/{token}/finish/{item_id}")
     async def finish_session_track(token: str, item_id: str) -> dict[str, Any]:
         prev = state.group_sessions.get_session(token)
         finished_uri = ""

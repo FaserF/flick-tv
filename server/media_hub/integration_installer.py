@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import io
 import json
 import logging
@@ -48,12 +49,12 @@ async def ensure_ha_mediahub_integration(*, enabled: bool = True, github_token: 
     if not enabled:
         return {"status": "disabled"}
 
-    cc_dir = _resolve_custom_components_dir()
+    cc_dir = await asyncio.to_thread(_resolve_custom_components_dir)
     if cc_dir is None:
         return {"status": "skipped", "reason": "No writable /config or /homeassistant directory"}
 
     dest_dir = cc_dir / _DOMAIN
-    local_ver = _read_local_version(dest_dir)
+    local_ver = await asyncio.to_thread(_read_local_version, dest_dir)
     headers: dict[str, str] = {
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
@@ -87,34 +88,38 @@ async def ensure_ha_mediahub_integration(*, enabled: bool = True, github_token: 
             dl = await client.get(zip_url, headers=dl_headers)
             dl.raise_for_status()
 
-        marker = f"/custom_components/{_DOMAIN}/"
-        with zipfile.ZipFile(io.BytesIO(dl.content), "r") as zf:
-            members = [n for n in zf.namelist() if marker in n and not n.endswith("/")]
-            if not members:
-                return {"status": "skipped", "reason": f"Archive missing custom_components/{_DOMAIN}"}
-            tmp_dir = cc_dir / f".{_DOMAIN}_tmp"
-            if tmp_dir.exists():
-                shutil.rmtree(tmp_dir)
-            tmp_dir.mkdir(parents=True, exist_ok=True)
-            tmp_root = tmp_dir.resolve()
-            for member in members:
-                rel_path = member.split(marker, 1)[1]
-                out_path = (tmp_dir / rel_path).resolve()
-                try:
-                    out_path.relative_to(tmp_root)
-                except ValueError:
-                    _LOGGER.warning("Blocked unsafe zip member in %s archive: %s", _DOMAIN, member)
-                    continue
-                out_path.parent.mkdir(parents=True, exist_ok=True)
-                out_path.write_bytes(zf.read(member))
+        def _extract_archive(content: bytes) -> tuple[bool, str]:
+            marker = f"/custom_components/{_DOMAIN}/"
+            with zipfile.ZipFile(io.BytesIO(content), "r") as zf:
+                members = [n for n in zf.namelist() if marker in n and not n.endswith("/")]
+                if not members:
+                    return False, f"Archive missing custom_components/{_DOMAIN}"
+                tmp_dir = cc_dir / f".{_DOMAIN}_tmp"
+                if tmp_dir.exists():
+                    shutil.rmtree(tmp_dir)
+                tmp_dir.mkdir(parents=True, exist_ok=True)
+                tmp_root = tmp_dir.resolve()
+                for member in members:
+                    rel_path = member.split(marker, 1)[1]
+                    out_path = (tmp_dir / rel_path).resolve()
+                    try:
+                        out_path.relative_to(tmp_root)
+                    except ValueError:
+                        _LOGGER.warning("Blocked unsafe zip member in %s archive: %s", _DOMAIN, member)
+                        continue
+                    out_path.parent.mkdir(parents=True, exist_ok=True)
+                    out_path.write_bytes(zf.read(member))
 
-            if dest_dir.exists():
-                shutil.rmtree(dest_dir)
-            tmp_dir.rename(dest_dir)
+                if dest_dir.exists():
+                    shutil.rmtree(dest_dir)
+                tmp_dir.rename(dest_dir)
+            return True, _read_local_version(dest_dir)
 
-        new_ver = _read_local_version(dest_dir)
-        _LOGGER.info("Installed/updated %s integration (v%s) at %s", _DOMAIN, new_ver or "main", dest_dir)
-        return {"status": "installed", "version": new_ver or tag or "main"}
+        extracted, info = await asyncio.to_thread(_extract_archive, dl.content)
+        if not extracted:
+            return {"status": "skipped", "reason": info}
+        _LOGGER.info("Installed/updated %s integration (v%s) at %s", _DOMAIN, info or "main", dest_dir)
+        return {"status": "installed", "version": info or tag or "main"}
     except Exception as exc:  # noqa: BLE001
         _LOGGER.debug("%s auto-install skipped: %s", _DOMAIN, exc)
         return {"status": "error", "detail": str(exc)}

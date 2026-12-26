@@ -115,6 +115,17 @@ MEDIA_HUB_PREFIXES: tuple[str, ...] = (
     "/api/v1/remote/",
     "/api/pass/",
     "/api/v1/launcher/plugins/sync",
+    "/api/v1/connect/",
+    "/api/v1/mesh/",
+    "/api/v1/sessions",
+    "/api/ws/sessions/",
+    "/api/ws/together/",
+    "/api/ws/ha-bridge",
+    "/api/v1/music/",
+    "/api/v1/sponsorblock/",
+    "/api/v1/catalog/",
+    "/api/v1/debug/",
+    "/api/v1/accounts/sync",
     "/api/v1/switchcraft/",
     "/api/v1/morphe/",
     "/api/v1/nexscore/",
@@ -135,6 +146,31 @@ HOP_BY_HOP_HEADERS = frozenset(
         "host",
     }
 )
+
+UNTRUSTED_PROXY_HEADERS = frozenset(
+    {
+        "x-ingress-path",
+        "x-forwarded-prefix",
+        "x-forwarded-for",
+        "x-forwarded-host",
+        "x-forwarded-proto",
+    }
+)
+
+
+def _build_proxy_headers(request: web.Request, *, drop_ws: bool = False) -> dict[str, str]:
+    headers = {
+        k: v
+        for k, v in request.headers.items()
+        if k.lower() not in HOP_BY_HOP_HEADERS
+        and k.lower() not in UNTRUSTED_PROXY_HEADERS
+        and (not drop_ws or not k.lower().startswith("sec-websocket-"))
+    }
+    headers["X-Forwarded-Proto"] = request.scheme
+    headers["X-Forwarded-Host"] = request.host
+    if request.remote:
+        headers["X-Forwarded-For"] = request.remote
+    return headers
 
 
 def resolve_upstream(path: str, media_url: str, hermes_url: str) -> tuple[str, str]:
@@ -236,11 +272,7 @@ def create_gateway_app(
 
     async def handle_ws_proxy(request: web.Request, target_url: str) -> web.StreamResponse:
         ws_target = target_url.replace("http://", "ws://", 1).replace("https://", "wss://", 1)
-        headers = {
-            k: v
-            for k, v in request.headers.items()
-            if k.lower() not in HOP_BY_HOP_HEADERS and not k.lower().startswith("sec-websocket-")
-        }
+        headers = _build_proxy_headers(request, drop_ws=True)
         session: aiohttp.ClientSession = request.app[KEY_HTTP_SESSION]
         try:
             ws_client = await session.ws_connect(ws_target, headers=headers, heartbeat=25)
@@ -298,11 +330,7 @@ def create_gateway_app(
         if request.headers.get("Upgrade", "").lower() == "websocket":
             return await handle_ws_proxy(request, target_url)
 
-        fwd_headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP_BY_HOP_HEADERS}
-        fwd_headers.setdefault("X-Forwarded-Proto", request.scheme)
-        fwd_headers.setdefault("X-Forwarded-Host", request.host)
-        if request.remote:
-            fwd_headers.setdefault("X-Forwarded-For", request.remote)
+        fwd_headers = _build_proxy_headers(request)
 
         body = await request.read() if request.can_read_body else None
         session: aiohttp.ClientSession = request.app[KEY_HTTP_SESSION]
@@ -399,7 +427,7 @@ def create_gateway_app(
         if index.is_file():
             cfg, active = _active_subapp(request)
             if active is not None:
-                raw_html = index.read_text(encoding="utf-8")
+                raw_html = await asyncio.to_thread(index.read_text, encoding="utf-8")
                 return web.Response(
                     text=inject_subapp_head(raw_html, active, cfg),
                     content_type="text/html",
