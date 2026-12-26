@@ -20,7 +20,7 @@ SUPPORTED_SCHEMA_VERSIONS = ("1.0", "2.0")
 VALID_KINDS = frozenset({
     "virtual_app", "audio_provider", "media_provider",
     "interface", "system_feature", "hybrid", "autonomous_assistant",
-    "notification_source",
+    "notification_source", "update_source",
 })
 VALID_PLATFORMS = frozenset({"android_tv", "android_phone", "windows", "web"})
 VALID_AVAILABILITY = frozenset({"default_on", "opt_in"})
@@ -29,7 +29,7 @@ VALID_PLATFORM_CAPABILITIES = frozenset({"native", "remote_relay", "unsupported"
 VALID_FACETS = frozenset({
     "home_shelves", "virtual_app", "audio_provider",
     "media_provider", "connector_interface", "search_provider",
-    "notification_assistant", "notification_source",
+    "notification_assistant", "notification_source", "update_source",
 })
 CORE_PROTECTED_SLUGS = frozenset({"app-store"})
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$")

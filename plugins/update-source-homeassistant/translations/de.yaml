@@ -20,3 +20,7 @@ configuration:
   ha_url_override:
     name: HA-URL-Überschreibung
     description: Optionaler URL-Override; leer lassen, um die Home-Assistant-Plugin-Zugangsdaten zu nutzen.
+secrets:
+  access_token_override:
+    name: Access-Token-Überschreibung
+    description: Optionaler Home-Assistant-Access-Token-Override; leer lassen, um die Home-Assistant-Plugin-Zugangsdaten zu nutzen.

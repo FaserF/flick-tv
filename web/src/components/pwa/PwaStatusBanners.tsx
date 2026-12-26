@@ -52,7 +52,7 @@ export function PwaStatusBanners({ runtime }: { runtime: PwaRuntimeState }) {
             onClick={() => void runtime.flushQueue()}
             className="inline-flex items-center gap-1 rounded-full bg-emerald-500 px-3 py-1 font-semibold text-white hover:bg-emerald-400 disabled:opacity-50"
           >
-            <RefreshCw className={`h-3 w-3 ${runtime.flushingQueue ? "animate-spin" : ""}`} aria-hidden="true" />
+            <RefreshCw className={`h-3 w-3 ${runtime.flushingQueue ? "faserf-nonlinear-spin" : ""}`} aria-hidden="true" />
             Replay Now
           </button>
         </div>

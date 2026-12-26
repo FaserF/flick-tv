@@ -187,7 +187,7 @@ object TvOsSettingsIndex {
                     onOpen = {
                         val helper = de.faserf.hamqtt.companion.TclTvLocalController(
                             context = context.applicationContext,
-                            adb = de.faserf.hamqtt.LoopbackAdbClient(context.applicationContext),
+                            adb = de.faserf.hamqtt.LoopbackAdbClient(java.io.File(context.applicationContext.filesDir, "adb_keys")),
                             adbHost = { "127.0.0.1" },
                             adbPort = { 5555 },
                         )
@@ -205,7 +205,7 @@ object TvOsSettingsIndex {
                     onOpen = {
                         val helper = de.faserf.hamqtt.companion.TclTvLocalController(
                             context = context.applicationContext,
-                            adb = de.faserf.hamqtt.LoopbackAdbClient(context.applicationContext),
+                            adb = de.faserf.hamqtt.LoopbackAdbClient(java.io.File(context.applicationContext.filesDir, "adb_keys")),
                             adbHost = { "127.0.0.1" },
                             adbPort = { 5555 },
                         )
@@ -227,7 +227,7 @@ object TvOsSettingsIndex {
                     onOpen = {
                         val opt = de.faserf.hamqtt.companion.TclTvOptimizer(
                             context = context.applicationContext,
-                            adb = de.faserf.hamqtt.LoopbackAdbClient(context.applicationContext),
+                            adb = de.faserf.hamqtt.LoopbackAdbClient(java.io.File(context.applicationContext.filesDir, "adb_keys")),
                             adbHost = { "127.0.0.1" },
                             adbPort = { 5555 },
                         )

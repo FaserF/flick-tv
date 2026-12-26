@@ -20,3 +20,7 @@ configuration:
   ha_url_override:
     name: HA URL Override
     description: Optional override URL; leaves empty to reuse Home Assistant plugin credentials.
+secrets:
+  access_token_override:
+    name: Access Token Override
+    description: Optional Home Assistant long-lived access token override; leave empty to reuse Home Assistant plugin credentials.

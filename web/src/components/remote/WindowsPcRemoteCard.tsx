@@ -157,7 +157,7 @@ export function WindowsPcRemoteCard({
               aria-label="Refresh Windows PC status"
               className="rounded-lg border border-border bg-bg/70 p-1.5 text-text-muted hover:bg-surface-2 hover:text-text disabled:opacity-50"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${busyAction === "refresh" ? "animate-spin" : ""}`} aria-hidden="true" />
+              <RefreshCw className={`h-3.5 w-3.5 ${busyAction === "refresh" ? "faserf-nonlinear-spin" : ""}`} aria-hidden="true" />
             </button>
           )}
         </div>
