@@ -9,7 +9,7 @@ composeCompiler {
 }
 
 android {
-    namespace = "de.faserf.tvremote"
+    namespace = "de.faserf.tvremote.feature"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }

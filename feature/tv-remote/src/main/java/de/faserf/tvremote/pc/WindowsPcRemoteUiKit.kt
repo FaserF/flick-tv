@@ -77,13 +77,13 @@ internal fun PcRemoteCard(
 @Composable
 internal fun PcRemoteButton(
     text: String,
-    onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isTv: Boolean = false,
     enabled: Boolean = true,
     containerColor: Color = PcRemotePalette.SurfaceAlt,
     accentBorder: Color = PcRemotePalette.Border,
     contentColor: Color = PcRemotePalette.TextPrimary,
+    onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
