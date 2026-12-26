@@ -181,7 +181,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: FaserF/repo-template
-          ref: v11
+          ref: v12
           path: repo-template
           sparse-checkout: scripts/mcphub_adb_deploy.py
 

@@ -53,8 +53,8 @@ jobs:
       - name: Collect Project Stats Metadata
         run: |
           mkdir -p /tmp/faserf-stats
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/FaserF/repo-template/v11/scripts/collect_stats.py -o /tmp/faserf-stats/collect_stats.py
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/FaserF/repo-template/v11/scripts/stats_meta.py -o /tmp/faserf-stats/stats_meta.py
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/FaserF/repo-template/v12/scripts/collect_stats.py -o /tmp/faserf-stats/collect_stats.py
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/FaserF/repo-template/v12/scripts/stats_meta.py -o /tmp/faserf-stats/stats_meta.py
           python3 /tmp/faserf-stats/collect_stats.py --repo-root . --json --contributors --deps
 
       - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
