@@ -9,6 +9,7 @@ COPY web/package*.json web/.npmrc* ./
 COPY scripts/install_frontend_with_fallback.sh /usr/local/bin/install_frontend_with_fallback.sh
 RUN --mount=type=secret,id=NODE_AUTH_TOKEN \
     sh /usr/local/bin/install_frontend_with_fallback.sh /web "$(cat /run/secrets/NODE_AUTH_TOKEN 2>/dev/null || true)"
+COPY server/subapps_catalog.json /server/subapps_catalog.json
 COPY web/ ./
 RUN npm run build
 
