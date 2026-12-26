@@ -5,6 +5,8 @@ import android.content.Context
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.zIndex
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -54,6 +56,22 @@ internal fun TvSubTabContent(
 ) {
     Box(Modifier.fillMaxSize()) {
         val subTabTopInset = SUB_TAB_TOP_INSET_DP.dp
+        val tabFid = app.flick.tv.home.featureIdForLauncherTab(tab)
+        val tabAvail = tabFid?.let { de.faserf.common.FeatureAvailabilityResolver.forFeature(ecoCfg, it) }
+        val showInlineBanner = tabAvail != null && !tabAvail.available && tab != LauncherTab.HomeAssistant
+        if (showInlineBanner) {
+            app.flick.tv.ui.components.FeatureAvailabilityNoticeBanner(
+                availability = tabAvail!!,
+                isGerman = java.util.Locale.getDefault().language.equals("de", ignoreCase = true),
+                isTv = true,
+                onConfigure = { sec -> ecosystem.openOverlay(EcosystemOverlay.LauncherSettings(initialSectionId = sec)) },
+                onHideUnavailable = {
+                    ecosystem.configStore.update { it.copy(hideUnavailableFeatures = true) }
+                    ecosystem.configStore.markLocalOverride("hide_unavailable_features")
+                },
+                modifier = Modifier.zIndex(2f).padding(start = 44.dp, end = 44.dp, top = subTabTopInset + 4.dp),
+            )
+        }
         when (tab) {
             LauncherTab.ForYou -> Unit
             LauncherTab.Movies,

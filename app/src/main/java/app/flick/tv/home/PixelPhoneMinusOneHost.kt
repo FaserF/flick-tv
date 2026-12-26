@@ -66,6 +66,11 @@ internal fun PixelPhoneMinusOneHost(
         ecoConfig = cfg,
         weather = weather,
         onOpenHermes = onOpenHermes,
+        onConfigureSection = { sec -> ecosystem?.openOverlay(EcosystemOverlay.LauncherSettings(initialSectionId = sec)) },
+        onHideUnavailable = {
+            ecosystem?.configStore?.update { it.copy(hideUnavailableFeatures = true) }
+            ecosystem?.configStore?.markLocalOverride("hide_unavailable_features")
+        },
         onToggleHaEntity = { entity -> scope.launch { ecosystem?.haLiveRepo?.toggle(entity.entityId) } },
         onOpenMusic = { ecosystem?.openOverlay(EcosystemOverlay.Music) },
         onOpenVideoItem = { vid ->

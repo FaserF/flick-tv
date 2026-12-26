@@ -108,6 +108,8 @@ fun PhoneMinusOneDashboard(
     ecoConfig: FaserfRuntimeConfig? = null,
     weather: WeatherReading? = null,
     onOpenHermes: (() -> Unit)? = null,
+    onConfigureSection: ((String) -> Unit)? = null,
+    onHideUnavailable: (() -> Unit)? = null,
     agentsCard: (@Composable () -> Unit)? = null,
     pluginShelvesSlot: (@Composable () -> Unit)? = null,
 ) {
@@ -126,6 +128,7 @@ fun PhoneMinusOneDashboard(
     var showQuickInterests by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf(DiscoverHubTab.FOR_YOU) }
     var readerArticle by remember { mutableStateOf<NewsArticle?>(null) }
+    var configurePrompt by remember { mutableStateOf<de.faserf.common.FeatureAvailability?>(null) }
     var selectedNewsFilter by remember { mutableStateOf(NEWS_FILTER_FOR_YOU) }
     var refreshNonce by remember { mutableIntStateOf(0) }
     var isRefreshing by remember { mutableStateOf(false) }
@@ -317,26 +320,64 @@ fun PhoneMinusOneDashboard(
                         haWeatherFallback = haWeather,
                         onClick = { PhoneSystemActions.openWebSearch(context, if (german) "Wetter" else "Weather") },
                     )
-                    DiscoverModuleId.SMART_HOME_PRO -> DiscoverSmartHomeProSection(
-                        entities = haEntities,
-                        pinnedEntityIds = discoverCfg.pinnedHaEntityIds,
-                        pinnedSceneIds = discoverCfg.pinnedSceneIds,
-                        cols = bentoCols,
-                        german = german,
-                        onToggleEntity = onToggleHaEntity,
-                        onOpenFullSmartHome = onOpenHomeAssistant,
-                    )
+                    DiscoverModuleId.SMART_HOME_PRO -> {
+                        val haAvail = ecoConfig?.let { de.faserf.common.FeatureAvailabilityResolver.forFeature(it, "tab_home") }
+                        if (haAvail != null && !haAvail.available && ecoConfig.hideUnavailableFeatures) {
+                            // Hidden per user preference.
+                        } else if (haAvail != null && !haAvail.available) {
+                            Surface(
+                                onClick = { configurePrompt = haAvail },
+                                shape = RoundedCornerShape(22.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = app.flick.tv.ui.components.FEATURE_DISABLED_ALPHA),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(if (german) "Smart Home" else "Smart Home", style = MaterialTheme.typography.titleSmall)
+                                    app.flick.tv.ui.components.FeatureUnavailableBadge(hint = haAvail.localizedHint(german))
+                                }
+                            }
+                        } else {
+                            DiscoverSmartHomeProSection(
+                                entities = haEntities,
+                                pinnedEntityIds = discoverCfg.pinnedHaEntityIds,
+                                pinnedSceneIds = discoverCfg.pinnedSceneIds,
+                                cols = bentoCols,
+                                german = german,
+                                onToggleEntity = onToggleHaEntity,
+                                onOpenFullSmartHome = onOpenHomeAssistant,
+                            )
+                        }
+                    }
                     DiscoverModuleId.CALENDAR_ALARM -> DiscoverCalendarAlarmCard(
                         events = calendarEvents,
                         nextAlarmLabel = signals.nextAlarmLabel,
                         german = german,
                     )
-                    DiscoverModuleId.AI_FLEET_HUB -> DiscoverAiFleetHubCard(
-                        briefings = briefings,
-                        german = german,
-                        agentsCard = agentsCard,
-                        onOpenHermes = { onOpenHermes?.invoke() ?: onOpenHomeAssistant() },
-                    )
+                    DiscoverModuleId.AI_FLEET_HUB -> {
+                        val aiAvail = ecoConfig?.let { de.faserf.common.FeatureAvailabilityResolver.forFeature(it, "tab_agents") }
+                        if (aiAvail != null && !aiAvail.available && ecoConfig.hideUnavailableFeatures) {
+                            // Hidden per user preference.
+                        } else if (aiAvail != null && !aiAvail.available) {
+                            Surface(
+                                onClick = { configurePrompt = aiAvail },
+                                shape = RoundedCornerShape(22.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = app.flick.tv.ui.components.FEATURE_DISABLED_ALPHA),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(if (german) "KI & Assistent" else "AI & Assistant", style = MaterialTheme.typography.titleSmall)
+                                    app.flick.tv.ui.components.FeatureUnavailableBadge(hint = aiAvail.localizedHint(german))
+                                }
+                            }
+                        } else {
+                            DiscoverAiFleetHubCard(
+                                briefings = briefings,
+                                german = german,
+                                agentsCard = agentsCard,
+                                onOpenHermes = { onOpenHermes?.invoke() ?: onOpenHomeAssistant() },
+                            )
+                        }
+                    }
                     DiscoverModuleId.GOOGLE_NEWS -> DiscoverNewsFeedSection(
                         articles = displayedArticles,
                         bookmarkedArticles = discoverCfg.bookmarkedArticles,
@@ -416,6 +457,16 @@ fun PhoneMinusOneDashboard(
     }
     if (showQuickInterests) {
         DiscoverQuickInterestsSheet(store = store, german = german, onDismiss = { showQuickInterests = false })
+    }
+    configurePrompt?.let { target ->
+        app.flick.tv.ui.components.ConfigureFeaturePromptDialog(
+            availability = target,
+            isGerman = german,
+            isTv = false,
+            onConfigureNow = { sec -> onConfigureSection?.invoke(sec) ?: onOpenHomeAssistant() },
+            onToggleHideUnavailable = { onHideUnavailable?.invoke() },
+            onDismiss = { configurePrompt = null },
+        )
     }
     readerArticle?.let { art ->
         val isBookmarked = discoverCfg.bookmarkedArticles.any { it.url == art.url }

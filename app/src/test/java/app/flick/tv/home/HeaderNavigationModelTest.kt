@@ -111,4 +111,29 @@ class HeaderNavigationModelTest {
         assertFalse(shouldShowAllAppsChip(AllAppsFilter.Virtual, 0))
         assertTrue(shouldShowAllAppsChip(AllAppsFilter.Virtual, 2))
     }
+
+    @Test
+    fun `availability filtering hides unconfigured tabs only when hideUnavailableFeatures is enabled`() {
+        val unconfiguredKeep = de.faserf.common.FaserfRuntimeConfig(hideUnavailableFeatures = false)
+        assertEquals(allTabs, filterHeaderTabsByAvailability(allTabs, unconfiguredKeep))
+        val hints = unavailableTabHintsFor(unconfiguredKeep, isGerman = false)
+        assertTrue(hints.containsKey(LauncherTab.HomeAssistant))
+        assertTrue(hints.containsKey(LauncherTab.Hermes))
+        assertFalse(hints.containsKey(LauncherTab.ForYou))
+        assertFalse(hints.containsKey(LauncherTab.Widgets))
+
+        val unconfiguredHide = de.faserf.common.FaserfRuntimeConfig(hideUnavailableFeatures = true)
+        val filtered = filterHeaderTabsByAvailability(allTabs, unconfiguredHide)
+        assertTrue(LauncherTab.ForYou in filtered)
+        assertTrue(LauncherTab.Widgets in filtered)
+        assertFalse(LauncherTab.HomeAssistant in filtered)
+        assertFalse(LauncherTab.Hermes in filtered)
+        assertTrue(unavailableTabHintsFor(unconfiguredHide, isGerman = false).isEmpty())
+
+        val configuredHa = de.faserf.common.FaserfRuntimeConfig(
+            hideUnavailableFeatures = true,
+            haUrl = "https://ha.example.invalid",
+        )
+        assertTrue(LauncherTab.HomeAssistant in filterHeaderTabsByAvailability(allTabs, configuredHa))
+    }
 }

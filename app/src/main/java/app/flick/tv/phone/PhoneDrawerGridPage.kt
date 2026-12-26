@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.flick.tv.R
 import app.flick.tv.apps.AppEntry
+import app.flick.tv.ui.components.FeatureUnavailableBadge
+import app.flick.tv.ui.components.featureAvailabilityVisual
 import de.faserf.designsystem.motion.FaserfMotion
 import de.faserf.feature.pixelai.PixelAppSuggestionsRow
 import de.faserf.hamqtt.PhoneNotificationBadge
@@ -165,6 +167,8 @@ internal fun PhoneDrawerGridPage(
     lockedCount: Int = 0,
     onOpenHiddenVault: (() -> Unit)? = null,
     onOpenLockedVault: (() -> Unit)? = null,
+    ecoCfg: de.faserf.common.FaserfRuntimeConfig? = null,
+    onUnavailableAppClick: ((de.faserf.common.FeatureAvailability) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val cols = config.drawerColumns.coerceIn(3, 6)
@@ -262,13 +266,21 @@ internal fun PhoneDrawerGridPage(
                         key = { "dr_${it.userSerial}_${it.packageName}" },
                         contentType = { "app_tile" },
                     ) { entry ->
+                        val unavail = ecoCfg?.takeIf { app.flick.tv.apps.VirtualAppCatalogueBuilder.isVirtualPackage(entry.packageName) }
+                            ?.let { de.faserf.common.FeatureAvailabilityResolver.forVirtualApp(it, entry.packageName) }
+                            ?.takeIf { !it.available }
                         DrawerAppTile(
                             entry = entry,
                             config = config,
                             badgeCount = badges[entry.packageName]?.count ?: 0,
-                            onClick = { rect -> onHideKeyboard(); onLaunchApp(entry, rect) },
+                            onClick = { rect ->
+                                onHideKeyboard()
+                                if (unavail != null && onUnavailableAppClick != null) onUnavailableAppClick(unavail)
+                                else onLaunchApp(entry, rect)
+                            },
                             onLongClick = { rect -> onLongPressApp(entry, rect) },
                             onDragAppToHome = onDragAppToHome,
+                            unavailable = unavail != null,
                             modifier = itemAnimMod,
                         )
                     }
@@ -279,13 +291,21 @@ internal fun PhoneDrawerGridPage(
                     key = { "dr_${it.userSerial}_${it.packageName}" },
                     contentType = { "app_tile" },
                 ) { entry ->
+                    val unavail = ecoCfg?.takeIf { app.flick.tv.apps.VirtualAppCatalogueBuilder.isVirtualPackage(entry.packageName) }
+                        ?.let { de.faserf.common.FeatureAvailabilityResolver.forVirtualApp(it, entry.packageName) }
+                        ?.takeIf { !it.available }
                     DrawerAppTile(
                         entry = entry,
                         config = config,
                         badgeCount = badges[entry.packageName]?.count ?: 0,
-                        onClick = { rect -> onHideKeyboard(); onLaunchApp(entry, rect) },
+                        onClick = { rect ->
+                            onHideKeyboard()
+                            if (unavail != null && onUnavailableAppClick != null) onUnavailableAppClick(unavail)
+                            else onLaunchApp(entry, rect)
+                        },
                         onLongClick = { rect -> onLongPressApp(entry, rect) },
                         onDragAppToHome = onDragAppToHome,
+                        unavailable = unavail != null,
                         modifier = itemAnimMod,
                     )
                 }
@@ -439,6 +459,7 @@ private fun DrawerAppTile(
     modifier: Modifier = Modifier,
     iconSize: Dp = (when (config.drawerColumns.coerceIn(3, 6)) { 3 -> 64f; 4 -> 58f; 5 -> 50f; else -> 44f } * config.iconScale).dp,
     isAiSuggestion: Boolean = false,
+    unavailable: Boolean = false,
 ) {
     val view = LocalView.current
     val currentEntry by rememberUpdatedState(entry)
@@ -454,20 +475,19 @@ private fun DrawerAppTile(
     } else {
         null
     }
-    PhoneAdaptiveIconTile(
-        entry = entry,
-        config = config,
-        showLabel = config.showDrawerLabels,
-        iconSize = iconSize,
-        badgeCount = badgeCount,
-        isAiSuggestion = isAiSuggestion,
-        fillCellWidth = true,
-        labelColor = MaterialTheme.colorScheme.onSurface,
-        onClick = onClick,
-        onLongClick = onLongClick,
-        onDragStart = tracker?.let { t -> { _ -> t.start() } },
-        onDragMove = tracker?.let { t -> { delta -> t.move(delta) } },
-        onDragEnd = tracker?.let { t -> { t.end() } },
-        modifier = modifier,
-    )
+    Box(modifier = modifier) {
+        PhoneAdaptiveIconTile(
+            entry = entry, config = config, showLabel = config.showDrawerLabels,
+            iconSize = iconSize, badgeCount = badgeCount, isAiSuggestion = isAiSuggestion,
+            fillCellWidth = true, labelColor = MaterialTheme.colorScheme.onSurface,
+            onClick = onClick, onLongClick = onLongClick,
+            onDragStart = tracker?.let { t -> { _ -> t.start() } },
+            onDragMove = tracker?.let { t -> { delta -> t.move(delta) } },
+            onDragEnd = tracker?.let { t -> { t.end() } },
+            modifier = if (unavailable) Modifier.featureAvailabilityVisual(false) else Modifier,
+        )
+        if (unavailable) {
+            FeatureUnavailableBadge(hint = "", compact = true, modifier = Modifier.align(Alignment.TopEnd).padding(2.dp))
+        }
+    }
 }

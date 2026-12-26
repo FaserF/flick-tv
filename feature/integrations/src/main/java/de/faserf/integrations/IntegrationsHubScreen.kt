@@ -44,6 +44,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.faserf.cast.handoff.HandoffContentKind
 import de.faserf.cast.handoff.UniversalHandoffPayload
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material.icons.rounded.CloudOff
+import de.faserf.common.FeatureAvailabilityResolver
+import java.util.Locale
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
 import de.faserf.common.handoff.UniversalHandoffBridgeHost
@@ -70,6 +74,7 @@ import org.json.JSONObject
 fun IntegrationsHubScreen(
     configStore: EcosystemConfigStore,
     onOpenVirtualAndroid: (() -> Unit)? = null,
+    onConfigureSection: ((String) -> Unit)? = null,
     isTv: Boolean = false,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -77,7 +82,14 @@ fun IntegrationsHubScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val registry = remember(configStore) { IntegrationsRegistryFactory.build(context, configStore) }
-    val connectors = remember(registry) { registry.all() }
+    val cfg = configStore.current
+    val isDe = remember { Locale.getDefault().language.equals("de", ignoreCase = true) }
+    val connectors = remember(registry, cfg) {
+        registry.all().filter { conn ->
+            if (!cfg.hideUnavailableFeatures) true
+            else FeatureAvailabilityResolver.forFeature(cfg, integrationFeatureIdForSlug(conn.id.slug)).available
+        }
+    }
     var snapshots by remember { mutableStateOf<Map<IntegrationId, IntegrationWidgetSnapshot>>(emptyMap()) }
     var activePwa by remember { mutableStateOf<PwaLaunchSpec?>(null) }
 
@@ -170,27 +182,39 @@ fun IntegrationsHubScreen(
             ) {
                 items(connectors, key = { it.id.slug }) { conn: IntegrationConnector ->
             val snap = snapshots[conn.id]
+            val avail = remember(cfg, conn.id.slug) {
+                FeatureAvailabilityResolver.forFeature(cfg, integrationFeatureIdForSlug(conn.id.slug))
+            }
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF151F33)),
                 shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().alpha(if (avail.available) 1f else 0.48f),
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(conn.displayName, color = Color.White, fontWeight = FontWeight.Bold)
                             Text(
-                                text = snap?.subtitle ?: conn.connectionMode.name,
+                                text = if (!avail.available) avail.localizedHint(isDe) else (snap?.subtitle ?: conn.connectionMode.name),
                                 color = Color(0xFF94A3B8),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
-                        Text(
-                            text = snap?.badge ?: conn.connectionMode.name,
-                            color = if (snap?.isAlert == true) Color(0xFFF87171) else Color(0xFF38BDF8),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        if (!avail.available) {
+                            Icon(Icons.Rounded.CloudOff, contentDescription = avail.localizedHint(isDe), tint = Color(0xFFCBD5E1))
+                        } else {
+                            Text(
+                                text = snap?.badge ?: conn.connectionMode.name,
+                                color = if (snap?.isAlert == true) Color(0xFFF87171) else Color(0xFF38BDF8),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                    if (!avail.available && onConfigureSection != null) {
+                        OutlinedButton(onClick = { onConfigureSection(avail.settingsSectionId) }) {
+                            Text(if (isDe) "Jetzt konfigurieren" else "Configure Now")
+                        }
                     }
                     if (!snap?.metrics.isNullOrEmpty()) {
                         FlowRow(
@@ -255,5 +279,23 @@ fun IntegrationsHubScreen(
         }
             }
         }
+    }
+}
+
+private fun integrationFeatureIdForSlug(slug: String): String {
+    val s = slug.lowercase()
+    return when {
+        "paperless" in s -> "paperless"
+        "shield" in s -> "shielddns"
+        "aegis" in s -> "aegisbot"
+        "tailscale" in s -> "tailscale"
+        "dbf" in s || "transit" in s -> "dbf"
+        "virtual" in s -> "virtual_android"
+        "openwrt" in s -> "openwrt"
+        "finance" in s -> "finance"
+        "morphe" in s -> "morphe"
+        "mqtt" in s -> "mqtt"
+        "omni" in s -> "omniroute"
+        else -> s
     }
 }

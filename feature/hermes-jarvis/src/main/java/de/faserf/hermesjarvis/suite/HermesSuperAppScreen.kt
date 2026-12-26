@@ -48,6 +48,7 @@ import de.faserf.designsystem.tokens.FaserfDarkColors
 fun HermesSuperAppScreen(
     configStore: EcosystemConfigStore,
     onOpenSettings: () -> Unit,
+    onConfigureSection: ((String) -> Unit)? = null,
     onBindFocusAction: ((() -> Unit) -> Unit)? = null,
     initialVirtualAppId: String? = null,
     isFullFleet: Boolean = false,
@@ -189,7 +190,9 @@ fun HermesSuperAppScreen(
                 }
             } else {
                 VirtualAppsHubGrid(
-                    apps = VirtualAppRegistry.hermesDomainApps,
+                    apps = VirtualAppRegistry.hermesDomainApps.filter { app ->
+                        !cfg.hideUnavailableFeatures || de.faserf.common.FeatureAvailabilityResolver.forVirtualApp(cfg, app.id).available
+                    },
                     availableCapabilities = capabilities.enabled,
                     isOnline = isOnline,
                     isTv = isTv,
@@ -197,7 +200,10 @@ fun HermesSuperAppScreen(
                     isSyncing = isSyncing,
                     isAliasEnabled = { shortcutBridge.isAliasEnabled(it, isTv) },
                     onOpenApp = { manifest ->
-                        when (manifest.id) {
+                        val avail = de.faserf.common.FeatureAvailabilityResolver.forVirtualApp(cfg, manifest.id)
+                        if (!avail.available && onConfigureSection != null) {
+                            onConfigureSection(avail.settingsSectionId)
+                        } else when (manifest.id) {
                             VirtualAppRegistry.CORE_SETTINGS -> onOpenSettings()
                             VirtualAppRegistry.CORE_TV_REMOTE,
                             VirtualAppRegistry.CORE_CINEMA,

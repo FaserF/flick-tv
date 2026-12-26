@@ -120,6 +120,7 @@ fun MusicPhoneScreen(
     onOpenNowPlaying: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
+    onConfigureSection: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val ui by controller.uiState.collectAsState()
@@ -313,6 +314,21 @@ fun MusicPhoneScreen(
             } else null,
         ) {
             MusicCastBar(bridge = controller.castBridge, onOpenPicker = { showCastPicker = true })
+            val musicAvail = configStore?.let { de.faserf.common.FeatureAvailabilityResolver.forFeature(it.current, "music") }
+            if (musicAvail != null && !musicAvail.available) {
+                val isDe = remember { java.util.Locale.getDefault().language.equals("de", ignoreCase = true) }
+                androidx.compose.material3.Surface(
+                    color = Color(0x331E293B),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                        .clickable { onConfigureSection?.invoke(musicAvail.settingsSectionId) ?: onOpenSettings?.invoke() },
+                ) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(musicAvail.localizedHint(isDe), color = Color(0xFFE2E8F0), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text(if (isDe) "Konfigurieren" else "Configure", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
             Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {
                 when {
                     showPluginsSheet && configStore != null -> de.faserf.mediahub.ui.MusicExtensionsStoreView(configStore = configStore)

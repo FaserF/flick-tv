@@ -218,6 +218,18 @@ fun HomeAssistantTabScreen(
             }
         }
 
+        if (!cfg.haConfigured) {
+            app.flick.tv.ui.components.FeatureAvailabilityNoticeBanner(
+                availability = de.faserf.common.FeatureAvailabilityResolver.forFeature(cfg, "tab_home"),
+                isGerman = java.util.Locale.getDefault().language.equals("de", ignoreCase = true),
+                isTv = true,
+                onConfigure = { onOpenSettings() },
+                onHideUnavailable = {
+                    configStore.update { it.copy(hideUnavailableFeatures = true) }
+                    configStore.markLocalOverride("hide_unavailable_features")
+                },
+            )
+        }
         if (showGoogleHomeSource && cfg.googleHomeEnabled && ecosystemHost != null) {
             val locale = cfg.appLanguage.takeIf { it != "system" } ?: "en"
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -359,7 +371,9 @@ fun HomeAssistantTabScreen(
                 },
                 onApplyScene = { mode ->
                     scope.launch {
-                        val room = tuning.ambilightRoomProfile.takeIf { it == "schlafzimmer" || it == "wohnzimmer" } ?: "wohnzimmer"
+                        val room = tuning.ambilightRoomProfile.takeIf {
+                            it == "bedroom" || it == "living_room" || it == "schlafzimmer" || it == "wohnzimmer"
+                        } ?: "living_room"
                         val usedScript = mode != "off" && lightClient.callLightingContext(room, mode, transitionSeconds = 2, forceOverride = true)
                         if (!usedScript) {
                             relatedLights.forEach { id ->

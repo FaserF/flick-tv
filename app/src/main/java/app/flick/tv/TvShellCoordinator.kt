@@ -2,8 +2,6 @@
 package app.flick.tv
 
 import android.app.Application
-import android.content.Intent
-import android.provider.Settings
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -31,7 +29,6 @@ import app.flick.tv.home.LauncherTab
 import app.flick.tv.home.rememberSmartFeedCards
 import app.flick.tv.home.subTabScrimAlpha
 import app.flick.tv.homeassistant.TvCameraPipAlert
-import app.flick.tv.homeassistant.TvDoorbellCameraPipOverlay
 import app.flick.tv.profiles.Profile
 import de.faserf.common.DeviceModeHelper
 import de.faserf.common.FaserfLogger
@@ -45,8 +42,6 @@ import de.faserf.common.TuningConfig
 import de.faserf.common.pinMediaTabsToTvHome
 import de.faserf.designsystem.dpad.ProvideFaserfTvPivotScroll
 import de.faserf.designsystem.tv.LocalFaserfTvGraphicsTier
-import de.faserf.designsystem.tv.TvInAppPipHost
-import de.faserf.designsystem.tv.TvInAppPipState
 import de.faserf.designsystem.tv.TvPipController
 import de.faserf.designsystem.tv.TvPipCorner
 import de.faserf.designsystem.tv.TvPipMode
@@ -104,6 +99,7 @@ internal fun TvShellCoordinator(
     val scope = rememberCoroutineScope()
     val pkgSet = remember(state.apps) { state.apps.map { it.packageName }.toSet() }
     var qrCard by remember { mutableStateOf<SmartFeedCard?>(null) }
+    var configurePromptTarget by remember { mutableStateOf<de.faserf.common.FeatureAvailability?>(null) }
     var showTvInputsDialog by remember { mutableStateOf(false) }
     val connectedTvInputs = app.flick.tv.home.rememberConnectedTvInputs()
     val activityChannel = remember { Channel<Unit>(Channel.CONFLATED) }
@@ -131,15 +127,7 @@ internal fun TvShellCoordinator(
             markUserActivity()
         }
     }
-    val startScreensaver: () -> Unit = {
-        val dreamIntent = Intent(Intent.ACTION_MAIN)
-            .setClassName("com.android.systemui", "com.android.systemui.Somnambulator")
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(dreamIntent) }.onFailure {
-            runCatching { context.startActivity(Intent(Settings.ACTION_DREAM_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                .onFailure { err -> FaserfLogger.w("TvShell", "Failed opening screensaver settings", err) }
-        }
-    }
+    val startScreensaver: () -> Unit = { launchTvScreensaverOrSettings(context) }
     LaunchedEffect(ecoCfg.idleFadeSeconds, activityChannel) {
         isSoftIdle = false
         isDeepIdle = false
@@ -421,6 +409,10 @@ internal fun TvShellCoordinator(
                 else -> onSelectTab(target)
             }
         }
+        val isDe = remember { java.util.Locale.getDefault().language.equals("de", ignoreCase = true) }
+        val hideUnavail = ecoCfg.hideUnavailableFeatures
+        val tabAvailHints = remember(ecoCfg, isDe) { app.flick.tv.home.unavailableTabHintsFor(ecoCfg, isDe) }
+        val tabAvailOk: (String) -> Boolean = { fid -> !hideUnavail || de.faserf.common.FeatureAvailabilityResolver.forFeature(ecoCfg, fid).available }
         GoogleTvTopTabs(
             selected = selectedTab, onSelect = navigateLauncherTab,
             onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
@@ -429,13 +421,19 @@ internal fun TvShellCoordinator(
             onOpenAiAssistant = { DeviceModeHelper.launchAiAssistant(context, ecoCfg) { onSelectTab(LauncherTab.Hermes) } },
             activeProfile = activeProfile, onOpenProfiles = { onSelectTab(LauncherTab.ForYou) },
             isIdle = isSoftIdle, isScrolled = selectedTab == LauncherTab.ForYou && !heroMetaVisible,
-            showMoviesTab = ecoCfg.modularNav.moviesTabEnabled,
-            showSeriesTab = ecoCfg.modularNav.seriesTabEnabled,
-            showCollectionsTab = ecoCfg.modularNav.collectionsTabEnabled,
-            showSeerrTab = ecoCfg.modularNav.seerrTabEnabled,
-            showLiveTvTab = ecoCfg.modularNav.liveTvTabEnabled,
-            showMusicTab = musicEnabled, showHomeTab = ecoCfg.tvHomeTabEnabled,
-            showHermesTab = ecoCfg.tvHermesTabEnabled, showAgentsTab = ecoCfg.agyPluginEnabled, showWidgetsTab = ecoCfg.tvWidgetsTabEnabled,
+            showMoviesTab = ecoCfg.modularNav.moviesTabEnabled && tabAvailOk("tab_media"),
+            showSeriesTab = ecoCfg.modularNav.seriesTabEnabled && tabAvailOk("tab_media"),
+            showCollectionsTab = ecoCfg.modularNav.collectionsTabEnabled && tabAvailOk("tab_media"),
+            showSeerrTab = ecoCfg.modularNav.seerrTabEnabled && tabAvailOk("streaming"),
+            showLiveTvTab = ecoCfg.modularNav.liveTvTabEnabled && tabAvailOk("tab_media"),
+            showMusicTab = musicEnabled && tabAvailOk("music"), showHomeTab = ecoCfg.tvHomeTabEnabled && tabAvailOk("tab_home"),
+            showHermesTab = ecoCfg.tvHermesTabEnabled && tabAvailOk("tab_hermes"), showAgentsTab = ecoCfg.agyPluginEnabled && tabAvailOk("tab_agents"), showWidgetsTab = ecoCfg.tvWidgetsTabEnabled,
+            unavailableTabHints = tabAvailHints,
+            onUnavailableTabClick = { t ->
+                app.flick.tv.home.featureIdForLauncherTab(t)?.let { fid ->
+                    configurePromptTarget = de.faserf.common.FeatureAvailabilityResolver.forFeature(ecoCfg, fid)
+                }
+            },
             showMiniPlayer = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubMiniPlayerEnabled,
             nowPlayingTitle = miniPlayer.second, nowPlayingPlaying = miniPlayer.third,
             onOpenNowPlaying = { onShowNowPlaying(true) },
@@ -459,75 +457,32 @@ internal fun TvShellCoordinator(
             modifier = Modifier.align(Alignment.TopCenter),
         )
         TvShellOverlays(
-            context = context,
-            scope = scope,
-            ecosystem = ecosystem,
-            ecoCfg = ecoCfg,
-            smartFeed = smartFeed,
-            connectedTvInputs = connectedTvInputs,
-            showTvInputsDialog = showTvInputsDialog,
-            qrCard = qrCard,
-            showNotificationsDrawer = showNotificationsDrawer,
-            showNowPlaying = showNowPlaying,
-            selectedMediaDetail = selectedMediaDetail,
-            mediaRequestStatus = mediaRequestStatus,
-            onDismissTvInputs = { showTvInputsDialog = false },
-            onDismissQrCard = { qrCard = null },
-            onDismissNotifications = { onShowNotificationsDrawer(false) },
-            onShowNowPlaying = onShowNowPlaying,
-            onSelectTab = onSelectTab,
-            onUpdateMediaDetail = { selectedMediaDetail = it },
-            onUpdateRequestStatus = { mediaRequestStatus = it },
-            onMessage = onMessage,
+            context = context, scope = scope, ecosystem = ecosystem, ecoCfg = ecoCfg,
+            smartFeed = smartFeed, connectedTvInputs = connectedTvInputs,
+            showTvInputsDialog = showTvInputsDialog, qrCard = qrCard,
+            showNotificationsDrawer = showNotificationsDrawer, showNowPlaying = showNowPlaying,
+            selectedMediaDetail = selectedMediaDetail, mediaRequestStatus = mediaRequestStatus,
+            onDismissTvInputs = { showTvInputsDialog = false }, onDismissQrCard = { qrCard = null },
+            onDismissNotifications = { onShowNotificationsDrawer(false) }, onShowNowPlaying = onShowNowPlaying,
+            onSelectTab = onSelectTab, onUpdateMediaDetail = { selectedMediaDetail = it },
+            onUpdateRequestStatus = { mediaRequestStatus = it }, onMessage = onMessage,
         )
-
         if (showGoogleTvSearch) {
-            app.flick.tv.search.TvGoogleSearchScreen(
-                ecosystem = ecosystem,
-                ecoCfg = ecoCfg,
-                installedApps = state.apps,
-                onLaunchApp = actions.launchApp,
-                onDismiss = { showGoogleTvSearch = false; markUserActivity() },
-            )
+            app.flick.tv.search.TvGoogleSearchScreen(ecosystem, ecoCfg, state.apps, actions.launchApp, onDismiss = { showGoogleTvSearch = false; markUserActivity() })
         }
-
         app.flick.tv.cast.HandoffOverlayCluster(ecosystem.universalHandoff, { b -> ecosystem.openSurfaceById(b.appId) }, onMessage)
-
-        val camPip = activeCameraPip
-        if (camPip != null && tvPipMode == TvPipMode.IN_APP_CORNER_DOCK) {
-            TvInAppPipHost(
-                state = TvInAppPipState(
-                    visible = true,
-                    corner = cameraPipCorner,
-                    isPlaying = cameraPipPlaying,
-                    title = camPip.title,
-                    subtitle = "HA Camera · Live",
-                ),
-                onExpand = { onOpenHomeCamera(camPip.cameraEntityId) },
-                onTogglePlayPause = { cameraPipPlaying = !cameraPipPlaying },
-                onCycleCorner = { cameraPipCorner = cameraPipCorner.next() },
-                onDismiss = onDismissCameraPip,
-                tvTier = tvTier,
-            ) {
-                if (camPip.snapshotUrl.isNotBlank() && cameraPipPlaying) {
-                    coil.compose.AsyncImage(
-                        model = camPip.snapshotUrl,
-                        contentDescription = camPip.title,
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Box(Modifier.fillMaxSize().background(M3ExpressiveTokens.SurfaceBase), contentAlignment = Alignment.Center) {
-                        androidx.tv.material3.Text(
-                            if (cameraPipPlaying) "LIVE" else "PAUSED",
-                            color = androidx.compose.ui.graphics.Color.White,
-                        )
-                    }
-                }
-            }
-        } else {
-            TvDoorbellCameraPipOverlay(activeCameraPip, onDismissCameraPip, onOpenHomeCamera, onRunCameraPipAction, modifier = Modifier.align(Alignment.TopEnd))
-        }
+        TvShellCameraPipAndPrompt(
+            activeCameraPip, tvPipMode, cameraPipCorner, cameraPipPlaying, tvTier, configurePromptTarget,
+            onOpenHomeCamera = onOpenHomeCamera, onToggleCameraPipPlaying = { cameraPipPlaying = !cameraPipPlaying },
+            onCycleCameraPipCorner = { cameraPipCorner = cameraPipCorner.next() }, onDismissCameraPip = onDismissCameraPip,
+            onRunCameraPipAction = onRunCameraPipAction,
+            onConfigureSection = { sec -> ecosystem.openOverlay(EcosystemOverlay.LauncherSettings(initialSectionId = sec)) },
+            onHideUnavailable = {
+                ecosystem.configStore.update { it.copy(hideUnavailableFeatures = true) }
+                ecosystem.configStore.markLocalOverride("hide_unavailable_features")
+            },
+            onDismissPrompt = { configurePromptTarget = null }, modifier = Modifier.align(Alignment.TopEnd),
+        )
         Box(modifier = Modifier.align(Alignment.TopEnd).padding(top = 88.dp, end = 44.dp)) {
             if (selectedTab == LauncherTab.ForYou) AgyConditionalAlertPill(ecosystem, ecoCfg) { onSelectTab(LauncherTab.Agents) }
         }

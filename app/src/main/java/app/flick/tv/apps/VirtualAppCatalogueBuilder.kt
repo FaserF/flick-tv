@@ -24,6 +24,9 @@ object VirtualAppCatalogueBuilder {
         .filter { app ->
             if (!app.supportsFormFactor(isTv)) return@filter false
             if (app.id == VirtualAppRegistry.CORE_AGENTS && !cfg.agyPluginEnabled) return@filter false
+            if (cfg.hideUnavailableFeatures && !de.faserf.common.FeatureAvailabilityResolver.forVirtualApp(cfg, app.id).available) {
+                return@filter false
+            }
             true
         }
         .map { app ->

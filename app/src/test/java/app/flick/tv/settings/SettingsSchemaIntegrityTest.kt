@@ -54,4 +54,45 @@ class SettingsSchemaIntegrityTest {
         val toggle = frame?.groups?.first()?.entries?.first() as? SettingsEntry.Toggle
         assertTrue("Expected live resolved toggle to reflect checked=true", toggle?.checked == true)
     }
+
+    @Test
+    fun resolveDeepLinkedSettingsSectionMapsCanonicalAvailabilityIds() {
+        val tvSections = listOf(
+            SettingsSection(id = SettingsSchema.SECTION_LAUNCHER, title = "Launcher", groups = emptyList()),
+            SettingsSection(id = de.faserf.common.FeatureAvailabilityResolver.SECTION_PRESETS, title = "Presets", groups = emptyList()),
+            SettingsSection(id = de.faserf.common.FeatureAvailabilityResolver.SECTION_SERVERS, title = "Servers", groups = emptyList()),
+            SettingsSection(id = SettingsSchema.SECTION_HERMES_VIRTUAL_APPS, title = "Hermes", groups = emptyList()),
+            SettingsSection(id = SettingsSchema.SECTION_UPDATES_ABOUT, title = "Updates", groups = emptyList()),
+        )
+        org.junit.Assert.assertEquals(
+            SettingsSchema.SECTION_HERMES_VIRTUAL_APPS,
+            resolveDeepLinkedSettingsSection(de.faserf.common.FeatureAvailabilityResolver.SECTION_HERMES, tvSections, isTv = true)?.id,
+        )
+        org.junit.Assert.assertEquals(
+            de.faserf.common.FeatureAvailabilityResolver.SECTION_PRESETS,
+            resolveDeepLinkedSettingsSection(de.faserf.common.FeatureAvailabilityResolver.SECTION_PRESETS, tvSections, isTv = true)?.id,
+        )
+        org.junit.Assert.assertEquals(
+            de.faserf.common.FeatureAvailabilityResolver.SECTION_SERVERS,
+            resolveDeepLinkedSettingsSection(de.faserf.common.FeatureAvailabilityResolver.SECTION_SERVERS, tvSections, isTv = true)?.id,
+        )
+        org.junit.Assert.assertEquals(
+            SettingsSchema.SECTION_UPDATES_ABOUT,
+            resolveDeepLinkedSettingsSection(de.faserf.common.FeatureAvailabilityResolver.SECTION_UPDATES, tvSections, isTv = true)?.id,
+        )
+
+        val phoneSections = listOf(
+            SettingsSection(id = SettingsSchema.SECTION_LAUNCHER, title = "Launcher", groups = emptyList()),
+            SettingsSection(id = "phone_smarthome", title = "Smart Home", groups = emptyList()),
+            SettingsSection(id = SettingsSchema.SECTION_MEDIA_HUB, title = "Media", groups = emptyList()),
+        )
+        org.junit.Assert.assertEquals(
+            "phone_smarthome",
+            resolveDeepLinkedSettingsSection(de.faserf.common.FeatureAvailabilityResolver.SECTION_SERVERS, phoneSections, isTv = false)?.id,
+        )
+        org.junit.Assert.assertEquals(
+            SettingsSchema.SECTION_MEDIA_HUB,
+            resolveDeepLinkedSettingsSection(de.faserf.common.FeatureAvailabilityResolver.SECTION_CINEMA, phoneSections, isTv = false)?.id,
+        )
+    }
 }

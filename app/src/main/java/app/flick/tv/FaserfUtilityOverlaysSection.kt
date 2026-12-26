@@ -116,6 +116,7 @@ internal fun FaserfUtilityOverlayRoute(
             isTv = isTv,
             onBack = dismissOverlay,
             onOpenVirtualAndroid = { ecosystem.openOverlay(EcosystemOverlay.VirtualAndroid()) },
+            onConfigureSection = { sec -> ecosystem.openOverlay(EcosystemOverlay.LauncherSettings(initialSectionId = sec)) },
         )
         is EcosystemOverlay.VirtualAndroid -> VirtualAndroidScreen(
             configStore = ecosystem.configStore,

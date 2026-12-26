@@ -89,7 +89,7 @@ fun UnifiedFaserfSettingsHost(
     val phonePrefsStore = remember(context) { app.flick.tv.phone.PhoneLauncherPrefsStore.get(context) }
     val phoneCfg by phonePrefsStore.state.collectAsState()
     val isTv = BuildConfig.TV_ONLY || !DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
-    var showCredits by remember { mutableStateOf(false) }
+    var showCredits by remember { mutableStateOf(false) }; var showPresetPicker by remember { mutableStateOf(false) }
     var editingMpvConf by remember { mutableStateOf(false) }; var editingVirtualAndroid by remember { mutableStateOf(false) }
     var editingLibraryBadges by remember { mutableStateOf(false) }
     var editingRecFilter by remember { mutableStateOf<RecFilterField?>(null) }
@@ -261,8 +261,15 @@ fun UnifiedFaserfSettingsHost(
                 ),
             ),
         )
+        val presetsSection = buildPresetsAndProfilesSection(
+            context = context, configStore = configStore, tuningStore = tuningStore,
+            isTv = isTv, coroutineScope = videoSettingsScope,
+            onOpenPresetPicker = { showPresetPicker = true },
+            onOpenSetupWizard = { eco?.openOverlay(app.flick.tv.EcosystemOverlay.SetupWizard) },
+            onMessage = onMessage,
+        )
         val sections = if (isTv) {
-            (listOf(wallpaperStyleSection.copy(order = 1)) + osAndLauncher + cinemaSection + subtitlesSection + videoSection + serversSection + storeSection + remoteAndMedia + hermesAndAbout)
+            (listOf(wallpaperStyleSection.copy(order = 1), presetsSection) + osAndLauncher + cinemaSection + subtitlesSection + videoSection + serversSection + storeSection + remoteAndMedia + hermesAndAbout)
                 .sortedBy { it.order }
         } else {
             val hasUpdate = updateState.phase == UpdatePhase.Available || updateState.phase == UpdatePhase.Ready
@@ -355,11 +362,11 @@ fun UnifiedFaserfSettingsHost(
                     ),
                 ),
             )
-            listOf(phoneLauncher, wallpaperStyleSection.copy(order = 1), smartHome, hermesSec.copy(order = 3), mediaAndApps, systemUpdates, aboutSec.copy(order = 6))
+            listOf(phoneLauncher, wallpaperStyleSection.copy(order = 1), presetsSection, smartHome, hermesSec.copy(order = 3), mediaAndApps, systemUpdates, aboutSec.copy(order = 6))
         }
         val tvOrder = listOf(
-            SettingsSchema.SECTION_LAUNCHER, "wallpaper_and_style", SettingsSchema.SECTION_ANDROID_OS,
-            SettingsSchema.SECTION_TV_REMOTE, SettingsSchema.SECTION_MEDIA_HUB,
+            SettingsSchema.SECTION_LAUNCHER, "wallpaper_and_style", de.faserf.common.FeatureAvailabilityResolver.SECTION_PRESETS,
+            SettingsSchema.SECTION_ANDROID_OS, SettingsSchema.SECTION_TV_REMOTE, SettingsSchema.SECTION_MEDIA_HUB,
             SettingsSchema.SECTION_HERMES_VIRTUAL_APPS, SettingsSchema.SECTION_UPDATES_ABOUT,
         )
         SettingsSchema(
@@ -376,10 +383,7 @@ fun UnifiedFaserfSettingsHost(
         )
     }
 
-    val deepLinkedSection = activeDeepLinkId?.let { rawId ->
-        val targetId = if (!isTv && rawId == "phone_home_gestures") SettingsSchema.SECTION_LAUNCHER else rawId
-        schema.sections.firstOrNull { it.id == targetId }
-    }
+    val deepLinkedSection = resolveDeepLinkedSettingsSection(activeDeepLinkId, schema.sections, isTv)
     if (deepLinkedSection != null && initialEntryId.isNullOrBlank()) {
         DeepLinkedSettingsSectionHost(
             section = deepLinkedSection,
@@ -425,75 +429,49 @@ fun UnifiedFaserfSettingsHost(
     }
 
     if (showCredits) OpenSourceCreditsDialog(onDismiss = { showCredits = false })
-    if (editingLibraryBadges) {
-        LibraryBadgeMappingDialog(
-            currentSpec = cfg.jellyfinLibraryBadgeMappings,
-            onDismiss = { editingLibraryBadges = false },
-            onSave = { newSpec ->
-                configStore.update { it.copy(jellyfinLibraryBadgeMappings = newSpec) }
-                videoSettingsScope.launch { eco?.unifiedContinueRepo?.refresh() }
-                editingLibraryBadges = false
-                onMessage("Library badge mapping saved")
+    if (showPresetPicker) {
+        PresetPickerConfirmDialog(
+            currentPreset = de.faserf.common.LauncherPreset.fromId(cfg.activePreset),
+            isTv = isTv,
+            onApply = { preset, preserve ->
+                applyLauncherPresetChoice(configStore, tuningStore, preset, isTv, preserve)
+                showPresetPicker = false
+                onMessage("Preset applied: ${preset.titleEn}")
             },
+            onDismiss = { showPresetPicker = false },
         )
     }
-    if (editingMpvConf) {
-        MpvConfEditDialog(
-            initialConfig = cinemaSettings.mpvCustomConfig,
-            onDismiss = { editingMpvConf = false },
-            onSave = { sanitized ->
-                onUpdateCinemaSettings { it.copy(mpvCustomConfig = sanitized) }
-                editingMpvConf = false
-            },
-        )
-    }
+    if (editingLibraryBadges) LibraryBadgeMappingDialog(
+        currentSpec = cfg.jellyfinLibraryBadgeMappings, onDismiss = { editingLibraryBadges = false },
+        onSave = { s -> configStore.update { it.copy(jellyfinLibraryBadgeMappings = s) }; videoSettingsScope.launch { eco?.unifiedContinueRepo?.refresh() }; editingLibraryBadges = false; onMessage("Library badge mapping saved") },
+    )
+    if (editingMpvConf) MpvConfEditDialog(
+        initialConfig = cinemaSettings.mpvCustomConfig, onDismiss = { editingMpvConf = false },
+        onSave = { s -> onUpdateCinemaSettings { it.copy(mpvCustomConfig = s) }; editingMpvConf = false },
+    )
     editingRecFilter?.let { field ->
-        val rec = cfg.recommendation
-        val initial = when (field) {
-            RecFilterField.EXCLUDED_TAGS -> rec.recExcludedTags
-            RecFilterField.EXCLUDED_GENRES -> rec.recExcludedGenres
-            RecFilterField.EXCLUDED_LANGUAGES -> rec.recExcludedLanguages
-        }
-        RecommendationFilterEditDialog(
-            field = field,
-            initialValue = initial,
-            onSave = { value ->
-                configStore.update { cur ->
-                    val nextRec = when (field) {
-                        RecFilterField.EXCLUDED_TAGS -> cur.recommendation.copy(recExcludedTags = value)
-                        RecFilterField.EXCLUDED_GENRES -> cur.recommendation.copy(recExcludedGenres = value)
-                        RecFilterField.EXCLUDED_LANGUAGES -> cur.recommendation.copy(recExcludedLanguages = value)
-                    }
-                    cur.copy(recommendation = nextRec)
-                }
-            },
-            onDismiss = { editingRecFilter = null },
-        )
+        val r = cfg.recommendation
+        val init = when (field) { RecFilterField.EXCLUDED_TAGS -> r.recExcludedTags; RecFilterField.EXCLUDED_GENRES -> r.recExcludedGenres; RecFilterField.EXCLUDED_LANGUAGES -> r.recExcludedLanguages }
+        RecommendationFilterEditDialog(field, init, { v ->
+            configStore.update { c ->
+                c.copy(recommendation = when (field) {
+                    RecFilterField.EXCLUDED_TAGS -> c.recommendation.copy(recExcludedTags = v)
+                    RecFilterField.EXCLUDED_GENRES -> c.recommendation.copy(recExcludedGenres = v)
+                    RecFilterField.EXCLUDED_LANGUAGES -> c.recommendation.copy(recExcludedLanguages = v)
+                })
+            }
+        }, { editingRecFilter = null })
     }
     editingVideoFilter?.let { field ->
-        val curVideo = de.faserf.videoengine.VideoSettingsConfig.fromJson(cfg.videoSettingsJson)
-        val initial = when (field) {
-            VideoFilterField.KEYWORDS -> curVideo.keywordFilters.joinToString(", ")
-            VideoFilterField.CHANNELS -> curVideo.channelFilters.joinToString(", ")
-            VideoFilterField.AUDIO_LANGUAGE -> curVideo.preferredAudioLanguage
-        }
-        VideoFilterEditDialog(
-            field = field,
-            initialValue = initial,
-            onSave = { raw ->
-                val listVal = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-                configStore.update { cur ->
-                    val parsed = de.faserf.videoengine.VideoSettingsConfig.fromJson(cur.videoSettingsJson)
-                    val next = when (field) {
-                        VideoFilterField.KEYWORDS -> parsed.copy(keywordFilters = listVal)
-                        VideoFilterField.CHANNELS -> parsed.copy(channelFilters = listVal)
-                        VideoFilterField.AUDIO_LANGUAGE -> parsed.copy(preferredAudioLanguage = raw.trim())
-                    }
-                    cur.copy(videoSettingsJson = next.toJson())
-                }
-            },
-            onDismiss = { editingVideoFilter = null },
-        )
+        val cv = de.faserf.videoengine.VideoSettingsConfig.fromJson(cfg.videoSettingsJson)
+        val init = when (field) { VideoFilterField.KEYWORDS -> cv.keywordFilters.joinToString(", "); VideoFilterField.CHANNELS -> cv.channelFilters.joinToString(", "); VideoFilterField.AUDIO_LANGUAGE -> cv.preferredAudioLanguage }
+        VideoFilterEditDialog(field, init, { raw ->
+            val lv = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            configStore.update { c ->
+                val p = de.faserf.videoengine.VideoSettingsConfig.fromJson(c.videoSettingsJson)
+                c.copy(videoSettingsJson = when (field) { VideoFilterField.KEYWORDS -> p.copy(keywordFilters = lv); VideoFilterField.CHANNELS -> p.copy(channelFilters = lv); VideoFilterField.AUDIO_LANGUAGE -> p.copy(preferredAudioLanguage = raw.trim()) }.toJson())
+            }
+        }, { editingVideoFilter = null })
     }
     if (editingVirtualAndroid) VirtualAndroidSettingsDialog(configStore = configStore, onDismiss = { editingVirtualAndroid = false }, onMessage = onMessage)
 }

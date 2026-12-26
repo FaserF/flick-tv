@@ -164,6 +164,49 @@ internal fun resolveHomeButtonTarget(
     return if (!isDoublePress && canFocusHero) HomeButtonTarget.HERO_CAROUSEL else HomeButtonTarget.FIRST_APP
 }
 
+/** Maps a TV [LauncherTab] to its canonical [de.faserf.common.FeatureAvailabilityResolver] ID. */
+internal fun featureIdForLauncherTab(tab: LauncherTab): String? = when (tab) {
+    LauncherTab.ForYou -> null
+    LauncherTab.Movies,
+    LauncherTab.Series,
+    LauncherTab.Collections,
+    LauncherTab.LiveTv,
+    -> "tab_media"
+    LauncherTab.Seerr -> "streaming"
+    LauncherTab.Music -> "music"
+    LauncherTab.HomeAssistant -> "tab_home"
+    LauncherTab.Hermes -> "tab_hermes"
+    LauncherTab.Agents -> "tab_agents"
+    LauncherTab.Widgets -> "tab_widgets"
+}
+
+/** Filters tabs strictly by live availability when [de.faserf.common.FaserfRuntimeConfig.hideUnavailableFeatures] is enabled. */
+internal fun filterHeaderTabsByAvailability(
+    tabs: List<LauncherTab>,
+    cfg: de.faserf.common.FaserfRuntimeConfig,
+): List<LauncherTab> {
+    if (!cfg.hideUnavailableFeatures) return tabs
+    return tabs.filter { tab ->
+        val fid = featureIdForLauncherTab(tab) ?: return@filter true
+        de.faserf.common.FeatureAvailabilityResolver.forFeature(cfg, fid).available
+    }
+}
+
+/** Returns localized requirement hints for currently unconfigured tabs (empty when hidden). */
+internal fun unavailableTabHintsFor(
+    cfg: de.faserf.common.FaserfRuntimeConfig,
+    isGerman: Boolean,
+): Map<LauncherTab, String> {
+    if (cfg.hideUnavailableFeatures) return emptyMap()
+    return buildMap {
+        LauncherTab.entries.forEach { tab ->
+            val fid = featureIdForLauncherTab(tab) ?: return@forEach
+            val avail = de.faserf.common.FeatureAvailabilityResolver.forFeature(cfg, fid)
+            if (!avail.available) put(tab, avail.localizedHint(isGerman))
+        }
+    }
+}
+
 /** Hide empty optional filter chips (Not on Home / Virtual) so users never see redundant/empty pills. */
 internal fun shouldShowAllAppsChip(filter: AllAppsFilter, count: Int): Boolean =
     filter == AllAppsFilter.All || filter == AllAppsFilter.Pinned || count > 0

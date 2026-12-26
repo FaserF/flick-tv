@@ -85,8 +85,8 @@ internal fun buildRemoteAndMediaSections(
                         title = "Spatial Room Preset",
                         selectedId = tuning.ambilightRoomProfile,
                         options = listOf(
-                            SettingsChoiceOption("wohnzimmer", "Wohnzimmer (TV + LED + Esstisch + Stehlampe)"),
-                            SettingsChoiceOption("schlafzimmer", "Schlafzimmer (Stehlampe + Nachttisch)"),
+                            SettingsChoiceOption("living_room", "Living Room (TV + LED + Dining + Floor Lamp)"),
+                            SettingsChoiceOption("bedroom", "Bedroom (Floor Lamp + Nightstand)"),
                             SettingsChoiceOption("custom", "Custom Lamp Layout"),
                         ),
                         onSelect = { v ->

@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
@@ -172,6 +173,8 @@ fun GoogleTvTopTabs(
     focusActiveTabTrigger: Int = 0,
     smartGroupingEnabled: Boolean = true,
     pinMediaTabsToTvHome: Boolean = !smartGroupingEnabled,
+    unavailableTabHints: Map<LauncherTab, String> = emptyMap(),
+    onUnavailableTabClick: ((LauncherTab) -> Unit)? = null,
     onNowPlayingVisibleChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -294,6 +297,9 @@ fun GoogleTvTopTabs(
                 ) { _, slot ->
                     val isSlotActive = slot.isActive
                     val isSlotFocused = focusedSlotId == slot.id
+                    val unavailableHint = unavailableTabHints[slot.primaryTab]
+                        ?.takeIf { slot.kind == HeaderSlotKind.SINGLE || slot.subTabs.all { st -> st in unavailableTabHints } }
+                    val isSlotUnavailable = unavailableHint != null
                     val bgColor by animateColorAsState(
                         targetValue = when {
                             isSlotFocused -> Color(0xF2FFFFFF)
@@ -315,11 +321,15 @@ fun GoogleTvTopTabs(
                     Box {
                         Surface(
                             onClick = {
-                                if (slot.kind == HeaderSlotKind.OVERFLOW) showOverflowMenu = true
+                                if (isSlotUnavailable && onUnavailableTabClick != null) onUnavailableTabClick(slot.primaryTab)
+                                else if (slot.kind == HeaderSlotKind.OVERFLOW) showOverflowMenu = true
                                 else onSelect(slot.primaryTab)
                             },
                             modifier = Modifier
                                 .height(36.dp)
+                                .graphicsLayer {
+                                    alpha = if (isSlotUnavailable && !isSlotFocused) app.flick.tv.ui.components.FEATURE_DISABLED_ALPHA else 1f
+                                }
                                 .focusRequester(requesterFor(slot.id))
                                 .onFocusChanged { f ->
                                     if (f.isFocused) focusedSlotId = slot.id
@@ -355,6 +365,9 @@ fun GoogleTvTopTabs(
                                     maxLines = 1,
                                     softWrap = false,
                                 )
+                                if (isSlotUnavailable) {
+                                    Icon(Icons.Default.CloudOff, contentDescription = unavailableHint, modifier = Modifier.size(12.dp))
+                                }
                                 if (slot.kind == HeaderSlotKind.OVERFLOW) {
                                     Icon(Icons.Default.ExpandMore, contentDescription = null, modifier = Modifier.size(15.dp))
                                 }
@@ -395,43 +408,20 @@ fun GoogleTvTopTabs(
                     )
                 }
                 Box {
-                    MinimalIconButton(
-                        icon = Icons.Default.Notifications,
-                        desc = "Notifications",
-                        onClick = onOpenNotifications,
-                    )
+                    MinimalIconButton(icon = Icons.Default.Notifications, desc = "Notifications", onClick = onOpenNotifications)
                     if (notificationCount > 0) {
                         Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .offset(x = (-3).dp, y = 3.dp)
-                                .size(16.dp)
-                                .clip(CircleShape)
-                                .background(M3ExpressiveTokens.AccentDanger),
+                            Modifier.align(Alignment.TopEnd).offset(x = (-3).dp, y = 3.dp).size(16.dp).clip(CircleShape).background(M3ExpressiveTokens.AccentDanger),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                if (notificationCount > 9) "9+" else "$notificationCount",
-                                color = Color.White,
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
+                            Text(if (notificationCount > 9) "9+" else "$notificationCount", color = Color.White, fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
-                MinimalIconButton(
-                    icon = Icons.Default.Settings,
-                    desc = "Settings",
-                    onClick = onOpenSettings,
-                )
+                MinimalIconButton(icon = Icons.Default.Settings, desc = "Settings", onClick = onOpenSettings)
             }
             Spacer(Modifier.width(8.dp))
-            HomeClockHeader(
-                clock24 = clock24,
-                showWeather = showWeather,
-                weather = weather,
-                horizontalAlignment = Alignment.End,
-            )
+            HomeClockHeader(clock24 = clock24, showWeather = showWeather, weather = weather, horizontalAlignment = Alignment.End)
         }
         // Contextual inline Media sub-bar when inside the grouped Media Hub.
         val mediaHub = headerSlots.firstOrNull { it.kind == HeaderSlotKind.MEDIA_HUB && it.isActive }
@@ -473,25 +463,15 @@ fun GoogleTvTopTabs(
         // Integrated Now Playing bar docked cleanly below the header (never overlaps tabs or clock).
         if (showMiniPlayer) {
             NowPlayingSubBar(
-                onOpenMediaHub = onOpenNowPlaying,
-                playbackController = playbackController,
-                videoHubController = videoHubController,
-                onCastClick = onCastClick,
+                onOpenMediaHub = onOpenNowPlaying, playbackController = playbackController,
+                videoHubController = videoHubController, onCastClick = onCastClick,
                 onVisibilityChanged = onNowPlayingVisibleChanged,
-                modifier = Modifier.onPreviewKeyEvent { event ->
-                    if (
-                        event.type == KeyEventType.KeyDown &&
-                        event.key == Key.DirectionDown &&
-                        event.nativeKeyEvent.repeatCount == 0 &&
-                        onMoveDown != null
-                    ) {
-                        onMoveDown()
-                        true
+                modifier = Modifier.onPreviewKeyEvent { ev ->
+                    if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionDown && ev.nativeKeyEvent.repeatCount == 0 && onMoveDown != null) {
+                        onMoveDown(); true
                     } else false
                 },
             )
-        } else {
-            LaunchedEffect(Unit) { onNowPlayingVisibleChanged(false) }
-        }
+        } else { LaunchedEffect(Unit) { onNowPlayingVisibleChanged(false) } }
     }
 }

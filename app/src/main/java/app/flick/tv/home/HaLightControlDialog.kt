@@ -65,7 +65,7 @@ private val LIGHT_PRESETS = listOf(
 
 private val BRIGHTNESS_STEPS = listOf(15, 30, 50, 75, 100)
 
-private val WOHNZIMMER_SCENES = listOf(
+private val LIVING_ROOM_SCENES = listOf(
     "Kino" to "cinema",
     "Gemütlich" to "tv_idle",
     "Normal" to "home",
@@ -74,7 +74,7 @@ private val WOHNZIMMER_SCENES = listOf(
 
 /**
  * TV D-Pad-optimized modal for direct light control: brightness steps, warm-white & RGB presets,
- * Wohnzimmer quick scenes (setting HA manual override), and pin/hide actions.
+ * living room quick scenes (setting HA manual override), and pin/hide actions.
  */
 @Composable
 internal fun HaLightControlDialog(
@@ -185,11 +185,11 @@ internal fun HaLightControlDialog(
                 }
             }
 
-            // Wohnzimmer quick scenes
+            // Living room quick scenes
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(R.string.ui_light_livingroom_scenes), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WOHNZIMMER_SCENES.forEach { (label, mode) ->
+                    LIVING_ROOM_SCENES.forEach { (label, mode) ->
                         DialogChip(label, highlighted = false) { onApplyScene(mode) }
                     }
                 }

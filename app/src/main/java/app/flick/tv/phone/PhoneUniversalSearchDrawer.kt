@@ -112,6 +112,7 @@ fun PhoneUniversalSearchDrawer(
 
     var selectedCategory by remember { mutableStateOf(PhoneAppCategory.ALL) }
     var privateUnlocked by remember { mutableStateOf(false) }
+    var configurePrompt by remember { mutableStateOf<de.faserf.common.FeatureAvailability?>(null) }
     var profiles by remember { mutableStateOf<List<AndroidUserProfileInfo>>(emptyList()) }
     var contactMatches by remember { mutableStateOf<List<PhoneContactMatch>>(emptyList()) }
     var shortcutIndex by remember { mutableStateOf<List<PhoneShortcutMatch>>(emptyList()) }
@@ -423,58 +424,34 @@ fun PhoneUniversalSearchDrawer(
                             onTogglePrivateVault = togglePrivateVault,
                             onToggleWorkPause = if (pageIsWork) toggleWorkPause else null,
                             onHideKeyboard = { keyboard?.hide() },
-                            hiddenCount = config.hiddenPackages.size,
-                            lockedCount = config.lockedPackages.size,
+                            ecoCfg = ecoCfg,
+                            onUnavailableAppClick = { configurePrompt = it },
+                            hiddenCount = config.hiddenPackages.size, lockedCount = config.lockedPackages.size,
                             onOpenHiddenVault = {
-                                if (config.hiddenAppsAuthRequired) {
-                                    vaultAuth.verify(hiddenAuthTitle, vaultAuthDesc) { ok ->
-                                        if (ok) openVaultKind = de.faserf.designsystem.launcher.AppVaultKind.HIDDEN
-                                    }
-                                } else {
-                                    openVaultKind = de.faserf.designsystem.launcher.AppVaultKind.HIDDEN
-                                }
+                                if (config.hiddenAppsAuthRequired) vaultAuth.verify(hiddenAuthTitle, vaultAuthDesc) { if (it) openVaultKind = de.faserf.designsystem.launcher.AppVaultKind.HIDDEN }
+                                else openVaultKind = de.faserf.designsystem.launcher.AppVaultKind.HIDDEN
                             },
-                            onOpenLockedVault = {
-                                vaultAuth.verify(lockedAuthTitle, vaultAuthDesc) { ok ->
-                                    if (ok) openVaultKind = de.faserf.designsystem.launcher.AppVaultKind.LOCKED
-                                }
-                            },
+                            onOpenLockedVault = { vaultAuth.verify(lockedAuthTitle, vaultAuthDesc) { if (it) openVaultKind = de.faserf.designsystem.launcher.AppVaultKind.LOCKED } },
                         )
                     }
                 }
             }
-
             de.faserf.search.SearchSmartAiActionBar(
-                visible = searchQuery.isNotBlank(),
-                german = german,
-                reducedMotion = reducedMotion,
+                visible = searchQuery.isNotBlank(), german = german, reducedMotion = reducedMotion,
                 onAskGoogleAi = { keyboard?.hide(); PhoneSystemActions.openGoogleAiSearch(context, universalState.parsed.cleanQuery.ifBlank { searchQuery }) },
                 onAskGemini = { keyboard?.hide(); PhoneSystemActions.openAskGemini(context, universalState.parsed.cleanQuery.ifBlank { searchQuery }) },
                 onGeminiLive = { keyboard?.hide(); PhoneSystemActions.openGeminiLive(context) },
                 onWebSearch = { keyboard?.hide(); PhoneSystemActions.openWebSearch(context, universalState.parsed.cleanQuery.ifBlank { searchQuery }) },
             )
-
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 PhoneDrawerUniversalSearchBar(
-                    query = searchQuery,
-                    focusRequester = focusRequester,
-                    onQueryChange = { next ->
-                        if (next.isEmpty() && searchQuery.isNotEmpty()) activeChipScope = de.faserf.search.SearchScope.ALL
-                        onSearchChange(next)
-                    },
+                    query = searchQuery, focusRequester = focusRequester,
+                    onQueryChange = { next -> if (next.isEmpty() && searchQuery.isNotEmpty()) activeChipScope = de.faserf.search.SearchScope.ALL; onSearchChange(next) },
                     onSubmit = {
                         app.flick.tv.phone.search.handleUniversalSearchSubmit(
-                            context = context,
-                            searchQuery = searchQuery,
-                            universalState = universalState,
-                            topApp = universalState.sections.firstOrNull { it.scope == de.faserf.search.SearchScope.APPS }?.items?.firstOrNull()?.payload as? AppEntry,
-                            personalizer = personalizer,
-                            onRecentsUpdated = usSession.onRecentsUpdated,
-                            onHideKeyboard = { keyboard?.hide() },
-                            onLaunchApp = { onLaunchApp(it, null) },
+                            context, searchQuery, universalState,
+                            universalState.sections.firstOrNull { it.scope == de.faserf.search.SearchScope.APPS }?.items?.firstOrNull()?.payload as? AppEntry,
+                            personalizer, usSession.onRecentsUpdated, { keyboard?.hide() }, { onLaunchApp(it, null) },
                         )
                     },
                     onVoiceClick = startDrawerVoiceSearch,
@@ -493,5 +470,19 @@ fun PhoneUniversalSearchDrawer(
             onLaunchApp = onLaunchApp,
             onDismiss = { openVaultKind = null },
         )
+        configurePrompt?.let { target ->
+            val eco = (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem
+            app.flick.tv.ui.components.ConfigureFeaturePromptDialog(
+                availability = target,
+                isGerman = java.util.Locale.getDefault().language.equals("de", ignoreCase = true),
+                isTv = false,
+                onConfigureNow = { sec -> onClose(); eco?.openOverlay(app.flick.tv.EcosystemOverlay.LauncherSettings(initialSectionId = sec)) },
+                onToggleHideUnavailable = {
+                    eco?.configStore?.update { it.copy(hideUnavailableFeatures = true) }
+                    eco?.configStore?.markLocalOverride("hide_unavailable_features")
+                },
+                onDismiss = { configurePrompt = null },
+            )
+        }
     }
 }

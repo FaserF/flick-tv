@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 
 enum class SetupStep {
     WELCOME,
+    PRESET,
     PERMISSIONS,
     PAIR_HUB,
     READY,
@@ -54,7 +55,8 @@ data class SetupProgress(
 }
 
 fun resolveNextSetupStep(current: SetupStep): SetupStep = when (current) {
-    SetupStep.WELCOME -> SetupStep.PERMISSIONS
+    SetupStep.WELCOME -> SetupStep.PRESET
+    SetupStep.PRESET -> SetupStep.PERMISSIONS
     SetupStep.PERMISSIONS -> SetupStep.PAIR_HUB
     SetupStep.PAIR_HUB -> SetupStep.READY
     SetupStep.READY -> SetupStep.READY
@@ -62,10 +64,15 @@ fun resolveNextSetupStep(current: SetupStep): SetupStep = when (current) {
 
 fun resolveBackSetupStep(current: SetupStep): SetupStep = when (current) {
     SetupStep.WELCOME -> SetupStep.WELCOME
-    SetupStep.PERMISSIONS -> SetupStep.WELCOME
+    SetupStep.PRESET -> SetupStep.WELCOME
+    SetupStep.PERMISSIONS -> SetupStep.PRESET
     SetupStep.PAIR_HUB -> SetupStep.PERMISSIONS
     SetupStep.READY -> SetupStep.PAIR_HUB
 }
+
+/** True when Minimal Standalone is active so Hub pairing can be skipped directly to Ready. */
+fun shouldOfferDirectReadySkip(activePreset: String): Boolean =
+    de.faserf.common.LauncherPreset.fromId(activePreset) == de.faserf.common.LauncherPreset.MINIMAL_STANDALONE
 
 /** Always re-show Initial Setup on launch until it is explicitly completed (unless skipped for this session or E2E). */
 fun shouldShowSetupOnLaunch(

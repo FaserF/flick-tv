@@ -198,6 +198,15 @@ fun PhoneSmartHomeSheet(
                     onOpenHermes = { onDismiss(); onOpenHermes() },
                     modifier = Modifier.weight(1f),
                 )
+            } else if (!cfg.haConfigured && filtered.isEmpty()) {
+                val haAvail = de.faserf.common.FeatureAvailabilityResolver.forFeature(cfg, "tab_home")
+                val isDe = java.util.Locale.getDefault().language.equals("de", ignoreCase = true)
+                app.flick.tv.ui.components.FeatureAvailabilityNoticeBanner(
+                    availability = haAvail,
+                    isGerman = isDe,
+                    isTv = false,
+                    onConfigure = { onDismiss(); onOpenFullHa() },
+                )
             } else if (filtered.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxWidth().weight(1f),

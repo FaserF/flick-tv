@@ -19,11 +19,19 @@ class SetupWizardFlowTest {
     @Test
     fun `parseSetupStep handles case insensitivity and rejects invalid values`() {
         assertEquals(SetupStep.WELCOME, parseSetupStep("welcome"))
+        assertEquals(SetupStep.PRESET, parseSetupStep("preset"))
         assertEquals(SetupStep.PERMISSIONS, parseSetupStep("  PERMISSIONS  "))
         assertEquals(SetupStep.PAIR_HUB, parseSetupStep("Pair_Hub"))
         assertEquals(SetupStep.READY, parseSetupStep("READY"))
         assertNull(parseSetupStep(""))
         assertNull(parseSetupStep(null))
         assertNull(parseSetupStep("unknown_step"))
+    }
+
+    @Test
+    fun `minimal standalone offers direct skip from pair hub to ready`() {
+        assertTrue(shouldOfferDirectReadySkip(de.faserf.common.LauncherPreset.MINIMAL_STANDALONE.id))
+        assertFalse(shouldOfferDirectReadySkip(de.faserf.common.LauncherPreset.DEFAULT.id))
+        assertFalse(shouldOfferDirectReadySkip(de.faserf.common.LauncherPreset.FASERF_DEFAULT.id))
     }
 }

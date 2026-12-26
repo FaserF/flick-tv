@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,6 +66,7 @@ fun QrSsoLoginDialog(
     onDismiss: () -> Unit,
 ) {
     val auth = remember { HaAuthManager(configStore) }
+    val context = LocalContext.current
     val cfg = configStore.current
     val scope = rememberCoroutineScope()
     var retryKey by remember { mutableIntStateOf(0) }
@@ -116,6 +118,14 @@ fun QrSsoLoginDialog(
                     if (polled != null) {
                         connectedUser = polled.displayName
                         statusText = "Signed in as ${polled.displayName}"
+                        runCatching {
+                            de.faserf.common.ServerBootstrapSyncClient.syncAndApply(
+                                configStore = configStore,
+                                tuningStore = null,
+                                isTv = !de.faserf.common.DeviceModeHelper.isPhoneMode(context, configStore.current.formFactorOverride),
+                                force = false,
+                            )
+                        }
                         onAuthenticated(polled.displayName)
                         return@LaunchedEffect
                     }
@@ -147,6 +157,14 @@ fun QrSsoLoginDialog(
                             onSuccess = { session ->
                                 connectedUser = session.displayName
                                 statusText = "Signed in as ${session.displayName}"
+                                runCatching {
+                                    de.faserf.common.ServerBootstrapSyncClient.syncAndApply(
+                                        configStore = configStore,
+                                        tuningStore = null,
+                                        isTv = !de.faserf.common.DeviceModeHelper.isPhoneMode(context, configStore.current.formFactorOverride),
+                                        force = false,
+                                    )
+                                }
                                 onAuthenticated(session.displayName)
                             },
                             onFailure = { err ->
@@ -165,6 +183,14 @@ fun QrSsoLoginDialog(
                         }
                         connectedUser = "Home Assistant"
                         statusText = "Token saved — Home Assistant connected"
+                        runCatching {
+                            de.faserf.common.ServerBootstrapSyncClient.syncAndApply(
+                                configStore = configStore,
+                                tuningStore = null,
+                                isTv = !de.faserf.common.DeviceModeHelper.isPhoneMode(context, configStore.current.formFactorOverride),
+                                force = false,
+                            )
+                        }
                         onAuthenticated("Home Assistant")
                     }
                 },
