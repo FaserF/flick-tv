@@ -14,6 +14,7 @@
     "hermes": "Hermes AI",
     "comms": "Calls & Alerts",
     "settings": "Settings",
+    "about": "About",
     "unavailable_badge": "Setup",
     "unavailable_banner": "This module is disabled or waiting for integration setup ({requirement}).",
     "unavailable_action": "Open Settings",

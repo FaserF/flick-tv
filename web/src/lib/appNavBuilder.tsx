@@ -5,6 +5,7 @@ import {
   Disc3,
   Gamepad2,
   Home,
+  Info,
   LayoutGrid,
   Library,
   PhoneCall,
@@ -152,6 +153,7 @@ export function buildSidebarNavGroups(input: BuildNavGroupsInput): SidebarNavGro
             }]
           : []),
         { id: "settings", label: t("nav.settings"), icon: <Settings className="h-4 w-4" />, active: route === "settings", onClick: () => setRoute("settings") },
+        { id: "about", label: t("nav.about"), icon: <Info className="h-4 w-4" />, active: route === "about", onClick: () => setRoute("about") },
       ],
     },
   ];

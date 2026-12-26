@@ -1,6 +1,10 @@
 package app.flick.tv.settings
 
+import android.content.Context
+import android.util.Log
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import org.json.JSONObject
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -134,6 +138,8 @@ fun NativeSettingsPanel(
                 TvSettingRow("Android settings", icon = Icons.Default.Tv, onClick = actions.openAndroidSettings)
             }
             SettingsPage.About -> {
+                val context = LocalContext.current
+                val bundledStats = remember(context) { loadBundledProjectStats(context) }
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = TvLayout.RowHorizontalPadding, vertical = TvLayout.Gap),
                     verticalAlignment = Alignment.CenterVertically,
@@ -148,6 +154,17 @@ fun NativeSettingsPanel(
                         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
                         Text("Version ${BuildConfig.VERSION_NAME}",
                             style = MaterialTheme.typography.bodySmall, color = FlickColors.Secondary)
+                    }
+                }
+                bundledStats?.let { stats ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = TvLayout.RowHorizontalPadding, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(TvLayout.Gap),
+                    ) {
+                        StatKpiChip("Files", stats.files.toString(), Modifier.weight(1f))
+                        StatKpiChip("Lines", stats.lines.toString(), Modifier.weight(1f))
+                        StatKpiChip("Tests", stats.tests.toString(), Modifier.weight(1f))
+                        StatKpiChip("Commit", stats.commitId, Modifier.weight(1f))
                     }
                 }
                 TvSettingRow("Updates", icon = Icons.Default.SystemUpdate, onClick = onUpdates)
@@ -187,4 +204,35 @@ private fun NavigationSound.label() = when (this) {
     NavigationSound.Soft -> "Soft"
     NavigationSound.System -> "Built-in"
     NavigationSound.Off -> "Off"
+}
+
+private data class BundledProjectStats(
+    val files: Int,
+    val lines: Int,
+    val tests: Int,
+    val commitId: String,
+)
+
+private fun loadBundledProjectStats(context: Context): BundledProjectStats? = try {
+    val raw = context.assets.open("project_stats.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+    val root = JSONObject(raw)
+    val codeTotal = root.optJSONObject("code")?.optJSONObject("total")
+    val testTotal = root.optJSONObject("tests")?.optJSONObject("total")
+    BundledProjectStats(
+        files = codeTotal?.optInt("files", 0) ?: 0,
+        lines = codeTotal?.optInt("lines", 0) ?: 0,
+        tests = testTotal?.optInt("cases", testTotal.optInt("tests", 0)) ?: 0,
+        commitId = root.optString("commit_id", "unknown").ifBlank { "unknown" },
+    )
+} catch (exc: Exception) {
+    Log.w("NativeSettingsPanel", "Unable to load bundled project_stats.json: ${exc.message}")
+    null
+}
+
+@Composable
+private fun StatKpiChip(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(value, style = MaterialTheme.typography.titleMedium)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = FlickColors.Secondary)
+    }
 }

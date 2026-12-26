@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { statsAssetsVitePlugin } from "./scripts/ensureStatsAssets.mjs";
 
 const identityPath = resolve(__dirname, "../app-identity.json");
 const appIdentity = JSON.parse(readFileSync(identityPath, "utf-8")) as {
@@ -33,6 +34,11 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    statsAssetsVitePlugin({
+      repoRoot: resolve(__dirname, ".."),
+      assetsDir: resolve(__dirname, "src/assets"),
+      repoName: appIdentity.slug || "smarthome-launcher",
+    }),
     {
       name: "app-identity-html-and-manifest",
       transformIndexHtml(html) {

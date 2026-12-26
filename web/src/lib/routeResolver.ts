@@ -12,7 +12,8 @@ export type AppRouteId =
   | "comms"
   | "switchcraft"
   | "nexscore"
-  | "settings";
+  | "settings"
+  | "about";
 export type MediaSuiteTab =
   | "discover"
   | "cinema"
@@ -42,6 +43,7 @@ export interface LocationLike {
   hostname?: string;
   pathname?: string;
   search?: string;
+  hash?: string;
 }
 
 const MEDIA_TABS: ReadonlySet<string> = new Set([
@@ -65,6 +67,7 @@ export function resolveInitialShellContext(loc?: LocationLike): InitialShellCont
   const source: LocationLike = loc ?? (typeof window !== "undefined" ? window.location : {});
   const hostname = (source.hostname ?? "").toLowerCase();
   const pathname = (source.pathname ?? "").toLowerCase();
+  const hash = (source.hash ?? "").toLowerCase();
   const params = new URLSearchParams(source.search ?? "");
 
   const modeParam = params.get("mode")?.toLowerCase();
@@ -90,6 +93,12 @@ export function resolveInitialShellContext(loc?: LocationLike): InitialShellCont
   }
 
   const initialMediaTab: MediaSuiteTab = explicitMediaTab ?? "discover";
+
+  const isAboutPath = /^\/about(\/|$)/.test(pathname) || pathname.endsWith("/about");
+  const isAboutHash = hash === "#about" || hash.startsWith("#about?") || hash.startsWith("#/about");
+  if (isAboutPath || isAboutHash || viewParam === "about") {
+    return { initialRoute: "about", initialMediaTab, mode: "hub" };
+  }
 
   const isMusicHost = hostname.startsWith("music.") || hostname.startsWith("media.");
   const isMediaPath = /^\/media(\/|$)/.test(pathname) || pathname.endsWith("/media");

@@ -32,6 +32,7 @@ import de.faserf.desktop.updates.FaserfGithubLinks
 import de.faserf.desktop.windows.LauncherWindowsSupport
 import java.awt.Desktop
 import java.net.URI
+import org.json.JSONObject
 
 internal data class WindowsSettingsDeepLink(
     val id: String,
@@ -80,6 +81,30 @@ internal object DesktopAboutMetadata {
     }.getOrDefault(emptyMap())
 
     fun releasesUrl(): String = FaserfGithubLinks.releasesUrl(LAUNCHER_REPO)
+
+    data class BundledCodeStats(
+        val files: Int,
+        val lines: Int,
+        val tests: Int,
+        val commitId: String,
+    )
+
+    fun loadBundledCodeStats(): BundledCodeStats? = try {
+        val stream = DesktopAboutMetadata::class.java.getResourceAsStream("/project_stats.json") ?: return null
+        val raw = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val root = JSONObject(raw)
+        val codeTotal = root.optJSONObject("code")?.optJSONObject("total")
+        val testTotal = root.optJSONObject("tests")?.optJSONObject("total")
+        BundledCodeStats(
+            files = codeTotal?.optInt("files", 0) ?: 0,
+            lines = codeTotal?.optInt("lines", 0) ?: 0,
+            tests = testTotal?.optInt("cases", testTotal.optInt("tests", 0)) ?: 0,
+            commitId = root.optString("commit_id", "unknown").ifBlank { "unknown" },
+        )
+    } catch (exc: Exception) {
+        System.err.println("DesktopAboutMetadata: failed to read project_stats.json (${exc.message})")
+        null
+    }
 }
 
 internal fun openSettingsUri(uri: String): String {
@@ -179,6 +204,7 @@ internal fun InAppModulesSummaryCard() {
 @Composable
 internal fun AboutPillarCard() {
     val info = remember { DesktopAboutMetadata.buildAboutInfo() }
+    val stats = remember { DesktopAboutMetadata.loadBundledCodeStats() }
     var linkStatus by remember { mutableStateOf("") }
     GlassCard(modifier = Modifier.fillMaxWidth().testTag("settings/about_card")) {
         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -193,6 +219,17 @@ internal fun AboutPillarCard() {
                 style = MaterialTheme.typography.bodySmall,
                 color = DesktopColors.TextMuted,
             )
+            stats?.let { s ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().testTag("about/codebase_stats"),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    DesktopStatKpi("Files", s.files.toString())
+                    DesktopStatKpi("Lines", s.lines.toString())
+                    DesktopStatKpi("Tests", s.tests.toString())
+                    DesktopStatKpi("Commit", s.commitId)
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 info.repoUrl?.let { url ->
                     FaserfContextMenuArea(
@@ -229,5 +266,13 @@ internal fun AboutPillarCard() {
             }
             Text(tr("desk_credits_line"), color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
         }
+    }
+}
+
+@Composable
+private fun DesktopStatKpi(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = DesktopColors.TextMuted)
     }
 }

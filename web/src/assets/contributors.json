@@ -1,0 +1,26 @@
+[
+  {
+    "username": "faserf-hermes-agent[bot]",
+    "name": "faserf-hermes-agent[bot]",
+    "commit_count": 494,
+    "last_commit_date": "2026-12-26",
+    "profile_url": "https://github.com/apps/faserf-hermes-agent",
+    "is_bot": true
+  },
+  {
+    "username": "FabianSeitz",
+    "name": "Fabian Seitz",
+    "commit_count": 16,
+    "last_commit_date": "2026-12-26",
+    "profile_url": "https://github.com/FabianSeitz",
+    "is_bot": false
+  },
+  {
+    "username": "FaserF",
+    "name": "FaserF",
+    "commit_count": 2,
+    "last_commit_date": "2026-12-25",
+    "profile_url": "https://github.com/FaserF",
+    "is_bot": false
+  }
+]

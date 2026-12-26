@@ -49,6 +49,7 @@ from .routes_sync_outbox import build_sync_outbox_router
 from .routes_synthesis import build_synthesis_router
 from .routes_video import build_video_router
 from .store_models import build_custom_extension_ai_guide
+from .system_info_routes import build_system_info_router
 from .windows_remote_routes import build_windows_remote_router
 
 _LOGGER = logging.getLogger("media_hub.routes")
@@ -98,6 +99,7 @@ def build_router(state: Any) -> APIRouter:
     router.include_router(build_connect_router(state, _get_user))
     router.include_router(build_device_mesh_router(state, _get_user))
     router.include_router(build_shared_sessions_router(state, _get_user))
+    router.include_router(build_system_info_router(state, _get_user))
 
     @router.get("/api/v1/status", dependencies=user_auth)
     async def get_status(principal: AuthPrincipal = Depends(_get_user)) -> dict[str, Any]:

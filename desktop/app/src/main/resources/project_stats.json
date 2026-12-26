@@ -1,0 +1,20 @@
+{
+  "repo": "smarthome-launcher",
+  "version": "0.8.0",
+  "commit_id": "f727549",
+  "commit_count": 512,
+  "generated_at": "2026-12-26T07:53:51.316786+00:00",
+  "code": {
+    "total": {
+      "files": 2762,
+      "lines": 434098
+    }
+  },
+  "tests": {
+    "total": {
+      "files": 377,
+      "tests": 1584,
+      "cases": 1584
+    }
+  }
+}

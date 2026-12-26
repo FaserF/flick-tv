@@ -28,6 +28,7 @@ import { HermesView } from "./components/HermesView";
 import { CommsView } from "./components/CommsView";
 import { SuiteAppsView } from "./components/miniapps/SuiteAppsView";
 import { AntigravityView } from "./components/AntigravityView";
+import { AboutView } from "./components/about/AboutView";
 import { SettingsView } from "./components/SettingsView";
 import { SetupWizardModal } from "./components/SetupWizardModal";
 import { MoreNavigationSheet } from "./components/MoreNavigationSheet";
@@ -104,6 +105,15 @@ function AppShellInner() {
     const id = window.setInterval(refreshHealth, 30000);
     return () => window.clearInterval(id);
   }, [loadBootstrapState, refreshHealth]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const h = window.location.hash.toLowerCase();
+      if (h === "#about" || h.startsWith("#/about")) setRoute("about");
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -264,12 +274,13 @@ function AppShellInner() {
       { id: "cmd-switchcraft", title: t("nav.switchcraft"), group: "Navigate", onSelect: () => setRoute("switchcraft") },
       { id: "cmd-nexscore", title: t("nav.nexscore"), group: "Navigate", onSelect: () => setRoute("nexscore") },
       { id: "cmd-settings", title: t("nav.settings"), group: "Navigate", onSelect: () => setRoute("settings") },
+      { id: "cmd-about", title: t("nav.about"), group: "Navigate", onSelect: () => setRoute("about") },
       { id: "cmd-handoff", title: t("handoff.button"), group: "Actions", onSelect: () => openHandoffPicker() },
     ],
     [appsEnabled, commsEnabled, goMedia, hermesEnabled, mediaEnabled, openHandoffPicker, t],
   );
 
-  const pageTitle = route === "media" ? t("media.title") : t("app.title");
+  const pageTitle = route === "media" ? t("media.title") : route === "about" ? t("nav.about") : t("app.title");
   const hasTrack = mp.currentTrack !== null;
 
   useEffect(() => {
@@ -281,6 +292,7 @@ function AppShellInner() {
       route === "nexscore" ||
       route === "smarthome" ||
       route === "settings" ||
+      route === "about" ||
       route === "routines" ||
       (route === "media" && mediaEnabled) ||
       (route === "hermes" && hermesEnabled) ||
@@ -363,6 +375,7 @@ function AppShellInner() {
           {route === "routines" && <RoutineStudioView />}
           {route === "hermes" && <HermesView onHandoff={openHandoffPicker} />}
           {route === "comms" && <CommsView health={mergedHealth} onHandoff={openHandoffPicker} />}
+          {route === "about" && <AboutView onNavigate={setRoute} />}
           {route === "settings" && (
             <SettingsView
               health={mergedHealth}

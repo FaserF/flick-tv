@@ -1,0 +1,129 @@
+{
+  "repo": "smarthome-launcher",
+  "version": "0.8.0",
+  "commit_id": "f727549",
+  "commit_count": 512,
+  "generated_at": "2026-12-26T07:53:51.316786+00:00",
+  "addons_count": 0,
+  "code": {
+    "by_group": {
+      "python": {
+        "files": 413,
+        "lines": 88888
+      },
+      "web": {
+        "files": 241,
+        "lines": 48247
+      },
+      "kotlin": {
+        "files": 1634,
+        "lines": 255442
+      },
+      "rust": {
+        "files": 25,
+        "lines": 15867
+      },
+      "docker": {
+        "files": 3,
+        "lines": 178
+      },
+      "shell": {
+        "files": 7,
+        "lines": 889
+      },
+      "docs": {
+        "files": 166,
+        "lines": 4598
+      },
+      "config": {
+        "files": 273,
+        "lines": 19989
+      }
+    },
+    "backend": {
+      "files": 2077,
+      "lines": 360952,
+      "subareas": {
+        "Kotlin": {
+          "files": 1634,
+          "lines": 255442
+        },
+        "Python": {
+          "files": 408,
+          "lines": 87835
+        },
+        "Rust": {
+          "files": 25,
+          "lines": 15867
+        },
+        "Config": {
+          "files": 8,
+          "lines": 1108
+        },
+        "Web": {
+          "files": 2,
+          "lines": 700
+        }
+      }
+    },
+    "frontend": {
+      "files": 243,
+      "lines": 57188,
+      "subareas": {
+        "Web": {
+          "files": 238,
+          "lines": 47131
+        },
+        "Config": {
+          "files": 5,
+          "lines": 10057
+        }
+      }
+    },
+    "other": {
+      "files": 442,
+      "lines": 15958,
+      "subareas": {
+        "Project Configuration": {
+          "files": 375,
+          "lines": 10268
+        },
+        "CI/CD Configuration": {
+          "files": 34,
+          "lines": 2093
+        },
+        "Documentation": {
+          "files": 25,
+          "lines": 1951
+        },
+        "Scripts & Automation": {
+          "files": 8,
+          "lines": 1646
+        }
+      }
+    },
+    "total": {
+      "files": 2762,
+      "lines": 434098
+    }
+  },
+  "tests": {
+    "files": 377,
+    "cases": 1584,
+    "backend": {
+      "files": 348,
+      "tests": 1486,
+      "cases": 1486
+    },
+    "frontend": {
+      "files": 29,
+      "tests": 98,
+      "cases": 98
+    },
+    "total": {
+      "files": 377,
+      "tests": 1584,
+      "cases": 1584
+    }
+  }
+}

@@ -1,0 +1,338 @@
+[
+  {
+    "name": "@faserf/addon-ui",
+    "category": "UI Components",
+    "version": "11.0.0",
+    "source": "npm"
+  },
+  {
+    "name": "@faserf/notifications",
+    "category": "UI Components",
+    "version": "11.3.0",
+    "source": "npm"
+  },
+  {
+    "name": "@faserf/pwa-core",
+    "category": "Frontend Utility",
+    "version": "11.3.0",
+    "source": "npm"
+  },
+  {
+    "name": "@faserf/tokens",
+    "category": "Security",
+    "version": "11.0.0",
+    "source": "npm"
+  },
+  {
+    "name": "@faserf/ui-core",
+    "category": "UI Components",
+    "version": "11.0.0",
+    "source": "npm"
+  },
+  {
+    "name": "@faserf/update-client",
+    "category": "Frontend Utility",
+    "version": "11.0.0",
+    "source": "npm"
+  },
+  {
+    "name": "@tailwindcss/vite",
+    "category": "Styling",
+    "version": "4.0.0",
+    "source": "npm"
+  },
+  {
+    "name": "@testing-library/dom",
+    "category": "Testing",
+    "version": "10.4.0",
+    "source": "npm"
+  },
+  {
+    "name": "@testing-library/react",
+    "category": "Testing",
+    "version": "16.3.0",
+    "source": "npm"
+  },
+  {
+    "name": "@types/react",
+    "category": "Core Framework",
+    "version": "19.0.0",
+    "source": "npm"
+  },
+  {
+    "name": "@types/react-dom",
+    "category": "Core Framework",
+    "version": "19.0.0",
+    "source": "npm"
+  },
+  {
+    "name": "@vitejs/plugin-react",
+    "category": "Core Framework",
+    "version": "4.3.4",
+    "source": "npm"
+  },
+  {
+    "name": "aiohttp",
+    "category": "API / Connectivity",
+    "version": "3.11.0",
+    "source": "pypi"
+  },
+  {
+    "name": "aiomysql",
+    "category": "Database",
+    "version": "0.2.0",
+    "source": "pypi"
+  },
+  {
+    "name": "aiosqlite",
+    "category": "Database",
+    "version": "0.20.0",
+    "source": "pypi"
+  },
+  {
+    "name": "async-upnp-client",
+    "category": "API / Connectivity",
+    "version": "0.40.0",
+    "source": "pypi"
+  },
+  {
+    "name": "asyncpg",
+    "category": "Database",
+    "version": "0.30.0",
+    "source": "pypi"
+  },
+  {
+    "name": "boto3",
+    "category": "Backend Utility",
+    "version": "1.35.0",
+    "source": "pypi"
+  },
+  {
+    "name": "cryptography",
+    "category": "Security",
+    "version": "44.0.0",
+    "source": "pypi"
+  },
+  {
+    "name": "faserf-addon-sdk",
+    "category": "Backend Utility",
+    "version": "11.0.0",
+    "source": "github"
+  },
+  {
+    "name": "faserf-ai-core",
+    "category": "Backend Utility",
+    "version": "11.0.0",
+    "source": "github"
+  },
+  {
+    "name": "faserf-update-core",
+    "category": "Backend Utility",
+    "version": "11.0.0",
+    "source": "github"
+  },
+  {
+    "name": "fastapi",
+    "category": "Core Framework",
+    "version": "0.115.0",
+    "source": "pypi"
+  },
+  {
+    "name": "framer-motion",
+    "category": "UI Components",
+    "version": "11.15.0",
+    "source": "npm"
+  },
+  {
+    "name": "httpx",
+    "category": "API / Connectivity",
+    "version": "0.27.0",
+    "source": "pypi"
+  },
+  {
+    "name": "jinja2",
+    "category": "Backend Utility",
+    "version": "3.1.4",
+    "source": "pypi"
+  },
+  {
+    "name": "jsdom",
+    "category": "Testing",
+    "version": "25.0.1",
+    "source": "npm"
+  },
+  {
+    "name": "lit",
+    "category": "Core Framework",
+    "version": "3.3.0",
+    "source": "npm"
+  },
+  {
+    "name": "lucide-react",
+    "category": "Core Framework",
+    "version": "0.469.0",
+    "source": "npm"
+  },
+  {
+    "name": "olefile",
+    "category": "Backend Utility",
+    "version": "0.47",
+    "source": "pypi"
+  },
+  {
+    "name": "paho-mqtt",
+    "category": "API / Connectivity",
+    "version": "2.1.0",
+    "source": "pypi"
+  },
+  {
+    "name": "pefile",
+    "category": "Backend Utility",
+    "version": "2024.8.26",
+    "source": "pypi"
+  },
+  {
+    "name": "Pillow",
+    "category": "Backend Utility",
+    "version": "11.0.0",
+    "source": "pypi"
+  },
+  {
+    "name": "py-vapid",
+    "category": "Security",
+    "version": "1.9.1",
+    "source": "pypi"
+  },
+  {
+    "name": "py7zr",
+    "category": "Backend Utility",
+    "version": "0.22.0",
+    "source": "pypi"
+  },
+  {
+    "name": "pyatv",
+    "category": "API / Connectivity",
+    "version": "0.16.0",
+    "source": "pypi"
+  },
+  {
+    "name": "pychromecast",
+    "category": "API / Connectivity",
+    "version": "14.0.0",
+    "source": "pypi"
+  },
+  {
+    "name": "pycryptodome",
+    "category": "Security",
+    "version": "3.21.0",
+    "source": "pypi"
+  },
+  {
+    "name": "pydantic",
+    "category": "Backend Utility",
+    "version": "2.9.0",
+    "source": "pypi"
+  },
+  {
+    "name": "python-multipart",
+    "category": "Backend Utility",
+    "version": "0.0.12",
+    "source": "pypi"
+  },
+  {
+    "name": "pywebpush",
+    "category": "Backend Utility",
+    "version": "2.0.1",
+    "source": "pypi"
+  },
+  {
+    "name": "PyYAML",
+    "category": "Backend Utility",
+    "version": "6.0.2",
+    "source": "pypi"
+  },
+  {
+    "name": "qrcode",
+    "category": "Backend Utility",
+    "version": "8.0",
+    "source": "pypi"
+  },
+  {
+    "name": "quickjs",
+    "category": "Backend Utility",
+    "version": "1.19.4",
+    "source": "pypi"
+  },
+  {
+    "name": "react",
+    "category": "Core Framework",
+    "version": "19.0.0",
+    "source": "npm"
+  },
+  {
+    "name": "react-dom",
+    "category": "Core Framework",
+    "version": "19.0.0",
+    "source": "npm"
+  },
+  {
+    "name": "requests",
+    "category": "API / Connectivity",
+    "version": "2.32.0",
+    "source": "pypi"
+  },
+  {
+    "name": "tailwindcss",
+    "category": "Styling",
+    "version": "4.0.0",
+    "source": "npm"
+  },
+  {
+    "name": "typescript",
+    "category": "Development",
+    "version": "5.7.2",
+    "source": "npm"
+  },
+  {
+    "name": "uvicorn",
+    "category": "Core Framework",
+    "version": "0.32.0",
+    "source": "pypi"
+  },
+  {
+    "name": "vite",
+    "category": "Development",
+    "version": "6.0.6",
+    "source": "npm"
+  },
+  {
+    "name": "vite-plugin-pwa",
+    "category": "Development",
+    "version": "1.0.0",
+    "source": "npm"
+  },
+  {
+    "name": "vitest",
+    "category": "Testing",
+    "version": "2.1.8",
+    "source": "npm"
+  },
+  {
+    "name": "websockets",
+    "category": "API / Connectivity",
+    "version": "13.0",
+    "source": "pypi"
+  },
+  {
+    "name": "yt-dlp",
+    "category": "Backend Utility",
+    "version": "2026.1.0",
+    "source": "pypi"
+  },
+  {
+    "name": "zeroconf",
+    "category": "API / Connectivity",
+    "version": "0.135.0",
+    "source": "pypi"
+  }
+]
