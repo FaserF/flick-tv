@@ -114,6 +114,7 @@ object PhoneIconCache {
         } else {
             Process.myUserHandle()
         }
+        val fallbackDrawable = entry.icon ?: entry.artwork
         val rendered = AdaptiveAppIconRenderer.renderBitmap(
             context = context,
             packageName = entry.packageName,
@@ -143,8 +144,8 @@ object PhoneIconCache {
                 targetPx = targetPx,
                 providedDrawable = providedDrawable,
             )?.takeIf(::hasVisibleIconContent)
-                ?: renderFallbackDrawableBitmap(context, entry, providedDrawable, shape, targetPx)
-            else -> renderFallbackDrawableBitmap(context, entry, providedDrawable, shape, targetPx)
+                ?: renderFallbackDrawableBitmap(context, entry, providedDrawable ?: fallbackDrawable, shape, targetPx)
+            else -> renderFallbackDrawableBitmap(context, entry, providedDrawable ?: fallbackDrawable, shape, targetPx)
         } ?: return null
 
         val imageBitmap = validBitmap.asImageBitmap()
@@ -268,6 +269,8 @@ object PhoneIconCache {
                 ?: entry.icon
                 ?: entry.artwork
         }
-        return entry.icon ?: entry.artwork
+        // Let AdaptiveAppIconRenderer resolve the native unmasked AdaptiveIconDrawable via LauncherApps
+        // instead of short-circuiting with a pre-rounded/pre-badged entry.icon bitmap.
+        return null
     }
 }
