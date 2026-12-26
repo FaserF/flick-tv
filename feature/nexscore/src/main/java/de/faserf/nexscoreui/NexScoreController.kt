@@ -164,7 +164,7 @@ class NexScoreController(
         val clean = name.trim()
         if (clean.isEmpty()) return
         _state.update { cur ->
-            cur.copy(players = cur.players.map { if (it.id == playerId) it.copy(name = clean, emoji = emoji ?: it.emoji, color = color ?: it.color) else it })
+            cur.copy(players = cur.players.map { if (it.id == playerId) it.copy(name = clean, emoji = emoji ?: it.emoji, avatarColor = color ?: it.avatarColor) else it })
         }
         saveToDisk()
     }
