@@ -14,7 +14,7 @@ import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.common.LauncherPreset
 import de.faserf.common.NewsletterPreferencesHelper
-import de.faserf.common.NewsletterUserPreferencesDto
+import de.faserf.recommendation.NewsletterUserPreferencesDto
 import de.faserf.common.TuningConfigStore
 import de.faserf.remotesettings.RemoteSettingsSessionManager
 import de.faserf.videoengine.VideoSettingsConfig

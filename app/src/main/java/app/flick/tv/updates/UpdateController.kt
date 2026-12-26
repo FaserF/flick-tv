@@ -453,7 +453,7 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
                     pending = pending,
                     intent = intent,
                     isCurrentAttempt = { activeSession == pending && state.value.phase == UpdatePhase.Installing && generation.get() == epoch },
-                    canInstall = ::canInstall,
+                    canInstall = canInstall,
                     onClearActive = { if (generation.get() == epoch) activeSession = null },
                     onSuccess = { mutableState.value = UpdateState(phase = UpdatePhase.Current) },
                     onFailed = { msg -> if (generation.get() == epoch) installFailed(msg) },

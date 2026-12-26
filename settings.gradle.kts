@@ -103,6 +103,7 @@ if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
             substitute(module("de.faserf:nexscore-core")).using(project(":nexscore-core"))
             substitute(module("de.faserf:remote-control-core")).using(project(":remote-control-core"))
             substitute(module("de.faserf:remote-settings-core")).using(project(":remote-settings-core"))
+            substitute(module("de.faserf:device-mesh-core")).using(project(":device-mesh-core"))
         }
     }
 }

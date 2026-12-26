@@ -179,6 +179,7 @@ dependencies {
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.fragment:fragment-ktx:1.8.6")
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("de.faserf:updater-core:11.2.0")
     implementation("de.faserf:ai-transport-core:11.2.0")
     implementation("de.faserf:updater-ui:11.2.0")

@@ -15,6 +15,7 @@ import de.faserf.cast.model.CastEvent
 import de.faserf.cast.model.CastQueueEntry
 import de.faserf.common.FaserfLogger
 import de.faserf.common.FaserfRuntimeConfig
+import de.faserf.launcherux.VirtualApps
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import java.io.File
 import java.net.Inet4Address

@@ -172,7 +172,7 @@ class AndroidRemoteSettingsProvider(
             "launcher_soundscapes_enabled" -> { configStore.update { it.copy(launcherSoundscapesEnabled = req.boolValue ?: it.launcherSoundscapesEnabled) }; null }
             "launcher_soundscape_volume_pct" -> { configStore.update { it.copy(launcherSoundscapeVolumePct = (req.floatValue ?: 50f).toInt().coerceIn(0, 100)) }; null }
             "media_hub_native_enabled" -> { configStore.update { it.copy(mediaHubNativeEnabled = req.boolValue ?: it.mediaHubNativeEnabled) }; null }
-            "sponsorblock_enabled" -> { configStore.update { it.copy(sponsorblockEnabled = req.boolValue ?: it.sponsorblockEnabled) }; null }
+            "sponsorblock_enabled" -> { configStore.update { it.copy(sponsorBlockEnabled = req.boolValue ?: it.sponsorBlockEnabled) }; null }
             "gapless_preload" -> { configStore.update { it.copy(gaplessPreload = req.boolValue ?: it.gaplessPreload) }; null }
             "normalize_volume" -> { configStore.update { it.copy(normalizeVolume = req.boolValue ?: it.normalizeVolume) }; null }
             "streaming_hub_enabled" -> { configStore.update { it.copy(streamingHubEnabled = req.boolValue ?: it.streamingHubEnabled) }; null }
@@ -333,7 +333,7 @@ class AndroidRemoteSettingsProvider(
                 title = "Media, Smart Home & Modules",
                 entries = listOf(
                     RemoteSettingsEntry("media_hub_native_enabled", RemoteSettingsEntryKind.TOGGLE, "Media Hub Native", checked = cfg.mediaHubNativeEnabled),
-                    RemoteSettingsEntry("sponsorblock_enabled", RemoteSettingsEntryKind.TOGGLE, "SponsorBlock", checked = cfg.sponsorblockEnabled),
+                    RemoteSettingsEntry("sponsorblock_enabled", RemoteSettingsEntryKind.TOGGLE, "SponsorBlock", checked = cfg.sponsorBlockEnabled),
                     RemoteSettingsEntry("gapless_preload", RemoteSettingsEntryKind.TOGGLE, "Gapless Playback Preload", checked = cfg.gaplessPreload),
                     RemoteSettingsEntry("normalize_volume", RemoteSettingsEntryKind.TOGGLE, "Normalize Volume", checked = cfg.normalizeVolume),
                     RemoteSettingsEntry("streaming_hub_enabled", RemoteSettingsEntryKind.TOGGLE, "Streaming Hub", checked = cfg.streamingHubEnabled),
