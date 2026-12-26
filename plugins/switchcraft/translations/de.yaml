@@ -1,0 +1,23 @@
+configuration:
+  enabled:
+    name: SwitchCraft aktivieren
+    description: Aktiviert das optionale SwitchCraft-Plugin für Installer-Analyse und Paketierung.
+  intune_tenant_id:
+    name: Intune-Mandanten-ID
+    description: Microsoft-Entra-Mandanten-ID für Intune-Win32-Paketierung und Upload.
+  intune_client_id:
+    name: Intune-Client-ID
+    description: Anwendungs-Client-ID für Microsoft-Graph-Intune-Anfragen.
+  enable_ai_helper:
+    name: KI-Assistent aktivieren
+    description: Aktiviert optionale KI-gestützte Erkennung stiller Schalter und Skripthinweise.
+  sandbox_default_readonly:
+    name: Sandbox standardmäßig schreibgeschützt
+    description: Bindet freigegebene Ordner in Windows-Sandbox-Dateien standardmäßig schreibgeschützt ein.
+secrets:
+  intune_client_secret:
+    name: Intune-Client-Geheimnis
+    description: Geheimer Schlüssel zur Intune-Client-ID für den Microsoft-Graph-Zugriff.
+  virustotal_api_key:
+    name: VirusTotal-API-Schlüssel
+    description: Optionaler API-Schlüssel für VirusTotal-Reputationsprüfungen von Installern.

@@ -10,6 +10,7 @@ from pathlib import Path
 
 VALID_KINDS = ("virtual_app", "audio_provider", "media_provider", "interface", "system_feature", "hybrid")
 VALID_PLATFORMS = ("android_tv", "android_phone", "windows", "web")
+VALID_AVAILABILITY = ("default_on", "opt_in")
 VALID_FACETS = (
     "home_shelves",
     "virtual_app",
@@ -106,8 +107,18 @@ def _render_plugin_js(slug: str, name: str, facets: list[str]) -> str:
     return "\n".join(parts)
 
 
-def _render_config(slug: str, name: str, kind: str, platforms: list[str], facets: list[str]) -> str:
+def _render_config(
+    slug: str, name: str, kind: str, platforms: list[str], facets: list[str], availability: str
+) -> str:
     caps = list(facets) + (["settings_panel"] if "settings_panel" not in facets else [])
+    is_opt_in = availability == "opt_in"
+    default_enabled = "false" if is_opt_in else "true"
+    presets = (
+        "  minimal_standalone: false\n  default: false\n  faserf_default: true\n"
+        if is_opt_in
+        else "  minimal_standalone: true\n  default: true\n  faserf_default: true\n"
+    )
+    plat_caps = "".join(f"  {p}: native\n" for p in platforms)
     return (
         f"slug: {slug}\n"
         f"name: {name}\n"
@@ -120,18 +131,22 @@ def _render_config(slug: str, name: str, kind: str, platforms: list[str], facets
         "category: community\n"
         f"virtual_app_id: {slug.replace('-', '_') if kind in ('virtual_app', 'hybrid') else ''}\n"
         "builtin: false\n"
-        "default_enabled: true\n"
+        f"default_enabled: {default_enabled}\n"
         "core_protected: false\n"
         "removable: true\n"
+        f"availability: {availability}\n"
+        f"preset_defaults:\n{presets}"
         f"engine: js:{slug}\n"
         f"platforms:{_yaml_list(platforms)}"
+        f"platform_capabilities:\n{plat_caps}"
+        "companion_requirements: []\n"
         f"facets:{_yaml_list(facets)}"
         f"capabilities:{_yaml_list(caps)}"
         "permissions:\n"
         "  - network\n"
         "allowed_domains: []\n"
         "options:\n"
-        "  enabled: true\n"
+        f"  enabled: {default_enabled}\n"
         '  endpoint_url: ""\n'
         "schema:\n"
         "  enabled: bool\n"
@@ -160,33 +175,50 @@ def scaffold_plugin(
     platforms: list[str],
     facets: list[str],
     output_dir: Path,
+    availability: str = "default_on",
 ) -> Path:
     if kind not in VALID_KINDS:
         raise ValueError(f"Invalid kind {kind!r}; choose from {VALID_KINDS}")
+    if availability not in VALID_AVAILABILITY:
+        raise ValueError(f"Invalid availability {availability!r}; choose from {VALID_AVAILABILITY}")
     if not platforms or any(p not in VALID_PLATFORMS for p in platforms):
         raise ValueError(f"Invalid platforms {platforms!r}; choose subset of {VALID_PLATFORMS}")
     if any(f not in VALID_FACETS for f in facets):
         raise ValueError(f"Invalid facets {facets!r}; choose subset of {VALID_FACETS}")
 
+    default_enabled = "false" if availability == "opt_in" else "true"
     target = output_dir / slug
     (target / "translations").mkdir(parents=True, exist_ok=True)
-    (target / "config.yaml").write_text(_render_config(slug, name, kind, platforms, facets), encoding="utf-8")
+    (target / "config.yaml").write_text(
+        _render_config(slug, name, kind, platforms, facets, availability), encoding="utf-8"
+    )
     (target / "plugin.js").write_text(_render_plugin_js(slug, name, facets), encoding="utf-8")
     (target / "icon.svg").write_text(_render_icon(name), encoding="utf-8")
     (target / "README.md").write_text(
         f"# {name}\n\n"
-        f"Schema `2.0` `{kind}` plugin (`slug: {slug}`) targeting: {', '.join(platforms)}.\n\n"
+        f"Schema `2.0` `{kind}` plugin (`slug: {slug}`, `availability: {availability}`) targeting: {', '.join(platforms)}.\n\n"
         "See [DOCS.md](DOCS.md) for configuration options and JS SPI hooks.\n",
         encoding="utf-8",
     )
     (target / "DOCS.md").write_text(
-        f"# {name} Documentation\n\n"
-        f"Custom SmartHome Launcher plugin (`kind: {kind}`, `schema_version: \"2.0\"`).\n\n"
+        f"# {name}\n\n"
+        f"Custom SmartHome Launcher plugin (`kind: {kind}`, `schema_version: \"2.0\"`, `availability: {availability}`).\n\n"
+        "## Overview\n\n"
+        f"- **Kind:** `{kind}`\n"
+        f"- **Availability:** `{availability}`\n"
+        f"- **Platforms:** {', '.join(f'`{p}`' for p in platforms)}\n"
+        f"- **Facets:** {', '.join(f'`{f}`' for f in facets) or 'none'}\n\n"
+        "## Prerequisites & Companion Requirements\n\n"
+        "None.\n\n"
         "## Configuration Options\n\n"
         "| Key | Type | Default | Description |\n"
         "|---|---|---|---|\n"
-        "| `enabled` | `bool` | `true` | Enables or disables the plugin. |\n"
-        "| `endpoint_url` | `url` | `\"\"` | Optional remote API base URL. |\n",
+        f"| `enabled` | `bool` | `{default_enabled}` | Enables or disables the plugin. |\n"
+        "| `endpoint_url` | `url` | `\"\"` | Optional remote API base URL. |\n\n"
+        "## Secrets\n\n"
+        "None.\n\n"
+        "## Presets\n\n"
+        f"Enabled by default in `minimal_standalone` and `default`: `{default_enabled}`; `faserf_default`: `true`.\n",
         encoding="utf-8",
     )
     (target / "translations/en.yaml").write_text(
@@ -229,26 +261,32 @@ def run_self_test() -> int:
 
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
-        target = scaffold_plugin(
-            slug="demo-widget",
-            name="Demo Widget",
-            kind="virtual_app",
-            platforms=["android_tv", "web"],
-            facets=["virtual_app", "home_shelves"],
-            output_dir=out,
-        )
-        errors: list[str] = []
-        vp.validate_plugin_bundle(
-            target,
-            "demo-widget",
-            errors,
-            repo_schema="2.0",
-            is_official=False,
-            known_slugs={"demo-widget"},
-            require_js=True,
-            expected_hooks=("onVirtualAppPage", "onHomeShelves"),
-        )
-        assert errors == [], f"Scaffolded plugin failed validation: {errors}"
+        for avail in ("default_on", "opt_in"):
+            slug = f"demo-{avail.replace('_', '-')}"
+            target = scaffold_plugin(
+                slug=slug,
+                name="Demo Widget",
+                kind="virtual_app",
+                platforms=["android_tv", "web"],
+                facets=["virtual_app", "home_shelves"],
+                output_dir=out,
+                availability=avail,
+            )
+            errors: list[str] = []
+            vp.validate_plugin_bundle(
+                target,
+                slug,
+                errors,
+                repo_schema="2.0",
+                is_official=False,
+                known_slugs={slug},
+                require_js=True,
+                expected_hooks=("onVirtualAppPage", "onHomeShelves"),
+            )
+            assert errors == [], f"Scaffolded {avail} plugin failed validation: {errors}"
+            docs_text = (target / "DOCS.md").read_text(encoding="utf-8")
+            for section in ("## Overview", "## Configuration Options", "## Secrets", "## Presets"):
+                assert section in docs_text, f"Missing {section} in {avail} DOCS.md"
     print("scaffold-plugin.py self-test: OK")
     return 0
 
@@ -258,6 +296,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--slug", help="Plugin slug (lowercase kebab-case).")
     parser.add_argument("--name", help="Human-readable plugin display name.")
     parser.add_argument("--kind", choices=VALID_KINDS, default="virtual_app")
+    parser.add_argument("--availability", choices=VALID_AVAILABILITY, default="default_on")
     parser.add_argument("--platforms", default="android_tv,android_phone,windows,web")
     parser.add_argument("--facets", default="")
     parser.add_argument("--output", type=Path, default=Path("."))
@@ -270,7 +309,9 @@ def main(argv: list[str] | None = None) -> int:
     name = args.name or input("Display name: ").strip()
     facets = _csv(args.facets) if args.facets else list(DEFAULT_FACETS_BY_KIND[args.kind])
     platforms = _csv(args.platforms)
-    target = scaffold_plugin(slug, name, args.kind, platforms, facets, args.output.resolve())
+    target = scaffold_plugin(
+        slug, name, args.kind, platforms, facets, args.output.resolve(), availability=args.availability
+    )
     print(f"Scaffolded plugin at: {target}")
     return 0
 

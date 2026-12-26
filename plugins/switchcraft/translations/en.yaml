@@ -1,0 +1,23 @@
+configuration:
+  enabled:
+    name: Enable SwitchCraft
+    description: Activate the opt-in SwitchCraft installer analysis and packaging plugin.
+  intune_tenant_id:
+    name: Intune Tenant ID
+    description: Microsoft Entra tenant ID for Intune Win32 packaging and upload.
+  intune_client_id:
+    name: Intune Client ID
+    description: Application client ID used for Microsoft Graph Intune requests.
+  enable_ai_helper:
+    name: Enable AI Helper
+    description: Enable optional AI-assisted silent-switch discovery and script hints.
+  sandbox_default_readonly:
+    name: Sandbox Read-Only Default
+    description: Mount mapped folders read-only by default in generated Windows Sandbox configs.
+secrets:
+  intune_client_secret:
+    name: Intune Client Secret
+    description: Secret key paired with the Intune client ID for Microsoft Graph access.
+  virustotal_api_key:
+    name: VirusTotal API Key
+    description: Optional API key for VirusTotal installer reputation scans.

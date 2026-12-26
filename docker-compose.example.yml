@@ -26,6 +26,12 @@ services:
       HUB_ENABLE_MEDIA: "true"
       HUB_ENABLE_HERMES: "false"
       ENABLE_LOCAL_AUTH: "true"
+      # Optional opt-in modules inside this single container (no extra sidecars):
+      SWITCHCRAFT_ENABLED: "false"
+      MORPHE_ENABLED: "false"
+      MORPHE_STORAGE_MODE: "local"
+      MORPHE_RELEASE_REPO: ""
+      MORPHE_FEED_TOKEN: ""
       # Optional integration credentials (referenced via ${ENV_VAR} in server-config.yaml):
       # HASS_URL: "https://YOUR_HA_HOST:8123"
       # HASS_TOKEN: ""

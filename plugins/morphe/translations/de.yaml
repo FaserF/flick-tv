@@ -1,7 +1,20 @@
 configuration:
   enabled:
     name: Morphe-Brücke aktivieren
-    description: Konfigurieren Sie Morphe-Brücke aktivieren für Morphe.
+    description: Aktiviert die optionale Morphe-Patcher- und Video-Hub-Übergabebrücke.
   prefer_in_chain:
     name: In Video-Kette bevorzugen
-    description: Konfigurieren Sie In Video-Kette bevorzugen für Morphe.
+    description: Priorisiert Morphe innerhalb der Video-Hub-Fallback-Kette.
+  storage_mode:
+    name: Speichermodus
+    description: Backend zum Speichern erzeugter APKs (local, r2 oder private_github).
+  release_repo:
+    name: Release-Repository
+    description: Optionales GitHub-Repository (owner/repo) für den Modus private_github.
+  enable_auto_deploy:
+    name: Automatisches Deployment aktivieren
+    description: Veröffentlicht neu erstellte Artefakte automatisch im konfigurierten Morphe-Feed.
+secrets:
+  feed_token:
+    name: Feed-Token
+    description: Geheimes Bearer-Token zum Schutz des privaten Morphe-Release-Feeds.

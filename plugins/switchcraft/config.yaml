@@ -1,0 +1,53 @@
+slug: switchcraft
+name: SwitchCraft
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Windows installer analysis, silent-switch discovery, Intune packaging, and VirusTotal scanning companion.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/switchcraft
+kind: virtual_app
+category: packaging
+virtual_app_id: switchcraft
+builtin: true
+default_enabled: false
+core_protected: false
+removable: true
+availability: opt_in
+preset_defaults:
+  minimal_standalone: false
+  default: false
+  faserf_default: true
+engine: native:switchcraft
+platforms:
+  - windows
+  - web
+platform_capabilities:
+  windows: native
+  web: remote_relay
+companion_requirements:
+  - local_windows_agent
+facets:
+  - virtual_app
+  - connector_interface
+capabilities:
+  - virtual_app
+  - connector_interface
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: false
+  intune_tenant_id: ""
+  intune_client_id: ""
+  enable_ai_helper: false
+  sandbox_default_readonly: true
+schema:
+  enabled: bool
+  intune_tenant_id: str
+  intune_client_id: str
+  enable_ai_helper: bool
+  sandbox_default_readonly: bool
+secrets:
+  - intune_client_secret
+  - virustotal_api_key

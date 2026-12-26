@@ -13,71 +13,34 @@ from pathlib import Path
 from typing import Any
 
 REQUIRED_PLUGIN_FILES = (
-    "config.yaml",
-    "DOCS.md",
-    "README.md",
-    "icon.svg",
-    "translations/en.yaml",
-    "translations/de.yaml",
+    "config.yaml", "DOCS.md", "README.md", "icon.svg",
+    "translations/en.yaml", "translations/de.yaml",
 )
 SUPPORTED_SCHEMA_VERSIONS = ("1.0", "2.0")
-VALID_KINDS = frozenset(
-    {"virtual_app", "audio_provider", "media_provider", "interface", "system_feature", "hybrid"}
-)
+VALID_KINDS = frozenset({"virtual_app", "audio_provider", "media_provider", "interface", "system_feature", "hybrid"})
 VALID_PLATFORMS = frozenset({"android_tv", "android_phone", "windows", "web"})
-VALID_FACETS = frozenset(
-    {
-        "home_shelves",
-        "virtual_app",
-        "audio_provider",
-        "media_provider",
-        "connector_interface",
-        "search_provider",
-    }
-)
+VALID_AVAILABILITY = frozenset({"default_on", "opt_in"})
+VALID_PRESETS = frozenset({"minimal_standalone", "default", "faserf_default"})
+VALID_PLATFORM_CAPABILITIES = frozenset({"native", "remote_relay", "unsupported"})
+VALID_FACETS = frozenset({
+    "home_shelves", "virtual_app", "audio_provider",
+    "media_provider", "connector_interface", "search_provider",
+})
 CORE_PROTECTED_SLUGS = frozenset({"app-store"})
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$")
 
 REQUIRED_OFFICIAL_SLUGS = (
-    # 18 Virtual App / Hybrid plugins
-    "media-hub",
-    "jellyfin",
-    "seerr",
-    "homeassistant",
-    "antigravity",
-    "streaming-hub",
-    "messaging-hub",
-    "app-store",
-    "google-home",
-    "video-hub",
-    "shorts-hub",
-    "hermes-ai",
-    "routines",
-    "tv-remote",
-    "private-dns",
-    "virtual-android",
-    "integrations-hub",
-    "updates-hub",
+    # 19 Virtual App / Hybrid plugins
+    "media-hub", "jellyfin", "seerr", "homeassistant", "antigravity",
+    "streaming-hub", "messaging-hub", "app-store", "google-home", "video-hub",
+    "shorts-hub", "hermes-ai", "routines", "tv-remote", "private-dns",
+    "virtual-android", "integrations-hub", "updates-hub", "switchcraft",
     # 10 External Interface / Connector plugins
-    "mqtt-bridge",
-    "tailscale",
-    "paperless",
-    "shielddns",
-    "aegisbot",
-    "dbf-transit",
-    "finance-hub",
-    "openwrt",
-    "morphe",
-    "omniroute",
+    "mqtt-bridge", "tailscale", "paperless", "shielddns", "aegisbot",
+    "dbf-transit", "finance-hub", "openwrt", "morphe", "omniroute",
     # 8 OS System Feature plugins
-    "pwa-apps",
-    "ambilight-spatial",
-    "eye-care-wellbeing",
-    "soundscapes",
-    "cast-handoff",
-    "notification-blocker",
-    "kids-profiles",
-    "omnidesk-peripherals",
+    "pwa-apps", "ambilight-spatial", "eye-care-wellbeing", "soundscapes",
+    "cast-handoff", "notification-blocker", "kids-profiles", "omnidesk-peripherals",
 )
 
 EXPECTED_EXAMPLE_HOOKS: dict[str, tuple[str, ...]] = {
@@ -195,6 +158,38 @@ def _validate_v2_metadata(
     if not isinstance(data.get("default_enabled"), bool):
         errors.append(f"{label}: default_enabled must be a boolean")
 
+    availability = data.get("availability", "default_on")
+    if availability not in VALID_AVAILABILITY:
+        errors.append(f"{label}: invalid availability {availability!r} (allowed {sorted(VALID_AVAILABILITY)})")
+    preset_defaults = data.get("preset_defaults")
+    if availability == "opt_in" and not isinstance(preset_defaults, dict):
+        errors.append(f"{label}: opt_in plugins must define preset_defaults mapping")
+    elif preset_defaults is not None:
+        if not isinstance(preset_defaults, dict):
+            errors.append(f"{label}: preset_defaults must be a mapping")
+        else:
+            bad_p = sorted(set(preset_defaults) - VALID_PRESETS)
+            if bad_p:
+                errors.append(f"{label}: unknown preset_defaults key(s) {bad_p} (allowed {sorted(VALID_PRESETS)})")
+            if availability == "opt_in" and set(preset_defaults) != VALID_PRESETS:
+                errors.append(f"{label}: opt_in preset_defaults must cover {sorted(VALID_PRESETS)}")
+            for pk, pv in preset_defaults.items():
+                if not isinstance(pv, bool):
+                    errors.append(f"{label}: preset_defaults.{pk} must be a boolean")
+    plat_caps = data.get("platform_capabilities")
+    if plat_caps is not None:
+        if not isinstance(plat_caps, dict):
+            errors.append(f"{label}: platform_capabilities must be a mapping")
+        else:
+            for pk, pv in plat_caps.items():
+                if pk not in VALID_PLATFORMS:
+                    errors.append(f"{label}: invalid platform_capabilities key {pk!r}")
+                if pv not in VALID_PLATFORM_CAPABILITIES:
+                    errors.append(f"{label}: invalid platform_capabilities.{pk} value {pv!r}")
+    comp_req = data.get("companion_requirements")
+    if comp_req is not None and (not isinstance(comp_req, list) or any(not isinstance(x, str) or not x.strip() for x in comp_req)):
+        errors.append(f"{label}: companion_requirements must be a list of non-empty strings")
+
     core_protected = data.get("core_protected")
     removable = data.get("removable")
     if not isinstance(core_protected, bool):
@@ -205,8 +200,8 @@ def _validate_v2_metadata(
         errors.append(f"{label}: core_protected=true requires removable=false")
 
     if is_official:
-        if data.get("default_enabled") is not True:
-            errors.append(f"{label}: official plugins must set default_enabled=true")
+        if availability != "opt_in" and data.get("default_enabled") is not True:
+            errors.append(f"{label}: default_on official plugins must set default_enabled=true")
         if slug in CORE_PROTECTED_SLUGS:
             if core_protected is not True or removable is not False:
                 errors.append(f"{label}: core-protected plugin must set core_protected=true and removable=false")
@@ -381,7 +376,16 @@ def validate_plugins_dir(
     return errors
 
 
-def _make_fixture(root: Path, schema_version: str, removable: bool, core_protected: bool) -> Path:
+def _make_fixture(
+    root: Path,
+    schema_version: str,
+    removable: bool,
+    core_protected: bool,
+    *,
+    availability: str | None = None,
+    default_enabled: bool = True,
+    preset_defaults: dict[str, bool] | None = None,
+) -> Path:
     (root / "audio-extensions").mkdir(parents=True, exist_ok=True)
     (root / "audio-extensions/index.json").write_text(json.dumps({"extensions": [{"id": "a"}]}), encoding="utf-8")
     p = root / "sample"
@@ -391,13 +395,21 @@ def _make_fixture(root: Path, schema_version: str, removable: bool, core_protect
     if schema_version == "2.0":
         entry.update({
             "kind": "virtual_app", "platforms": ["android_tv", "web"], "facets": ["virtual_app"],
-            "default_enabled": True, "removable": removable, "core_protected": core_protected,
+            "default_enabled": default_enabled, "removable": removable, "core_protected": core_protected,
         })
         extra_cfg = (
             "kind: virtual_app\nplatforms:\n  - android_tv\n  - web\n"
-            "facets:\n  - virtual_app\ndefault_enabled: true\n"
+            f"facets:\n  - virtual_app\ndefault_enabled: {str(default_enabled).lower()}\n"
             f"core_protected: {str(core_protected).lower()}\n"
         )
+        if availability is not None:
+            entry["availability"] = availability
+            extra_cfg += f"availability: {availability}\n"
+        if preset_defaults is not None:
+            entry["preset_defaults"] = preset_defaults
+            extra_cfg += "preset_defaults:\n" + "".join(
+                f"  {k}: {str(v).lower()}\n" for k, v in preset_defaults.items()
+            )
     (root / "repository.json").write_text(
         json.dumps({
             "name": "Test", "url": "https://example.com", "maintainer": "Test",
@@ -439,6 +451,21 @@ def run_self_test() -> int:
         _make_fixture(r_bad, "2.0", removable=True, core_protected=True)
         errs_bad = validate_plugins_dir(r_bad, require_official=False, validate_examples=False)
         assert any("core_protected" in e for e in errs_bad), errs_bad
+
+        opt_pd = {"minimal_standalone": False, "default": False, "faserf_default": True}
+        r_opt = Path(tmp) / "opt"
+        _make_fixture(r_opt, "2.0", removable=True, core_protected=False, availability="opt_in", default_enabled=False, preset_defaults=opt_pd)
+        assert validate_plugins_dir(r_opt, require_official=False, validate_examples=False) == []
+
+        r_opt_bad = Path(tmp) / "opt_bad"
+        _make_fixture(r_opt_bad, "2.0", removable=True, core_protected=False, availability="opt_in", default_enabled=False)
+        errs_opt = validate_plugins_dir(r_opt_bad, require_official=False, validate_examples=False)
+        assert any("preset_defaults" in e for e in errs_opt), errs_opt
+
+        r_def_off = Path(tmp) / "def_off"
+        _make_fixture(r_def_off, "2.0", removable=True, core_protected=False, availability="default_on", default_enabled=False)
+        errs_def = validate_plugins_dir(r_def_off, require_official=False, validate_examples=False)
+        assert any("default_on" in e for e in errs_def), errs_def
     print("validate-plugins.py self-test: OK")
     return 0
 

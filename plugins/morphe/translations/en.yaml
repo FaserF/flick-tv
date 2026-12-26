@@ -1,7 +1,20 @@
 configuration:
   enabled:
     name: Enable Morphe Bridge
-    description: Configure enable morphe bridge for Morphe.
+    description: Activate the opt-in Morphe patcher and Video Hub handoff bridge.
   prefer_in_chain:
     name: Prefer in Video Chain
-    description: Configure prefer in video chain for Morphe.
+    description: Prioritize Morphe inside the Video Hub client fallback chain.
+  storage_mode:
+    name: Storage Mode
+    description: Backend used to store built APKs (local, r2, or private_github).
+  release_repo:
+    name: Release Repository
+    description: Optional GitHub repository (owner/repo) for private_github storage mode.
+  enable_auto_deploy:
+    name: Enable Auto Deploy
+    description: Automatically publish newly built artifacts to the configured Morphe feed.
+secrets:
+  feed_token:
+    name: Feed Token
+    description: Secret bearer token securing the private Morphe release feed.

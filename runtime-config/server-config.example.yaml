@@ -22,6 +22,8 @@ features:
   finance: false
   ocr: false
   shop: false
+  switchcraft: false
+  morphe: false
 
 integrations:
   home_assistant_url: "https://YOUR_HA_HOST:8123"
@@ -29,8 +31,11 @@ integrations:
   seerr_url: ""
   omniroute_url: ""
   hermes_url: ""
+  morphe_storage_mode: "local" # local | r2 | private_github
+  morphe_release_repo: ""
   # Optional secret references resolved from container environment variables:
   home_assistant_token: "${HASS_TOKEN}"
+  morphe_feed_token: "${MORPHE_FEED_TOKEN}"
 
 smarthome:
   entities:

@@ -9,12 +9,23 @@ kind: system_feature
 category: peripherals
 virtual_app_id: omnidesk
 builtin: true
-default_enabled: true
+default_enabled: false
 core_protected: false
 removable: true
+availability: opt_in
+preset_defaults:
+  minimal_standalone: false
+  default: false
+  faserf_default: true
 engine: native:omnidesk-peripherals
 platforms:
   - windows
+  - web
+platform_capabilities:
+  windows: native
+  web: remote_relay
+companion_requirements:
+  - local_windows_sidecar
 facets:
   - virtual_app
   - connector_interface
@@ -26,7 +37,7 @@ permissions:
   - network
 allowed_domains: []
 options:
-  enabled: true
+  enabled: false
   enable_xinput: true
 schema:
   enabled: bool

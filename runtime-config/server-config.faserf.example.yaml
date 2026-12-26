@@ -19,6 +19,8 @@ features:
   finance: true
   ocr: true
   shop: true
+  switchcraft: true
+  morphe: true
 
 integrations:
   home_assistant_url: "https://YOUR_HA_HOST:8123"
@@ -37,6 +39,9 @@ integrations:
   spotify_client_id: "${SPOTIFY_CLIENT_ID}"
   paperless_url: "https://YOUR_PAPERLESS_HOST"
   paperless_api_token: "${PAPERLESS_API_TOKEN}"
+  morphe_storage_mode: "local" # local | r2 | private_github
+  morphe_release_repo: ""
+  morphe_feed_token: "${MORPHE_FEED_TOKEN}"
 
 smarthome:
   entities:

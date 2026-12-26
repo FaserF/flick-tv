@@ -116,4 +116,17 @@ class LauncherPresetEngineTest {
         assertEquals("", cfg.haUrl)
         assertEquals("", cfg.haToken)
     }
+
+    @Test
+    fun pluginDefaultsEnableOptInModulesOnlyInFaserfDefault() {
+        val minimal = LauncherPresetEngine.pluginDefaults(LauncherPreset.MINIMAL_STANDALONE)
+        val default = LauncherPresetEngine.pluginDefaults(LauncherPreset.DEFAULT)
+        val faserf = LauncherPresetEngine.pluginDefaults(LauncherPreset.FASERF_DEFAULT)
+
+        for (slug in listOf("omnidesk-peripherals", "switchcraft", "morphe")) {
+            assertEquals(false, minimal[slug])
+            assertEquals(false, default[slug])
+            assertEquals(true, faserf[slug])
+        }
+    }
 }

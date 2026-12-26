@@ -7,15 +7,26 @@ description: Android video patcher and client handoff bridge supporting the Vide
 url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/morphe
 kind: interface
 category: media
-virtual_app_id: 
+virtual_app_id:
 builtin: true
-default_enabled: true
+default_enabled: false
 core_protected: false
 removable: true
+availability: opt_in
+preset_defaults:
+  minimal_standalone: false
+  default: false
+  faserf_default: true
 engine: native:morphe
 platforms:
   - android_tv
   - android_phone
+  - web
+platform_capabilities:
+  android_tv: native
+  android_phone: native
+  web: remote_relay
+companion_requirements: []
 facets:
   - connector_interface
   - media_provider
@@ -27,9 +38,16 @@ permissions:
   - network
 allowed_domains: []
 options:
-  enabled: true
+  enabled: false
   prefer_in_chain: true
+  storage_mode: local
+  release_repo: ""
+  enable_auto_deploy: false
 schema:
   enabled: bool
   prefer_in_chain: bool
-secrets: []
+  storage_mode: list(local|r2|private_github)
+  release_repo: str
+  enable_auto_deploy: bool
+secrets:
+  - feed_token

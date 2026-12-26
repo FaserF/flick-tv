@@ -267,6 +267,21 @@ object LauncherPresetEngine {
         )
     }
 
+    fun pluginDefaults(preset: LauncherPreset): Map<String, Boolean> = when (preset) {
+        LauncherPreset.MINIMAL_STANDALONE,
+        LauncherPreset.DEFAULT,
+        -> mapOf(
+            "omnidesk-peripherals" to false,
+            "switchcraft" to false,
+            "morphe" to false,
+        )
+        LauncherPreset.FASERF_DEFAULT -> mapOf(
+            "omnidesk-peripherals" to true,
+            "switchcraft" to true,
+            "morphe" to true,
+        )
+    }
+
     fun automationTemplates(preset: LauncherPreset): List<PresetAutomationTemplate> = when (preset) {
         LauncherPreset.MINIMAL_STANDALONE -> MINIMAL_AUTOMATIONS
         LauncherPreset.DEFAULT -> DEFAULT_AUTOMATIONS

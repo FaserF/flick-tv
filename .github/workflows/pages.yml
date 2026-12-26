@@ -2,13 +2,17 @@ name: Deploy Flagship Website & Docs
 
 on:
   push:
-    branches: [main]
+    branches: [main, master]
     paths:
       - ".website.yml"
       - "README.md"
       - "CHANGELOG.md"
+      - "SECURITY.md"
       - "docs/**"
+      - "plugins/**"
       - ".github/workflows/pages.yml"
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -31,5 +35,5 @@ jobs:
       live_url: "https://faserf.github.io/smarthome-launcher/"
       template_ref: "v11"
       node_version: "24"
-    secrets:
-      LEGAL_IMPRESSUM_ADDRESS: ${{ secrets.LEGAL_IMPRESSUM_ADDRESS }}
+    # Inherits LEGAL_IMPRESSUM_ADDRESS and other repository secrets
+    secrets: inherit

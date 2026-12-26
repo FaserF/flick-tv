@@ -29,9 +29,11 @@ LABEL org.opencontainers.image.title="Smart Home Launcher Super-App Hub" \
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates \
       curl \
+      default-jre-headless \
       ffmpeg \
       gcc \
       g++ \
+      git \
       libffi-dev \
       libssl-dev \
       openssh-client \

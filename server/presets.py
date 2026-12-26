@@ -152,6 +152,11 @@ PRESETS: dict[str, dict[str, Any]] = {
             "ocr": False,
             "shop": False,
         },
+        "plugin_defaults": {
+            "omnidesk-peripherals": False,
+            "switchcraft": False,
+            "morphe": False,
+        },
         "client_defaults": {
             "common": {
                 "active_preset": "minimal_standalone",
@@ -185,6 +190,11 @@ PRESETS: dict[str, dict[str, Any]] = {
             "finance": False,
             "ocr": False,
             "shop": False,
+        },
+        "plugin_defaults": {
+            "omnidesk-peripherals": False,
+            "switchcraft": False,
+            "morphe": False,
         },
         "client_defaults": {
             "common": {
@@ -224,6 +234,11 @@ PRESETS: dict[str, dict[str, Any]] = {
             "finance": True,
             "ocr": True,
             "shop": True,
+        },
+        "plugin_defaults": {
+            "omnidesk-peripherals": True,
+            "switchcraft": True,
+            "morphe": True,
         },
         "client_defaults": {
             "common": {
