@@ -53,5 +53,5 @@ jobs:
       tier: ${{ github.event.inputs.tier || 'auto' }}
       run_live_e2e: ${{ github.event.inputs.run_live_e2e || 'auto' }}
       min_coverage: 25
-      template_ref: "v11"
+      template_ref: "v12"
     secrets: inherit

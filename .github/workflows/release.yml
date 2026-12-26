@@ -146,7 +146,7 @@ jobs:
       post_dev_bump: ${{ github.event_name == 'workflow_dispatch' && inputs.post_dev_bump || 'auto' }}
       verify_mode: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_mode || 'auto' }}
       skip_gates: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_gates || false }}
-      template_ref: "v11"
+      template_ref: "v12"
     secrets: inherit
 
   publish-docker:

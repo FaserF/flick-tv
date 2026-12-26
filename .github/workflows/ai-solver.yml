@@ -41,5 +41,5 @@ jobs:
     uses: FaserF/repo-template/.github/workflows/reusable-ai-solver.yml@v12
     with:
       target_number: ${{ github.event.inputs.target_number || '' }}
-      template_ref: "v11"
+      template_ref: "v12"
     secrets: inherit

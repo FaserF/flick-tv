@@ -217,7 +217,7 @@ jobs:
       run_linux: true
       run_macos: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'schedule' || inputs.tier == 'release' }}
       strict: ${{ inputs.strict == true || startsWith(github.ref, 'refs/tags/v') }}
-      template_ref: "v11"
+      template_ref: "v12"
     secrets: inherit
 
   android-phone-e2e:
@@ -237,7 +237,7 @@ jobs:
       runner: ${{ github.event_name == 'schedule' && 'dell-worker' || 'auto' }}
       strict: ${{ inputs.strict == true || startsWith(github.ref, 'refs/tags/v') }}
       continue_on_unavailable: ${{ !(inputs.strict == true || startsWith(github.ref, 'refs/tags/v')) }}
-      template_ref: "v11"
+      template_ref: "v12"
     secrets: inherit
 
   android-tv-e2e:
@@ -257,7 +257,7 @@ jobs:
       runner: "auto"
       strict: ${{ inputs.strict == true || startsWith(github.ref, 'refs/tags/v') }}
       continue_on_unavailable: ${{ !(inputs.strict == true || startsWith(github.ref, 'refs/tags/v')) }}
-      template_ref: "v11"
+      template_ref: "v12"
     secrets: inherit
 
   web-hub-e2e:
