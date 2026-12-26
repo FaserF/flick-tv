@@ -43,6 +43,27 @@ class NotificationActionReceiver : BroadcastReceiver() {
             RichNotificationDispatcher.cancel(context, notifId, tag)
             return
         }
+        if (actionId == "auto:open_routines") {
+            val open = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("faserf-app://routines")).apply {
+                setPackage(context.packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            runCatching { context.startActivity(open) }
+            if (notifId >= 0) RichNotificationDispatcher.cancel(context, notifId, tag)
+            return
+        }
+        if (actionId.startsWith("auto:disable:")) {
+            val ruleId = actionId.removePrefix("auto:disable:").trim()
+            if (ruleId.isNotBlank() && AutomationRuntimeBridge.setRuleEnabled(ruleId, false)) {
+                val isDe = java.util.Locale.getDefault().language.equals("de", ignoreCase = true)
+                val msg = if (isDe) "Routine deaktiviert" else "Routine disabled"
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    android.widget.Toast.makeText(context.applicationContext, msg, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+            if (notifId >= 0) RichNotificationDispatcher.cancel(context, notifId, tag)
+            return
+        }
         if (actionId.isNotBlank()) {
             AutomationRuntimeBridge.dispatchNotificationActionButton(actionId)
             AutomationRuntimeBridge.dispatchCustomBroadcast("faserf.notify.$actionId")

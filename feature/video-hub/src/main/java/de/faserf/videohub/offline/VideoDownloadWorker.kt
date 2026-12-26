@@ -205,7 +205,9 @@ class VideoDownloadWorker(
             tmpFile.delete()
             FaserfLogger.w(TAG, "Offline download failed for $videoId: ${err.message}", err)
             upsertRecord(applicationContext, initial.copy(status = VideoDownloadStatus.FAILED, errorMessage = err.message, updatedAtMs = System.currentTimeMillis()))
-            publishLiveUpdate(applicationContext, videoId, title, 0, ongoing = false, statusText = "Failed")
+            val errDetail = err.message?.trim()?.take(80).orEmpty()
+            val failText = if (errDetail.isNotEmpty()) "Failed: $errDetail" else "Failed"
+            publishLiveUpdate(applicationContext, videoId, title, 0, ongoing = false, statusText = failText)
         }.getOrElse { Result.failure() }
     }
 
@@ -296,26 +298,57 @@ class VideoDownloadWorker(
             ongoing: Boolean,
             statusText: String = "",
         ): LiveUpdateMetadata {
+            val isDe = java.util.Locale.getDefault().language.equals("de", ignoreCase = true)
             val pct = progressPercent.coerceIn(0, 100)
+            val isFailed = !ongoing && statusText.startsWith("Failed", ignoreCase = true)
+            val notifId = LIVE_UPDATE_NOTIF_BASE + (videoId.hashCode() and 0x0FFF)
+            val openPi = android.app.PendingIntent.getActivity(
+                context,
+                notifId,
+                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("faserf-app://video")).apply {
+                    setPackage(context.packageName)
+                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_CLEAR_TOP)
+                },
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+            )
+            val body = when {
+                ongoing && isDe -> "Wird heruntergeladen ($pct%)"
+                ongoing -> "Downloading ($pct%)"
+                statusText.isNotBlank() -> statusText
+                isDe -> "Abgeschlossen"
+                else -> "Done"
+            }
             val req = RichNotificationRequest(
                 channelId = "video_hub_downloads",
-                notificationId = LIVE_UPDATE_NOTIF_BASE + (videoId.hashCode() and 0x0FFF),
+                notificationId = notifId,
                 tag = "video_dl_$videoId",
+                groupKey = "live_updates:video_downloads",
+                groupSummaryTitle = if (isDe) "Video-Downloads" else "Video Downloads",
+                subText = "Video Hub",
                 title = title,
-                body = if (ongoing) "Downloading ($pct%)" else statusText.ifBlank { "Done" },
+                body = body,
                 ongoing = ongoing,
                 silent = true,
-                progress = pct,
+                timeoutMs = if (isFailed) 120_000L else 0L,
+                progress = if (ongoing) pct else null,
                 progressMax = 100,
                 promotedShortText = if (ongoing) "$pct%" else "",
-                progressSegments = listOf(ProgressSegmentSpec(100)),
+                contentIntent = openPi,
+                progressSegments = if (ongoing) listOf(ProgressSegmentSpec(100)) else emptyList(),
             )
             val meta = RichNotificationDispatcher.buildLiveUpdateMetadata(req)
             runCatching {
                 if (ongoing) {
                     RichNotificationDispatcher.publish(context, req)
                 } else {
-                    RichNotificationDispatcher.endLiveUpdate(context, req.notificationId, req.tag, req, cancelAfter = true)
+                    RichNotificationDispatcher.endLiveUpdate(
+                        context,
+                        req.notificationId,
+                        req.tag,
+                        req,
+                        cancelAfter = !isFailed,
+                        forceFinalIfMissing = isFailed,
+                    )
                 }
             }
             return meta

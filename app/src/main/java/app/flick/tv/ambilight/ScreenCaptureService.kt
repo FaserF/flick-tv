@@ -79,10 +79,29 @@ class ScreenCaptureService : Service() {
                 },
             )
         }
+        val isDe = java.util.Locale.getDefault().language.equals("de", ignoreCase = true)
+        val stopPi = android.app.PendingIntent.getService(
+            this,
+            NOTIFICATION_ID,
+            Intent(this, ScreenCaptureService::class.java).setAction(ACTION_STOP),
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+        )
+        val openPi = android.app.PendingIntent.getActivity(
+            this,
+            NOTIFICATION_ID + 1,
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("faserf-app://settings")).apply {
+                setPackage(packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            },
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+        )
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_menu_view)
-            .setContentTitle("Ambilight active")
-            .setContentText("Syncing screen colors with Home Assistant")
+            .setSmallIcon(app.flick.tv.R.drawable.flick_notification)
+            .setContentTitle(if (isDe) "Ambilight aktiv" else "Ambilight active")
+            .setSubText("Ambilight")
+            .setContentText(if (isDe) "Bildschirmfarben werden mit Home Assistant synchronisiert" else "Syncing screen colors with Home Assistant")
+            .setContentIntent(openPi)
+            .addAction(0, if (isDe) "Stoppen" else "Stop", stopPi)
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)

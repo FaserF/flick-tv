@@ -300,6 +300,13 @@ object AutomationRuntimeBridge {
         engine?.executeApprovedRule(ruleId)
     }
 
+    fun setRuleEnabled(ruleId: String, enabled: Boolean): Boolean {
+        val eng = engine ?: return false
+        eng.setRuleEnabled(ruleId, enabled)
+        syncMonitors()
+        return true
+    }
+
     fun syncMonitors() {
         val ctx = appContext ?: return
         val rules = engine?.rules?.value.orEmpty()

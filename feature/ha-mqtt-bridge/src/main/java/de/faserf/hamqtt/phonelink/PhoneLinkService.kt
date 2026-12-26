@@ -108,12 +108,19 @@ class PhoneLinkService : Service() {
         mgr.createNotificationChannel(ch)
     }
 
-    private fun buildNotification(): Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-        .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
-        .setContentTitle("Phone Link active")
-        .setContentText("Direct LAN & Hub sync enabled")
-        .setOngoing(true)
-        .build()
+    private fun buildNotification(): Notification {
+        val isDe = de.faserf.hamqtt.NotificationUxHelpers.isGermanLocale()
+        val openPi = de.faserf.hamqtt.NotificationUxHelpers.deepLinkIntent(this, "faserf-app://settings", NOTIF_ID)
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(de.faserf.hamqtt.NotificationUxHelpers.resolveSmallIcon(this))
+            .setContentTitle(if (isDe) "Phone Link aktiv" else "Phone Link active")
+            .setSubText("Sync & Hub")
+            .setContentText(if (isDe) "Direkter LAN- & Hub-Sync aktiviert" else "Direct LAN & Hub sync enabled")
+            .setContentIntent(openPi)
+            .setOngoing(true)
+            .setSilent(true)
+            .build()
+    }
 
     private suspend fun transportLoop() {
         while (scope.isActive) {

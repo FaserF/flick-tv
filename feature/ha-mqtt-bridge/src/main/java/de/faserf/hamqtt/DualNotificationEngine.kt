@@ -93,12 +93,13 @@ class DualNotificationEngine(
         val env = de.faserf.notify.NotificationEnvelope.fromJson(payload)
         de.faserf.common.notify.LauncherNotificationHub.upsert(env, origin = de.faserf.notify.inbox.UnifiedNotificationInbox.ORIGIN_HUB)
         val allowOverlay = de.faserf.common.notify.LauncherNotificationHub.shouldShowOverlay(env)
+        val isDe = NotificationUxHelpers.isGermanLocale()
         val actions = parseActions(payload.optJSONArray("actions")).ifEmpty {
-            listOf("fb:up" to "👍 OK", "fb:snooze_2h" to "⏰ 2h", "dismiss" to "Schließen")
+            listOf("fb:up" to "👍 OK", "fb:snooze_2h" to "⏰ 2h", "dismiss" to if (isDe) "Schließen" else "Dismiss")
         }
 
         if (postSystem && allowOverlay) {
-            postSystemNotification(id, title, message, badge, payload.optString("channel", CHANNEL_ALERTS))
+            postSystemNotification(id, title, message, details, badge, payload.optString("channel", CHANNEL_ALERTS))
         }
         if (allowOverlay && Settings.canDrawOverlays(context)) {
             showOverlay(id, threadId, title, message, details, occurrenceCount, badge, accentHex, mediaUrl, position, durationMs, actions)
@@ -114,20 +115,37 @@ class DualNotificationEngine(
     private fun parseAccentColor(hex: String): Int =
         runCatching { Color.parseColor(hex) }.getOrDefault(Color.parseColor("#38BDF8"))
 
-    private fun postSystemNotification(noticeId: String, title: String, message: String, badge: String, channel: String) {
+    private fun postSystemNotification(
+        noticeId: String,
+        title: String,
+        message: String,
+        details: String,
+        badge: String,
+        channel: String,
+    ) {
+        val isDe = NotificationUxHelpers.isGermanLocale()
         val ch = if (channel == CHANNEL_UPDATES) CHANNEL_UPDATES else CHANNEL_ALERTS
-        val fullTitle = if (badge.isNotBlank()) "[$badge] $title" else title
-        val groupKey = if (ch == CHANNEL_UPDATES) "System & Netzwerk" else "Haushalt & Küche"
-        val notif = NotificationCompat.Builder(context, ch)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(fullTitle)
-            .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+        val groupKey = if (ch == CHANNEL_UPDATES) "hub_system_network" else "hub_home_alerts"
+        val groupTitle = if (ch == CHANNEL_UPDATES) {
+            if (isDe) "System & Netzwerk" else "System & Network"
+        } else {
+            if (isDe) "Smart Home & Hinweise" else "Home & Alerts"
+        }
+        val body = message.ifBlank { details }
+        val expanded = if (details.isNotBlank() && details != message) "$body\n\n$details".trim() else body
+        val openPi = NotificationUxHelpers.deepLinkIntent(context, "faserf-app://ai-notifications", noticeId.hashCode())
+        val builder = NotificationCompat.Builder(context, ch)
+            .setSmallIcon(NotificationUxHelpers.resolveSmallIcon(context))
+            .setContentTitle(title.ifBlank { badge.ifBlank { "Smart Home" } })
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(expanded))
+            .setContentIntent(openPi)
             .setGroup(groupKey)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
-            .build()
-        nm.notify(noticeId.hashCode(), notif)
+        if (badge.isNotBlank()) builder.setSubText(badge)
+        nm.notify(noticeId.hashCode(), builder.build())
+        de.faserf.notify.android.Android18StyleBuilder.postGroupSummary(context, ch, groupKey, groupTitle)
     }
 
     private fun syncActionToHub(threadId: String, noticeId: String, actionId: String) {

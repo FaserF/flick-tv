@@ -95,28 +95,60 @@ class CinemaOfflineStore(context: Context) {
 
     /** Publishes or demotes v11 `ProgressStyle` Live Update metadata for an offline download record. */
     fun publishDownloadLiveUpdate(record: OfflineMediaRecord, titleOverride: String? = null): LiveUpdateMetadata {
+        val isDe = java.util.Locale.getDefault().language.equals("de", ignoreCase = true)
         val title = titleOverride ?: metadataFor(record.serverId, record.itemId)?.title ?: record.itemId
         val pct = record.progressPercent.coerceIn(0, 100)
         val ongoing = record.state == OfflineDownloadState.DOWNLOADING || record.state == OfflineDownloadState.QUEUED
+        val isFailed = record.state.wireName.equals("failed", ignoreCase = true) ||
+            record.state.wireName.equals("error", ignoreCase = true)
+        val notifId = LIVE_UPDATE_NOTIF_BASE + (metadataKey(record.serverId, record.itemId).hashCode() and 0x0FFF)
+        val openPi = android.app.PendingIntent.getActivity(
+            appContext,
+            notifId,
+            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("faserf-app://cinema")).apply {
+                setPackage(appContext.packageName)
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_CLEAR_TOP)
+            },
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+        )
+        val body = when {
+            ongoing && isDe -> "Wird heruntergeladen ($pct%)"
+            ongoing -> "Downloading ($pct%)"
+            isFailed && isDe -> "Download fehlgeschlagen — tippen für Details"
+            isFailed -> "Download failed — tap for details"
+            else -> record.state.wireName
+        }
         val req = RichNotificationRequest(
             channelId = "cinema_downloads",
-            notificationId = LIVE_UPDATE_NOTIF_BASE + (metadataKey(record.serverId, record.itemId).hashCode() and 0x0FFF),
+            notificationId = notifId,
             tag = "cinema_dl_${record.itemId}",
+            groupKey = "live_updates:cinema_downloads",
+            groupSummaryTitle = if (isDe) "Cinema-Downloads" else "Cinema Downloads",
+            subText = "Cinema",
             title = title,
-            body = if (ongoing) "Downloading ($pct%)" else record.state.wireName,
+            body = body,
             ongoing = ongoing,
             silent = true,
-            progress = pct,
+            timeoutMs = if (isFailed) 120_000L else 0L,
+            progress = if (ongoing) pct else null,
             progressMax = 100,
             promotedShortText = if (ongoing) "$pct%" else "",
-            progressSegments = listOf(ProgressSegmentSpec(100)),
+            contentIntent = openPi,
+            progressSegments = if (ongoing) listOf(ProgressSegmentSpec(100)) else emptyList(),
         )
         val meta = RichNotificationDispatcher.buildLiveUpdateMetadata(req)
         runCatching {
             if (ongoing) {
                 RichNotificationDispatcher.publish(appContext, req)
             } else {
-                RichNotificationDispatcher.endLiveUpdate(appContext, req.notificationId, req.tag, req, cancelAfter = true)
+                RichNotificationDispatcher.endLiveUpdate(
+                    appContext,
+                    req.notificationId,
+                    req.tag,
+                    req,
+                    cancelAfter = !isFailed,
+                    forceFinalIfMissing = isFailed,
+                )
             }
         }
         return meta

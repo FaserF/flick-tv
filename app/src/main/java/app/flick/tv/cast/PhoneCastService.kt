@@ -48,12 +48,37 @@ class PhoneCastService : Service() {
     }
 
     private fun buildNotification(targetName: String): Notification {
-        val text = if (targetName.isNotBlank()) "Casting screen to $targetName" else "Casting screen to Android TV"
+        val isDe = java.util.Locale.getDefault().language.equals("de", ignoreCase = true)
+        val text = when {
+            targetName.isNotBlank() && isDe -> "Bildschirm wird auf $targetName übertragen"
+            targetName.isNotBlank() -> "Casting screen to $targetName"
+            isDe -> "Bildschirm wird auf Android TV übertragen"
+            else -> "Casting screen to Android TV"
+        }
+        val stopPi = android.app.PendingIntent.getService(
+            this,
+            NOTIFICATION_ID,
+            Intent(this, PhoneCastService::class.java).setAction(ACTION_STOP),
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+        )
+        val openPi = android.app.PendingIntent.getActivity(
+            this,
+            NOTIFICATION_ID + 1,
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("faserf-app://tv_remote")).apply {
+                setPackage(packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            },
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+        )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("FaserF Cast")
+            .setContentTitle(if (isDe) "FaserF Cast aktiv" else "FaserF Cast active")
+            .setSubText("Cast")
             .setContentText(text)
-            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setSmallIcon(app.flick.tv.R.drawable.flick_notification)
+            .setContentIntent(openPi)
+            .addAction(0, if (isDe) "Stoppen" else "Stop", stopPi)
             .setOngoing(true)
+            .setSilent(true)
             .build()
     }
 

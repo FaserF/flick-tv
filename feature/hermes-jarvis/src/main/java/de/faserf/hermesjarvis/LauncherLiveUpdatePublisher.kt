@@ -49,14 +49,22 @@ object LauncherLiveUpdatePublisher {
         val resolvedSegments = segments.ifEmpty {
             if (clamped != null) listOf(ProgressSegmentSpec(100, accentColor)) else emptyList()
         }
+        val isDe = java.util.Locale.getDefault().language.equals("de", ignoreCase = true)
+        val summaryTitle = when (category) {
+            Notification.CATEGORY_STOPWATCH -> if (isDe) "Timer" else "Timers"
+            else -> if (isDe) "Live-Updates" else "Live Updates"
+        }
         val req = RichNotificationRequest(
             channelId = CHANNEL_ID,
             notificationId = id,
             groupKey = "live_updates:$category",
+            groupSummaryTitle = summaryTitle,
+            subText = summaryTitle,
             title = cleanTitle,
-            body = cleanDetail,
+            body = cleanDetail.ifBlank { if (ongoing) summaryTitle else if (isDe) "Abgeschlossen" else "Completed" },
             ongoing = ongoing,
             silent = true,
+            timeoutMs = if (ongoing) 0L else 30_000L,
             progress = clamped,
             progressMax = 100,
             promotedShortText = if (ongoing) chip else "",
@@ -73,6 +81,7 @@ object LauncherLiveUpdatePublisher {
                 notificationId = id,
                 finalRequest = req,
                 cancelAfter = false,
+                forceFinalIfMissing = true,
             )
         }
     }

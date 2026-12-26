@@ -61,23 +61,46 @@ class LauncherNtfyWakeReceiver : NtfyUnifiedPushWakeReceiver() {
 
     private fun postSystemNotification(context: Context, envelope: NotificationEnvelope) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        val channelId = if (envelope.triageTier == TriageTier.CRITICAL || envelope.triageTier == TriageTier.URGENT) {
-            CHANNEL_URGENT
+        val isUrgent = envelope.triageTier == TriageTier.CRITICAL || envelope.triageTier == TriageTier.URGENT
+        val channelId = if (isUrgent) {
+            de.faserf.notify.android.FaserfNotificationChannelRegistry.CH_COMMS_URGENT
         } else {
-            CHANNEL_ALERTS
+            de.faserf.notify.android.FaserfNotificationChannelRegistry.CH_COMMS_GENERAL
         }
-        if (manager.getNotificationChannel(channelId) == null) {
-            val importance = if (channelId == CHANNEL_URGENT) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT
-            manager.createNotificationChannel(NotificationChannel(channelId, "Hermes Push Alerts", importance))
+        val isDe = java.util.Locale.getDefault().language.equals("de", ignoreCase = true)
+        de.faserf.notify.android.FaserfNotificationChannelRegistry.ensureCustomChannel(
+            context,
+            channelId,
+            if (isUrgent) {
+                if (isDe) "Dringende KI- & Freigabe-Prompts" else "Urgent AI & Approvals"
+            } else {
+                if (isDe) "Hermes & Nachrichten" else "Hermes & Messages"
+            },
+            importance = if (isUrgent) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT,
+        )
+        val openIntent = android.content.Intent(
+            android.content.Intent.ACTION_VIEW,
+            android.net.Uri.parse("faserf-app://ai-notifications"),
+        ).apply {
+            setPackage(context.packageName)
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
-        val title = envelope.title.ifBlank { "Hermes" }
-        val text = envelope.message.ifBlank { envelope.expandableDetails }
+        val openPi = android.app.PendingIntent.getActivity(
+            context,
+            envelope.effectiveId.hashCode(),
+            openIntent,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+        )
+        val title = envelope.title.ifBlank { envelope.badge.ifBlank { "Hermes" } }
+        val text = envelope.message.ifBlank { envelope.expandableDetails }.ifBlank { title }
         val builder = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(app.flick.tv.R.drawable.flick_notification)
             .setContentTitle(title)
+            .setSubText(envelope.badge.ifBlank { "Hermes" })
             .setContentText(text)
+            .setContentIntent(openPi)
             .setAutoCancel(true)
-        if (envelope.expandableDetails.isNotBlank()) {
+        if (envelope.expandableDetails.isNotBlank() && envelope.expandableDetails != text) {
             builder.setStyle(NotificationCompat.BigTextStyle().bigText("$text\n\n${envelope.expandableDetails}".trim()))
         }
         manager.notify(envelope.effectiveId.hashCode(), builder.build())

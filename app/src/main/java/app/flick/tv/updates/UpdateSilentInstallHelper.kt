@@ -86,31 +86,65 @@ internal object UpdateSilentInstallHelper {
     private const val LIVE_DOWNLOAD_NOTIFICATION_ID = 7110
 
     fun publishDownloadLiveUpdate(context: Context, version: String, percent: Int) {
+        val isDe = java.util.Locale.getDefault().language.equals("de", ignoreCase = true)
+        val openPi = android.app.PendingIntent.getActivity(
+            context,
+            LIVE_DOWNLOAD_NOTIFICATION_ID,
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("faserf-app://updates")).apply {
+                setPackage(context.packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            },
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+        )
         RichNotificationDispatcher.publish(
             context,
             RichNotificationRequest(
                 channelId = FaserfNotificationChannelRegistry.CH_LIVE_UPDATES,
                 notificationId = LIVE_DOWNLOAD_NOTIFICATION_ID,
-                title = "Downloading v$version",
-                body = "$percent% complete",
+                groupKey = "live_updates:ota",
+                groupSummaryTitle = if (isDe) "Launcher-Updates" else "Launcher Updates",
+                smallIconRes = R.drawable.ic_virtual_updates,
+                subText = "OTA Update",
+                title = if (isDe) "Lade v$version herunter" else "Downloading v$version",
+                body = if (isDe) "$percent% abgeschlossen" else "$percent% complete",
                 ongoing = true,
                 silent = true,
+                timeoutMs = 300_000L,
                 progress = percent.coerceIn(0, 100),
                 progressMax = 100,
                 promotedShortText = "$percent%",
+                contentIntent = openPi,
             ),
         )
     }
 
     fun endDownloadLiveUpdate(context: Context) {
+        val isDe = java.util.Locale.getDefault().language.equals("de", ignoreCase = true)
+        val openPi = android.app.PendingIntent.getActivity(
+            context,
+            LIVE_DOWNLOAD_NOTIFICATION_ID,
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("faserf-app://updates")).apply {
+                setPackage(context.packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            },
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+        )
         RichNotificationDispatcher.endLiveUpdate(
             context = context,
             notificationId = LIVE_DOWNLOAD_NOTIFICATION_ID,
+            cancelAfter = false,
+            forceFinalIfMissing = true,
             finalRequest = RichNotificationRequest(
                 channelId = FaserfNotificationChannelRegistry.CH_LIVE_UPDATES,
                 notificationId = LIVE_DOWNLOAD_NOTIFICATION_ID,
-                title = "Update download finished",
-                body = "",
+                smallIconRes = R.drawable.ic_virtual_updates,
+                subText = "OTA Update",
+                title = if (isDe) "Update-Download abgeschlossen" else "Update download finished",
+                body = if (isDe) "Tippen zum Prüfen und Installieren" else "Tap to verify and install",
+                ongoing = false,
+                silent = true,
+                timeoutMs = 60_000L,
+                contentIntent = openPi,
             ),
         )
     }

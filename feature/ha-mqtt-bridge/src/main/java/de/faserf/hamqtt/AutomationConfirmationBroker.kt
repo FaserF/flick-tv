@@ -47,15 +47,29 @@ object AutomationConfirmationBroker {
         val confirmPi = buildActionPi(ctx, token, approved = true, notifId, reqCode = notifId * 2)
         val cancelPi = buildActionPi(ctx, token, approved = false, notifId, reqCode = notifId * 2 + 1)
 
+        val isDe = NotificationUxHelpers.isGermanLocale()
+        val detail = buildString {
+            append(rule.confirmPrompt.ifBlank { if (isDe) "Diese Automation jetzt ausführen?" else "Run this automation now?" })
+            val desc = rule.description.trim()
+            if (desc.isNotEmpty()) append("\n").append(desc)
+            if (rule.actions.isNotEmpty()) {
+                val countTxt = if (isDe) "${rule.actions.size} Aktionen" else "${rule.actions.size} actions"
+                append("\n($countTxt)")
+            }
+        }
+        val openPi = NotificationUxHelpers.deepLinkIntent(ctx, "faserf-app://routines", notifId)
         val notif = NotificationCompat.Builder(ctx, CHANNEL_CONFIRM)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(NotificationUxHelpers.resolveSmallIcon(ctx))
             .setContentTitle(rule.name)
-            .setContentText(rule.confirmPrompt.ifBlank { "Run this automation now?" })
+            .setSubText(if (isDe) "Automations-Bestätigung" else "Automation Confirmation")
+            .setContentText(rule.confirmPrompt.ifBlank { if (isDe) "Diese Automation jetzt ausführen?" else "Run this automation now?" })
+            .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
+            .setContentIntent(openPi)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setTimeoutAfter(timeoutMs)
-            .addAction(0, "Run Now", confirmPi)
-            .addAction(0, "Cancel", cancelPi)
+            .addAction(0, if (isDe) "Ausführen" else "Run Now", confirmPi)
+            .addAction(0, if (isDe) "Abbrechen" else "Cancel", cancelPi)
             .build()
 
         nm.notify(notifId, notif)

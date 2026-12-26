@@ -225,11 +225,24 @@ class CinemaDownloadWorker(
                 NotificationChannel(CHANNEL_ID, "Cinema Downloads", NotificationManager.IMPORTANCE_LOW),
             )
         }
+        val isDe = java.util.Locale.getDefault().language.equals("de", ignoreCase = true)
+        val openPi = android.app.PendingIntent.getActivity(
+            applicationContext,
+            NOTIFICATION_ID,
+            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("faserf-app://cinema")).apply {
+                setPackage(applicationContext.packageName)
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            },
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+        )
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-            .setContentTitle("SmartHome Cinema")
+            .setContentTitle(if (isDe) "SmartHome Cinema-Download" else "SmartHome Cinema download")
+            .setSubText("Cinema")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentIntent(openPi)
             .setOngoing(true)
+            .setSilent(true)
             .setProgress(100, progress, progress == 0)
             .build()
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

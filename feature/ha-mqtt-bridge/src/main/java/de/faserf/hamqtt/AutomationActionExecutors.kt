@@ -365,19 +365,26 @@ internal object AutomationActionExecutors {
                 nm.cancel(spec.notificationId)
                 return ActionStepResult("notif:cancel", true, "${spec.notificationId}")
             }
-            val ch = spec.channel.ifBlank { "automation" }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                nm.createNotificationChannel(NotificationChannel(ch, "Automations", NotificationManager.IMPORTANCE_DEFAULT))
-            }
+            val ch = de.faserf.notify.android.FaserfNotificationChannelRegistry.ensureCustomChannel(
+                ctx,
+                spec.channel.ifBlank { de.faserf.notify.android.FaserfNotificationChannelRegistry.CH_AUTO_ALERTS },
+                if (NotificationUxHelpers.isGermanLocale()) "Automationen" else "Automations",
+            )
+            val title = vars.interpolate(spec.title).ifBlank { if (NotificationUxHelpers.isGermanLocale()) "Automation" else "Automation" }
+            val text = vars.interpolate(spec.text)
+            val openPi = NotificationUxHelpers.deepLinkIntent(ctx, "faserf-app://routines", spec.notificationId)
             val n = NotificationCompat.Builder(ctx, ch)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle(vars.interpolate(spec.title))
-                .setContentText(vars.interpolate(spec.text))
+                .setSmallIcon(NotificationUxHelpers.resolveSmallIcon(ctx))
+                .setContentTitle(title)
+                .setSubText(if (NotificationUxHelpers.isGermanLocale()) "Automation" else "Automation")
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(openPi)
                 .setOngoing(spec.ongoing)
                 .setAutoCancel(!spec.ongoing)
                 .build()
             nm.notify(spec.notificationId, n)
-            ActionStepResult("notif:${spec.kind.name}", true, spec.title)
+            ActionStepResult("notif:${spec.kind.name}", true, title)
         }.getOrElse { ActionStepResult("notif", false, it.message.orEmpty()) }
 
     private suspend fun runAppLaunchOrStop(

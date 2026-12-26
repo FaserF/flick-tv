@@ -46,14 +46,15 @@ object LauncherUpdateNotifier {
         val body = changelogSummary?.trim()?.takeIf { it.isNotBlank() }?.take(220)
             ?: if (stagedReady) "Verified & ready to install." else "Tap to view changelog or update."
 
+        val isDe = java.util.Locale.getDefault().language.equals("de", ignoreCase = true)
         val openIntent = deepLinkIntent(app, "faserf://updates?tab=ota&action=install", 10)
-        val changelogIntent = deepLinkIntent(app, "faserf://updates?tab=ota&changelog=1", 11)
         val snoozeIntent = actionBroadcastIntent(app, ACTION_SNOOZE_24H, version, 12)
         val skipIntent = actionBroadcastIntent(app, ACTION_SKIP_VERSION, version, 13)
 
         val builder = NotificationCompat.Builder(app, FaserfNotificationChannelRegistry.CH_SYS_UPDATES)
             .setSmallIcon(R.drawable.ic_virtual_updates)
             .setContentTitle(title)
+            .setSubText(if (isDe) "Launcher-Update · $channel" else "Launcher Update · $channel")
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(openIntent)
@@ -62,10 +63,9 @@ object LauncherUpdateNotifier {
             .setSilent(suppressAlert)
             .setPriority(if (suppressAlert) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .addAction(0, if (stagedReady) "Install Now" else "Update Now", openIntent)
-            .addAction(0, "Changelog", changelogIntent)
-            .addAction(0, "Snooze 24h", snoozeIntent)
-            .addAction(0, "Skip", skipIntent)
+            .addAction(0, if (stagedReady) { if (isDe) "Installieren" else "Install Now" } else { if (isDe) "Aktualisieren" else "Update Now" }, openIntent)
+            .addAction(0, if (isDe) "24h später" else "Snooze 24h", snoozeIntent)
+            .addAction(0, if (isDe) "Überspringen" else "Skip", skipIntent)
 
         nm.notify(NOTIFICATION_ID, builder.build())
     }

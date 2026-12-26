@@ -63,25 +63,41 @@ internal object AutomationPowerSimExecutor {
             }
             DeviceControlKind.BATTERY_SAVER -> {
                 val r = runPriv(ctx, "cmd power set-mode ${if (isOn) 1 else 0}", cfg, adb)
-                ActionStepResult("battery_saver", r.succeeded, if (isOn) "on" else "off")
+                ActionStepResult(
+                    "battery_saver",
+                    r.succeeded,
+                    if (r.succeeded) { if (isOn) "on" else "off" } else r.output.ifBlank { "Requires Shizuku or ADB permission" },
+                )
             }
             DeviceControlKind.SUPPRESS_AOD -> {
                 val mode = if (isOn) "all" else "none"
                 val r = runPriv(ctx, "cmd power suppress-ambient-display faserf_deep_saver $mode", cfg, adb)
-                ActionStepResult("suppress_aod", r.succeeded, mode)
+                ActionStepResult(
+                    "suppress_aod",
+                    r.succeeded,
+                    if (r.succeeded) mode else r.output.ifBlank { "Requires Shizuku or ADB permission" },
+                )
             }
             DeviceControlKind.REFRESH_RATE -> {
                 val hz = v.toIntOrNull()?.coerceIn(30, 144) ?: 60
                 val cmd = "settings put system peak_refresh_rate $hz && settings put system min_refresh_rate ${minOf(hz, 60)}"
                 val r = runPriv(ctx, cmd, cfg, adb)
-                ActionStepResult("refresh_rate", r.succeeded, "${hz}Hz")
+                ActionStepResult(
+                    "refresh_rate",
+                    r.succeeded,
+                    if (r.succeeded) "${hz}Hz" else r.output.ifBlank { "Requires Shizuku or ADB permission" },
+                )
             }
             DeviceControlKind.AUTO_SYNC -> {
                 val ok = runCatching {
                     ContentResolver.setMasterSyncAutomatically(isOn)
                     true
                 }.getOrDefault(false)
-                ActionStepResult("auto_sync", ok, if (isOn) "on" else "off")
+                ActionStepResult(
+                    "auto_sync",
+                    ok,
+                    if (ok) { if (isOn) "on" else "off" } else "System sync permission unavailable",
+                )
             }
             DeviceControlKind.BLUETOOTH_TOGGLE -> {
                 if (v == "off_if_idle") {

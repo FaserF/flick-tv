@@ -34,6 +34,8 @@ object NativeLiveUpdatesPublisher {
                 channelId = FaserfNotificationChannelRegistry.CH_LIVE_UPDATES,
                 notificationId = notificationId,
                 groupKey = "live_updates",
+                groupSummaryTitle = if (java.util.Locale.getDefault().language.equals("de", ignoreCase = true)) "Live-Updates" else "Live Updates",
+                smallIconRes = app.flick.tv.R.drawable.flick_notification,
                 title = title,
                 body = subtitle,
                 ongoing = true,

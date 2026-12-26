@@ -70,15 +70,16 @@ object SilentDigestNotifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+        val isDe = de.faserf.hamqtt.NotificationUxHelpers.isGermanLocale()
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(de.faserf.hamqtt.NotificationUxHelpers.resolveSmallIcon(context))
             .setContentTitle(cluster.headline)
             .setContentText(cluster.summaryText)
             .setSubText(
                 if (cluster.usedAiEngine == DigestClusterSummary.ENGINE_GEMINI_NANO) {
                     "Gemini Nano"
                 } else {
-                    "Stumm gebündelt"
+                    if (isDe) "Stumm gebündelt" else "Silent Digest"
                 },
             )
             .setNumber(cluster.itemCount.coerceAtLeast(1))
@@ -90,7 +91,7 @@ object SilentDigestNotifier {
             .setWhen(cluster.latestTimestampMs)
             .setShowWhen(true)
             .setContentIntent(contentPending)
-            .addAction(0, "Leeren", clearPending)
+            .addAction(0, if (isDe) "Leeren" else "Clear", clearPending)
 
         if (cluster.previewLines.size >= 2) {
             val inbox = NotificationCompat.InboxStyle()

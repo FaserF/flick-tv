@@ -191,12 +191,14 @@ class HaMqttBridgeService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             mgr.createNotificationChannel(NotificationChannel(CH_BRIDGE, "HA MQTT Bridge", NotificationManager.IMPORTANCE_LOW))
         }
+        val isDe = NotificationUxHelpers.isGermanLocale()
         val notif: Notification = NotificationCompat.Builder(this, CH_BRIDGE)
-            .setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle("Launcher MQTT Bridge")
-            .setContentText("Connected to Home Assistant MQTT")
-            .setOngoing(true)
-            .build()
+            .setSmallIcon(NotificationUxHelpers.resolveSmallIcon(this))
+            .setContentTitle(if (isDe) "Smart-Home-Bridge aktiv" else "Smart Home Bridge active")
+            .setSubText("Home Assistant MQTT")
+            .setContentText(if (isDe) "Verbindung zum Home-Assistant-Broker wird verwaltet" else "Managing Home Assistant MQTT connection")
+            .setContentIntent(NotificationUxHelpers.deepLinkIntent(this, "faserf-app://settings", NOTIF_ID))
+            .setOngoing(true).setSilent(true).build()
         return try {
             if (Build.VERSION.SDK_INT >= 34) {
                 startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
