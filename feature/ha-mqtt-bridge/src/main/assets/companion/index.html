@@ -9,7 +9,6 @@
 <body>
   <div id="pair-overlay" class="overlay hidden">
     <div class="card pair-card">
-      <div class="badge">SMART TV COMPANION</div>
       <h1>Connect to TV</h1>
       <p id="pair-status" class="muted">Enter the 6-digit pairing PIN shown on your TV.</p>
       <input id="pin-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off">
@@ -29,7 +28,7 @@
     <section id="tab-remote" class="tab active">
       <div id="now-playing" class="card np-card hidden">
         <div>
-          <div class="badge" id="np-state">PLAYING</div>
+          <strong id="np-state">PLAYING</strong>
           <div class="np-title" id="np-title">—</div>
           <div class="muted" id="np-artist">—</div>
         </div>
@@ -83,7 +82,7 @@
 
     <section id="tab-files" class="tab">
       <div class="card">
-        <div class="badge">SIDELOAD APK / XAPK / APKS</div>
+        <strong>Sideload APK / XAPK / APKS</strong>
         <label class="dropzone" for="apk-file">
           <span>Tap or drop an APK bundle to install silently</span>
           <input id="apk-file" type="file" accept=".apk,.apks,.xapk,.apkm">
