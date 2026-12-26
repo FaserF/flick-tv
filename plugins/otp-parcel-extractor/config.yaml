@@ -1,0 +1,40 @@
+slug: otp-parcel-extractor
+name: OTP & Parcel Extractor
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Extracts 2FA/OTP codes for the active device clipboard and promotes DHL, parcel, and flight updates to Android 18 Live Updates.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/otp-parcel-extractor
+kind: autonomous_assistant
+category: assistant
+virtual_app_id:
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: js:otp-parcel-extractor
+platforms:
+  - android_phone
+  - windows
+  - web
+facets:
+  - notification_assistant
+capabilities:
+  - notification_assistant
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  otp_clipboard_ttl_seconds: 120
+  otp_active_device_only: true
+  parcel_live_updates: true
+  flight_live_updates: true
+schema:
+  enabled: bool
+  otp_clipboard_ttl_seconds: int
+  otp_active_device_only: bool
+  parcel_live_updates: bool
+  flight_live_updates: bool
+secrets: []

@@ -1,0 +1,46 @@
+slug: ha-mail-hub-notify
+name: Mail Hub Notifications
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Smart email-to-notification translator for HA Mail Hub with thread coalescing, newsletter classification, and keepalive alerts.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/ha-mail-hub-notify
+kind: notification_source
+category: communications
+virtual_app_id:
+builtin: true
+default_enabled: false
+core_protected: false
+removable: true
+availability: opt_in
+preset_defaults:
+  minimal_standalone: false
+  default: false
+  faserf_default: true
+engine: js:ha-mail-hub-notify
+platforms:
+  - android_phone
+  - android_tv
+  - windows
+  - web
+facets:
+  - notification_source
+capabilities:
+  - notification_source
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: false
+  coalesce_threads: true
+  classify_newsletters: true
+  mute_newsletters: false
+  promote_keepalive_alerts: true
+schema:
+  enabled: bool
+  coalesce_threads: bool
+  classify_newsletters: bool
+  mute_newsletters: bool
+  promote_keepalive_alerts: bool
+secrets: []

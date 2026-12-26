@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Enable KaderManager Source
+    description: Translate team events and comments from Home Assistant KaderManager.
+  access_mode:
+    name: Access Mode
+    description: Select read_only or full_access depending on probed write capability.
+  include_events:
+    name: Include Team Events
+    description: Emit notifications for trainings, matches, and schedule updates.
+  include_comments:
+    name: Include Comments
+    description: Emit notifications for new team comments and replies.
+  remind_unanswered:
+    name: Remind Unanswered RSVPs
+    description: Elevate unanswered RSVP reminder alerts to priority 4.

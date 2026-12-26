@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Smart-Reply-Entwürfe aktivieren
+    description: Kontextbezogene Antwortentwürfe für inhaltlich gehaltvolle Nachrichten erstellen.
+  min_word_count:
+    name: Mindestanzahl Wörter
+    description: Mindestanzahl an Wörtern vor der Entwurfserstellung (immer strikt über 3).
+  never_auto_send:
+    name: Niemals automatisch senden
+    description: Vor dem Versand jedes Antwortentwurfs eine ausdrückliche Bestätigung verlangen.
+  skip_filler_messages:
+    name: Füllnachrichten überspringen
+    description: Kurze Bestätigungen und Füllnachrichten wie ok, danke oder reine Emojis ignorieren.
+  max_drafts:
+    name: Maximale Entwürfe
+    description: Maximale Anzahl an Antwortentwürfen pro Benachrichtigung.

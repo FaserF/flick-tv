@@ -1,0 +1,46 @@
+slug: source-ha-notifications
+name: Home Assistant Notifications
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Translates Home Assistant persistent notifications, repair issues, and critical alarms into unified mesh items.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/source-ha-notifications
+kind: notification_source
+category: smart_home
+virtual_app_id:
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+availability: default_on
+preset_defaults:
+  minimal_standalone: true
+  default: true
+  faserf_default: true
+engine: js:source-ha-notifications
+platforms:
+  - android_phone
+  - android_tv
+  - windows
+  - web
+facets:
+  - notification_source
+capabilities:
+  - notification_source
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  include_persistent: true
+  include_repairs: true
+  promote_critical: true
+  sync_dismiss: true
+schema:
+  enabled: bool
+  include_persistent: bool
+  include_repairs: bool
+  promote_critical: bool
+  sync_dismiss: bool
+secrets: []

@@ -1,0 +1,46 @@
+slug: source-system-live
+name: System & Live Updates
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Publishes OTA/plugin updates, connectivity diagnostics, and ongoing progress items as Live Updates.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/source-system-live
+kind: notification_source
+category: system
+virtual_app_id:
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+availability: default_on
+preset_defaults:
+  minimal_standalone: true
+  default: true
+  faserf_default: true
+engine: js:source-system-live
+platforms:
+  - android_phone
+  - android_tv
+  - windows
+  - web
+facets:
+  - notification_source
+capabilities:
+  - notification_source
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  include_updates: true
+  include_connectivity: true
+  include_progress_cards: true
+  promote_live_updates: true
+schema:
+  enabled: bool
+  include_updates: bool
+  include_connectivity: bool
+  include_progress_cards: bool
+  promote_live_updates: bool
+secrets: []

@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Enable HA Notifications Source
+    description: Normalize Home Assistant persistent notifications and repair issues.
+  include_persistent:
+    name: Include Persistent Notifications
+    description: Forward Home Assistant persistent_notification items.
+  include_repairs:
+    name: Include Repair Issues
+    description: Forward active Home Assistant repair dashboard warnings.
+  promote_critical:
+    name: Promote Critical Alerts
+    description: Elevate smoke, leak, security, and error events to priority 5.
+  sync_dismiss:
+    name: Sync Dismiss to HA
+    description: Call persistent_notification.dismiss when an item is dismissed.

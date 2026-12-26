@@ -1,0 +1,46 @@
+slug: ha-kadermanager-events
+name: KaderManager Events
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Team event and comment translator for HA KaderManager with read_only and full_access capability probing.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/ha-kadermanager-events
+kind: notification_source
+category: sports
+virtual_app_id:
+builtin: true
+default_enabled: false
+core_protected: false
+removable: true
+availability: opt_in
+preset_defaults:
+  minimal_standalone: false
+  default: false
+  faserf_default: true
+engine: js:ha-kadermanager-events
+platforms:
+  - android_phone
+  - android_tv
+  - windows
+  - web
+facets:
+  - notification_source
+capabilities:
+  - notification_source
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: false
+  access_mode: read_only
+  include_events: true
+  include_comments: true
+  remind_unanswered: true
+schema:
+  enabled: bool
+  access_mode: list(read_only|full_access)
+  include_events: bool
+  include_comments: bool
+  remind_unanswered: bool
+secrets: []

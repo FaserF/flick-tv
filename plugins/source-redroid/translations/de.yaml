@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Redroid-Quelle aktivieren
+    description: Benachrichtigungen von virtuellen Android-Testumgebungen überbrücken.
+  strict_isolation:
+    name: Strikte Isolation
+    description: Virtuelle Android-Benachrichtigungen strikt von physischen Geräten trennen.
+  mute_system_packages:
+    name: Systempakete stummschalten
+    description: Störende Android-System-, Play-Store- und GMS-Hinweise unterdrücken.
+  muted_packages:
+    name: Stummgeschaltete Pakete
+    description: Kommagetrennte Paketnamen, die beim Abruf ignoriert werden.
+  forward_actions:
+    name: Aktionen weiterleiten
+    description: Redroid-Benachrichtigungsaktionen an das virtuelle Gerät zurücksenden.

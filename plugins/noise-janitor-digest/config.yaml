@@ -1,0 +1,41 @@
+slug: noise-janitor-digest
+name: Noise Janitor & Digest
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: PG18 learned soft-dismisser that routes noisy alerts to Dismissed 7d, builds an adaptive AI Digest, and learns from Allow next time? reflex feedback.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/noise-janitor-digest
+kind: autonomous_assistant
+category: wellbeing
+virtual_app_id:
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: js:noise-janitor-digest
+platforms:
+  - android_phone
+  - android_tv
+  - windows
+  - web
+facets:
+  - notification_assistant
+capabilities:
+  - notification_assistant
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  soft_dismiss_days: 7
+  digest_enabled: true
+  reflex_prompt_enabled: true
+  min_dismiss_count: 3
+schema:
+  enabled: bool
+  soft_dismiss_days: int
+  digest_enabled: bool
+  reflex_prompt_enabled: bool
+  min_dismiss_count: int
+secrets: []

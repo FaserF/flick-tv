@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: OTP- und Paket-Extraktor aktivieren
+    description: Automatische 2FA/OTP-Erkennung und Live-Update-Hochstufung ein- oder ausschalten.
+  otp_clipboard_ttl_seconds:
+    name: OTP-Zwischenablage-Dauer (Sekunden)
+    description: Extrahierte Einmalcodes nach dieser Zeit automatisch aus der Zwischenablage entfernen.
+  otp_active_device_only:
+    name: Nur aktives Gerät
+    description: Extrahierte OTP-Codes nur in die Zwischenablage des aktuell aktiven Geräts kopieren.
+  parcel_live_updates:
+    name: Paket-Live-Updates
+    description: DHL- und Paketverfolgungs-Benachrichtigungen zu Android-18-Live-Updates hochstufen.
+  flight_live_updates:
+    name: Flug-Live-Updates
+    description: Boarding-, Gate- und Verspätungsmeldungen zu Android-18-Live-Updates hochstufen.

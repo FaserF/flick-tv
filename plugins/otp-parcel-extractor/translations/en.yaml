@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Enable OTP & Parcel Extractor
+    description: Turn autonomous 2FA/OTP extraction and Live Update promotion on or off.
+  otp_clipboard_ttl_seconds:
+    name: OTP Clipboard TTL (seconds)
+    description: Auto-clear extracted one-time codes from the clipboard after this many seconds.
+  otp_active_device_only:
+    name: Active Device Only
+    description: Copy extracted OTP codes only to the currently active device clipboard.
+  parcel_live_updates:
+    name: Parcel Live Updates
+    description: Promote DHL and parcel tracking notifications to Android 18 Live Updates.
+  flight_live_updates:
+    name: Flight Live Updates
+    description: Promote flight boarding, gate, and delay notifications to Android 18 Live Updates.

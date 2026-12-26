@@ -1,0 +1,46 @@
+slug: source-redroid
+name: Redroid Virtual Notifications
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Isolated virtual Android (Redroid) notification bridge with per-package mute lists and action/dismiss roundtrips.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/source-redroid
+kind: notification_source
+category: cloud
+virtual_app_id:
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+availability: default_on
+preset_defaults:
+  minimal_standalone: true
+  default: true
+  faserf_default: true
+engine: js:source-redroid
+platforms:
+  - android_phone
+  - android_tv
+  - windows
+  - web
+facets:
+  - notification_source
+capabilities:
+  - notification_source
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  strict_isolation: true
+  mute_system_packages: true
+  muted_packages: "android,com.android.systemui,com.android.vending,com.google.android.gms"
+  forward_actions: true
+schema:
+  enabled: bool
+  strict_isolation: bool
+  mute_system_packages: bool
+  muted_packages: str
+  forward_actions: bool
+secrets: []

@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Enable Wellbeing Source
+    description: Publish launcher wellbeing and eye-care cues to the notification hub.
+  include_screen_time:
+    name: Include Screen Time Cues
+    description: Surface daily screen-time threshold reminders.
+  include_break_reminders:
+    name: Include Break Reminders
+    description: Surface eye-care, posture, and hydration break prompts.
+  include_bedtime_cues:
+    name: Include Bedtime Cues
+    description: Surface evening wind-down and warm-spectrum cues.
+  quiet_snooze_minutes:
+    name: Snooze Duration (Minutes)
+    description: Default snooze duration when deferring a wellbeing reminder.

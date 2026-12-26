@@ -1,0 +1,44 @@
+slug: source-windows-os
+name: Windows OS Notifications
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Translates Windows Toast and Action Center notifications into NotificationEnvelope v2 with tag deduplication and dismiss sync.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/source-windows-os
+kind: notification_source
+category: system
+virtual_app_id:
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+availability: default_on
+preset_defaults:
+  minimal_standalone: true
+  default: true
+  faserf_default: true
+engine: js:source-windows-os
+platforms:
+  - windows
+  - web
+facets:
+  - notification_source
+capabilities:
+  - notification_source
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  include_toast_history: true
+  forward_actions: true
+  dedupe_by_tag: true
+  sync_dismiss: true
+schema:
+  enabled: bool
+  include_toast_history: bool
+  forward_actions: bool
+  dedupe_by_tag: bool
+  sync_dismiss: bool
+secrets: []

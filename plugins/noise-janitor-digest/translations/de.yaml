@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Noise Janitor & Digest aktivieren
+    description: Gelerntes Soft-Dismiss und die adaptive KI-Zusammenfassung ein- oder ausschalten.
+  soft_dismiss_days:
+    name: Soft-Dismiss-Aufbewahrung (Tage)
+    description: Anzahl der Tage, die stumm archivierte Benachrichtigungen in Verworfen 7T bleiben.
+  digest_enabled:
+    name: Adaptive KI-Zusammenfassung
+    description: Soft-dismissed Benachrichtigungen in einer adaptiven KI-Übersicht bündeln.
+  reflex_prompt_enabled:
+    name: Nächstes Mal erlauben-Abfrage
+    description: Eine „Nächstes Mal erlauben?“-Rückfrage anzeigen, damit Regeln umkehrbar bleiben.
+  min_dismiss_count:
+    name: Minimale Verwerfungsanzahl
+    description: Gelernte Anzahl an Verwerfungen, bevor ein Kanal nach Verworfen 7T geleitet wird.

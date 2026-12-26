@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: KaderManager-Quelle aktivieren
+    description: Team-Termine und Kommentare aus Home Assistant KaderManager übersetzen.
+  access_mode:
+    name: Zugriffsmodus
+    description: read_only oder full_access entsprechend der erkannten Schreibrechte wählen.
+  include_events:
+    name: Team-Termine einbeziehen
+    description: Benachrichtigungen für Trainings, Spiele und Terminänderungen ausgeben.
+  include_comments:
+    name: Kommentare einbeziehen
+    description: Benachrichtigungen für neue Team-Kommentare und Antworten ausgeben.
+  remind_unanswered:
+    name: An offene Zusagen erinnern
+    description: Erinnerungen an offene Zu-/Absagen auf Priorität 4 hochstufen.

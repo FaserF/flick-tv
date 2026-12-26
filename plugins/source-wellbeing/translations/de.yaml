@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Wellbeing-Quelle aktivieren
+    description: Wohlbefindens- und Augenschutz-Hinweise an das Benachrichtigungszentrum senden.
+  include_screen_time:
+    name: Bildschirmzeit-Hinweise einbeziehen
+    description: Erinnerungen bei erreichten Bildschirmzeit-Schwellenwerten anzeigen.
+  include_break_reminders:
+    name: Pausenerinnerungen einbeziehen
+    description: Hinweise für Augen-, Haltungs- und Trinkpausen anzeigen.
+  include_bedtime_cues:
+    name: Schlafenszeit-Hinweise einbeziehen
+    description: Abendliche Wind-down- und Warmlicht-Hinweise anzeigen.
+  quiet_snooze_minutes:
+    name: Schlummerdauer (Minuten)
+    description: Standard-Schlummerdauer beim Verschieben einer Wellbeing-Erinnerung.

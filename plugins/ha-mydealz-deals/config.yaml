@@ -1,0 +1,46 @@
+slug: ha-mydealz-deals
+name: MyDealz Deals
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Translates Home Assistant MyDealz sensors into filtered deal alerts with min-temperature and muted-keyword controls.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/ha-mydealz-deals
+kind: notification_source
+category: deals
+virtual_app_id:
+builtin: true
+default_enabled: false
+core_protected: false
+removable: true
+availability: opt_in
+preset_defaults:
+  minimal_standalone: false
+  default: false
+  faserf_default: true
+engine: js:ha-mydealz-deals
+platforms:
+  - android_phone
+  - android_tv
+  - windows
+  - web
+facets:
+  - notification_source
+capabilities:
+  - notification_source
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: false
+  min_temperature: 100
+  muted_keywords: ""
+  include_freebies: true
+  max_items_per_poll: 25
+schema:
+  enabled: bool
+  min_temperature: int
+  muted_keywords: str
+  include_freebies: bool
+  max_items_per_poll: int
+secrets: []

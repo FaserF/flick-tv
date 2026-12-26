@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: MyDealz-Deals-Quelle aktivieren
+    description: MyDealz-Sensoren aus Home Assistant in Deal-Benachrichtigungen übersetzen.
+  min_temperature:
+    name: Mindesttemperatur
+    description: Nur Deals mit mindestens dieser MyDealz-Gradzahl anzeigen.
+  muted_keywords:
+    name: Stummgeschaltete Begriffe
+    description: Kommagetrennte Begriffe oder Händler, die ausgeschlossen werden.
+  include_freebies:
+    name: Gratis-Deals einbeziehen
+    description: Kostenlose Angebote auch unterhalb der Mindesttemperatur anzeigen.
+  max_items_per_poll:
+    name: Max. Deals pro Abruf
+    description: Obergrenze für Deal-Benachrichtigungen pro Abrufzyklus.

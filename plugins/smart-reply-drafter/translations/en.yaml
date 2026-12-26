@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Enable Smart Reply Drafter
+    description: Generate context-aware reply drafts for substantive incoming messages.
+  min_word_count:
+    name: Minimum Word Count
+    description: Minimum number of words required before drafting replies (always strictly above 3).
+  never_auto_send:
+    name: Never Auto-Send
+    description: Require explicit user confirmation before sending any drafted reply.
+  skip_filler_messages:
+    name: Skip Filler Messages
+    description: Ignore short acknowledgments and filler texts such as ok, thanks, or emoji-only messages.
+  max_drafts:
+    name: Maximum Drafts
+    description: Maximum number of reply drafts to generate per notification.

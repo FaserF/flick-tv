@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Action-Loop-Assistent aktivieren
+    description: Follow-ups, Fristen und Termine aus eingehenden Benachrichtigungen extrahieren.
+  extract_deadlines:
+    name: Fristen erkennen
+    description: Fälligkeiten und Fristangaben erkennen, um offene Aufgaben zu verfolgen.
+  extract_appointments:
+    name: Termine erkennen
+    description: Besprechungen und Kalendereinträge mit Datums- oder Zeitangabe erkennen.
+  extract_followups:
+    name: Follow-ups erkennen
+    description: Ausdrückliche Rückruf-, Antwort- und Nachfass-Erinnerungen erkennen.
+  allow_safe_routines:
+    name: Sichere Routinen erlauben
+    description: Freigegebene, nicht-destruktive Telefon- und Home-Assistant-Routinen vorschlagen.

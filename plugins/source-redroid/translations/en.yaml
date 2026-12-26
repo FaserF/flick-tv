@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Enable Redroid Source
+    description: Bridge notifications from virtual Android testbed containers.
+  strict_isolation:
+    name: Strict Isolation
+    description: Keep virtual Android notifications strictly isolated from physical phone streams.
+  mute_system_packages:
+    name: Mute System Packages
+    description: Suppress noisy Android system, Play Store, and GMS background alerts.
+  muted_packages:
+    name: Muted Package List
+    description: Comma-separated package names excluded from polling.
+  forward_actions:
+    name: Forward Actions
+    description: Relay Redroid notification actions back to the virtual device.

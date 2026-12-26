@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Foodsharing-Warnungen aktivieren
+    description: Essenskörbe, Abholungen und Glocken aus Home Assistant übersetzen.
+  include_baskets:
+    name: Essenskörbe einbeziehen
+    description: Benachrichtigungen für neu verfügbare Essenskörbe ausgeben.
+  include_pickups:
+    name: Abholungen einbeziehen
+    description: Benachrichtigungen für bevorstehende oder freie Abholtermine ausgeben.
+  include_bells:
+    name: Glockenmeldungen einbeziehen
+    description: Benachrichtigungen für Foodsharing-Glocken und Nachrichten ausgeben.
+  priority_pickups:
+    name: Abholungen priorisieren
+    description: Betriebs-Abholungen auf Priorität 4 hochstufen.

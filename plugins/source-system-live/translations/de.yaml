@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: System-Live-Quelle aktivieren
+    description: Launcher-Updates, Verbindungsalarme und Fortschrittskarten weiterleiten.
+  include_updates:
+    name: Update-Hinweise einbeziehen
+    description: Hinweise zu Launcher-, Plugin- und Erweiterungs-Updates anzeigen.
+  include_connectivity:
+    name: Verbindungshinweise einbeziehen
+    description: Statusänderungen von Mesh, VPN und Companion-Verbindung anzeigen.
+  include_progress_cards:
+    name: Fortschrittskarten einbeziehen
+    description: Laufende Download-, Build- und Synchronisierungs-Fortschritte anzeigen.
+  promote_live_updates:
+    name: Live Updates hochstufen
+    description: Laufende Fortschrittsmeldungen als Android Live Updates markieren.

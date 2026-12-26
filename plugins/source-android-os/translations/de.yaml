@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Android-OS-Quelle aktivieren
+    description: Android-Systembenachrichtigungen abrufen und in das Mesh normalisieren.
+  include_silent:
+    name: Stumme Benachrichtigungen einbeziehen
+    description: Leise Benachrichtigungen niedriger Priorität zusätzlich weiterleiten.
+  forward_reply_actions:
+    name: Inline-Antwortaktionen weiterleiten
+    description: Direktantworten aus Android-Messenger-Benachrichtigungen bereitstellen.
+  group_by_package:
+    name: Nach Paket gruppieren
+    description: Den Paketnamen als Standard-Gruppenschlüssel verwenden.
+  sync_dismiss:
+    name: Verwerfen ans OS synchronisieren
+    description: Manuelles Verwerfen zurück an Android StatusBarNotification senden.

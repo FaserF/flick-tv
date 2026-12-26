@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Mail-Hub-Quelle aktivieren
+    description: E-Mails und Keepalive-Sensoren aus HA Mail Hub in Benachrichtigungen übersetzen.
+  coalesce_threads:
+    name: Threads bündeln
+    description: Mehrere Antworten mit gleichem Betreff in einer Karte zusammenfassen.
+  classify_newsletters:
+    name: Newsletter erkennen
+    description: Newsletter anhand von Headern und Abmelde-Heuristiken klassifizieren.
+  mute_newsletters:
+    name: Newsletter stummschalten
+    description: Erkannte Newsletter aus aktiven Benachrichtigungen ausblenden.
+  promote_keepalive_alerts:
+    name: Keepalive-Alarme hochstufen
+    description: Überfällige oder fehlerhafte Mail-Keepalive-Warnungen auf Priorität 5 setzen.

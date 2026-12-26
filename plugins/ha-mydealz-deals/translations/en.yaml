@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Enable MyDealz Deals Source
+    description: Translate Home Assistant MyDealz deal sensors into notifications.
+  min_temperature:
+    name: Minimum Temperature
+    description: Only emit deals meeting or exceeding this MyDealz degree score.
+  muted_keywords:
+    name: Muted Keywords
+    description: Comma-separated terms or merchants excluded from deal alerts.
+  include_freebies:
+    name: Include Freebies
+    description: Allow free deals even when their temperature is below the threshold.
+  max_items_per_poll:
+    name: Max Deals per Poll
+    description: Upper bound on deal notifications emitted in a single poll cycle.

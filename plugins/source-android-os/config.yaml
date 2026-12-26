@@ -1,0 +1,44 @@
+slug: source-android-os
+name: Android OS Notifications
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Normalizes Android StatusBarNotification events into NotificationEnvelope v2 with reply and cross-device dismiss sync.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/source-android-os
+kind: notification_source
+category: system
+virtual_app_id:
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+availability: default_on
+preset_defaults:
+  minimal_standalone: true
+  default: true
+  faserf_default: true
+engine: js:source-android-os
+platforms:
+  - android_phone
+  - android_tv
+facets:
+  - notification_source
+capabilities:
+  - notification_source
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  include_silent: false
+  forward_reply_actions: true
+  group_by_package: true
+  sync_dismiss: true
+schema:
+  enabled: bool
+  include_silent: bool
+  forward_reply_actions: bool
+  group_by_package: bool
+  sync_dismiss: bool
+secrets: []

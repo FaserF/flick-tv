@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Enable Windows OS Source
+    description: Poll and normalize Windows Action Center toast notifications.
+  include_toast_history:
+    name: Include Toast History
+    description: Include persisted toast entries from the Windows Action Center history.
+  forward_actions:
+    name: Forward Toast Actions
+    description: Expose interactive toast buttons and text inputs inside the mesh.
+  dedupe_by_tag:
+    name: Deduplicate by Tag
+    description: Drop duplicate toast updates sharing the same group and tag key.
+  sync_dismiss:
+    name: Sync Dismiss to OS
+    description: Remove dismissed notifications from Windows Action Center.

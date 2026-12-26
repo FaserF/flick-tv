@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Enable Action Loop Assistant
+    description: Extract follow-ups, deadlines, and appointments from incoming notifications.
+  extract_deadlines:
+    name: Extract Deadlines
+    description: Detect due dates and deadline mentions to track open commitments.
+  extract_appointments:
+    name: Extract Appointments
+    description: Detect meetings and calendar appointments with date or time hints.
+  extract_followups:
+    name: Extract Follow-Ups
+    description: Detect explicit follow-up, callback, and reply reminders.
+  allow_safe_routines:
+    name: Allow Safe Routines
+    description: Suggest allowlisted non-destructive phone and Home Assistant routines.

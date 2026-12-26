@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Enable Noise Janitor & Digest
+    description: Turn learned soft-dismissal and adaptive AI Digest routing on or off.
+  soft_dismiss_days:
+    name: Soft-Dismiss Retention (days)
+    description: Number of days to keep soft-dismissed notifications in the Dismissed 7d bucket.
+  digest_enabled:
+    name: Adaptive AI Digest
+    description: Group soft-dismissed notifications into a periodic adaptive AI Digest summary.
+  reflex_prompt_enabled:
+    name: Allow Next Time Reflex Prompt
+    description: Offer an Allow next time? prompt so soft-dismissed sources stay reversible.
+  min_dismiss_count:
+    name: Minimum Dismiss Count
+    description: Learned dismissal count required before auto-routing a noisy channel to Dismissed 7d.

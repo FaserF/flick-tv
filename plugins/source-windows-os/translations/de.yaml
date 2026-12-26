@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Windows-OS-Quelle aktivieren
+    description: Windows-Action-Center-Benachrichtigungen abrufen und normalisieren.
+  include_toast_history:
+    name: Toast-Verlauf einbeziehen
+    description: Gespeicherte Einträge aus dem Windows-Benachrichtigungsverlauf einbeziehen.
+  forward_actions:
+    name: Toast-Aktionen weiterleiten
+    description: Interaktive Toast-Schaltflächen und Eingabefelder im Mesh bereitstellen.
+  dedupe_by_tag:
+    name: Nach Tag deduplizieren
+    description: Doppelte Toast-Updates mit gleicher Gruppe und gleichem Tag verwerfen.
+  sync_dismiss:
+    name: Verwerfen ans OS synchronisieren
+    description: Verworfene Benachrichtigungen aus dem Windows Action Center entfernen.

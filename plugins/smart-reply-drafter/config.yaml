@@ -1,0 +1,40 @@
+slug: smart-reply-drafter
+name: Smart Reply Drafter
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Context-aware reply drafter for substantive messaging notifications (>3 words). Never auto-sends and skips filler messages.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/smart-reply-drafter
+kind: autonomous_assistant
+category: assistant
+virtual_app_id:
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: js:smart-reply-drafter
+platforms:
+  - android_phone
+  - windows
+  - web
+facets:
+  - notification_assistant
+capabilities:
+  - notification_assistant
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  min_word_count: 4
+  never_auto_send: true
+  skip_filler_messages: true
+  max_drafts: 2
+schema:
+  enabled: bool
+  min_word_count: int
+  never_auto_send: bool
+  skip_filler_messages: bool
+  max_drafts: int
+secrets: []

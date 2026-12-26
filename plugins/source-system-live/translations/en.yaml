@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Enable System Live Source
+    description: Forward launcher updates, connectivity alerts, and progress cards.
+  include_updates:
+    name: Include Update Alerts
+    description: Surface launcher, plugin, and extension update notifications.
+  include_connectivity:
+    name: Include Connectivity Alerts
+    description: Surface mesh, VPN, and companion link status changes.
+  include_progress_cards:
+    name: Include Progress Cards
+    description: Surface ongoing download, build, and sync progress indicators.
+  promote_live_updates:
+    name: Promote Live Updates
+    description: Elevate ongoing progress notifications to Android Live Updates.

@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Enable Mail Hub Source
+    description: Translate HA Mail Hub emails and keepalive sensors into notifications.
+  coalesce_threads:
+    name: Coalesce Threads
+    description: Group multiple replies with the same normalized subject into one card.
+  classify_newsletters:
+    name: Classify Newsletters
+    description: Detect newsletters from headers and unsubscribe heuristics.
+  mute_newsletters:
+    name: Mute Newsletters
+    description: Suppress detected newsletter emails from active notifications.
+  promote_keepalive_alerts:
+    name: Promote Keepalive Alerts
+    description: Elevate overdue or failing mail keepalive alerts to priority 5.

@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: HA-Benachrichtigungsquelle aktivieren
+    description: Dauerhafte Benachrichtigungen und Repairs aus Home Assistant normalisieren.
+  include_persistent:
+    name: Dauerhafte Benachrichtigungen einbeziehen
+    description: Home-Assistant-Einträge aus persistent_notification weiterleiten.
+  include_repairs:
+    name: Repair-Hinweise einbeziehen
+    description: Aktive Warnungen aus dem Home-Assistant-Reparaturbereich weiterleiten.
+  promote_critical:
+    name: Kritische Alarme hochstufen
+    description: Rauch-, Wasser-, Sicherheits- und Fehlerereignisse auf Priorität 5 setzen.
+  sync_dismiss:
+    name: Verwerfen an HA synchronisieren
+    description: Beim Verwerfen persistent_notification.dismiss in Home Assistant aufrufen.

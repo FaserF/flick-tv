@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Enable Android OS Source
+    description: Poll and normalize Android system notifications into the unified mesh.
+  include_silent:
+    name: Include Silent Notifications
+    description: Forward low-importance silent notifications alongside active alerts.
+  forward_reply_actions:
+    name: Forward Inline Reply Actions
+    description: Expose inline reply actions from Android messaging notifications.
+  group_by_package:
+    name: Group by Package
+    description: Use the source package name as the default notification group key.
+  sync_dismiss:
+    name: Sync Dismiss to OS
+    description: Broadcast manual dismissals back to Android StatusBarNotification.

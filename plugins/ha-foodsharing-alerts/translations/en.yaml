@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Enable Foodsharing Alerts
+    description: Translate Foodsharing baskets, pickups, and bells from Home Assistant.
+  include_baskets:
+    name: Include Baskets
+    description: Emit notifications for newly available food baskets.
+  include_pickups:
+    name: Include Pickup Slots
+    description: Emit notifications for upcoming or open store pickup slots.
+  include_bells:
+    name: Include Bell Messages
+    description: Emit notifications for Foodsharing bell and message alerts.
+  priority_pickups:
+    name: Prioritize Pickups
+    description: Elevate store pickup notifications to priority 4.

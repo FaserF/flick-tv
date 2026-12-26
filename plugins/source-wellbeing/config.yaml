@@ -1,0 +1,46 @@
+slug: source-wellbeing
+name: Wellbeing & Eye Care Reminders
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Delivers screen-time, break, hydration, eye-care, and bedtime reminders through the unified notification mesh.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/source-wellbeing
+kind: notification_source
+category: wellbeing
+virtual_app_id:
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+availability: default_on
+preset_defaults:
+  minimal_standalone: true
+  default: true
+  faserf_default: true
+engine: js:source-wellbeing
+platforms:
+  - android_phone
+  - android_tv
+  - windows
+  - web
+facets:
+  - notification_source
+capabilities:
+  - notification_source
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  include_screen_time: true
+  include_break_reminders: true
+  include_bedtime_cues: true
+  quiet_snooze_minutes: 15
+schema:
+  enabled: bool
+  include_screen_time: bool
+  include_break_reminders: bool
+  include_bedtime_cues: bool
+  quiet_snooze_minutes: int
+secrets: []

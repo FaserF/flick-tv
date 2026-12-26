@@ -1,0 +1,46 @@
+slug: ha-foodsharing-alerts
+name: Foodsharing Alerts
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Translates Home Assistant Foodsharing baskets, pickup slots, and bell notifications into actionable alerts.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/ha-foodsharing-alerts
+kind: notification_source
+category: community
+virtual_app_id:
+builtin: true
+default_enabled: false
+core_protected: false
+removable: true
+availability: opt_in
+preset_defaults:
+  minimal_standalone: false
+  default: false
+  faserf_default: true
+engine: js:ha-foodsharing-alerts
+platforms:
+  - android_phone
+  - android_tv
+  - windows
+  - web
+facets:
+  - notification_source
+capabilities:
+  - notification_source
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: false
+  include_baskets: true
+  include_pickups: true
+  include_bells: true
+  priority_pickups: true
+schema:
+  enabled: bool
+  include_baskets: bool
+  include_pickups: bool
+  include_bells: bool
+  priority_pickups: bool
+secrets: []
