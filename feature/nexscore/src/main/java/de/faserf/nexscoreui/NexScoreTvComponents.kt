@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,6 +57,36 @@ internal object NexScorePalette {
     val TextPrimary = Color(0xFFF8FAFC)
     val TextSecondary = Color(0xFF94A3B8)
     val BorderIdle = Color(0xFF283558)
+}
+
+/**
+ * Non-focusable static surface container for cards wrapping interactive controls.
+ * Prevents Android TV D-Pad focus traps caused by empty clickable parent cards.
+ */
+@Composable
+internal fun NexScorePanel(
+    modifier: Modifier = Modifier,
+    isTv: Boolean = false,
+    selected: Boolean = false,
+    accentColor: Color = NexScorePalette.BorderIdle,
+    cornerRadius: Dp = 16.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(cornerRadius),
+        color = if (selected) accentColor.copy(alpha = 0.14f) else NexScorePalette.SurfaceCard,
+        border = BorderStroke(
+            if (selected) 1.5.dp else 1.dp,
+            if (selected) accentColor else if (accentColor == NexScorePalette.BorderIdle) NexScorePalette.BorderIdle else accentColor.copy(alpha = 0.45f),
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(if (isTv) 16.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            content = content,
+        )
+    }
 }
 
 /**
@@ -212,3 +243,13 @@ internal fun NexScoreBadge(label: String, color: Color = NexScorePalette.Accent)
         Text(text = label, color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
+
+@Composable
+internal fun nexScoreTextFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = Color.White,
+    unfocusedTextColor = Color.White,
+    focusedBorderColor = NexScorePalette.Accent,
+    unfocusedBorderColor = NexScorePalette.BorderIdle,
+    focusedLabelColor = NexScorePalette.Accent,
+    unfocusedLabelColor = NexScorePalette.TextSecondary,
+)

@@ -4,16 +4,16 @@ export type GameCategory = "scoreboard" | "digital" | "party_deck" | "sudoku";
 
 export type ScoreboardId =
   | "volleyball"
+  | "volleyball_beach"
   | "darts"
-  | "table_tennis"
-  | "skat"
   | "wizard"
   | "schafkopf"
   | "arschloch"
   | "kniffel"
   | "qwixx"
   | "romme"
-  | "phase10";
+  | "phase10"
+  | "generic";
 
 export type DigitalGameId =
   | "wizard"
@@ -24,11 +24,14 @@ export type DigitalGameId =
   | "romme"
   | "phase10";
 
+export type DigitalGameIdInput = DigitalGameId | `${DigitalGameId}_digital`;
+
 export type PartyDeckId = "sipdeck" | "buzztap" | "factquest" | "wayquest";
 
 export type SudokuVariant = "standard" | "diagonal" | "hyper" | "mini6x6";
-export type SudokuMode = "casual" | "timed" | "zen";
-export type SudokuTheme = "glass" | "paper" | "neon" | "forest";
+export type SudokuMode = "classic" | "zen" | "timeAttack";
+export type SudokuTheme = "aether" | "zen" | "midnight" | "cyberpunk";
+export type SudokuDifficulty = "easy" | "medium" | "hard" | "expert";
 
 export interface NexScorePlayer {
   id: string;
@@ -38,6 +41,7 @@ export interface NexScorePlayer {
   isBot?: boolean;
   wins: number;
   gamesPlayed: number;
+  updated_at_ms?: number;
 }
 
 export interface NexScoreGroup {
@@ -45,6 +49,7 @@ export interface NexScoreGroup {
   name: string;
   playerIds: string[];
   createdAt: string;
+  updated_at_ms?: number;
 }
 
 export interface NexScoreSession {
@@ -56,7 +61,9 @@ export interface NexScoreSession {
   endedAt?: string;
   scores: Record<string, number>;
   winnerId?: string;
+  lowestWins?: boolean;
   roomCode?: string;
+  updated_at_ms?: number;
 }
 
 export interface LeaderboardEntry {
@@ -85,6 +92,7 @@ export interface GameCatalogEntry {
 
 export interface NexScoreStatus {
   online: boolean;
+  enabled?: boolean;
   version?: string;
   decksAvailable?: string[];
   activeRooms?: number;
@@ -123,6 +131,7 @@ export interface PartyDeckPayload {
 }
 
 export type VolleyballRulePreset = "dvv" | "bvv" | "beach";
+export type VolleyballStroke = Array<[number, number]>;
 
 export interface VolleyballHandSignal {
   id: number;
@@ -130,6 +139,13 @@ export interface VolleyballHandSignal {
   titleDe: string;
   gesture: string;
   referee: "first" | "second" | "both";
+}
+
+export interface VolleyballSetRecord {
+  a: number;
+  b: number;
+  timeoutsA?: number;
+  timeoutsB?: number;
 }
 
 export interface VolleyballMatchState {
@@ -140,14 +156,37 @@ export interface VolleyballMatchState {
   pointsB: number;
   setsA: number;
   setsB: number;
-  setHistory: Array<{ a: number; b: number }>;
+  setHistory: VolleyballSetRecord[];
   timeoutsA: number;
   timeoutsB: number;
   serving: "A" | "B";
   sidesSwapped: boolean;
-  captainSigA: string;
-  captainSigB: string;
-  refereeSig: string;
+  captainStrokesA: VolleyballStroke[];
+  captainStrokesB: VolleyballStroke[];
+  refereeStrokes: VolleyballStroke[];
+}
+
+export interface VolleyballPdfPayload {
+  ruleset: "DVV" | "BVV" | "Beach";
+  team_a: string;
+  team_b: string;
+  sets: Array<{
+    set_number: number;
+    score_a: number;
+    score_b: number;
+    timeouts_a: number;
+    timeouts_b: number;
+  }>;
+  summary: {
+    timeouts_a: number;
+    timeouts_b: number;
+    first_server: string;
+  };
+  signatures: {
+    captain_a: VolleyballStroke[];
+    captain_b: VolleyballStroke[];
+    referee: VolleyballStroke[];
+  };
 }
 
 export interface NexScoreRoom {
@@ -175,17 +214,17 @@ export const SCOREBOARD_DEFINITIONS: Array<{
   description: string;
   tags: string[];
 }> = [
-  { id: "volleyball", title: "Volleyball", minPlayers: 2, maxPlayers: 12, description: "DVV, BVV & Beach rules, side-switch, 14 hand signals & PDF sheet.", tags: ["sport", "pdf"] },
-  { id: "darts", title: "Darts 301 / 501", minPlayers: 1, maxPlayers: 8, description: "Countdown scoring with double-out checkout suggestions.", tags: ["sport", "checkout"] },
-  { id: "table_tennis", title: "Table Tennis", minPlayers: 2, maxPlayers: 4, description: "11-point sets with win-by-two & serve rotation indicator.", tags: ["sport", "fast"] },
-  { id: "skat", title: "Skat", minPlayers: 3, maxPlayers: 4, description: "Classic Grand/Suit/Null bidding value scorer.", tags: ["cards", "classic"] },
-  { id: "wizard", title: "Wizard", minPlayers: 3, maxPlayers: 6, description: "Bid vs. tricks (+20 exact, +10 per trick, -10 per diff).", tags: ["cards", "tricks"] },
-  { id: "schafkopf", title: "Schafkopf", minPlayers: 4, maxPlayers: 4, description: "Bavarian Sauspiel, Wenz, Geier & Solo tariff tracker.", tags: ["cards", "bavaria"] },
-  { id: "arschloch", title: "Arschloch", minPlayers: 3, maxPlayers: 8, description: "Round finishing rank rotation & points ladder.", tags: ["cards", "party"] },
-  { id: "kniffel", title: "Kniffel", minPlayers: 1, maxPlayers: 8, description: "Upper bonus (+35 at 63) & lower combination totals.", tags: ["dice", "classic"] },
-  { id: "qwixx", title: "Qwixx", minPlayers: 2, maxPlayers: 5, description: "4 color row triangular scoring, locks & -5 penalties.", tags: ["dice", "fast"] },
-  { id: "romme", title: "Rommé", minPlayers: 2, maxPlayers: 6, description: "Round hand penalty tracker with Hand-Rommé double flag.", tags: ["cards", "classic"] },
+  { id: "volleyball", title: "Volleyball", minPlayers: 2, maxPlayers: 12, description: "DVV Bo5 (25/15) & BVV (3×25), 14 hand signals & PDF sheet.", tags: ["sport", "pdf"] },
+  { id: "volleyball_beach", title: "Beach Volleyball", minPlayers: 2, maxPlayers: 4, description: "Beach Bo3 (21/15) with side-switch every 7/5 pts & PDF sheet.", tags: ["sport", "beach"] },
+  { id: "darts", title: "Darts 301 / 501", minPlayers: 1, maxPlayers: 8, description: "Countdown scoring with S/D/T darts & double-out checkout hints.", tags: ["sport", "checkout"] },
+  { id: "wizard", title: "Wizard", minPlayers: 3, maxPlayers: 6, description: "Per-player bids vs. tricks (+20 exact, +10/trick, -10/diff).", tags: ["cards", "tricks"] },
+  { id: "schafkopf", title: "Schafkopf", minPlayers: 4, maxPlayers: 4, description: "Bavarian Sauspiel, Wenz, Geier, Solo & Ramsch zero-sum tracker.", tags: ["cards", "bavaria"] },
+  { id: "arschloch", title: "Arschloch", minPlayers: 3, maxPlayers: 8, description: "Rank role picker & card-exchange prompts between rounds.", tags: ["cards", "party"] },
+  { id: "kniffel", title: "Kniffel", minPlayers: 1, maxPlayers: 8, description: "Full 13-category scorecard with upper +35 bonus at >= 63.", tags: ["dice", "classic"] },
+  { id: "qwixx", title: "Qwixx", minPlayers: 2, maxPlayers: 5, description: "4 clickable color rows, locks (5+), misthrows (-5) & triangular sum.", tags: ["dice", "fast"] },
+  { id: "romme", title: "Rommé", minPlayers: 2, maxPlayers: 6, description: "Leftover hand pts tracker with Hand-Rommé ×2 flag.", tags: ["cards", "classic"] },
   { id: "phase10", title: "Phase 10", minPlayers: 2, maxPlayers: 6, description: "Track phases 1–10 completion and leftover card penalties.", tags: ["cards", "family"] },
+  { id: "generic", title: "Generic", minPlayers: 1, maxPlayers: 16, description: "Custom delta scorer with target score & lowest-wins toggle.", tags: ["custom", "flex"] },
 ];
 
 export const DIGITAL_GAME_DEFINITIONS: Array<{
@@ -195,13 +234,13 @@ export const DIGITAL_GAME_DEFINITIONS: Array<{
   maxPlayers: number;
   description: string;
 }> = [
-  { id: "wizard", title: "Wizard (Digital + Bots)", minPlayers: 3, maxPlayers: 6, description: "Simulated bidding & trick-taking rounds against AI bots." },
-  { id: "schafkopf", title: "Schafkopf (Digital + Bots)", minPlayers: 4, maxPlayers: 4, description: "4-player Sauspiel / Solo / Wenz bot simulator." },
-  { id: "arschloch", title: "Arschloch (Digital + Bots)", minPlayers: 3, maxPlayers: 6, description: "Card-shedding ladder with automatic rank swap." },
-  { id: "kniffel", title: "Kniffel (Digital + Bots)", minPlayers: 1, maxPlayers: 6, description: "5-dice roll, hold & combo auto-scorer vs bots." },
-  { id: "qwixx", title: "Qwixx (Digital + Bots)", minPlayers: 2, maxPlayers: 5, description: "Colored dice roll & optimal row-cross AI." },
-  { id: "romme", title: "Rommé (Digital + Bots)", minPlayers: 2, maxPlayers: 6, description: "Draw/meld/discard rounds with bot hand estimation." },
-  { id: "phase10", title: "Phase 10 (Digital + Bots)", minPlayers: 2, maxPlayers: 6, description: "Progressive phase race against simulated opponents." },
+  { id: "wizard", title: "Wizard (Digital + Bots)", minPlayers: 3, maxPlayers: 6, description: "Real 60-card deck, bidding & trick-taking vs AI bots." },
+  { id: "schafkopf", title: "Schafkopf (Digital + Bots)", minPlayers: 4, maxPlayers: 4, description: "32-card Bavarian deck, contracts & zero-sum trick play." },
+  { id: "arschloch", title: "Arschloch (Digital + Bots)", minPlayers: 3, maxPlayers: 6, description: "Real card-shedding hands with rank ladder." },
+  { id: "kniffel", title: "Kniffel (Digital + Bots)", minPlayers: 1, maxPlayers: 6, description: "5-dice roll, hold & 13-category scoring vs bots." },
+  { id: "qwixx", title: "Qwixx (Digital + Bots)", minPlayers: 2, maxPlayers: 5, description: "6 colored dice & real clickable row-cross play." },
+  { id: "romme", title: "Rommé (Digital + Bots)", minPlayers: 2, maxPlayers: 6, description: "52-card draw/meld/discard hands vs AI bots." },
+  { id: "phase10", title: "Phase 10 (Digital + Bots)", minPlayers: 2, maxPlayers: 6, description: "Real numbered deck & Phase 1–10 objective race." },
 ];
 
 export const PARTY_DECK_DEFINITIONS: Array<{
@@ -255,7 +294,7 @@ export const NEXSCORE_CATALOG: GameCatalogEntry[] = [
     category: "sudoku",
     minPlayers: 1,
     maxPlayers: 1,
-    description: "Standard, Diagonal, Hyper & Mini 6x6 with 20-level campaign & share links.",
+    description: "Standard, Diagonal, Hyper & Mini 6x6 with daily puzzles, creator & share codes.",
     tags: ["puzzle", "campaign"],
   },
 ];

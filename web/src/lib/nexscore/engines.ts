@@ -1,62 +1,54 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import type { DigitalGameId, LeaderboardEntry, NexScorePlayer, NexScoreSession, ScoreboardId } from "./types";
+import type { LeaderboardEntry, NexScorePlayer, NexScoreSession, ScoreboardId } from "./types";
 
 export {
   VOLLEYBALL_HAND_SIGNALS,
   VOLLEYBALL_RULES,
   applyVolleyballPoint,
+  buildVolleyballPdfPayload,
   createVolleyballMatch,
+  getMatchWinner,
   isDecidingSet,
+  isMatchOver,
   shouldSwitchSides,
 } from "./volleyball";
 export {
   HYPER_WINDOWS,
   SUDOKU_VARIANT_META,
+  countSudokuSolutions,
+  createCustomSudokuPuzzle,
   decodeSudokuHash,
+  decodeSudokuShareCode,
   encodeSudokuHash,
+  encodeSudokuShareCode,
   findSudokuConflicts,
+  generateDailySudoku,
   generateSudoku,
   getSudokuHint,
   isDiagonalCell,
   isHyperCell,
+  loadSudokuStats,
+  recordSudokuResult,
+  solveSudokuMRV,
 } from "./sudoku";
+export {
+  createDigitalGameState,
+  normalizeDigitalGameId,
+  performDigitalHumanMove,
+  stepDigitalAiTurn,
+  type DigitalGameState,
+  type DigitalMove,
+} from "./digitalEngines";
 
 const DARTS_CHECKOUTS: Record<number, string> = {
-  170: "T20 T20 Bull",
-  167: "T20 T19 Bull",
-  164: "T20 T18 Bull",
-  161: "T20 T17 Bull",
-  160: "T20 T20 D20",
-  158: "T20 T20 D19",
-  157: "T20 T19 D20",
-  154: "T20 T18 D20",
-  151: "T20 T17 D20",
-  148: "T20 T16 D20",
-  145: "T20 T15 D20",
-  141: "T20 T19 D12",
-  140: "T20 T20 D10",
-  136: "T20 T20 D8",
-  132: "Bull Bull D16",
-  130: "T20 T20 D5",
-  121: "T20 T11 D14",
-  120: "T20 S20 D20",
-  110: "T20 S18 D16",
-  100: "T20 D20",
-  96: "T20 D18",
-  90: "T20 D15",
-  80: "T20 D10",
-  70: "T18 D8",
-  60: "S20 D20",
-  50: "Bull",
-  40: "D20",
-  36: "D18",
-  32: "D16",
-  24: "D12",
-  20: "D10",
-  16: "D8",
-  8: "D4",
-  4: "D2",
-  2: "D1",
+  170: "T20 T20 Bull", 167: "T20 T19 Bull", 164: "T20 T18 Bull", 161: "T20 T17 Bull",
+  160: "T20 T20 D20", 158: "T20 T20 D19", 157: "T20 T19 D20", 154: "T20 T18 D20",
+  151: "T20 T17 D20", 148: "T20 T16 D20", 145: "T20 T15 D20", 141: "T20 T19 D12",
+  140: "T20 T20 D10", 136: "T20 T20 D8", 132: "Bull Bull D16", 130: "T20 T20 D5",
+  121: "T20 T11 D14", 120: "T20 S20 D20", 110: "T20 S18 D16", 100: "T20 D20",
+  96: "T20 D18", 90: "T20 D15", 80: "T20 D10", 70: "T18 D8", 60: "S20 D20",
+  50: "Bull", 40: "D20", 36: "D18", 32: "D16", 24: "D12", 20: "D10",
+  16: "D8", 8: "D4", 4: "D2", 2: "D1",
 };
 
 export function getDartsCheckout(remaining: number): string | null {
@@ -71,7 +63,11 @@ export function getDartsCheckout(remaining: number): string | null {
   return `T20 → ${remaining - 60} left`;
 }
 
-export function applyDartsThrow(current: number, scored: number, doubleOut = true): { next: number; bust: boolean; finished: boolean } {
+export function applyDartsThrow(
+  current: number,
+  scored: number,
+  doubleOut = true,
+): { next: number; bust: boolean; finished: boolean } {
   const next = current - scored;
   if (next < 0 || (doubleOut && next === 1)) {
     return { next: current, bust: true, finished: false };
@@ -84,15 +80,60 @@ export function scoreWizardRound(bid: number, tricks: number): number {
   return -Math.abs(bid - tricks) * 10;
 }
 
-export function scoreSchafkopfHand(gameType: "sauspiel" | "wenz" | "geier" | "solo", won: boolean, schneider = false, schwarz = false): number {
+export type SchafkopfGameType = "sauspiel" | "wenz" | "geier" | "solo" | "ramsch";
+
+export function scoreSchafkopfHand(
+  gameType: SchafkopfGameType,
+  won: boolean,
+  schneider = false,
+  schwarz = false,
+  laufende = 0,
+): number {
+  if (gameType === "ramsch") return won ? -20 : 10;
   const base = gameType === "sauspiel" ? 10 : gameType === "wenz" || gameType === "geier" ? 20 : 50;
-  const bonus = (schneider ? 10 : 0) + (schwarz ? 10 : 0);
+  const bonus = (schneider ? 10 : 0) + (schwarz ? 10 : 0) + Math.max(0, laufende) * 10;
   return (won ? 1 : -1) * (base + bonus);
 }
+
+export const KNIFFEL_CATEGORIES = [
+  { id: "ones", label: "Ones", section: "upper" as const },
+  { id: "twos", label: "Twos", section: "upper" as const },
+  { id: "threes", label: "Threes", section: "upper" as const },
+  { id: "fours", label: "Fours", section: "upper" as const },
+  { id: "fives", label: "Fives", section: "upper" as const },
+  { id: "sixes", label: "Sixes", section: "upper" as const },
+  { id: "three_kind", label: "3 of a Kind", section: "lower" as const },
+  { id: "four_kind", label: "4 of a Kind", section: "lower" as const },
+  { id: "full_house", label: "Full House (25)", section: "lower" as const },
+  { id: "small_straight", label: "Small Straight (30)", section: "lower" as const },
+  { id: "large_straight", label: "Large Straight (40)", section: "lower" as const },
+  { id: "kniffel", label: "Kniffel (50)", section: "lower" as const },
+  { id: "chance", label: "Chance", section: "lower" as const },
+] as const;
+
+export type KniffelCategoryId = (typeof KNIFFEL_CATEGORIES)[number]["id"];
 
 export function scoreKniffelTotal(upperSum: number, lowerSum: number): { upperBonus: number; total: number } {
   const upperBonus = upperSum >= 63 ? 35 : 0;
   return { upperBonus, total: upperSum + upperBonus + lowerSum };
+}
+
+export function calcKniffelScorecard(card: Partial<Record<KniffelCategoryId, number>>): {
+  upperSum: number;
+  upperBonus: number;
+  lowerSum: number;
+  total: number;
+} {
+  let upperSum = 0;
+  let lowerSum = 0;
+  for (const cat of KNIFFEL_CATEGORIES) {
+    const val = card[cat.id];
+    if (typeof val !== "number") continue;
+    if (cat.section === "upper") upperSum += val;
+    else lowerSum += val;
+  }
+  const { upperBonus, total } = scoreKniffelTotal(upperSum, lowerSum);
+  return { upperSum, upperBonus, lowerSum, total };
 }
 
 export function scoreQwixxRow(marks: number): number {
@@ -111,37 +152,40 @@ export function scorePhase10Round(cardPoints: number, completedPhase: boolean): 
   return { points: cardPoints, phaseDelta: completedPhase ? 1 : 0 };
 }
 
-export function scoreTableTennisWon(pointsA: number, pointsB: number): "A" | "B" | null {
-  if (pointsA >= 11 && pointsA - pointsB >= 2) return "A";
-  if (pointsB >= 11 && pointsB - pointsA >= 2) return "B";
-  return null;
-}
-
 export function getScoreboardRuleSummary(id: ScoreboardId): string {
   switch (id) {
-    case "volleyball": return "DVV/BVV 25pt sets (15pt tie-break) · Beach 21pt sets & side-switch every 7/5 pts.";
-    case "darts": return "Countdown 301/501 with double-out bust protection & checkout hints.";
-    case "table_tennis": return "11-point sets, win by 2, serve switches every 2 points.";
-    case "skat": return "Base value × multiplier (Grand 24, Clubs 12, Spades 11, Hearts 10, Diamonds 9).";
+    case "volleyball": return "DVV Bo5 (25/15) & BVV (3×25 all 3 sets) with signatures & PDF export.";
+    case "volleyball_beach": return "Beach Bo3 (21/15) with auto side-switch every 7/5 pts & PDF export.";
+    case "darts": return "Countdown 301/501 with S/D/T darts, double-out bust & checkout hints.";
     case "wizard": return "Exact bid: +20 + 10/trick · Miss: -10 per trick off.";
-    case "schafkopf": return "Sauspiel 10 · Wenz/Geier 20 · Solo 50 (+10 Schneider / +10 Schwarz).";
-    case "arschloch": return "Round rank ladder: President +2, Vice +1, Neutral 0, Vice-Asshole -1, Asshole -2.";
-    case "kniffel": return "Upper total >= 63 earns +35 bonus; add lower combinations.";
-    case "qwixx": return "Triangular row score n(n+1)/2 minus 5 per missed throw.";
-    case "romme": return "Add leftover hand values; double if opponent finishes with Hand-Rommé.";
+    case "schafkopf": return "Sauspiel 10 · Wenz/Geier 20 · Solo 50 · Ramsch (+10 Laufende/Schneider/Schwarz), 4P zero-sum.";
+    case "arschloch": return "Round ranks: President (+2), Vice (+1), Neutral (0), Vice-Asshole (-1), Asshole (-2) + card exchange.";
+    case "kniffel": return "13 categories; upper total >= 63 earns +35 bonus.";
+    case "qwixx": return "4 color rows triangular n(n+1)/2, lock at 5+ crosses, minus 5 per misthrow.";
+    case "romme": return "Leftover hand values; double if winner had Hand-Rommé.";
     case "phase10": return "Complete Phases 1–10 while keeping penalty points lowest.";
+    case "generic": return "Custom delta per player, target score & optional lowest-wins ranking.";
   }
 }
 
 export function computeLeaderboards(players: NexScorePlayer[], sessions: NexScoreSession[]): LeaderboardEntry[] {
   const stats = new Map<string, { wins: number; gamesPlayed: number; totalPoints: number }>();
   for (const p of players) {
-    stats.set(p.id, { wins: p.wins, gamesPlayed: p.gamesPlayed, totalPoints: 0 });
+    stats.set(p.id, { wins: 0, gamesPlayed: 0, totalPoints: 0 });
   }
   for (const s of sessions) {
-    for (const [pid, pts] of Object.entries(s.scores)) {
+    const entries = Object.entries(s.scores);
+    if (entries.length === 0) continue;
+    let derivedWinner = s.winnerId;
+    if (!derivedWinner) {
+      const sorted = [...entries].sort((a, b) => (s.lowestWins ? a[1] - b[1] : b[1] - a[1]));
+      derivedWinner = sorted[0]?.[0];
+    }
+    for (const [pid, pts] of entries) {
       const cur = stats.get(pid) ?? { wins: 0, gamesPlayed: 0, totalPoints: 0 };
+      cur.gamesPlayed += 1;
       cur.totalPoints += pts;
+      if (pid === derivedWinner) cur.wins += 1;
       stats.set(pid, cur);
     }
   }
@@ -159,103 +203,4 @@ export function computeLeaderboards(players: NexScorePlayer[], sessions: NexScor
       };
     })
     .sort((a, b) => b.wins - a.wins || b.totalPoints - a.totalPoints);
-}
-
-export interface DigitalBotState {
-  gameId: DigitalGameId;
-  round: number;
-  turnIndex: number;
-  players: Array<{ name: string; score: number; phase?: number; isBot: boolean }>;
-  log: string[];
-}
-
-export function createDigitalBotState(gameId: DigitalGameId, botCount = 3): DigitalBotState {
-  const clamped = Math.min(5, Math.max(1, botCount));
-  const players = [
-    { name: "You", score: 0, phase: gameId === "phase10" ? 1 : undefined, isBot: false },
-    ...Array.from({ length: clamped }, (_, i) => ({
-      name: `Bot ${i + 1}`,
-      score: 0,
-      phase: gameId === "phase10" ? 1 : undefined,
-      isBot: true,
-    })),
-  ];
-  return { gameId, round: 1, turnIndex: 0, players, log: [`Initialized ${gameId} table with ${players.length} players.`] };
-}
-
-export function stepDigitalBotTurn(state: DigitalBotState, difficulty: "easy" | "normal" | "hard" = "normal"): DigitalBotState {
-  const idx = state.turnIndex % state.players.length;
-  const actor = state.players[idx];
-  const edge = difficulty === "hard" ? 2 : difficulty === "easy" ? -1 : 0;
-  const roll = (seed: number, max: number) => Math.max(1, Math.floor(((Math.sin(seed * 9301 + 49297) + 1) / 2) * max));
-  const seed = state.round * 31 + idx * 17 + state.log.length * 7;
-
-  let delta = 0;
-  let note = "";
-  let phaseInc = 0;
-
-  switch (state.gameId) {
-    case "wizard": {
-      const bid = Math.min(state.round, roll(seed, 3));
-      const tricks = Math.max(0, bid + (roll(seed + 1, 3) === 2 && edge >= 0 ? 0 : 1 - roll(seed + 2, 2)));
-      delta = scoreWizardRound(bid, tricks);
-      note = `bid ${bid}, took ${tricks} → ${delta >= 0 ? "+" : ""}${delta}`;
-      break;
-    }
-    case "schafkopf": {
-      const types = ["sauspiel", "wenz", "geier", "solo"] as const;
-      const picked = types[roll(seed, types.length) - 1];
-      const won = roll(seed + 3, 10) + edge >= 5;
-      delta = scoreSchafkopfHand(picked, won);
-      note = `called ${picked} (${won ? "won" : "lost"}) → ${delta >= 0 ? "+" : ""}${delta}`;
-      break;
-    }
-    case "arschloch": {
-      delta = [2, 1, 0, -1, -2][idx % 5];
-      note = `shed cards rank #${idx + 1} → ${delta >= 0 ? "+" : ""}${delta}`;
-      break;
-    }
-    case "kniffel": {
-      delta = 12 + roll(seed, 28) + edge * 3;
-      note = `rolled 5 dice combo → +${delta}`;
-      break;
-    }
-    case "qwixx": {
-      const crosses = roll(seed, 3) + (edge > 0 ? 1 : 0);
-      delta = scoreQwixxRow(crosses);
-      note = `marked ${crosses} cells → +${delta}`;
-      break;
-    }
-    case "romme": {
-      delta = scoreRommeHand(roll(seed, 25), roll(seed + 5, 10) === 10);
-      note = `melded hand, leftover → +${delta} pts`;
-      break;
-    }
-    case "phase10": {
-      const completed = roll(seed, 10) + edge >= 5;
-      delta = completed ? 5 : 25;
-      phaseInc = completed ? 1 : 0;
-      note = completed ? `completed Phase ${actor.phase ?? 1} (+5 pts)` : `kept Phase ${actor.phase ?? 1} (+25 pts)`;
-      break;
-    }
-  }
-
-  const nextPlayers = state.players.map((p, i) =>
-    i === idx
-      ? {
-          ...p,
-          score: p.score + delta,
-          phase: p.phase !== undefined ? Math.min(10, p.phase + phaseInc) : undefined,
-        }
-      : p,
-  );
-  const nextTurn = (idx + 1) % state.players.length;
-  const nextRound = nextTurn === 0 ? state.round + 1 : state.round;
-  return {
-    ...state,
-    round: nextRound,
-    turnIndex: nextTurn,
-    players: nextPlayers,
-    log: [`R${state.round} · ${actor.name}: ${note}`, ...state.log].slice(0, 12),
-  };
 }

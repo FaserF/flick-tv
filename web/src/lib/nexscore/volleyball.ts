@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import type { VolleyballHandSignal, VolleyballMatchState, VolleyballRulePreset } from "./types";
+import type {
+  VolleyballHandSignal,
+  VolleyballMatchState,
+  VolleyballPdfPayload,
+  VolleyballRulePreset,
+} from "./types";
 
 export interface VolleyballRulesConfig {
   label: string;
+  rulesetCode: "DVV" | "BVV" | "Beach";
   setsToWin: number;
   maxSets: number;
+  playAllSets?: boolean;
   pointsPerSet: number;
   decidingSetPoints: number;
   maxTimeoutsPerSet: number;
@@ -15,7 +22,8 @@ export interface VolleyballRulesConfig {
 
 export const VOLLEYBALL_RULES: Record<VolleyballRulePreset, VolleyballRulesConfig> = {
   dvv: {
-    label: "DVV (Indoor)",
+    label: "DVV (Indoor Bo5)",
+    rulesetCode: "DVV",
     setsToWin: 3,
     maxSets: 5,
     pointsPerSet: 25,
@@ -24,16 +32,19 @@ export const VOLLEYBALL_RULES: Record<VolleyballRulePreset, VolleyballRulesConfi
     indoorDecidingSwitchPoint: 8,
   },
   bvv: {
-    label: "BVV (Regional)",
-    setsToWin: 2,
+    label: "BVV (3×25 All Sets)",
+    rulesetCode: "BVV",
+    setsToWin: 3,
     maxSets: 3,
+    playAllSets: true,
     pointsPerSet: 25,
-    decidingSetPoints: 15,
+    decidingSetPoints: 25,
     maxTimeoutsPerSet: 2,
-    indoorDecidingSwitchPoint: 8,
+    indoorDecidingSwitchPoint: 13,
   },
   beach: {
     label: "Beach (2v2)",
+    rulesetCode: "Beach",
     setsToWin: 2,
     maxSets: 3,
     pointsPerSet: 21,
@@ -64,8 +75,8 @@ export const VOLLEYBALL_HAND_SIGNALS: VolleyballHandSignal[] = [
 export function createVolleyballMatch(preset: VolleyballRulePreset = "dvv"): VolleyballMatchState {
   return {
     preset,
-    teamA: "Team A",
-    teamB: "Team B",
+    teamA: preset === "beach" ? "Pair A" : "Team A",
+    teamB: preset === "beach" ? "Pair B" : "Team B",
     pointsA: 0,
     pointsB: 0,
     setsA: 0,
@@ -75,14 +86,32 @@ export function createVolleyballMatch(preset: VolleyballRulePreset = "dvv"): Vol
     timeoutsB: 0,
     serving: "A",
     sidesSwapped: false,
-    captainSigA: "",
-    captainSigB: "",
-    refereeSig: "",
+    captainStrokesA: [],
+    captainStrokesB: [],
+    refereeStrokes: [],
   };
+}
+
+export function isMatchOver(match: VolleyballMatchState): boolean {
+  const rules = VOLLEYBALL_RULES[match.preset];
+  if (rules.playAllSets) {
+    return match.setHistory.length >= rules.maxSets;
+  }
+  return match.setsA >= rules.setsToWin || match.setsB >= rules.setsToWin;
+}
+
+export function getMatchWinner(match: VolleyballMatchState): string | null {
+  if (!isMatchOver(match)) return null;
+  if (match.setsA > match.setsB) return match.teamA;
+  if (match.setsB > match.setsA) return match.teamB;
+  return "Draw";
 }
 
 export function isDecidingSet(match: VolleyballMatchState): boolean {
   const rules = VOLLEYBALL_RULES[match.preset];
+  if (rules.playAllSets) {
+    return match.setHistory.length === rules.maxSets - 1;
+  }
   return match.setsA === rules.setsToWin - 1 && match.setsB === rules.setsToWin - 1;
 }
 
@@ -101,16 +130,14 @@ export function shouldSwitchSides(match: VolleyballMatchState): { switchNow: boo
 
   const target = rules.indoorDecidingSwitchPoint ?? 8;
   if (deciding && (match.pointsA === target || match.pointsB === target) && Math.min(match.pointsA, match.pointsB) < target) {
-    return { switchNow: true, reason: `${rules.label} deciding set: switch sides at ${target} points.` };
+    return { switchNow: true, reason: `${rules.label} final set: switch sides at ${target} points.` };
   }
   return { switchNow: false, reason: "" };
 }
 
 export function applyVolleyballPoint(match: VolleyballMatchState, team: "A" | "B"): VolleyballMatchState {
   const rules = VOLLEYBALL_RULES[match.preset];
-  if (match.setsA >= rules.setsToWin || match.setsB >= rules.setsToWin) {
-    return match;
-  }
+  if (isMatchOver(match)) return match;
   const deciding = isDecidingSet(match);
   const target = deciding ? rules.decidingSetPoints : rules.pointsPerSet;
   const nextA = team === "A" ? match.pointsA + 1 : match.pointsA;
@@ -126,7 +153,10 @@ export function applyVolleyballPoint(match: VolleyballMatchState, team: "A" | "B
       pointsB: 0,
       setsA: aWon ? match.setsA + 1 : match.setsA,
       setsB: bWon ? match.setsB + 1 : match.setsB,
-      setHistory: [...match.setHistory, { a: nextA, b: nextB }],
+      setHistory: [
+        ...match.setHistory,
+        { a: nextA, b: nextB, timeoutsA: match.timeoutsA, timeoutsB: match.timeoutsB },
+      ],
       timeoutsA: 0,
       timeoutsB: 0,
       serving: team,
@@ -139,5 +169,44 @@ export function applyVolleyballPoint(match: VolleyballMatchState, team: "A" | "B
     pointsA: nextA,
     pointsB: nextB,
     serving: team,
+  };
+}
+
+export function buildVolleyballPdfPayload(match: VolleyballMatchState): VolleyballPdfPayload {
+  const rules = VOLLEYBALL_RULES[match.preset];
+  const sets = match.setHistory.map((s, idx) => ({
+    set_number: idx + 1,
+    score_a: s.a,
+    score_b: s.b,
+    timeouts_a: s.timeoutsA ?? 0,
+    timeouts_b: s.timeoutsB ?? 0,
+  }));
+  if (sets.length === 0 && (match.pointsA > 0 || match.pointsB > 0)) {
+    sets.push({
+      set_number: 1,
+      score_a: match.pointsA,
+      score_b: match.pointsB,
+      timeouts_a: match.timeoutsA,
+      timeouts_b: match.timeoutsB,
+    });
+  }
+  const timeoutsA = sets.reduce((sum, s) => sum + s.timeouts_a, 0);
+  const timeoutsB = sets.reduce((sum, s) => sum + s.timeouts_b, 0);
+
+  return {
+    ruleset: rules.rulesetCode,
+    team_a: match.teamA,
+    team_b: match.teamB,
+    sets,
+    summary: {
+      timeouts_a: timeoutsA,
+      timeouts_b: timeoutsB,
+      first_server: match.serving === "A" ? match.teamA : match.teamB,
+    },
+    signatures: {
+      captain_a: match.captainStrokesA,
+      captain_b: match.captainStrokesB,
+      referee: match.refereeStrokes,
+    },
   };
 }

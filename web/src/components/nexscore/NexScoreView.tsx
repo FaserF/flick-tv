@@ -51,6 +51,7 @@ export function NexScoreView({
   const [status, setStatus] = useState<NexScoreStatus>({ online: false });
   const [enabling, setEnabling] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [liveRoomNotice, setLiveRoomNotice] = useState<string | null>(null);
 
   const [players, setPlayers] = useState<NexScorePlayer[]>(() => loadLocalState().players);
   const [groups, setGroups] = useState<NexScoreGroup[]>(() => loadLocalState().groups);
@@ -81,7 +82,7 @@ export function NexScoreView({
     }
   };
 
-  const handleSaveSession = (gameId: string, gameTitle: string, scores: Record<string, number>) => {
+  const handleSaveSession = (gameId: string, gameTitle: string, scores: Record<string, number>, lowestWins = false) => {
     const entry: NexScoreSession = {
       id: `sess-${Date.now()}`,
       gameId,
@@ -89,17 +90,36 @@ export function NexScoreView({
       category: activeCategory,
       startedAt: new Date().toISOString(),
       scores,
+      lowestWins,
+      updated_at_ms: Date.now(),
     };
     setSessions((prev) => [entry, ...prev]);
     setSyncNotice("Session saved locally.");
   };
 
   const handleAddPlayer = (name: string, color: string) => {
-    setPlayers((prev) => [...prev, { id: `p-${Date.now()}`, name, color, wins: 0, gamesPlayed: 0 }]);
+    setPlayers((prev) => [...prev, { id: `p-${Date.now()}`, name, color, wins: 0, gamesPlayed: 0, updated_at_ms: Date.now() }]);
+  };
+
+  const handleUpdatePlayer = (id: string, name: string, color: string) => {
+    setPlayers((prev) => prev.map((p) => (p.id === id ? { ...p, name, color, updated_at_ms: Date.now() } : p)));
+  };
+
+  const handleDeletePlayer = (id: string) => {
+    setPlayers((prev) => prev.filter((p) => p.id !== id));
+    setGroups((prev) => prev.map((g) => ({ ...g, playerIds: g.playerIds.filter((pid) => pid !== id) })));
   };
 
   const handleAddGroup = (name: string, playerIds: string[]) => {
-    setGroups((prev) => [...prev, { id: `g-${Date.now()}`, name, playerIds, createdAt: new Date().toISOString() }]);
+    setGroups((prev) => [...prev, { id: `g-${Date.now()}`, name, playerIds, createdAt: new Date().toISOString(), updated_at_ms: Date.now() }]);
+  };
+
+  const handleDeleteGroup = (id: string) => {
+    setGroups((prev) => prev.filter((g) => g.id !== id));
+  };
+
+  const handleDeleteSession = (id: string) => {
+    setSessions((prev) => prev.filter((s) => s.id !== id));
   };
 
   const handleSync = async () => {
@@ -109,7 +129,22 @@ export function NexScoreView({
       sessions,
       updatedAt: new Date().toISOString(),
     });
-    setSyncNotice(res.offline ? "Saved locally (hub offline)." : "Synced with hub.");
+    if (res.data) {
+      setPlayers(res.data.players);
+      setGroups(res.data.groups);
+      setSessions(res.data.sessions);
+    }
+    setSyncNotice(res.offline ? "Saved locally (hub offline)." : "Synced & merged with hub.");
+  };
+
+  const handleIncomingRoomState = (roomCode: string, state: Record<string, unknown>) => {
+    if (Array.isArray(state.players)) {
+      setPlayers(state.players as NexScorePlayer[]);
+    }
+    if (Array.isArray(state.sessions)) {
+      setSessions(state.sessions as NexScoreSession[]);
+    }
+    setLiveRoomNotice(`Live update from room ${roomCode}`);
   };
 
   const categories: Array<{ id: GameCategory; label: string; count: number }> = [
@@ -152,12 +187,18 @@ export function NexScoreView({
         </div>
       </div>
 
-      {optInDisabled && (
+      {liveRoomNotice && !optInDisabled && (
+        <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs text-ok">
+          {liveRoomNotice}
+        </div>
+      )}
+
+      {optInDisabled ? (
         <div
           data-opt-in-banner="true"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-violet-400/40 bg-violet-500/10 p-4"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-violet-400/40 bg-violet-500/10 p-6"
         >
-          <div className="space-y-0.5">
+          <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className="rounded bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-violet-300">
                 {t("plugins.opt_in_badge")}
@@ -170,98 +211,72 @@ export function NexScoreView({
             type="button"
             disabled={enabling}
             onClick={() => void handleEnable()}
-            className="rounded-xl bg-sky-500 px-3.5 py-2 text-xs font-semibold text-on-accent hover:bg-sky-400 disabled:opacity-50"
+            className="rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-on-accent hover:bg-sky-400 disabled:opacity-50"
           >
             {enabling ? t("common.loading") : t("nexscore.enable_button")}
           </button>
         </div>
-      )}
-
-      <div role="tablist" aria-label={t("nexscore.title")} className="flex flex-wrap gap-2">
-        {([
-          ["games", t("nexscore.tab_games")],
-          ["history", t("nexscore.tab_history")],
-          ["multiplayer", t("nexscore.tab_multiplayer")],
-        ] as const).map(([id, label]) => (
-          <button
-            key={id}
-            role="tab"
-            type="button"
-            aria-selected={tab === id}
-            onClick={() => setTab(id)}
-            className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
-              tab === id
-                ? "bg-sky-500/20 text-accent-text ring-1 ring-sky-400/40"
-                : "border border-border bg-surface/60 text-text-muted hover:text-text"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {tab === "games" && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {categories.map((cat) => (
+      ) : (
+        <>
+          <div role="tablist" aria-label={t("nexscore.title")} className="flex flex-wrap gap-2">
+            {([
+              ["games", t("nexscore.tab_games")],
+              ["history", t("nexscore.tab_history")],
+              ["multiplayer", t("nexscore.tab_multiplayer")],
+            ] as const).map(([id, label]) => (
               <button
-                key={cat.id}
-                type="button"
-                aria-pressed={activeCategory === cat.id}
-                onClick={() => {
-                  setActiveCategory(cat.id);
-                  if (cat.id === "scoreboard") setSelectedScoreboard("volleyball");
-                  if (cat.id === "digital") setSelectedDigital("wizard");
-                  if (cat.id === "party_deck") setSelectedDeck("sipdeck");
-                }}
-                className={`rounded-2xl border p-3 text-left transition ${
-                  activeCategory === cat.id
-                    ? "border-sky-400/50 bg-sky-500/15 text-text"
-                    : "border-border bg-surface/50 text-text-muted hover:text-text"
+                key={id} role="tab" type="button" aria-selected={tab === id}
+                onClick={() => setTab(id)}
+                className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+                  tab === id ? "bg-sky-500/20 text-accent-text ring-1 ring-sky-400/40" : "border border-border bg-surface/60 text-text-muted hover:text-text"
                 }`}
               >
-                <div className="text-xs font-semibold">{cat.label}</div>
-                <div className="mt-0.5 text-[11px] text-text-muted">{cat.count}</div>
+                {label}
               </button>
             ))}
           </div>
 
-          {activeCategory === "scoreboard" && (
-            <ScoreboardsPanel
-              players={players}
-              initialScoreboard={selectedScoreboard}
-              onSaveSession={handleSaveSession}
-            />
-          )}
-          {activeCategory === "digital" && (
-            <DigitalGamesPanel
-              initialGame={selectedDigital}
-              onSaveSession={handleSaveSession}
-            />
-          )}
-          {activeCategory === "party_deck" && (
-            <PartyDecksPanel
-              players={players}
-              initialDeck={selectedDeck}
-            />
-          )}
-          {activeCategory === "sudoku" && <SudokuPanel />}
-        </div>
-      )}
+          {tab === "games" && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {categories.map((cat) => (
+                  <button
+                    key={cat.id} type="button" aria-pressed={activeCategory === cat.id}
+                    onClick={() => {
+                      setActiveCategory(cat.id);
+                      if (cat.id === "scoreboard") setSelectedScoreboard("volleyball");
+                      if (cat.id === "digital") setSelectedDigital("wizard");
+                      if (cat.id === "party_deck") setSelectedDeck("sipdeck");
+                    }}
+                    className={`rounded-2xl border p-3 text-left transition ${
+                      activeCategory === cat.id ? "border-sky-400/50 bg-sky-500/15 text-text" : "border-border bg-surface/50 text-text-muted hover:text-text"
+                    }`}
+                  >
+                    <div className="text-xs font-semibold">{cat.label}</div>
+                    <div className="mt-0.5 text-[11px] text-text-muted">{cat.count}</div>
+                  </button>
+                ))}
+              </div>
 
-      {tab === "history" && (
-        <PlayersHistoryTab
-          players={players}
-          groups={groups}
-          sessions={sessions}
-          onAddPlayer={handleAddPlayer}
-          onAddGroup={handleAddGroup}
-          onSync={handleSync}
-          syncNotice={syncNotice}
-        />
-      )}
+              {activeCategory === "scoreboard" && <ScoreboardsPanel players={players} initialScoreboard={selectedScoreboard} onSaveSession={handleSaveSession} />}
+              {activeCategory === "digital" && <DigitalGamesPanel initialGame={selectedDigital} onSaveSession={handleSaveSession} />}
+              {activeCategory === "party_deck" && <PartyDecksPanel players={players} initialDeck={selectedDeck} />}
+              {activeCategory === "sudoku" && <SudokuPanel />}
+            </div>
+          )}
 
-      {tab === "multiplayer" && <MultiplayerTab />}
+          {tab === "history" && (
+            <PlayersHistoryTab
+              players={players} groups={groups} sessions={sessions}
+              onAddPlayer={handleAddPlayer} onUpdatePlayer={handleUpdatePlayer} onDeletePlayer={handleDeletePlayer}
+              onAddGroup={handleAddGroup} onDeleteGroup={handleDeleteGroup} onDeleteSession={handleDeleteSession}
+              onSync={handleSync} syncNotice={syncNotice}
+            />
+          )}
+
+          {tab === "multiplayer" && <MultiplayerTab onIncomingState={handleIncomingRoomState} />}
+        </>
+      )}
     </div>
   );
 }

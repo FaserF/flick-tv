@@ -52,16 +52,38 @@ object VirtualAppCatalogueBuilder {
                 )
             }
         val nexScore = if (isPluginActive("nexscore")) {
-            val fallbackIcon = androidx.core.content.ContextCompat.getDrawable(context, app.flick.tv.R.drawable.ic_virtual_integrations)
+            val manifest = VirtualAppRegistry.findById("nexscore") ?: de.faserf.virtualapps.VirtualAppManifest(
+                id = "nexscore",
+                virtualPackage = "de.faserf.virtual.nexscore",
+                title = "NexScore",
+                subtitle = "Scoreboards, Digital AI Games, Party Decks & Sudoku",
+                category = de.faserf.virtualapps.VirtualAppCategory.HERMES_LIFESTYLE,
+                iconKey = "nexscore",
+                aliasClassName = "de.faserf.virtualapps.alias.NexScoreAlias",
+                supportsOffline = true,
+                pluginSlug = "nexscore",
+            )
+            val title = VirtualAppLocalization.localizedTitle(context, manifest)
+            val iconDrawable = runCatching {
+                VirtualAppAdaptiveDrawableFactory.createForId(context, manifest.id)
+            }.getOrNull() ?: androidx.core.content.ContextCompat.getDrawable(
+                context,
+                app.flick.tv.R.drawable.ic_virtual_integrations,
+            )
+            val bannerDrawable = if (isTv) {
+                runCatching { VirtualAppTvBannerFactory.createBanner(context, manifest, title) }.getOrNull()
+            } else {
+                null
+            }
             listOfNotNull(
-                fallbackIcon?.let { icon ->
+                iconDrawable?.let { icon ->
                     AppEntry(
-                        packageName = "de.faserf.virtual.nexscore",
-                        name = "NexScore",
-                        artwork = icon,
+                        packageName = manifest.virtualPackage,
+                        name = title,
+                        artwork = bannerDrawable ?: icon,
                         icon = icon,
                         system = false,
-                        artworkIsBanner = false,
+                        artworkIsBanner = bannerDrawable != null,
                         canUninstall = true,
                         category = android.content.pm.ApplicationInfo.CATEGORY_GAME,
                     )

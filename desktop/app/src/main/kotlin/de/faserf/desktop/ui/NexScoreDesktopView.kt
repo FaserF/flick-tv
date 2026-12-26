@@ -1,18 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.desktop.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -23,8 +18,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,14 +35,10 @@ import de.faserf.desktop.state.DesktopNexScoreState
 import de.faserf.desktop.state.DesktopRoute
 import de.faserf.desktop.state.NexScoreSection
 import de.faserf.nexscore.core.GameCategory
-import de.faserf.nexscore.decks.DeckLanguage
 import de.faserf.nexscore.decks.DeckType
-import de.faserf.nexscore.digital.BotDifficulty
-import de.faserf.nexscore.scoreboards.VolleyballRuleSet
-import de.faserf.nexscore.scoreboards.VolleyballScoreEngine
-import de.faserf.nexscore.sudoku.SudokuDifficulty
-import de.faserf.nexscore.sudoku.SudokuGeneratorAndCampaign
-import de.faserf.nexscore.sudoku.SudokuVariant
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 /** Compose Desktop UI for NexScore, gated by `pluginHost.isPluginActive("nexscore")`. */
 @Composable
@@ -146,6 +139,11 @@ private fun CatalogSection(ui: DesktopNexScoreState, ns: DesktopNexScoreControll
 @Composable
 private fun PlayersSection(ui: DesktopNexScoreState, ns: DesktopNexScoreController) {
     var name by remember { mutableStateOf("") }
+    var groupName by remember { mutableStateOf("") }
+    var editingGroupId by remember { mutableStateOf<String?>(null) }
+    val selectedMembers = remember { mutableStateListOf<String>() }
+
+    Text("Players", fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = name,
@@ -159,201 +157,115 @@ private fun PlayersSection(ui: DesktopNexScoreState, ns: DesktopNexScoreControll
     ui.players.forEach { p ->
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("${p.emoji ?: "👤"} ${p.name}", color = DesktopColors.TextPrimary)
-            OutlinedButton(onClick = { ns.removePlayer(p.id) }) { Text("Remove") }
+            OutlinedButton(onClick = { ns.removePlayer(p.id); selectedMembers.remove(p.id) }) { Text("Remove") }
         }
     }
-    Text("Sessions: ${ui.sessions.size}", style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
-    ui.leaderboards.forEach { (game, entries) ->
-        Text("$game: " + entries.take(3).joinToString(", ") { "${it.playerName} (${it.wins}W/${it.totalScore})" }, style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
-    }
-}
 
-@Composable
-private fun ScoreboardsSection(ui: DesktopNexScoreState, ns: DesktopNexScoreController) {
-    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        DesktopNexScoreController.SCOREBOARD_IDS.forEach { id ->
-            ProviderPill(id, ui.selectedScoreboardId == id) { ns.selectScoreboard(id) }
-        }
-    }
-    Text(ui.activeScoreboardSummary, style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
-    if (ui.selectedScoreboardId.startsWith("volleyball")) {
-        val vb = ui.volleyballState
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            VolleyballRuleSet.entries.forEach { rs ->
-                ProviderPill(rs.name, vb.ruleSet == rs) { ns.setupVolleyball(rs, vb.teamAName, vb.teamBName) }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(vb.teamAName, color = DesktopColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                Text("${vb.currentSet.scoreA}", style = MaterialTheme.typography.headlineMedium, color = DesktopColors.TextPrimary)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Button(onClick = { ns.addVolleyballPoint(VolleyballScoreEngine.TEAM_A) }) { Text("+1") }
-                    OutlinedButton(onClick = { ns.removeVolleyballPoint(VolleyballScoreEngine.TEAM_A) }) { Text("-1") }
-                    OutlinedButton(onClick = { ns.takeVolleyballTimeout(VolleyballScoreEngine.TEAM_A) }) { Text(tr("desk_ns_timeout")) }
-                }
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(vb.teamBName, color = DesktopColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                Text("${vb.currentSet.scoreB}", style = MaterialTheme.typography.headlineMedium, color = DesktopColors.TextPrimary)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Button(onClick = { ns.addVolleyballPoint(VolleyballScoreEngine.TEAM_B) }) { Text("+1") }
-                    OutlinedButton(onClick = { ns.removeVolleyballPoint(VolleyballScoreEngine.TEAM_B) }) { Text("-1") }
-                    OutlinedButton(onClick = { ns.takeVolleyballTimeout(VolleyballScoreEngine.TEAM_B) }) { Text(tr("desk_ns_timeout")) }
-                }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (vb.pendingSideSwitch) {
-                Button(onClick = { ns.confirmVolleyballSideSwitch() }) { Text(tr("desk_ns_confirm_switch")) }
-            }
-            OutlinedButton(onClick = { ns.undoVolleyball() }) { Text(tr("desk_ns_undo")) }
-            OutlinedButton(onClick = { ns.buildVolleyballReport() }) { Text(tr("desk_ns_report")) }
-        }
-        if (ui.volleyballReportSummary.isNotBlank()) {
-            Text(ui.volleyballReportSummary, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
-        }
-    } else {
-        ui.activeScoreboardScores.forEach { (pid, sc) ->
-            Text("$pid: $sc", fontFamily = FontFamily.Monospace, color = DesktopColors.TextPrimary)
-        }
-        Button(onClick = { ns.recordScoreboardSamplePoint() }) { Text("Log Round") }
-    }
-}
-
-@Composable
-private fun SudokuSection(ui: DesktopNexScoreState, ns: DesktopNexScoreController) {
-    val board = ui.sudokuState
-    var shareInput by remember(ui.sudokuShareCode) { mutableStateOf(ui.sudokuShareCode) }
-    var selectedCell by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-
-    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        SudokuVariant.entries.forEach { v ->
-            ProviderPill(v.name, board.variant == v) { ns.newSudoku(v, board.difficulty) }
-        }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        SudokuDifficulty.entries.forEach { d ->
-            ProviderPill(d.name, board.difficulty == d) { ns.newSudoku(board.variant, d) }
-        }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(onClick = { ns.loadCampaignLevel(ui.selectedCampaignLevel - 1) }) { Text("<") }
-        Text("${tr("desk_ns_campaign")} ${ui.selectedCampaignLevel}/${SudokuGeneratorAndCampaign.CAMPAIGN_LEVELS.size}", color = DesktopColors.TextPrimary)
-        OutlinedButton(onClick = { ns.loadCampaignLevel(ui.selectedCampaignLevel + 1) }) { Text(">") }
-        OutlinedButton(onClick = { ns.toggleSudokuNotes() }) { Text(if (board.notesMode) "${tr("desk_ns_notes")}: ON" else "${tr("desk_ns_notes")}: OFF") }
-        Button(onClick = { ns.requestSudokuHint() }) { Text(tr("desk_ns_hint")) }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        val sz = board.variant.size
-        for (r in 0 until sz) {
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                for (c in 0 until sz) {
-                    val idx = r * sz + c
-                    val cell = board.grid[idx]
-                    val isSel = selectedCell == (r to c)
-                    val isHint = board.highlightedHintCell == idx
-                    val borderColor = when {
-                        isSel -> DesktopColors.Accent
-                        isHint -> DesktopColors.AccentSecondary
-                        else -> DesktopColors.Border
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .background(if (cell.isOriginal) DesktopColors.SurfaceElevated else DesktopColors.SurfaceGlass)
-                            .border(1.dp, borderColor)
-                            .clickable { selectedCell = r to c },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = if (cell.currentValue > 0) cell.currentValue.toString() else "",
-                            fontWeight = if (cell.isOriginal) FontWeight.Bold else FontWeight.Normal,
-                            color = if (cell.isError) DesktopColors.Danger else DesktopColors.TextPrimary,
-                        )
-                    }
-                }
-            }
-        }
-    }
-    selectedCell?.let { (r, c) ->
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            (1..board.variant.size).forEach { v ->
-                OutlinedButton(onClick = { ns.placeSudokuValue(r, c, v) }) { Text("$v") }
-            }
-            OutlinedButton(onClick = { ns.placeSudokuValue(r, c, 0) }) { Text("X") }
-        }
-    }
-    if (ui.sudokuHintText.isNotBlank()) {
-        Text(ui.sudokuHintText, style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
-    }
+    Text("Groups", fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary, modifier = Modifier.padding(top = 6.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
-            value = shareInput,
-            onValueChange = { shareInput = it },
-            label = { Text(tr("desk_ns_share_code")) },
+            value = groupName,
+            onValueChange = { groupName = it },
+            label = { Text(if (editingGroupId == null) "New Group Name" else "Edit Group Name") },
             singleLine = true,
             modifier = Modifier.weight(1f),
         )
-        OutlinedButton(onClick = { ns.importSudokuShareCode(shareInput) }) { Text(tr("desk_ns_load_code")) }
-    }
-}
-
-@Composable
-private fun PartyDecksSection(ui: DesktopNexScoreState, ns: DesktopNexScoreController) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-        DeckType.entries.forEach { dt -> ProviderPill(dt.name, ui.activeDeckType == dt) { ns.selectDeck(dt) } }
-        DeckLanguage.entries.forEach { dl -> ProviderPill(dl.name, ui.deckLanguage == dl) { ns.setDeckLanguage(dl) } }
-    }
-    if (ui.deckCardTitle.isNotBlank()) {
-        Text(ui.deckCardTitle, fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
-        Text(ui.deckCardSubtitle, color = DesktopColors.TextPrimary)
-    }
-    Text("Drawn: ${ui.deckCardCount}", style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = { ns.drawDeckCard() }) { Text(tr("desk_ns_draw_card")) }
-        OutlinedButton(onClick = { ns.completeDeckCard(false) }) { Text(tr("desk_ns_done_card")) }
-        OutlinedButton(onClick = { ns.completeDeckCard(true) }) { Text(tr("desk_ns_skip_card")) }
-        OutlinedButton(onClick = { ns.undoDeck() }) { Text(tr("desk_ns_undo")) }
-    }
-}
-
-@Composable
-private fun DigitalSection(ui: DesktopNexScoreState, ns: DesktopNexScoreController) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-        DesktopNexScoreController.DIGITAL_IDS.forEach { id ->
-            ProviderPill(id, ui.selectedDigitalId == id) { ns.selectDigitalGame(id) }
+        Button(enabled = groupName.isNotBlank(), onClick = {
+            val targetId = editingGroupId
+            if (targetId == null) ns.addGroup(groupName, selectedMembers.toList())
+            else ns.updateGroup(targetId, groupName, selectedMembers.toList())
+            groupName = ""
+            editingGroupId = null
+            selectedMembers.clear()
+        }) { Text(if (editingGroupId == null) "Create Group" else "Update") }
+        if (editingGroupId != null) {
+            OutlinedButton(onClick = { editingGroupId = null; groupName = ""; selectedMembers.clear() }) { Text("Cancel") }
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        BotDifficulty.entries.forEach { d -> ProviderPill(d.name, ui.botDifficulty == d) { ns.setBotDifficulty(d) } }
+    if (ui.players.isNotEmpty()) {
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ui.players.forEach { p ->
+                val sel = p.id in selectedMembers
+                ProviderPill(p.name, sel) {
+                    if (sel) selectedMembers.remove(p.id) else selectedMembers.add(p.id)
+                }
+            }
+        }
     }
-    Text("Round ${ui.digitalRound} · Phase: ${ui.digitalPhase}", color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
-    ui.digitalScores.forEach { (pid, sc) ->
-        Text("$pid: $sc", fontFamily = FontFamily.Monospace, color = DesktopColors.TextPrimary)
+    ui.groups.forEach { g ->
+        val members = g.playerIds.joinToString(", ") { ns.playerName(it) }.ifBlank { "No members" }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(g.name, color = DesktopColors.TextPrimary, fontWeight = FontWeight.Medium)
+                Text(members, style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(onClick = {
+                    editingGroupId = g.id
+                    groupName = g.name
+                    selectedMembers.clear()
+                    selectedMembers.addAll(g.playerIds)
+                }) { Text("Edit") }
+                OutlinedButton(onClick = { ns.removeGroup(g.id) }) { Text("Delete") }
+            }
+        }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = { ns.stepDigitalBotTurn() }) { Text(tr("desk_ns_step_bot")) }
-        OutlinedButton(onClick = { ns.resetDigitalGame() }) { Text(tr("desk_ns_reset")) }
+
+    Text("History (${ui.sessions.size})", fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary, modifier = Modifier.padding(top = 6.dp))
+    if (ui.sessions.isEmpty()) {
+        Text("No saved sessions yet. Use 'Save Session' in Scoreboards or Digital AI.", style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
+    } else {
+        ui.sessions.asReversed().take(12).forEach { sess ->
+            val scoreStr = sess.scores.entries.joinToString(", ") { "${ns.playerName(it.key)}: ${it.value}" }
+            Text("${sess.gameType} · ${sess.startTimeIso.take(16).replace('T', ' ')} · $scoreStr", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = DesktopColors.TextPrimary)
+        }
+    }
+
+    if (ui.leaderboards.isNotEmpty()) {
+        Text("Leaderboards", fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary, modifier = Modifier.padding(top = 6.dp))
+        ui.leaderboards.forEach { (game, entries) ->
+            Text("$game: " + entries.take(5).joinToString(", ") { "${it.playerName} (${it.wins}W/${it.totalScore})" }, style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
+        }
     }
 }
 
 @Composable
 private fun HubSyncSection(ui: DesktopNexScoreState, ns: DesktopNexScoreController) {
     var code by remember(ui.hubRoomCode) { mutableStateOf(ui.hubRoomCode) }
+    var stateNote by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = code,
-            onValueChange = { code = it.uppercase() },
-            label = { Text(tr("desk_ns_room_code")) },
+            onValueChange = { code = it.filter(Char::isDigit).take(5) },
+            label = { Text("${tr("desk_ns_room_code")} (5 digits)") },
             singleLine = true,
             modifier = Modifier.weight(1f),
         )
         if (ui.hubConnected) {
             OutlinedButton(onClick = { ns.disconnectHubRoom() }) { Text(tr("desk_ns_disconnect")) }
         } else {
-            Button(onClick = { ns.connectHubRoom(code) }) { Text(tr("desk_ns_connect")) }
+            Button(onClick = { scope.launch(Dispatchers.IO) { ns.hostHubRoom() } }) { Text("Host Room") }
+            Button(enabled = code.length == 5, onClick = { scope.launch(Dispatchers.IO) { ns.joinHubRoom(code) } }) { Text("Join") }
+            OutlinedButton(enabled = code.length == 5, onClick = { ns.connectHubRoom(code) }) { Text(tr("desk_ns_connect")) }
         }
     }
-    Text(ui.hubStatus, style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
+    Text("Status: ${ui.hubStatus}" + if (ui.hubRoomCode.isNotBlank()) " · Room ${ui.hubRoomCode}${if (ui.hubIsHost) " (Host)" else ""}" else "", style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
+    if (ui.hubPeers.isNotEmpty()) {
+        Text("Peers: ${ui.hubPeers.joinToString(", ")}", style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextPrimary)
+    }
+    if (ui.hubLastEvent.isNotBlank()) {
+        Text("Last event: ${ui.hubLastEvent}", style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextSubtle)
+    }
+    if (ui.hubConnected) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(value = stateNote, onValueChange = { stateNote = it }, label = { Text("Sync note / state_update") }, singleLine = true, modifier = Modifier.weight(1f))
+            Button(enabled = stateNote.isNotBlank(), onClick = {
+                ns.sendHubStateUpdate(JSONObject().put("note", stateNote).put("scoreboard", ui.selectedScoreboardId))
+                stateNote = ""
+            }) { Text("Send Update") }
+        }
+        Text("Remote state: ${ui.hubRemoteStateJson}", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
+    }
 }

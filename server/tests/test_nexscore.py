@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from pathlib import Path
@@ -270,3 +271,56 @@ def test_gateway_and_presets_wired() -> None:
     assert get_preset("minimal_standalone")["plugin_defaults"]["nexscore"] is False
     assert get_preset("default")["plugin_defaults"]["nexscore"] is False
     assert get_preset("faserf_default")["plugin_defaults"]["nexscore"] is True
+
+
+def test_deck_json_integrity_alignment_and_repo_template_parity() -> None:
+    decks_dir = get_decks_dir()
+    deck_files = sorted(decks_dir.glob("*.json"))
+    assert len(deck_files) == 7
+
+    cards_by_id: dict[str, dict[str, Any]] = {}
+    for path in deck_files:
+        raw = path.read_text(encoding="utf-8")
+        assert "u0027" not in raw, f"Found literal u0027 escape in {path.name}"
+        payload = json.loads(raw)
+        items = payload if isinstance(payload, list) else payload.get("cards", [])
+        for item in items:
+            if isinstance(item, dict) and "id" in item:
+                cards_by_id[str(item["id"])] = item
+
+    expected_alignment = {
+        "rf020": (("1.3 million", "Sun"), ("1,3 Millionen", "Sonne")),
+        "rf022": (("Colosseum", "naval battles"), ("Kolosseum", "Seeschlachten")),
+        "rf024": (("Crows", "human faces"), ("Krähen", "menschliche Gesichter")),
+    }
+    for card_id, (en_terms, de_terms) in expected_alignment.items():
+        card = cards_by_id[card_id]
+        for term in en_terms:
+            assert term in card["en"], f"{card_id} EN missing {term!r}"
+        for term in de_terms:
+            assert term in card["de"], f"{card_id} DE missing {term!r}"
+        assert card["explanationEn"] and card["explanationDe"]
+
+    assert "naumachiae" in cards_by_id["rf022"]["explanationEn"]
+    assert "Naumachien" in cards_by_id["rf022"]["explanationDe"]
+    assert "University of Washington" in cards_by_id["rf024"]["explanationEn"]
+    assert "University of Washington" in cards_by_id["rf024"]["explanationDe"]
+
+    sibling_decks = (
+        Path(__file__).resolve().parents[3]
+        / "repo-template"
+        / "android-packages"
+        / "nexscore-core"
+        / "src"
+        / "main"
+        / "resources"
+        / "nexscore"
+        / "decks"
+    )
+    if sibling_decks.is_dir():
+        sibling_files = sorted(sibling_decks.glob("*.json"))
+        assert [p.name for p in deck_files] == [p.name for p in sibling_files]
+        for local_path, sibling_path in zip(deck_files, sibling_files, strict=True):
+            assert local_path.read_bytes() == sibling_path.read_bytes(), (
+                f"Deck mismatch between {local_path.name} and repo-template"
+            )
