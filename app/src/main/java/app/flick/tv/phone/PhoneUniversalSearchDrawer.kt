@@ -443,7 +443,22 @@ fun PhoneUniversalSearchDrawer(
                 onGeminiLive = { keyboard?.hide(); PhoneSystemActions.openGeminiLive(context) },
                 onWebSearch = { keyboard?.hide(); PhoneSystemActions.openWebSearch(context, universalState.parsed.cleanQuery.ifBlank { searchQuery }) },
             )
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .graphicsLayer {
+                        val frac = motion.currentFraction().coerceIn(0f, 1f)
+                        if (!reducedMotion) {
+                            val inv = 1f - frac
+                            translationY = inv * 18f
+                            scaleX = 0.97f + 0.03f * frac
+                            scaleY = 0.97f + 0.03f * frac
+                            alpha = 0.55f + 0.45f * frac
+                        }
+                    },
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 PhoneDrawerUniversalSearchBar(
                     query = searchQuery, focusRequester = focusRequester,
                     onQueryChange = { next -> if (next.isEmpty() && searchQuery.isNotEmpty()) activeChipScope = de.faserf.search.SearchScope.ALL; onSearchChange(next) },

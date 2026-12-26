@@ -358,7 +358,7 @@ internal fun PhoneDrawerSearchDispatchBar(
     }
 }
 
-/** Drawer search bar pairing [PhoneDrawerSearchPill] with a crisp 48dp Voice Search button. */
+/** Drawer search bar matching Home QSB geometry with inline Voice Search inside [FaserfGlassSearchBar]. */
 @Composable
 internal fun PhoneDrawerUniversalSearchBar(
     query: String,
@@ -372,21 +372,37 @@ internal fun PhoneDrawerUniversalSearchBar(
     reducedMotion: Boolean = false,
 ) {
     val view = LocalView.current
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        PhoneDrawerSearchPill(
-            query = query, focusRequester = focusRequester, onQueryChange = onQueryChange,
-            onSubmit = onSubmit, onClose = onClose, isLiveSearching = isLiveSearching,
-            reducedMotion = reducedMotion, modifier = Modifier.weight(1f),
-        )
-        Box(
-            modifier = Modifier.size(48.dp).pressScaleBounce(reducedMotion, 0.90f)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.90f))
-                .clickable { PhoneHaptics.tick(view); onVoiceClick() }
-                .testTag("drawer/search_voice"),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Rounded.Mic, stringResource(R.string.phone_google_voice_search), tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
-        }
-    }
+    de.faserf.designsystem.components.FaserfGlassSearchBar(
+        query = query,
+        onQueryChange = onQueryChange,
+        onSubmit = onSubmit,
+        placeholder = stringResource(R.string.phone_qsb_search_placeholder),
+        isLoading = isLiveSearching,
+        accentColor = MaterialTheme.colorScheme.primary,
+        onClearOrClose = onClose,
+        focusRequester = focusRequester,
+        inputTestTag = "drawer/search_input",
+        clearTestTag = "drawer/search_clear",
+        modifier = modifier.fillMaxWidth(),
+        trailingActions = {
+            if (query.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .pressScaleBounce(reducedMotion, 0.88f)
+                        .clip(CircleShape)
+                        .clickable { PhoneHaptics.tick(view); onVoiceClick() }
+                        .testTag("drawer/search_voice"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Mic,
+                        contentDescription = stringResource(R.string.phone_google_voice_search),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        },
+    )
 }
