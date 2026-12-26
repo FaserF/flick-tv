@@ -128,6 +128,10 @@
         <receiver android:name="de.faserf.updater.UpdateResultReceiver" android:exported="false" />
         <receiver android:name="de.faserf.integrations.virtualandroid.VirtualAndroidNotificationDismissReceiver" android:exported="false" />
         <provider
+            android:name="ai.onnxruntime.TelemetryInitializer"
+            android:authorities="${applicationId}.onnxruntime.telemetry"
+            tools:node="remove" />
+        <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
             android:exported="false"

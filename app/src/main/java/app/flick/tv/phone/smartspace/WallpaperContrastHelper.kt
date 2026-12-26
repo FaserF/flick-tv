@@ -121,7 +121,7 @@ fun rememberSmartSpacePalette(surfaceStyle: SmartSpaceSurfaceStyle): SmartSpaceP
 }
 
 private fun readSupportsDarkText(context: android.content.Context): Boolean {
-    if (Build.VERSION.SDK_INT < 27) return false
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
     return runCatching {
         val wm = WallpaperManager.getInstance(context)
         val colors = wm.getWallpaperColors(WallpaperManager.FLAG_SYSTEM) ?: return false

@@ -4,6 +4,7 @@ package de.faserf.desktop.state
 import de.faserf.desktop.DesktopCache
 import de.faserf.desktop.DesktopLog
 import de.faserf.nexscore.core.*
+import de.faserf.nexscore.core.LeaderboardEntry
 import de.faserf.nexscore.decks.*
 import de.faserf.nexscore.digital.BotDifficulty
 import de.faserf.nexscore.gamification.*
