@@ -2,6 +2,7 @@
   "name": "Smart Home Launcher Hub",
   "short_name": "Launcher Hub",
   "description": "Unified Smart Home Launcher Super-App Hub for Media, Live Radio, Smart Home, TV Remote, and Hermes AI.",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

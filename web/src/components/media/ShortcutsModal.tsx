@@ -1,4 +1,5 @@
 import { useEffect, useId } from "react";
+import { createPortal } from "react-dom";
 import { X, Keyboard } from "lucide-react";
 
 const SHORTCUTS: ReadonlyArray<[string, string]> = [
@@ -22,8 +23,8 @@ export function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () =
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
-  return (
+  if (!open || typeof document === "undefined") return null;
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -48,6 +49,7 @@ export function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () =
           ))}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

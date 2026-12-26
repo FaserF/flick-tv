@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import { X, Sliders, Shield, Sparkles, Filter, RefreshCw, KeyRound, LogOut, CheckCircle2, AlertCircle } from "lucide-react";
 import {
   ALL_SPONSOR_CATEGORIES,
@@ -112,7 +113,9 @@ export function VideoSettingsModal({
     ? "border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] backdrop-blur-xl shadow-2xl"
     : "border-[var(--faserf-border-strong)] bg-[var(--faserf-surface)] shadow-2xl";
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -388,6 +391,7 @@ export function VideoSettingsModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { AlertTriangle, Globe, Laptop, Smartphone, Tv } from "lucide-react";
 import { sortDevicesForSwitcher } from "../lib/remoteSettingsApi";
 import type {
@@ -52,7 +53,7 @@ export function FleetDeviceSwitcherBar({
 }) {
   const ordered = sortDevicesForSwitcher(devices);
   return (
-    <div className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+    <div className="space-y-2 rounded-2xl border border-[var(--faserf-border)] bg-[var(--faserf-surface-2)]/40 p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold uppercase tracking-wide text-slate-300">Fleet Devices</span>
         {syncStatusLabel && (
@@ -74,7 +75,7 @@ export function FleetDeviceSwitcherBar({
               className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
                 selected
                   ? "border-sky-400 bg-sky-500/20 text-white"
-                  : "border-white/10 bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]"
+                  : "border-[var(--faserf-border)] bg-[var(--faserf-surface-2)]/50 text-[var(--faserf-text-muted)] hover:bg-[var(--faserf-surface-2)]"
               } ${online ? "" : "opacity-45"}`}
             >
               <span
@@ -107,7 +108,7 @@ export function RemoteDeviceSettingsPanel({
   const [confirmEntry, setConfirmEntry] = useState<RemoteSettingsEntry | null>(null);
 
   if (loading) {
-    return <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-sm text-slate-300">Loading remote device settings…</div>;
+    return <div className="rounded-2xl border border-[var(--faserf-border)] bg-[var(--faserf-surface-2)]/40 p-6 text-sm text-[var(--faserf-text-muted)]">Loading remote device settings…</div>;
   }
   if (error && !schema) {
     return <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">{error}</div>;
@@ -163,13 +164,13 @@ export function RemoteDeviceSettingsPanel({
       </div>
 
       {sections.map((sec) => (
-        <section key={sec.id} className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+        <section key={sec.id} className="space-y-3 rounded-2xl border border-[var(--faserf-border)] bg-[var(--faserf-surface-2)]/40 p-4">
           <div>
             <h3 className="text-sm font-semibold text-white">{sec.title}</h3>
             {sec.subtitle && <p className="text-xs text-slate-400">{sec.subtitle}</p>}
           </div>
           {sec.groups.map((grp) => (
-            <div key={grp.id} className="space-y-2 border-t border-white/5 pt-2">
+            <div key={grp.id} className="space-y-2 border-t border-[var(--faserf-border)]/60 pt-2">
               {grp.title && <h4 className="text-[11px] font-semibold uppercase tracking-wide text-sky-300">{grp.title}</h4>}
               {grp.entries.map((entry) => (
                 <RemoteEntryRow
@@ -184,13 +185,13 @@ export function RemoteDeviceSettingsPanel({
         </section>
       ))}
 
-      {confirmEntry && (
+      {confirmEntry && typeof document !== "undefined" && createPortal(
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-sm space-y-4 rounded-2xl border border-white/15 bg-slate-900 p-5 shadow-2xl">
+          <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[var(--faserf-border-strong)] bg-[var(--faserf-surface)] p-5 shadow-2xl">
             <div className="flex items-center gap-2 text-rose-300">
               <AlertTriangle className="h-5 w-5" aria-hidden="true" />
               <h4 className="text-sm font-semibold">Confirm {confirmEntry.title}</h4>
@@ -219,7 +220,8 @@ export function RemoteDeviceSettingsPanel({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
@@ -276,7 +278,7 @@ function RemoteEntryRow({
             value={entry.selectedId ?? ""}
             disabled={disabled}
             onChange={(e) => onTrigger(entry, { stringValue: e.target.value })}
-            className="rounded-lg border border-white/15 bg-slate-900 px-2 py-1 text-xs text-white"
+            className="rounded-lg border border-[var(--faserf-border-strong)] bg-[var(--faserf-surface)] px-2 py-1 text-xs text-[var(--faserf-text)]"
           >
             {(entry.options ?? []).map((opt) => (
               <option key={opt.id} value={opt.id}>{opt.label}</option>
@@ -309,12 +311,12 @@ function RemoteEntryRow({
             defaultValue={entry.textValue ?? ""}
             disabled={disabled}
             onBlur={(e) => onTrigger(entry, { stringValue: e.target.value })}
-            className="flex-1 rounded-lg border border-white/15 bg-slate-900 px-2 py-1 text-xs text-white"
+            className="flex-1 rounded-lg border border-[var(--faserf-border-strong)] bg-[var(--faserf-surface)] px-2 py-1 text-xs text-[var(--faserf-text)]"
           />
         </div>
       )}
       {entry.kind === "sub_page" && entry.groups && (
-        <div className="mt-2 space-y-2 border-l border-white/10 pl-3">
+        <div className="mt-2 space-y-2 border-l border-[var(--faserf-border)] pl-3">
           {entry.groups.flatMap((g) => g.entries).map((child) => (
             <RemoteEntryRow key={child.id} deviceName={deviceName} entry={child} onTrigger={onTrigger} />
           ))}

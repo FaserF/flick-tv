@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import { X, Cast, Link2, QrCode, Tv } from "lucide-react";
 import { approveTvQrCode, createPassQr, mintSignedCastUrl } from "../../media/mediaHubApi";
 import { useMediaPlayer } from "../../media/MediaPlayerContext";
@@ -59,7 +60,9 @@ export function MediaCastModal() {
     }
   };
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -118,6 +121,7 @@ export function MediaCastModal() {
 
         {feedback && <div role="status" className="rounded-lg bg-emerald-500/10 px-3 py-2 text-ok">{feedback}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

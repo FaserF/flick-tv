@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Lock, Radio, Shield, Sparkles, X } from "lucide-react";
 import {
   approveSessionGuest,
@@ -124,7 +125,9 @@ export function CreateSharedSessionModal({
     }
   };
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -291,6 +294,7 @@ export function CreateSharedSessionModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

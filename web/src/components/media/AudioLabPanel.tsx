@@ -69,6 +69,7 @@ export function AudioLabPanel({ config, signalPath, positionSec, sleepRemainingS
             ))}
           </div>
         </div>
+        {/* @allow-responsive-stacking: adapts from 5 cols on mobile to 10 cols on sm+ */}
         <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
           {config.eqBands.map((band, idx) => (
             <label key={band.frequencyHz} className="flex flex-col items-center gap-1 rounded-lg bg-surface-2/70 p-1.5">

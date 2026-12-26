@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import { X, Cookie, Globe, KeyRound } from "lucide-react";
 import { submitProviderCookieLogin } from "../../media/mediaHubApi";
 import { saveVideoAuthSync } from "../../media/videoApi";
@@ -38,7 +39,9 @@ export function ProviderLoginModal({ open, onClose }: { open: boolean; onClose: 
     }
   };
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -96,6 +99,7 @@ export function ProviderLoginModal({ open, onClose }: { open: boolean; onClose: 
 
         {status && <div role="status" className="rounded-lg bg-surface-2/70 px-3 py-2 text-ok">{status}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

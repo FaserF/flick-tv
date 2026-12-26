@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, Layers, Server, Sliders, X } from "lucide-react";
 import { useI18n } from "../i18n";
 import { saveSetupConfig, type PresetId, type SetupConfig } from "../lib/api";
@@ -91,7 +92,9 @@ export function SetupWizardModal({ open, initialConfig, onClose, onCompleted }: 
     { idx: 2 as const, label: t("setup.step_integrations"), icon: <Server className="h-3.5 w-3.5" aria-hidden="true" /> },
   ];
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -271,6 +274,7 @@ export function SetupWizardModal({ open, initialConfig, onClose, onCompleted }: 
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

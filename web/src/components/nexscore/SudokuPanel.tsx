@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { BarChart3, Calendar, HelpCircle, Lightbulb, Pencil, PlusSquare, Redo2, Share2, Sparkles, Undo2, X } from "lucide-react";
 import { useI18n } from "../../i18n";
 import {
@@ -26,8 +27,8 @@ import type { SudokuDifficulty, SudokuMode, SudokuTheme, SudokuVariant } from ".
 const THEME_STYLES: Record<SudokuTheme, string> = {
   aether: "border-sky-400/30 bg-surface/60 text-text",
   zen: "border-emerald-400/30 bg-emerald-950/60 text-emerald-100",
-  midnight: "border-indigo-400/30 bg-slate-950 text-slate-100",
-  cyberpunk: "border-fuchsia-400/45 bg-zinc-950 text-fuchsia-200",
+  midnight: "border-indigo-400/30 bg-slate-950 text-slate-100", // @allow-hardcoded-dark: intentional dark Sudoku board theme
+  cyberpunk: "border-fuchsia-400/45 bg-zinc-950 text-fuchsia-200", // @allow-hardcoded-dark: intentional dark Sudoku board theme
 };
 
 const MODES: Array<{ id: SudokuMode; label: string }> = [
@@ -340,7 +341,7 @@ export function SudokuPanel() {
         </div>
       </div>
 
-      {tutorialOpen && (
+      {tutorialOpen && typeof document !== "undefined" && createPortal(
         <div role="dialog" aria-modal="true" aria-label="Sudoku Tutorial" className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md space-y-2 rounded-2xl border border-border bg-bg p-5 text-xs shadow-2xl">
             <div className="flex items-center justify-between"><h3 className="text-sm font-semibold text-text">Sudoku Rules & Modes</h3><button type="button" aria-label="Close" onClick={() => setTutorialOpen(false)}><X className="h-4 w-4" /></button></div>
@@ -352,7 +353,8 @@ export function SudokuPanel() {
               <li><b>Hints:</b> finds NAKED_SINGLE, HIDDEN_ROW/COL/BLOCK, or reveals a cell.</li>
             </ul>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

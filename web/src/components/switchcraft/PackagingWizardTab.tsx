@@ -255,7 +255,16 @@ export function PackagingWizardTab({ disabled = false, analysis }: PackagingWiza
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-dashed border-border bg-surface/40 p-3 text-xs">
+      <div
+        onDragOver={(e) => { e.preventDefault(); }}
+        onDragLeave={(e) => { e.preventDefault(); }}
+        onDrop={(e) => {
+          e.preventDefault();
+          const dropped = e.dataTransfer.files?.[0];
+          if (dropped && !disabled && !busy) setIntuneFile(dropped);
+        }}
+        className="flex flex-wrap items-center gap-2 rounded-2xl border border-dashed border-border bg-surface/40 p-3 text-xs"
+      >
         <input
           ref={intuneFileRef}
           type="file"

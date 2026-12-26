@@ -89,7 +89,7 @@ export function MediaHubSuiteTabs({
           "--faserf-text-muted": "#94a3b8",
         } as React.CSSProperties
       }
-      className="space-y-6 rounded-3xl border border-white/10 p-4 text-[#f1f5f9] shadow-[0_24px_60px_rgba(0,0,0,0.42)] sm:p-5"
+      className="space-y-6 rounded-3xl border border-[var(--faserf-glass-border)] p-4 text-[#f1f5f9] shadow-[0_24px_60px_rgba(0,0,0,0.42)] sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div

@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { ShieldAlert, Check, X } from "lucide-react";
 import { useI18n } from "../../i18n";
 import type { HandoffApprovalRequest } from "../../lib/handoffTypes";
@@ -12,9 +13,9 @@ export function WanApprovalDialog({
   onReject: () => void;
 }) {
   const { t } = useI18n();
-  if (!request) return null;
+  if (!request || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -69,6 +70,7 @@ export function WanApprovalDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Download, FileCode2, Info, Search, X } from "lucide-react";
 import { useI18n } from "../../i18n";
 import {
@@ -149,7 +150,7 @@ export function WingetTab({ disabled = false }: { disabled?: boolean }) {
         </div>
       )}
 
-      {detail && (
+      {detail && typeof document !== "undefined" && createPortal(
         <div role="dialog" aria-modal="true" aria-label={detail.name} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-lg rounded-2xl border border-border bg-surface p-5 space-y-3 shadow-xl">
             <div className="flex items-start justify-between gap-2">
@@ -173,7 +174,8 @@ export function WingetTab({ disabled = false }: { disabled?: boolean }) {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       <form onSubmit={(e) => void handleGenerate(e)} className="rounded-2xl border border-border bg-surface/50 p-4 space-y-3">

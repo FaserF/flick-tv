@@ -1,4 +1,5 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { Check, Copy, Info, Play, RotateCcw, X } from "lucide-react";
 import type { MediaTrack } from "../../media/mediaTypes";
 
@@ -46,7 +47,9 @@ export function MediaContextMenuModal({
     }
   };
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--faserf-overlay,rgba(0,0,0,0.6))] p-4 backdrop-blur-sm"
       role="dialog"
@@ -129,6 +132,7 @@ export function MediaContextMenuModal({
           <Copy className="h-4 w-4 text-[var(--faserf-text-muted)]" /> {copied ? "Deep Link Copied" : "Copy Deep Link"}
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

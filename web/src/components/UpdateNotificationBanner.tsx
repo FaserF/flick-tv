@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Download, Sparkles, X } from "lucide-react";
 import {
   fetchAggregatedChangelog,
@@ -133,7 +134,7 @@ export function UpdateNotificationBanner({
         </div>
       )}
 
-      {whatsNewVersion && (
+      {whatsNewVersion && typeof document !== "undefined" && createPortal(
         <div role="dialog" aria-modal="true" aria-label="What's New" className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-4 space-y-3 text-xs shadow-2xl">
             <div className="flex items-center justify-between">
@@ -152,7 +153,8 @@ export function UpdateNotificationBanner({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

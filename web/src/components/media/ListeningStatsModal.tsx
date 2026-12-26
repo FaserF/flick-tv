@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import { BarChart3, Clock, X } from "lucide-react";
 import { fetchListeningStats, type ListeningStatsSummary, type StatsRangeKey } from "../../media/mediaProApi";
 
@@ -38,9 +39,9 @@ export function ListeningStatsModal({ open, onClose }: { open: boolean; onClose:
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -120,6 +121,7 @@ export function ListeningStatsModal({ open, onClose }: { open: boolean; onClose:
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

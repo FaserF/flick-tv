@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { createPortal } from "react-dom";
 import { ExternalLink, Globe, Plus, Trash2, X } from "lucide-react";
 import { useI18n } from "../i18n";
 import {
@@ -197,7 +198,7 @@ export function PwaAppsPanel({
         </div>
       )}
 
-      {launched && (
+      {launched && typeof document !== "undefined" && createPortal(
         <div
           role="dialog"
           aria-modal="true"
@@ -235,7 +236,8 @@ export function PwaAppsPanel({
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
             className="flex-1 rounded-2xl border border-border bg-white"
           />
-        </div>
+        </div>,
+        document.body,
       )}
     </section>
   );

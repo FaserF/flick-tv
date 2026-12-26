@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AlertTriangle, FileDown, Hand, Redo2, RotateCcw, Undo2, X } from "lucide-react";
 import { useI18n } from "../../i18n";
 import { exportVolleyballPdf } from "../../lib/nexscore/api";
@@ -262,7 +263,7 @@ export function VolleyballScoreboard({
         <VectorSignaturePad label={t("nexscore.sig_referee")} strokes={match.refereeStrokes} onChange={(s) => setMatch((m) => ({ ...m, refereeStrokes: s }))} />
       </div>
 
-      {signalsOpen && (
+      {signalsOpen && typeof document !== "undefined" && createPortal(
         <div role="dialog" aria-modal="true" aria-label={t("nexscore.hand_signals")} className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-bg p-5 shadow-2xl">
             <div className="mb-3 flex items-center justify-between">
@@ -281,7 +282,8 @@ export function VolleyballScoreboard({
               ))}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

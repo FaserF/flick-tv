@@ -212,7 +212,7 @@ export function GuestSessionJoinView({ shareToken }: { shareToken: string }) {
 
         {loading ? (
           <div className="flex min-h-[45vh] flex-col items-center justify-center gap-3 text-sm text-text-muted">
-            <Loader2 className="h-6 w-6 animate-spin text-accent-text" aria-hidden="true" />
+            <Loader2 className="h-6 w-6 faserf-nonlinear-spin text-accent-text" aria-hidden="true" />
             <span>Connecting to session...</span>
           </div>
         ) : isExpired ? (
@@ -227,7 +227,7 @@ export function GuestSessionJoinView({ shareToken }: { shareToken: string }) {
           </section>
         ) : pendingApproval ? (
           <section className="mx-auto max-w-md rounded-3xl border border-border bg-surface p-8 text-center">
-            <Loader2 className="mx-auto mb-3 h-8 w-8 animate-spin text-accent-text" aria-hidden="true" />
+            <Loader2 className="mx-auto mb-3 h-8 w-8 faserf-nonlinear-spin text-accent-text" aria-hidden="true" />
             <h2 className="text-lg font-semibold text-text">Waiting for host to approve...</h2>
             <p className="mt-2 text-sm text-text-muted">
               You knocked to join <span className="font-medium text-text">{headerTitle}</span>. This screen will unlock automatically once approved.
@@ -263,6 +263,7 @@ export function GuestSessionJoinView({ shareToken }: { shareToken: string }) {
             <section className="overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-surface via-surface to-bg p-5 shadow-xl">
               <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
                 <div className="grid h-28 w-28 shrink-0 place-items-center overflow-hidden rounded-2xl border border-border bg-surface-2">
+                  {/* @allow-linear-spin: vinyl disc rotates at constant speed while playing */}
                   {np?.artworkUrl ? (
                     <img src={np.artworkUrl} alt={np.title} className="h-full w-full object-cover" />
                   ) : (

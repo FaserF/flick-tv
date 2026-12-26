@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Clapperboard, Compass, Disc3, PlaySquare, Radio, Search, X } from "lucide-react";
 import { fetchLiveTvChannels, searchCinemaCatalog } from "../media/cinemaApi";
 import { searchMediaCatalog } from "../media/mediaHubApi";
@@ -165,7 +166,7 @@ export function GlobalCommandPalette({
     setActiveIdx(0);
   }, [query, remoteItems.length]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
   const choose = (item: PaletteResultItem | undefined) => {
     if (!item) return;
@@ -173,7 +174,7 @@ export function GlobalCommandPalette({
     onClose();
   };
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 pt-20 backdrop-blur-sm"
       role="dialog"
@@ -262,6 +263,7 @@ export function GlobalCommandPalette({
           })}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
