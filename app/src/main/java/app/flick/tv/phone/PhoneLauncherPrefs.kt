@@ -22,6 +22,12 @@ enum class PhoneSwipeDownAction(val label: String) {
     SMART_HOME("Smart Home"),
 }
 
+enum class PhoneGestureSensitivity(val label: String) {
+    HIGH("High"),
+    BALANCED("Balanced"),
+    LOW("Low"),
+}
+
 enum class PhoneDoubleTapAction(val label: String) {
     LOCK_SCREEN("Lock Screen"),
     HERMES_AI("Ask Hermes / Gemini"),
@@ -103,6 +109,7 @@ data class PhoneLauncherConfig(
     val lockedPackages: Set<String> = emptySet(),
     val lockedFolderIds: Set<String> = emptySet(),
     val swipeDownAction: PhoneSwipeDownAction = PhoneSwipeDownAction.NOTIFICATIONS,
+    val gestureSensitivity: PhoneGestureSensitivity = PhoneGestureSensitivity.BALANCED,
     val doubleTapAction: PhoneDoubleTapAction = PhoneDoubleTapAction.LOCK_SCREEN,
     val swipeOnIconEnabled: Boolean = true,
     val qsbShowVoice: Boolean = true,
@@ -191,6 +198,7 @@ class PhoneLauncherPrefsStore(context: Context) {
         lockedPackages = prefs.getStringSet(K_LOCKED_PKGS, emptySet()).orEmpty().toSet(),
         lockedFolderIds = prefs.getStringSet(K_LOCKED_FOLDERS, emptySet()).orEmpty().toSet(),
         swipeDownAction = parseEnum(prefs.getString(K_SWIPE_DOWN, null), PhoneSwipeDownAction.NOTIFICATIONS),
+        gestureSensitivity = parseEnum(prefs.getString(K_GESTURE_SENSITIVITY, null), PhoneGestureSensitivity.BALANCED),
         doubleTapAction = parseEnum(prefs.getString(K_DOUBLE_TAP, null), PhoneDoubleTapAction.LOCK_SCREEN),
         swipeOnIconEnabled = prefs.getBoolean(K_SWIPE_ICON, true),
         qsbShowVoice = prefs.getBoolean(K_QSB_VOICE, true),
@@ -256,6 +264,7 @@ class PhoneLauncherPrefsStore(context: Context) {
             .putStringSet(K_LOCKED_PKGS, next.lockedPackages)
             .putStringSet(K_LOCKED_FOLDERS, next.lockedFolderIds)
             .putString(K_SWIPE_DOWN, next.swipeDownAction.name)
+            .putString(K_GESTURE_SENSITIVITY, next.gestureSensitivity.name)
             .putString(K_DOUBLE_TAP, next.doubleTapAction.name)
             .putBoolean(K_SWIPE_ICON, next.swipeOnIconEnabled)
             .putBoolean(K_QSB_VOICE, next.qsbShowVoice)
@@ -302,6 +311,7 @@ class PhoneLauncherPrefsStore(context: Context) {
             .put("phone_drawer_auto_keyboard", c.drawerAutoKeyboard)
             .put("phone_drawer_ai_cat", c.drawerAiCategorization)
             .put("phone_swipe_down", c.swipeDownAction.name)
+            .put("phone_gesture_sensitivity", c.gestureSensitivity.name)
             .put("phone_double_tap", c.doubleTapAction.name)
             .put("phone_qsb_voice", c.qsbShowVoice)
             .put("phone_qsb_qr", c.qsbShowLensQr)
@@ -384,6 +394,7 @@ class PhoneLauncherPrefsStore(context: Context) {
             drawerAutoKeyboard = if (obj.has("phone_drawer_auto_keyboard")) obj.optBoolean("phone_drawer_auto_keyboard", cur.drawerAutoKeyboard) else cur.drawerAutoKeyboard,
             drawerAiCategorization = if (obj.has("phone_drawer_ai_cat")) obj.optBoolean("phone_drawer_ai_cat", cur.drawerAiCategorization) else cur.drawerAiCategorization,
             swipeDownAction = if (obj.has("phone_swipe_down")) parseEnum(obj.optString("phone_swipe_down"), cur.swipeDownAction) else cur.swipeDownAction,
+            gestureSensitivity = if (obj.has("phone_gesture_sensitivity")) parseEnum(obj.optString("phone_gesture_sensitivity"), cur.gestureSensitivity) else cur.gestureSensitivity,
             doubleTapAction = if (obj.has("phone_double_tap")) parseEnum(obj.optString("phone_double_tap"), cur.doubleTapAction) else cur.doubleTapAction,
             qsbShowVoice = if (obj.has("phone_qsb_voice")) obj.optBoolean("phone_qsb_voice", cur.qsbShowVoice) else cur.qsbShowVoice,
             qsbShowLensQr = if (obj.has("phone_qsb_qr")) obj.optBoolean("phone_qsb_qr", cur.qsbShowLensQr) else cur.qsbShowLensQr,
@@ -447,6 +458,7 @@ class PhoneLauncherPrefsStore(context: Context) {
         private const val K_LOCKED_PKGS = "locked_pkgs"
         private const val K_LOCKED_FOLDERS = "locked_folder_ids"
         private const val K_SWIPE_DOWN = "swipe_down"
+        private const val K_GESTURE_SENSITIVITY = "gesture_sensitivity"
         private const val K_DOUBLE_TAP = "double_tap"
         private const val K_SWIPE_ICON = "swipe_icon"
         private const val K_QSB_VOICE = "qsb_voice"

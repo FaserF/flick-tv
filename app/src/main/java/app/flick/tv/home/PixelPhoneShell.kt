@@ -252,7 +252,7 @@ fun PixelPhoneShell(
     }
     val edgePx = with(density) { 28.dp.toPx() }
     val bottomPx = maxOf(WindowInsets.navigationBars.getBottom(density).toFloat() + with(density) { 56.dp.toPx() }, with(density) { 80.dp.toPx() })
-    val canStartHomeGesture = { !drawerMotion.isSettledOpen && popupTarget == null && openFolder == null && !draggingTile && !editMode && !showWidgetPicker && !showSmartHomeSheet }
+    val canStartHomeGesture = { !drawerMotion.isSettledOpen && !pagerState.isScrollInProgress && popupTarget == null && openFolder == null && !draggingTile && !editMode && !showWidgetPicker && !showSmartHomeSheet }
     val dockBlock: @Composable (Boolean) -> Unit = { isRail ->
         PhoneBottomDockAndQsb(
             dockSlots = workspace.dock, appsByPkg = appsByPkg, predictedApps = predictedApps, badges = badges,
@@ -275,8 +275,8 @@ fun PixelPhoneShell(
             onOpenAi = { oneHandPulledDown = false; DeviceModeHelper.launchAiAssistant(context, cfg, onOpenHermes) },
             onLongPressAi = { oneHandPulledDown = false; GeminiAppBridge.launch(context, GeminiLaunchAction.LIVE) },
             modifier = if (isRail) Modifier else Modifier
-                .oneHandPullDownTrigger(phoneCfg.oneHandReachability) { oneHandPulledDown = !oneHandPulledDown }
-                .bottomPillQuickSwitch(enabled = !editMode && !draggingTile) { fwd -> triggerDockQuickSwitch(context, view, dockRootRect, fwd) },
+                .oneHandPullDownTrigger(phoneCfg.oneHandReachability, phoneCfg.gestureSensitivity) { oneHandPulledDown = !oneHandPulledDown }
+                .bottomPillQuickSwitch(enabled = !editMode && !draggingTile, sensitivity = phoneCfg.gestureSensitivity) { fwd -> triggerDockQuickSwitch(context, view, dockRootRect, fwd) },
         )
     }
 
@@ -288,11 +288,7 @@ fun PixelPhoneShell(
             backdrop = {
                 Box(
                     modifier = Modifier.fillMaxSize().phoneHomeGestures(
-                        canStartGesture = canStartHomeGesture,
-                        scope = scope,
-                        edgeExclusionPx = edgePx,
-                        bottomExclusionPx = bottomPx,
-                        motion = drawerMotion,
+                        canStartGesture = canStartHomeGesture, scope = scope, edgeExclusionPx = edgePx, bottomExclusionPx = bottomPx, motion = drawerMotion,
                         onSwipeDown = {
                             when (phoneCfg.swipeDownAction) {
                                 PhoneSwipeDownAction.NOTIFICATIONS -> PhoneSystemActions.expandNotificationsShade(context)
@@ -306,6 +302,8 @@ fun PixelPhoneShell(
                         onPinchIn = { PhoneHaptics.gestureSnap(view); Android18PlatformCompat.requestHighRefreshSpringBurst(view); editMode = true },
                         onDrawerDragStart = { Android18PlatformCompat.requestHighRefreshSpringBurst(view) },
                         canTriggerRecentsHold = { PhoneSystemActions.isAccessibilityEnabled() },
+                        sensitivity = phoneCfg.gestureSensitivity,
+                        allowSwipeDown = { pagerState.currentPage >= minusOneOffset && !pagerState.isScrollInProgress },
                     ),
                 ) {
                     val minusOneProgressProvider: () -> Float = remember(pagerState, hasMinusOne) { { if (!hasMinusOne) 0f else (1f - (pagerState.currentPage + pagerState.currentPageOffsetFraction)).coerceIn(0f, 1f) } }

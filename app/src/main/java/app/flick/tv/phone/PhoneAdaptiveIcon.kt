@@ -187,17 +187,24 @@ fun PhoneAdaptiveIconTile(
             }
             .let { mod ->
                 if (config.swipeOnIconEnabled && onSwipeUp != null) {
-                    mod.pointerInput(entry.packageName, "swipeUp") {
+                    val spec = PhoneGestureArbitrator.specFor(config.gestureSensitivity)
+                    mod.pointerInput(entry.packageName, config.gestureSensitivity, "swipeUp") {
+                        val thresholdPx = spec.iconSwipeUpDp * density
+                        var totalDx = 0f
+                        var fired = false
                         detectVerticalDragGestures(
-                            onDragStart = { swipeAccum = 0f },
-                            onDragEnd = { swipeAccum = 0f },
-                            onDragCancel = { swipeAccum = 0f },
-                            onVerticalDrag = { _, dy ->
+                            onDragStart = { swipeAccum = 0f; totalDx = 0f; fired = false },
+                            onDragEnd = { swipeAccum = 0f; totalDx = 0f; fired = false },
+                            onDragCancel = { swipeAccum = 0f; totalDx = 0f; fired = false },
+                            onVerticalDrag = { change, dy ->
+                                if (fired) return@detectVerticalDragGestures
+                                totalDx += change.position.x - change.previousPosition.x
                                 swipeAccum += dy
-                                if (swipeAccum < -72f) {
-                                    swipeAccum = 0f
+                                if (swipeAccum < -thresholdPx && kotlin.math.abs(swipeAccum) > kotlin.math.abs(totalDx) * spec.verticalDomRatio) {
+                                    fired = true
                                     PhoneHaptics.tick(view)
                                     onSwipeUp(boundsHolder.rect)
+                                    change.consume()
                                 }
                             },
                         )
@@ -351,16 +358,24 @@ fun PhoneFolderPreviewTile(
     )
 
     val swipeModifier = if (config.swipeOnIconEnabled && onSwipeUp != null) {
-        Modifier.pointerInput(title, "folderSwipe") {
+        val spec = PhoneGestureArbitrator.specFor(config.gestureSensitivity)
+        Modifier.pointerInput(title, config.gestureSensitivity, "folderSwipe") {
+            val thresholdPx = spec.iconSwipeUpDp * density
+            var totalDx = 0f
+            var fired = false
             detectVerticalDragGestures(
-                onDragStart = { swipeAccum = 0f },
-                onDragEnd = { swipeAccum = 0f },
-                onVerticalDrag = { _, dy ->
+                onDragStart = { swipeAccum = 0f; totalDx = 0f; fired = false },
+                onDragEnd = { swipeAccum = 0f; totalDx = 0f; fired = false },
+                onDragCancel = { swipeAccum = 0f; totalDx = 0f; fired = false },
+                onVerticalDrag = { change, dy ->
+                    if (fired) return@detectVerticalDragGestures
+                    totalDx += change.position.x - change.previousPosition.x
                     swipeAccum += dy
-                    if (swipeAccum < -72f) {
-                        swipeAccum = 0f
+                    if (swipeAccum < -thresholdPx && kotlin.math.abs(swipeAccum) > kotlin.math.abs(totalDx) * spec.verticalDomRatio) {
+                        fired = true
                         PhoneHaptics.tick(view)
                         onSwipeUp(boundsHolder.rect)
+                        change.consume()
                     }
                 },
             )

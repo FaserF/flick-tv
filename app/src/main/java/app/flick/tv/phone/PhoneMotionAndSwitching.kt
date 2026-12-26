@@ -133,6 +133,7 @@ fun rememberHomeReturnSpring(
 @Composable
 fun Modifier.bottomPillQuickSwitch(
     enabled: Boolean,
+    sensitivity: PhoneGestureSensitivity = PhoneGestureSensitivity.BALANCED,
     onQuickSwitch: (forward: Boolean) -> Unit,
 ): Modifier {
     if (!enabled) return this
@@ -140,15 +141,25 @@ fun Modifier.bottomPillQuickSwitch(
     val scope = rememberCoroutineScope()
     val dragX = remember { Animatable(0f) }
     var thresholdCrossed by remember { mutableFloatStateOf(0f) }
-    val thresholdPx = 140f
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val spec = PhoneGestureArbitrator.specFor(sensitivity)
+    val thresholdPx = spec.dockQuickSwitchDp * density
+    val maxClampPx = thresholdPx * 1.9f
+    val consumePx = 10f * density
 
     return this
         .graphicsLayer {
             translationX = dragX.value * 0.22f
         }
-        .pointerInput(enabled) {
+        .pointerInput(enabled, sensitivity) {
+            var totalDx = 0f
+            var totalDy = 0f
+            var axisRejected = false
             detectHorizontalDragGestures(
                 onDragStart = {
+                    totalDx = 0f
+                    totalDy = 0f
+                    axisRejected = false
                     thresholdCrossed = 0f
                     PhoneHaptics.gestureSnap(view)
                 },
@@ -159,7 +170,7 @@ fun Modifier.bottomPillQuickSwitch(
                 onDragEnd = {
                     val delta = dragX.value
                     scope.launch { dragX.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 560f)) }
-                    if (abs(delta) >= thresholdPx) {
+                    if (!axisRejected && abs(delta) >= thresholdPx) {
                         PhoneHaptics.confirm(view)
                         onQuickSwitch(delta > 0f)
                     } else {
@@ -168,12 +179,14 @@ fun Modifier.bottomPillQuickSwitch(
                     thresholdCrossed = 0f
                 },
                 onHorizontalDrag = { change, dragAmount ->
-                    val dy = abs(change.position.y - change.previousPosition.y)
-                    if (dy > abs(dragAmount) * 0.55f && abs(dragX.value) < 24f) {
-                        // Never hijack upward swipes intended for SystemUI Recents / Home.
+                    if (axisRejected) return@detectHorizontalDragGestures
+                    totalDx += dragAmount
+                    totalDy += change.position.y - change.previousPosition.y
+                    if (abs(dragX.value) < consumePx && !PhoneGestureArbitrator.shouldLockDockHorizontal(totalDx, totalDy, spec)) {
+                        axisRejected = true
                         return@detectHorizontalDragGestures
                     }
-                    val next = (dragX.value + dragAmount).coerceIn(-260f, 260f)
+                    val next = (dragX.value + dragAmount).coerceIn(-maxClampPx, maxClampPx)
                     if (abs(next) >= thresholdPx && thresholdCrossed == 0f) {
                         thresholdCrossed = if (next > 0f) 1f else -1f
                         PhoneHaptics.segmentTick(view)
@@ -181,7 +194,7 @@ fun Modifier.bottomPillQuickSwitch(
                         thresholdCrossed = 0f
                     }
                     scope.launch { dragX.snapTo(next) }
-                    if (abs(next) > 24f) change.consume()
+                    if (abs(next) > consumePx) change.consume()
                 },
             )
         }

@@ -240,8 +240,13 @@ fun Modifier.phoneHomeGestures(
     onPinchIn: () -> Unit,
     onDrawerDragStart: () -> Unit,
     canTriggerRecentsHold: () -> Boolean = { true },
-): Modifier = this.pointerInput(Unit) {
-    val flickThresholdPx = 260.dp.toPx()
+    sensitivity: PhoneGestureSensitivity = PhoneGestureSensitivity.BALANCED,
+    allowSwipeDown: () -> Boolean = { true },
+): Modifier = this.pointerInput(sensitivity) {
+    val spec = PhoneGestureArbitrator.specFor(sensitivity)
+    val densityPx = density
+    val slopPx = maxOf(viewConfiguration.touchSlop, spec.minSlopDp * densityPx)
+    val flickThresholdPx = spec.drawerFlickDpPerSec * densityPx
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
         if (!canStartGesture()) return@awaitEachGesture
@@ -254,6 +259,7 @@ fun Modifier.phoneHomeGestures(
         tracker.addPosition(down.uptimeMillis, down.position)
         var totalDy = 0f
         var totalDx = 0f
+        var axisLock = GestureAxisLock.UNDECIDED
         var draggingDrawer = false
         var recentsTriggered = false
         var twoFingerFired = false
@@ -274,7 +280,7 @@ fun Modifier.phoneHomeGestures(
                         twoFingerFired = true; onPinchIn(); pressed.forEach { it.consume() }; break
                     }
                     totalDy += pressed.map { it.positionChange().y }.average().toFloat()
-                    if (totalDy > 90f) {
+                    if (PhoneGestureArbitrator.shouldFireTwoFingerDown(totalDy, spec, densityPx)) {
                         twoFingerFired = true; onTwoFingerSwipeDown(); pressed.forEach { it.consume() }; break
                     }
                 }
@@ -289,14 +295,30 @@ fun Modifier.phoneHomeGestures(
             totalDx += delta.x
             totalDy += delta.y
 
-            if (!draggingDrawer && !swipeDownFired && abs(totalDy) > 26f && abs(totalDy) > abs(totalDx) * 1.25f) {
-                if (totalDy < 0f) {
-                    draggingDrawer = true
-                    onDrawerDragStart()
-                } else if (totalDy > 72f) {
-                    swipeDownFired = true; onSwipeDown(); change.consume(); break
+            if (axisLock == GestureAxisLock.UNDECIDED) {
+                axisLock = PhoneGestureArbitrator.resolveAxisLock(totalDx, totalDy, slopPx, spec)
+                when (axisLock) {
+                    GestureAxisLock.HORIZONTAL -> break
+                    GestureAxisLock.VERTICAL_UP -> {
+                        draggingDrawer = true
+                        onDrawerDragStart()
+                    }
+                    GestureAxisLock.VERTICAL_DOWN -> if (!allowSwipeDown()) break
+                    GestureAxisLock.UNDECIDED -> Unit
                 }
             }
+
+            if (axisLock == GestureAxisLock.VERTICAL_DOWN && !swipeDownFired) {
+                val curVelY = tracker.calculateVelocity().y
+                if (PhoneGestureArbitrator.shouldFireSwipeDown(totalDy, curVelY, spec, densityPx)) {
+                    swipeDownFired = true
+                    onSwipeDown()
+                    change.consume()
+                    break
+                }
+                continue
+            }
+
             if (draggingDrawer) {
                 motion.snapDrag(delta.y)
                 val curVelY = tracker.calculateVelocity().y
@@ -318,6 +340,12 @@ fun Modifier.phoneHomeGestures(
             }
         }
         holdJob?.cancel()
+        if (axisLock == GestureAxisLock.VERTICAL_DOWN && !swipeDownFired && allowSwipeDown()) {
+            val endVelY = tracker.calculateVelocity().y
+            if (PhoneGestureArbitrator.shouldFireSwipeDown(totalDy, endVelY, spec, densityPx)) {
+                onSwipeDown()
+            }
+        }
         if (draggingDrawer && !recentsTriggered) {
             motion.settle(tracker.calculateVelocity().y, flickThresholdPx)
         }

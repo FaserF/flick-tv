@@ -138,6 +138,14 @@ fun PhoneSettingsSheet(
                     }
                 }
             }
+            Text("Gesture Sensitivity", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PhoneGestureSensitivity.entries.forEach { level ->
+                    ChoicePill(level.label, config.gestureSensitivity == level) {
+                        onUpdate { it.copy(gestureSensitivity = level) }
+                    }
+                }
+            }
             Text(stringResource(R.string.phone_settings_double_tap), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PhoneDoubleTapAction.entries.forEach { act ->

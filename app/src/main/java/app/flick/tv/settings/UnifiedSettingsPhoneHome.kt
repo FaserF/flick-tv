@@ -88,9 +88,9 @@ internal fun buildPhoneHomeSection(
                     ),
                     SettingsEntry.SubPage(
                         id = "sub_launcher_gestures", title = "Gestures & Shortcuts",
-                        summary = "Swipe down: ${cfg.swipeDownAction.label} · Double tap: ${cfg.doubleTapAction.label}",
+                        summary = "Swipe down: ${cfg.swipeDownAction.label} (${cfg.gestureSensitivity.label}) · Double tap: ${cfg.doubleTapAction.label}",
                         iconKey = "tune", iconTint = SettingsTone.PURPLE, visibleOn = phoneOnly,
-                        keywords = listOf("gesture", "swipe", "double tap", "shortcut", "folder"),
+                        keywords = listOf("gesture", "swipe", "sensitivity", "double tap", "shortcut", "folder"),
                         groups = buildLauncherGesturesGroup(store, cfg, phoneOnly),
                     ),
                 ),
@@ -270,6 +270,12 @@ private fun buildLauncherGesturesGroup(
                 selectedId = cfg.swipeDownAction.name, visibleOn = phoneOnly,
                 options = PhoneSwipeDownAction.entries.map { SettingsChoiceOption(it.name, it.label) },
                 onSelect = { id -> PhoneSwipeDownAction.entries.firstOrNull { it.name == id }?.let { a -> store.update { it.copy(swipeDownAction = a) } } },
+            ),
+            SettingsEntry.SingleChoice(
+                id = "phone_gesture_sensitivity", title = "Gesture & Notification Sensitivity",
+                selectedId = cfg.gestureSensitivity.name, visibleOn = phoneOnly,
+                options = PhoneGestureSensitivity.entries.map { SettingsChoiceOption(it.name, it.label) },
+                onSelect = { id -> PhoneGestureSensitivity.entries.firstOrNull { it.name == id }?.let { s -> store.update { it.copy(gestureSensitivity = s) } } },
             ),
             SettingsEntry.SingleChoice(
                 id = "phone_double_tap", title = "Double Tap on Home",

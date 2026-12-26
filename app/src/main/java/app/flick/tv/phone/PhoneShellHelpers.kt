@@ -102,22 +102,28 @@ fun rememberPhoneWidgetBinder(
 /** Downward drag trigger on the bottom dock/QSB pill for Android-style one-handed reachability. */
 fun Modifier.oneHandPullDownTrigger(
     enabled: Boolean,
+    sensitivity: PhoneGestureSensitivity = PhoneGestureSensitivity.BALANCED,
     onPullDown: () -> Unit,
 ): Modifier {
     if (!enabled) return this
-    return pointerInput(Unit) {
-        var accumulated = 0f
+    return pointerInput(sensitivity) {
+        val spec = PhoneGestureArbitrator.specFor(sensitivity)
+        val thresholdPx = spec.oneHandPullDownDp * density
+        var totalDx = 0f
+        var totalDy = 0f
+        var fired = false
         detectVerticalDragGestures(
-            onDragStart = { accumulated = 0f },
-            onDragCancel = { accumulated = 0f },
-            onDragEnd = { accumulated = 0f },
-            onVerticalDrag = { _, dragAmount ->
-                if (dragAmount > 0f) {
-                    accumulated += dragAmount
-                    if (accumulated >= 56f) {
-                        accumulated = 0f
-                        onPullDown()
-                    }
+            onDragStart = { totalDx = 0f; totalDy = 0f; fired = false },
+            onDragCancel = { totalDx = 0f; totalDy = 0f; fired = false },
+            onDragEnd = { totalDx = 0f; totalDy = 0f; fired = false },
+            onVerticalDrag = { change, dragAmount ->
+                if (fired) return@detectVerticalDragGestures
+                totalDx += change.position.x - change.previousPosition.x
+                totalDy += dragAmount
+                if (totalDy > thresholdPx && kotlin.math.abs(totalDy) > kotlin.math.abs(totalDx) * spec.verticalDomRatio) {
+                    fired = true
+                    onPullDown()
+                    change.consume()
                 }
             },
         )
