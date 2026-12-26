@@ -66,17 +66,22 @@ data class UpdateState(
 /** User-initiated updates. The caller supplies the same foreground/adult guard used by Settings. */
 class UpdateController(context: Context, private val scope: CoroutineScope, private val canInstall: () -> Boolean) {
     private val app = context.applicationContext
+    private val installedVersionName: String = runCatching {
+        app.packageManager.getPackageInfo(app.packageName, 0).versionName?.takeIf { it.isNotBlank() }
+    }.getOrNull() ?: BuildConfig.VERSION_NAME
     private val prefs by lazy { UpdatePreferencesStore(app) }
     private val otaSettings by lazy { LauncherOtaSettings(app) }
     private val download by lazy { UpdateDownload() }
     private val installer by lazy { UpdateInstaller(app) }
     private val speedEstimator = DownloadSpeedEstimator()
-    private val repository by lazy { UpdateRepository(UpdateCacheStore(app), appName = app.packageName, appVersion = BuildConfig.VERSION_NAME) }
+    private val repository by lazy { UpdateRepository(UpdateCacheStore(app), appName = app.packageName, appVersion = installedVersionName) }
     private val folder = File(app.cacheDir, "updates")
     private val generation = AtomicLong()
     private val mutableState = MutableStateFlow(
         UpdateState(
-            includePrerelease = prefs.includePrerelease || UpdatePreferencesStore.isPrereleaseVersion(BuildConfig.VERSION_NAME),
+            currentVersion = installedVersionName,
+            includePrerelease = prefs.includePrerelease || UpdatePreferencesStore.isPrereleaseVersion(installedVersionName),
+            isDevBuild = UpdatePreferencesStore.isPrereleaseVersion(installedVersionName),
             ignoredVersion = prefs.ignoredVersion,
             abiWarningMessage = if (ApkSafetyChecker.isArm64OnlyOn32BitProcess(app)) {
                 "64-bit APK detected on a 32-bit process. Install the armeabi-v7a build for full compatibility."
@@ -152,15 +157,19 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
     }
 
     fun check() {
-        if (!canInstall() || busy()) return
+        if (busy()) {
+            mutableState.update { it.copy(message = "An update operation is already running…") }
+            return
+        }
         val epoch = generation.incrementAndGet()
         start(epoch) {
             deleteReadyFile()
-            val includePre = prefs.includePrerelease || UpdatePreferencesStore.isPrereleaseVersion(BuildConfig.VERSION_NAME)
+            val includePre = prefs.includePrerelease || UpdatePreferencesStore.isPrereleaseVersion(installedVersionName)
             mutableState.update {
                 it.copy(
+                    currentVersion = installedVersionName,
                     phase = UpdatePhase.Checking,
-                    message = null,
+                    message = "Checking for updates…",
                     includePrerelease = includePre,
                     ignoredVersion = prefs.ignoredVersion,
                 )
@@ -169,7 +178,7 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
                 ?: ApkSafetyChecker.preferredDeviceAbi()
             val ecoCfg = EcosystemConfigStore.get(app).current
             val ownerRepo = ecoCfg.launcherRepo.trim().ifBlank { "FaserF/smarthome-launcher" }
-            val channel = if (UpdatePreferencesStore.isPrereleaseVersion(BuildConfig.VERSION_NAME)) {
+            val channel = if (UpdatePreferencesStore.isPrereleaseVersion(installedVersionName)) {
                 UpdateChannel.DEV
             } else {
                 otaSettings.channel
@@ -177,7 +186,7 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
             val checked = withTimeout(30_000) {
                 repository.check(
                     ownerRepo = ownerRepo,
-                    installedVersion = BuildConfig.VERSION_NAME,
+                    installedVersion = installedVersionName,
                     channel = channel,
                     force = true,
                     bypassCooldown = true,
@@ -196,9 +205,17 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
                         "## ${rel.tagName}\n\n${rel.body.trim()}"
                     }
                     when {
-                        !VersionPrecedence.isNewer(checked.target.tagName, BuildConfig.VERSION_NAME) -> {
-                            prefs.rememberLatestSeen(BuildConfig.VERSION_NAME, includePre)
-                            mutableState.update { it.copy(phase = UpdatePhase.Current, source = checked.source.wire, stale = checked.stale) }
+                        !VersionPrecedence.isNewer(checked.target.tagName, installedVersionName) -> {
+                            prefs.rememberLatestSeen(installedVersionName, includePre)
+                            mutableState.update {
+                                it.copy(
+                                    currentVersion = installedVersionName,
+                                    phase = UpdatePhase.Current,
+                                    message = "Up to date (v$installedVersionName · ${channel.wire}).",
+                                    source = checked.source.wire,
+                                    stale = checked.stale,
+                                )
+                            }
                         }
                         asset == null -> {
                             throw UpdateException("Found ${checked.target.tagName}, but no matching APK asset for this device (${if (BuildConfig.TV_ONLY) "tv" else "phone"}/${deviceAbi ?: "unknown"}).")
@@ -219,8 +236,10 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
                             prefs.rememberLatestSeen(rel.version, checked.target.prerelease)
                             mutableState.update {
                                 it.copy(
+                                    currentVersion = installedVersionName,
                                     phase = UpdatePhase.Available,
                                     release = rel,
+                                    message = "Update v${rel.version} is available.",
                                     changelog = betweenMd.ifBlank { null },
                                     changelogEntries = parsedEntries,
                                     source = checked.source.wire,
@@ -231,8 +250,16 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
                     }
                 }
                 is AppUpdateCheck.UpToDate -> {
-                    prefs.rememberLatestSeen(BuildConfig.VERSION_NAME, includePre)
-                    mutableState.update { it.copy(phase = UpdatePhase.Current, source = checked.source.wire, stale = checked.stale) }
+                    prefs.rememberLatestSeen(installedVersionName, includePre)
+                    mutableState.update {
+                        it.copy(
+                            currentVersion = installedVersionName,
+                            phase = UpdatePhase.Current,
+                            message = "Up to date (v$installedVersionName · ${channel.wire}).",
+                            source = checked.source.wire,
+                            stale = checked.stale,
+                        )
+                    }
                 }
                 is AppUpdateCheck.Failed -> {
                     val detail = if (checked.reason == "no_matching_asset") {

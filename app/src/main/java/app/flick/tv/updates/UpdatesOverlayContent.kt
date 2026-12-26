@@ -188,7 +188,15 @@ internal fun UpdatesOverlayContent(
     FaserfOtaUpdateScreen(
         model = otaModel,
         onBack = dismissOverlay,
-        onCheck = { updateController?.check() },
+        onCheck = {
+            if (updateController != null) {
+                onMessage("Checking for updates…")
+                updateController.check()
+            } else {
+                onMessage("Update checker unavailable in this view.")
+            }
+            if (fleet != null) scope.launch { fleet.checkAll() }
+        },
         onDownload = {
             if (updateController != null && updateController.needsMeteredConfirmation()) {
                 showMeteredDialog = true
