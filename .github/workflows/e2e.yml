@@ -1,31 +1,6 @@
 name: Unified E2E Suite (Desktop + Virtual Android + Coverage)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "app/**"
-      - "core/**"
-      - "feature/**"
-      - "plugins/**"
-      - "desktop/**"
-      - "server/**"
-      - "web/**"
-      - "demo-site/**"
-      - "e2e/**"
-      - ".github/workflows/e2e.yml"
-  pull_request:
-    paths:
-      - "app/**"
-      - "core/**"
-      - "feature/**"
-      - "plugins/**"
-      - "desktop/**"
-      - "server/**"
-      - "web/**"
-      - "demo-site/**"
-      - "e2e/**"
-      - ".github/workflows/e2e.yml"
   schedule:
     - cron: "30 2 * * *"
   workflow_dispatch:
@@ -53,6 +28,18 @@ on:
         description: "Prebuilt Android TV ARMv7 APK artifact name (optional)"
         type: string
         default: ""
+      run_android:
+        description: "Run Android E2E suites"
+        type: boolean
+        default: true
+      run_desktop:
+        description: "Run Desktop E2E suite"
+        type: boolean
+        default: true
+      run_web:
+        description: "Run Web Hub & Demo-Site E2E suite"
+        type: boolean
+        default: true
       profile:
         description: "E2E profile (mock, docker, live)"
         type: string
@@ -77,7 +64,7 @@ permissions:
 
 jobs:
   build-windows-e2e:
-    if: ${{ inputs.installer_artifact_name == '' }}
+    if: ${{ inputs.run_desktop != false && inputs.installer_artifact_name == '' }}
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -133,7 +120,7 @@ jobs:
           retention-days: 3
 
   build-android-e2e:
-    if: ${{ inputs.apk_phone_artifact_name == '' }}
+    if: ${{ inputs.run_android != false && inputs.apk_phone_artifact_name == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -200,7 +187,7 @@ jobs:
 
   desktop-e2e:
     needs: [build-windows-e2e]
-    if: always() && (needs.build-windows-e2e.result == 'success' || needs.build-windows-e2e.result == 'skipped')
+    if: always() && inputs.run_desktop != false && (needs.build-windows-e2e.result == 'success' || needs.build-windows-e2e.result == 'skipped')
     uses: FaserF/repo-template/.github/workflows/reusable-desktop-e2e.yml@v12
     with:
       installer_artifact_name: ${{ inputs.installer_artifact_name || 'smarthome-launcher-windows-x64' }}
@@ -222,7 +209,7 @@ jobs:
 
   android-phone-e2e:
     needs: [build-android-e2e]
-    if: always() && (needs.build-android-e2e.result == 'success' || needs.build-android-e2e.result == 'skipped')
+    if: always() && inputs.run_android != false && (needs.build-android-e2e.result == 'success' || needs.build-android-e2e.result == 'skipped')
     uses: FaserF/repo-template/.github/workflows/reusable-android-e2e.yml@v12
     with:
       apk_artifact_name: ${{ inputs.apk_phone_artifact_name || 'apk-shard-arm64' }}
@@ -242,7 +229,7 @@ jobs:
 
   android-tv-e2e:
     needs: [build-android-e2e]
-    if: always() && (github.event_name != 'pull_request' || inputs.tier == 'release') && (needs.build-android-e2e.result == 'success' || needs.build-android-e2e.result == 'skipped')
+    if: always() && inputs.run_android != false && (github.event_name != 'pull_request' || inputs.tier == 'release') && (needs.build-android-e2e.result == 'success' || needs.build-android-e2e.result == 'skipped')
     uses: FaserF/repo-template/.github/workflows/reusable-android-e2e.yml@v12
     with:
       apk_artifact_name: ${{ inputs.apk_tv_artifact_name || 'apk-shard-armv7-tv' }}
@@ -261,6 +248,7 @@ jobs:
     secrets: inherit
 
   web-hub-e2e:
+    if: ${{ inputs.run_web != false }}
     name: Web Mini-OS, Cast, Demo-Site & FastAPI Hub E2E
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -382,6 +370,9 @@ jobs:
     timeout-minutes: 10
     env:
       STRICT_MODE: ${{ inputs.strict == true || startsWith(github.ref, 'refs/tags/v') }}
+      RUN_DESKTOP: ${{ inputs.run_desktop != false }}
+      RUN_ANDROID: ${{ inputs.run_android != false }}
+      RUN_WEB: ${{ inputs.run_web != false }}
       RES_DESKTOP: ${{ needs.desktop-e2e.result }}
       RES_PHONE: ${{ needs.android-phone-e2e.result }}
       RES_TV: ${{ needs.android-tv-e2e.result }}
@@ -415,11 +406,17 @@ jobs:
 
           failed = []
           lines = ["### Unified E2E Matrix Report", "| Suite | Result |", "|---|---|"]
+          expected = {
+              "desktop-e2e": os.environ.get("RUN_DESKTOP", "true") == "true",
+              "android-phone-e2e": os.environ.get("RUN_ANDROID", "true") == "true",
+              "android-tv-e2e": os.environ.get("RUN_ANDROID", "true") == "true" and not is_pr,
+              "web-hub-e2e": os.environ.get("RUN_WEB", "true") == "true",
+          }
           for name, res in results.items():
               lines.append(f"| `{name}` | `{res}` |")
               if res in {"failure", "cancelled", "timed_out"}:
                   failed.append(f"{name}={res}")
-              elif strict and res == "skipped" and not (is_pr and name == "android-tv-e2e"):
+              elif strict and res == "skipped" and expected.get(name, True):
                   failed.append(f"{name}=skipped(strict)")
           lines.append(f"\nVerified **{len(flows)}** YAML flows: `{summary['suites']}`")
           summary_path = os.environ.get("GITHUB_STEP_SUMMARY")

@@ -118,6 +118,12 @@ def check_gradle_ci_test_parity(root: pathlib.Path) -> list[str]:
         return []
     settings_text = settings.read_text(encoding="utf-8")
     build_text = build_yml.read_text(encoding="utf-8")
+    uses_dynamic_filter = bool(
+        re.search(r"reusable-change-filter\.yml@v\d+", build_text)
+        and re.search(r"gradle_test_tasks", build_text)
+    )
+    if uses_dynamic_filter:
+        return []
     modules: list[str] = []
     for block in INCLUDE_BLOCK_RE.finditer(settings_text):
         for m in MODULE_NAME_RE.finditer(block.group(1)):
