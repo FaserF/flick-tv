@@ -72,6 +72,7 @@ internal fun MainActivityRootContent(
     runtime: FlickRuntime,
     ecosystem: FaserfEcosystemHost,
     homeShortcutVersion: StateFlow<Int>,
+    searchShortcutVersion: StateFlow<Int> = kotlinx.coroutines.flow.MutableStateFlow(0),
     launchers: MainActivityLaunchers,
     openAndroid: (Intent) -> Unit,
     openHomeCamera: (String) -> Unit,
@@ -163,7 +164,12 @@ internal fun MainActivityRootContent(
         val frameGovernor = remember(detectedGlassTier) { FrameTimeGovernor(initialTier = detectedGlassTier) }
         val morphOrigins = remember { MorphOriginRegistry() }
         val overlayBackProgress = remember { mutableFloatStateOf(0f) }
-        AttachFrameTimeGovernor(governor = frameGovernor, window = activity.window) { next -> activeGlassTier = next }
+        // On TV, only accept monotonic downgrades (higher ordinal = lighter tier) so root tree never ping-pongs.
+        AttachFrameTimeGovernor(governor = frameGovernor, window = activity.window) { next ->
+            if (isPhoneDevice || next.ordinal > activeGlassTier.ordinal) {
+                activeGlassTier = next
+            }
+        }
         LaunchedEffect(
             ecoCfg.mediaHubUrl, ecoCfg.mediaHubToken, ecoCfg.jellyfinUrl,
             ecoCfg.jellyfinApiKey, ecoCfg.seerrUrl, ecoCfg.seerrApiKey,
@@ -293,12 +299,14 @@ internal fun MainActivityRootContent(
                                 )
                             } else {
                                 val tvHomeShortcut by homeShortcutVersion.collectAsStateWithLifecycle()
+                                val tvSearchShortcut by searchShortcutVersion.collectAsStateWithLifecycle()
                                 TvShellCoordinator(
                                     application = activity.application, state = state, actions = actions, ecosystem = ecosystem,
                                     ecoCfg = ecoCfg, tuning = tuning, activeProfile = activeProf, selectedTab = selectedTab,
                                     musicEnabled = musicEnabled, heroMetaVisible = backdropFocus.heroMetaVisible,
                                     showNowPlaying = showNowPlaying, showNotificationsDrawer = showNotificationsDrawer,
                                     pendingMusicAiMood = pendingMusicAiMood, homeShortcutVersion = tvHomeShortcut,
+                                    searchShortcutVersion = tvSearchShortcut,
                                     djHandler = djHandler, onSelectTab = { selectedTab = it },
                                     onShowNowPlaying = { showNowPlaying = it },
                                     onShowNotificationsDrawer = { showNotificationsDrawer = it },

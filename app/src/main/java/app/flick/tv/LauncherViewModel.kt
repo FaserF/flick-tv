@@ -117,8 +117,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             store.state.collect { settings ->
                 runtime.reconcileProfileSession()
                 val prev = mutable.value.settings
-                mutable.update { it.copy(settings = settings, profileSession = runtime.profileSession.state.value) }
-                updateCatalogue()
+                mutable.update { if (it.settings == settings && it.profileSession == runtime.profileSession.state.value) it else it.copy(settings = settings, profileSession = runtime.profileSession.state.value) }
+                val catalogueRelevant = prev.activeProfileId != settings.activeProfileId ||
+                    prev.profiles != settings.profiles ||
+                    prev.showContinue != settings.showContinue ||
+                    prev.removedContinue != settings.removedContinue ||
+                    prev.favorites != settings.favorites ||
+                    prev.hiddenPackages != settings.hiddenPackages ||
+                    prev.compactTiles != settings.compactTiles ||
+                    HomePolicy.canManage(prev) != HomePolicy.canManage(settings)
+                if (catalogueRelevant) updateCatalogue()
                 if (prev.activeProfileId != settings.activeProfileId || prev.showContinue != settings.showContinue ||
                     HomePolicy.canManage(prev) != HomePolicy.canManage(settings)
                 ) refreshContinue()
@@ -163,7 +171,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             val items = catalogue.continueItems()
             val channels = catalogue.previewChannels()
             if (store.state.value.activeProfileId == profileId && delegates.adult()) {
-                allContinue = items; allChannels = channels; updateCatalogue()
+                if (allContinue != items || allChannels != channels) {
+                    allContinue = items; allChannels = channels; updateCatalogue()
+                }
             }
         }
     }
@@ -172,13 +182,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val settings = store.state.value
         val pinned = HomePolicy.homeAppPackages(settings, allApps).toSet()
         TvAndPhoneDiskArtworkCache.setPinnedPackages(pinned)
-        mutable.update {
-            it.copy(
-                apps = if (runtime.profileSession.profile(settings) == null) emptyList() else HomePolicy.visibleApps(settings, allApps),
-                continueItems = if (!delegates.adult() || !settings.showContinue) emptyList()
-                else allContinue.filter { row -> HomePolicy.continueKey(row) !in settings.removedContinue },
-                previewChannels = if (!delegates.adult() || !settings.showContinue) emptyList() else allChannels,
-            )
+        val nextApps = if (runtime.profileSession.profile(settings) == null) emptyList() else HomePolicy.visibleApps(settings, allApps)
+        val nextContinue = if (!delegates.adult() || !settings.showContinue) emptyList()
+        else allContinue.filter { row -> HomePolicy.continueKey(row) !in settings.removedContinue }
+        val nextChannels = if (!delegates.adult() || !settings.showContinue) emptyList() else allChannels
+        mutable.update { cur ->
+            if (cur.apps == nextApps && cur.continueItems == nextContinue && cur.previewChannels == nextChannels) cur
+            else cur.copy(apps = nextApps, continueItems = nextContinue, previewChannels = nextChannels)
         }
     }
 

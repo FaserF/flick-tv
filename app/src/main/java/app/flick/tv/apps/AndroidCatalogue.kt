@@ -4,7 +4,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.BroadcastReceiver
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.net.Uri
@@ -13,12 +12,17 @@ import android.os.Process
 import app.flick.tv.phone.PhoneProfileSupport
 import app.flick.tv.phone.UserProfileKind
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -29,40 +33,24 @@ import java.io.File
 class AndroidCatalogue(context: Context) {
     private val context = context.applicationContext
     private val cache = AppCatalogueCache(::readApps)
+    private val debounceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    @Volatile private var pendingInvalidateJob: Job? = null
     val revision = cache.revision
 
     init {
-        // The catalogue and receiver share the process lifetime; Activities do not own either.
         val changes = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) { cache.invalidate() }
-        }
-        fun observe(filter: IntentFilter) {
-            if (Build.VERSION.SDK_INT >= 33) this.context.registerReceiver(changes, filter, Context.RECEIVER_NOT_EXPORTED)
-            else {
-                @Suppress("DEPRECATION")
-                this.context.registerReceiver(changes, filter)
+            override fun onReceive(context: Context, intent: Intent) {
+                val pkg = intent.data?.schemeSpecificPart
+                val dontKill = intent.getBooleanExtra(Intent.EXTRA_DONT_KILL_APP, false)
+                if (!AndroidCataloguePolicy.shouldInvalidateForPackageIntent(intent.action, pkg, this@AndroidCatalogue.context.packageName, dontKill)) return
+                pendingInvalidateJob?.cancel()
+                pendingInvalidateJob = debounceScope.launch {
+                    delay(AndroidCataloguePolicy.INVALIDATE_DEBOUNCE_MS)
+                    cache.invalidate()
+                }
             }
         }
-        observe(IntentFilter().apply {
-            addAction(Intent.ACTION_PACKAGE_ADDED)
-            addAction(Intent.ACTION_PACKAGE_REMOVED)
-            addAction(Intent.ACTION_PACKAGE_CHANGED)
-            addAction(Intent.ACTION_PACKAGE_REPLACED)
-            addDataScheme("package")
-        })
-        observe(IntentFilter().apply {
-            addAction(Intent.ACTION_LOCALE_CHANGED)
-            addAction(Intent.ACTION_EXTERNAL_APPLICATIONS_AVAILABLE)
-            addAction(Intent.ACTION_EXTERNAL_APPLICATIONS_UNAVAILABLE)
-            addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE)
-            addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                addAction(Intent.ACTION_PROFILE_AVAILABLE)
-                addAction(Intent.ACTION_PROFILE_UNAVAILABLE)
-                addAction(Intent.ACTION_PROFILE_ACCESSIBLE)
-                addAction(Intent.ACTION_PROFILE_INACCESSIBLE)
-            }
-        })
+        AndroidCataloguePolicy.registerPackageObservers(this.context, changes)
     }
 
     suspend fun apps(): List<AppEntry> = cache.apps()

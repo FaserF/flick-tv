@@ -42,6 +42,8 @@ class MainActivity : ComponentActivity() {
     private var photoProfileId: String? = null
     private var choosingProfileWallpaper = false
     private val homeShortcutVersion = MutableStateFlow(0)
+    private val searchShortcutVersion = MutableStateFlow(0)
+    private var lastTvAliasSyncKey: String? = null
     private val runtime get() = (application as FlickApplication).runtime
     private val ecosystem get() = (application as FlickApplication).ecosystem
     private var exportingTheme: ThemeDefinition? = null
@@ -133,6 +135,7 @@ class MainActivity : ComponentActivity() {
                 runtime = runtime,
                 ecosystem = ecosystem,
                 homeShortcutVersion = homeShortcutVersion,
+                searchShortcutVersion = searchShortcutVersion,
                 launchers = launchers,
                 openAndroid = ::openAndroid,
                 openHomeCamera = ::openHomeCamera,
@@ -171,10 +174,19 @@ class MainActivity : ComponentActivity() {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             runCatching {
-                // Phones use 0 (default LTPO 1-120Hz adaptive); TVs cap at <= 60.5Hz.
-                val targetId = if (isPhoneMode) 0 else display?.supportedModes.orEmpty().filter { it.refreshRate <= 60.5f }.maxByOrNull { it.refreshRate }?.modeId ?: 0
-                if (window.attributes.preferredDisplayModeId != targetId) {
-                    window.attributes = window.attributes.apply { preferredDisplayModeId = targetId }
+                // Phones use 0 (default LTPO 1-120Hz adaptive); TVs only switch mode if currently > 60.5Hz to prevent HDMI blanking.
+                if (isPhoneMode) {
+                    if (window.attributes.preferredDisplayModeId != 0) {
+                        window.attributes = window.attributes.apply { preferredDisplayModeId = 0 }
+                    }
+                } else {
+                    val curRate = display?.refreshRate ?: 60f
+                    if (curRate > 60.5f) {
+                        val targetId = display?.supportedModes.orEmpty().filter { it.refreshRate <= 60.5f }.maxByOrNull { it.refreshRate }?.modeId ?: 0
+                        if (targetId != 0 && window.attributes.preferredDisplayModeId != targetId) {
+                            window.attributes = window.attributes.apply { preferredDisplayModeId = targetId }
+                        }
+                    }
                 }
             }
         }
@@ -182,7 +194,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_SEARCH && (event?.repeatCount ?: 0) == 0) {
-            ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "search"))
+            val isPhone = runCatching { DeviceModeHelper.isPhoneMode(this, ecosystem.configStore.current.formFactorOverride) }.getOrDefault(false)
+            if (isPhone) {
+                ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "search"))
+            } else {
+                searchShortcutVersion.value += 1
+            }
             return true
         }
         return super.onKeyDown(keyCode, event)
@@ -213,10 +230,17 @@ class MainActivity : ComponentActivity() {
 
     private var aliasSyncJob: kotlinx.coroutines.Job? = null
     private fun scheduleAliasSync() {
+        val cfg = runCatching { ecosystem.configStore.current }.getOrNull() ?: return
+        val isTv = BuildConfig.TV_ONLY || !DeviceModeHelper.isPhoneMode(this, cfg.formFactorOverride)
+        val key = if (isTv) "${cfg.agyPluginEnabled}|${cfg.mediaHubNativeEnabled}|${cfg.tvHomeTabEnabled}|${cfg.tvHermesTabEnabled}" else null
+        if (isTv && lastTvAliasSyncKey == key) return
         aliasSyncJob?.cancel()
         aliasSyncJob = lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             delay(250L)
-            runCatching { AliasIconManager.sync(this@MainActivity, ecosystem.configStore.current) }
+            runCatching {
+                AliasIconManager.sync(this@MainActivity, cfg)
+                if (isTv) lastTvAliasSyncKey = key
+            }
         }
     }
 

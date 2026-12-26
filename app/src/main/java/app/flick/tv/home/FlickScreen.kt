@@ -159,6 +159,8 @@ fun FlickScreen(
     var lastBackPressMs by remember { mutableLongStateOf(0L) }
     var lastHomeShortcutAtMs by remember { mutableLongStateOf(0L) }
     var resumeToken by remember { mutableIntStateOf(0) }
+    var hasActiveHomeFocus by remember { mutableStateOf(false) }
+    var focusLostAtMs by remember { mutableLongStateOf(0L) }
     var reorderingChannelId by remember { mutableStateOf<String?>(null) }
 
     val effectiveChannels = remember(channels, rowOrder, hiddenRows, state.previewChannels) {
@@ -193,14 +195,24 @@ fun FlickScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) { resumeToken++; onUserActivity() }
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (!hasActiveHomeFocus) resumeToken++
+                onUserActivity()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var prevWindowFocused by remember { mutableStateOf(windowFocused) }
     LaunchedEffect(windowFocused) {
-        if (windowFocused && !prevWindowFocused) { resumeToken++; onUserActivity() }
+        if (!windowFocused && prevWindowFocused) {
+            focusLostAtMs = System.currentTimeMillis()
+        } else if (windowFocused && !prevWindowFocused) {
+            val awayMs = System.currentTimeMillis() - focusLostAtMs
+            // Ignore transient overlays (volume OSD, toasts, PiP) and preserve active focus.
+            if (!hasActiveHomeFocus && awayMs >= 2_000L) resumeToken++
+            onUserActivity()
+        }
         prevWindowFocused = windowFocused
     }
 
@@ -214,6 +226,7 @@ fun FlickScreen(
                 end = if (endB) FocusRequester.Cancel else FocusRequester.Default
             }.focusRequester(requesters.getOrPut(id) { FocusRequester() }).onFocusChanged {
                 if (it.isFocused) {
+                    hasActiveHomeFocus = true
                     initialHomeFocusPending = false
                     focusState.onItemFocused(rowKey, id, itemIndex, recordReturn = backgroundEnabled && !hadPanel)
                 }
@@ -308,6 +321,7 @@ fun FlickScreen(
         onInitialAppsAligned = { initialAppsAligned = true },
         onFirstAppFocused = { firstKey -> focusState.activeRowKey = "your_apps"; focusState.focusedIndexInRow = 0; focusState.returnFocus = firstKey },
         onLastHomeShortcutAtMs = { lastHomeShortcutAtMs = it },
+        hasActiveHomeFocus = hasActiveHomeFocus,
     )
 
     val moveToHeaderWithTopScroll: (() -> Unit)? = onMoveToHeader?.let { move ->

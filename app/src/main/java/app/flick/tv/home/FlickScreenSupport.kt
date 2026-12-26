@@ -261,13 +261,15 @@ internal fun FlickHomeEffects(
     onInitialAppsAligned: () -> Unit,
     onFirstAppFocused: (String) -> Unit,
     onLastHomeShortcutAtMs: (Long) -> Unit,
+    hasActiveHomeFocus: Boolean = false,
 ) {
     LaunchedEffect(resumeToken, state.homeRequestVersion) {
         if ((resumeToken > 0 || state.homeRequestVersion > 0) && homePlaced && windowFocused && panel == null && backgroundEnabled && !hadPanel) {
+            if (resumeToken > 0 && state.homeRequestVersion == 0 && hasActiveHomeFocus) return@LaunchedEffect
             delay(180L)
             if (System.currentTimeMillis() - lastHomeShortcutAtMs < 600L) return@LaunchedEffect
             withFrameNanos { }
-            onFocusEntry()
+            if (!hasActiveHomeFocus) onFocusEntry()
         }
     }
     LaunchedEffect(initialHomeFocusPending, homePlaced, windowFocused, panel, backgroundEnabled, hadPanel, displayedApps.size, smartFeed.size, state.loading) {
