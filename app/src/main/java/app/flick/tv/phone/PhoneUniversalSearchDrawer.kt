@@ -449,9 +449,17 @@ fun PhoneUniversalSearchDrawer(
                     onQueryChange = { next -> if (next.isEmpty() && searchQuery.isNotEmpty()) activeChipScope = de.faserf.search.SearchScope.ALL; onSearchChange(next) },
                     onSubmit = {
                         app.flick.tv.phone.search.handleUniversalSearchSubmit(
-                            context, searchQuery, universalState,
-                            universalState.sections.firstOrNull { it.scope == de.faserf.search.SearchScope.APPS }?.items?.firstOrNull()?.payload as? AppEntry,
-                            personalizer, usSession.onRecentsUpdated, { keyboard?.hide() }, { onLaunchApp(it, null) },
+                            context = context,
+                            searchQuery = searchQuery,
+                            universalState = universalState,
+                            topApp = universalState.sections.firstOrNull { it.scope == de.faserf.search.SearchScope.APPS }?.items?.firstOrNull()?.payload as? AppEntry,
+                            personalizer = personalizer,
+                            onRecentsUpdated = usSession.onRecentsUpdated,
+                            onHideKeyboard = { keyboard?.hide() },
+                            onLaunchApp = { onLaunchApp(it, null) },
+                            searchPool = searchPool,
+                            excludedPackages = excludedPkgs,
+                            searchIndex = searchIndex,
                         )
                     },
                     onVoiceClick = startDrawerVoiceSearch,

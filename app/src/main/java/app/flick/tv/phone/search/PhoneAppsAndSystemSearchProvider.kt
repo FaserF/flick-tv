@@ -57,8 +57,13 @@ class PhoneAppsSearchProvider(
                 .distinctBy { "${it.userSerial}_${it.packageName}" }
         }
         return merged.take(if (query.isExplicitCommand) 20 else 12).mapIndexed { idx, app ->
+            val exact = app.name.trim().equals(q, ignoreCase = true)
             val strong = idx == 0 && PhoneSearchEngine.isStrongAppMatch(q, app)
-            val base = if (strong) 118.0 else (98.0 - idx * 4.0).coerceAtLeast(45.0)
+            val base = when {
+                exact -> 132.0
+                strong -> 118.0
+                else -> (92.0 - idx * 4.0).coerceAtLeast(45.0)
+            }
             toItem(app, base)
         }
     }

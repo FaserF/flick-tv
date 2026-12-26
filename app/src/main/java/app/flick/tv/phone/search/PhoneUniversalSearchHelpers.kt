@@ -20,11 +20,13 @@ import androidx.compose.ui.unit.dp
 import app.flick.tv.apps.AppEntry
 import app.flick.tv.phone.PhoneDrawerMotion
 import app.flick.tv.phone.PhoneSearchEngine
+import app.flick.tv.phone.PhoneSearchIndex
 import app.flick.tv.phone.PhoneSystemActions
 import de.faserf.search.SearchResultKind
 import de.faserf.search.UniversalSearchItem
 import de.faserf.search.UniversalSearchPersonalizer
 import de.faserf.search.UniversalSearchState
+import java.util.Locale
 
 /** Explicitly draggable top grab handle closing the drawer/search sheet cleanly even while scrolled. */
 @Composable
@@ -59,6 +61,64 @@ internal fun PhoneDrawerDragHandle(
     }
 }
 
+internal sealed interface SearchSubmitDecision {
+    data class RunTopHit(val item: UniversalSearchItem) : SearchSubmitDecision
+    data class LaunchApp(val app: AppEntry) : SearchSubmitDecision
+    data class WebAiSearch(val query: String) : SearchSubmitDecision
+    data object None : SearchSubmitDecision
+}
+
+/** Ensures a non-explicit media/video hit only auto-launches on Enter when its title matches the query. */
+internal fun isSafeTopHitForSubmit(
+    searchQuery: String,
+    universalState: UniversalSearchState,
+    topItem: UniversalSearchItem,
+): Boolean {
+    val trimmed = searchQuery.trim()
+    if (trimmed.isEmpty()) return false
+    if (!universalState.parsed.raw.trim().equals(trimmed, ignoreCase = true)) return false
+    if (topItem.kind == SearchResultKind.MEDIA_ITEM && !universalState.parsed.isExplicitCommand) {
+        val ql = universalState.parsed.cleanQuery.trim().ifBlank { trimmed }.lowercase(Locale.ROOT)
+        val tl = topItem.title.trim().lowercase(Locale.ROOT)
+        return tl == ql || tl.startsWith(ql) || tl.contains(ql)
+    }
+    return true
+}
+
+/** Pure JVM resolver for keyboard IME Enter submission (guards against stale async state). */
+internal fun resolveUniversalSearchSubmit(
+    searchQuery: String,
+    universalState: UniversalSearchState,
+    topApp: AppEntry?,
+    searchPool: List<AppEntry> = emptyList(),
+    excludedPackages: Set<String> = emptySet(),
+    searchIndex: PhoneSearchIndex? = null,
+): SearchSubmitDecision {
+    val trimmed = searchQuery.trim()
+    if (trimmed.isEmpty()) return SearchSubmitDecision.None
+    val stateMatchesQuery = universalState.parsed.raw.trim().equals(trimmed, ignoreCase = true)
+    val topItem = universalState.topHit
+    if (topItem != null && isSafeTopHitForSubmit(trimmed, universalState, topItem)) {
+        return SearchSubmitDecision.RunTopHit(topItem)
+    }
+    val effectiveTopApp = when {
+        stateMatchesQuery && topApp != null -> topApp
+        searchPool.isNotEmpty() -> PhoneSearchEngine.search(
+            query = trimmed,
+            apps = searchPool,
+            hiddenPackages = excludedPackages,
+            homeControls = emptyList(),
+            precomputed = searchIndex,
+        ).apps.firstOrNull()
+        else -> null
+    }
+    if (effectiveTopApp != null && PhoneSearchEngine.isStrongAppMatch(trimmed, effectiveTopApp)) {
+        return SearchSubmitDecision.LaunchApp(effectiveTopApp)
+    }
+    val fallbackQuery = if (stateMatchesQuery) universalState.parsed.cleanQuery.ifBlank { trimmed } else trimmed
+    return SearchSubmitDecision.WebAiSearch(fallbackQuery)
+}
+
 /** Handles keyboard IME Enter submission: runs Top Hit, strong app match, or Google AI Search. */
 internal fun handleUniversalSearchSubmit(
     context: Context,
@@ -69,10 +129,22 @@ internal fun handleUniversalSearchSubmit(
     onRecentsUpdated: (List<String>) -> Unit,
     onHideKeyboard: () -> Unit,
     onLaunchApp: (AppEntry) -> Unit,
+    searchPool: List<AppEntry> = emptyList(),
+    excludedPackages: Set<String> = emptySet(),
+    searchIndex: PhoneSearchIndex? = null,
 ) {
-    val topItem: UniversalSearchItem? = universalState.topHit
-    when {
-        topItem != null -> {
+    when (
+        val decision = resolveUniversalSearchSubmit(
+            searchQuery = searchQuery,
+            universalState = universalState,
+            topApp = topApp,
+            searchPool = searchPool,
+            excludedPackages = excludedPackages,
+            searchIndex = searchIndex,
+        )
+    ) {
+        is SearchSubmitDecision.RunTopHit -> {
+            val topItem = decision.item
             personalizer.recordSelection(topItem, searchQuery)
             onRecentsUpdated(personalizer.recentQueries())
             if (topItem.kind != SearchResultKind.HA_DEVICE && topItem.kind != SearchResultKind.LAUNCHER_SETTING) {
@@ -80,14 +152,15 @@ internal fun handleUniversalSearchSubmit(
             }
             topItem.onPrimaryAction()
         }
-        topApp != null && PhoneSearchEngine.isStrongAppMatch(searchQuery, topApp) -> {
+        is SearchSubmitDecision.LaunchApp -> {
             onHideKeyboard()
-            onLaunchApp(topApp)
+            onLaunchApp(decision.app)
         }
-        searchQuery.isNotBlank() -> {
+        is SearchSubmitDecision.WebAiSearch -> {
             onHideKeyboard()
-            PhoneSystemActions.openGoogleAiSearch(context, universalState.parsed.cleanQuery.ifBlank { searchQuery })
+            PhoneSystemActions.openGoogleAiSearch(context, decision.query)
         }
+        SearchSubmitDecision.None -> Unit
     }
 }
 

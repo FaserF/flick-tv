@@ -143,13 +143,13 @@ object GlobalMediaSearchOrchestrator {
                 else -> 10.0
             }
             val providerPrior = when (hit.provider) {
+                GlobalMediaProvider.APP -> 16.0
                 GlobalMediaProvider.CINEMA -> 14.0
-                GlobalMediaProvider.VIDEO -> 11.0
                 GlobalMediaProvider.MUSIC -> 10.0
+                GlobalMediaProvider.VIDEO -> 9.0
                 GlobalMediaProvider.STREAMING -> 9.0
                 GlobalMediaProvider.LIVE_TV -> 8.0
                 GlobalMediaProvider.SEERR -> 7.0
-                GlobalMediaProvider.APP -> 6.0
             }
             hit.copy(score = hit.score + textBonus + providerPrior)
         }

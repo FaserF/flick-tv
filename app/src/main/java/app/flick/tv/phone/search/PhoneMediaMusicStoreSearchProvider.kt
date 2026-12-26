@@ -129,11 +129,19 @@ class PhoneMediaSearchProvider(
         val q = query.cleanQuery.trim()
         if (q.length < 2) return emptyList()
         val res = GlobalMediaSearchOrchestrator.searchAll(q, ecosystem)
+        val ql = q.lowercase(Locale.ROOT)
         return res.hits
             .filter { it.provider != GlobalMediaProvider.APP && it.provider != GlobalMediaProvider.MUSIC }
             .take(if (query.isExplicitCommand) 10 else 6)
             .mapIndexed { idx, hit ->
                 val isSeerr = hit.provider == GlobalMediaProvider.SEERR
+                val tl = hit.title.trim().lowercase(Locale.ROOT)
+                val titleMatches = tl == ql || tl.startsWith(ql) || tl.contains(ql)
+                val baseScore = when {
+                    query.isExplicitCommand -> 96.0 - idx * 2.0
+                    titleMatches -> (72.0 - idx * 2.0).coerceAtLeast(50.0)
+                    else -> (40.0 - idx * 2.0).coerceAtLeast(20.0)
+                }
                 UniversalSearchItem(
                     id = "media:${hit.provider.name}:${hit.id}",
                     kind = SearchResultKind.MEDIA_ITEM,
@@ -143,7 +151,7 @@ class PhoneMediaSearchProvider(
                     badge = if (isSeerr) "ANFRAGEN" else hit.provider.label,
                     iconKey = if (isSeerr) "seerr" else "media",
                     imageUrl = hit.imageUrl,
-                    baseScore = (if (query.isExplicitCommand) 96.0 else 74.0) - idx * 2.0,
+                    baseScore = baseScore,
                     onPrimaryAction = {
                         onCloseDrawer()
                         when (hit.provider) {
