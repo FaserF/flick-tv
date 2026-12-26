@@ -44,6 +44,9 @@ class TvCompanionActions(
 
     suspend fun sendKey(keyName: String): JSONObject {
         val k = keyName.trim().uppercase()
+        if (!VolumeInputDebouncer.shouldAllow(k)) {
+            return JSONObject().put("ok", true).put("via", "debounced").put("key", k)
+        }
         val nativeOk = when (k) {
             "VOLUME_UP" -> { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); true }
             "VOLUME_DOWN" -> { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); true }

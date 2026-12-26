@@ -105,10 +105,10 @@ class HaMqttMediaTelemetryHelper(
             "play", "pause", "stop", "next", "previous", "play_pause", "seek" ->
                 LauncherNotificationListenerService.sendTransportCommand(context, action, obj.optLong("position_ms", 0L))
             "play_media" -> handlePlayMedia(obj)
-            "volume_up" -> audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0)
-            "volume_down" -> audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0)
-            "mute" -> audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
-            "unmute" -> audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
+            "volume_up" -> if (de.faserf.hamqtt.companion.VolumeInputDebouncer.shouldAllow("VOLUME_UP")) audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0)
+            "volume_down" -> if (de.faserf.hamqtt.companion.VolumeInputDebouncer.shouldAllow("VOLUME_DOWN")) audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0)
+            "mute" -> if (de.faserf.hamqtt.companion.VolumeInputDebouncer.shouldAllow("MUTE")) audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
+            "unmute" -> if (de.faserf.hamqtt.companion.VolumeInputDebouncer.shouldAllow("MUTE")) audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
             "volume_set" -> {
                 val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
                 val target = (obj.optDouble("volume", 0.5).coerceIn(0.0, 1.0) * max).toInt()
