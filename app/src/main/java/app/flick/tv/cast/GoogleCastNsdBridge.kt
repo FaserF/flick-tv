@@ -17,10 +17,15 @@ import de.faserf.common.FaserfLogger
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -43,6 +48,9 @@ class GoogleCastNsdBridge(
     private val running = AtomicBoolean(false)
     private val stopping = AtomicBoolean(false)
     private val pendingRestart = AtomicBoolean(false)
+    private val timerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile
+    private var autoStopJob: Job? = null
     private val sessionMutex = Mutex()
     private val activeSessionRef = AtomicReference<GoogleCastSession?>(null)
     private val devices = ConcurrentHashMap<String, HandoffTarget>()
@@ -164,6 +172,11 @@ class GoogleCastNsdBridge(
         activeDiscoveryListener = listener
         runCatching {
             manager.discoverServices(GoogleCastTxtParser.SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
+            autoStopJob?.cancel()
+            autoStopJob = timerScope.launch {
+                delay(DISCOVERY_TIMEOUT_MS)
+                stop()
+            }
         }.onFailure { err ->
             if (activeDiscoveryListener === listener) activeDiscoveryListener = null
             running.set(false)
@@ -173,11 +186,15 @@ class GoogleCastNsdBridge(
     }
 
     fun stop() {
+        autoStopJob?.cancel()
+        autoStopJob = null
         pendingRestart.set(false)
         stopInternal()
     }
 
     private fun stopInternal() {
+        autoStopJob?.cancel()
+        autoStopJob = null
         val manager = nsd ?: return
         if (!running.compareAndSet(true, false)) {
             releaseMulticastLock()
@@ -324,5 +341,6 @@ class GoogleCastNsdBridge(
 
     companion object {
         private const val TAG = "GoogleCastNsd"
+        internal const val DISCOVERY_TIMEOUT_MS = 15_000L
     }
 }

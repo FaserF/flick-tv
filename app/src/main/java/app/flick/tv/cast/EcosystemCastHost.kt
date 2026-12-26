@@ -96,7 +96,6 @@ internal class EcosystemCastHost(
             castReceiverServer = server
             _castBoundPort.value = port
             castDiscovery.start()
-            googleCastBridge.start()
             castDiscovery.advertise(
                 CastServiceAnnouncement(
                     id = cfg.deviceId,

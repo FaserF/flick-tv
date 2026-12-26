@@ -291,7 +291,7 @@ class AndroidCatalogue(context: Context) {
                 }
             }
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { }
+        catch (err: Exception) { de.faserf.common.FaserfLogger.d("AndroidCatalogue", "Watch Next query skipped: ${err.message}") }
 
         // Fallback/enrich from TV Preview Channels (used by Jellyfin, SmartTube, streaming apps)
         if (results.size < 16) {
@@ -340,7 +340,7 @@ class AndroidCatalogue(context: Context) {
                     }
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { }
+            catch (err: Exception) { de.faserf.common.FaserfLogger.d("AndroidCatalogue", "Preview program fallback skipped: ${err.message}") }
         }
         if (results.isNotEmpty()) {
             val sample = results.take(3).joinToString(" | ") { "${it.title}=${it.artwork ?: "null"}" }
@@ -380,7 +380,7 @@ class AndroidCatalogue(context: Context) {
                 }
             }
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { }
+        catch (err: Exception) { de.faserf.common.FaserfLogger.d("AndroidCatalogue", "TV channel metadata query skipped: ${err.message}") }
 
         val grouped = LinkedHashMap<Long, MutableList<ContinueItem>>()
         try {
@@ -425,7 +425,7 @@ class AndroidCatalogue(context: Context) {
                 }
             }
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { }
+        catch (err: Exception) { de.faserf.common.FaserfLogger.d("AndroidCatalogue", "Grouped preview program query skipped: ${err.message}") }
 
         grouped.entries.mapNotNull { (chId, items) ->
             if (items.isEmpty()) return@mapNotNull null

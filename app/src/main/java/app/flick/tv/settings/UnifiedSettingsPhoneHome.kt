@@ -38,7 +38,6 @@ internal fun buildPhoneHomeSection(
     val store = PhoneLauncherPrefsStore.get(context)
     val cfg = phoneCfg ?: store.current
     val phoneOnly = setOf(SettingsFormFactor.PHONE)
-    @Suppress("UNUSED_EXPRESSION") onOpenWallpaperAndStyle
 
     val dedupedGeneralGroups = generalBackupGroups.mapNotNull { group ->
         if (group.id == "tv_header_tabs" || group.id == "launcher_tools") return@mapNotNull null

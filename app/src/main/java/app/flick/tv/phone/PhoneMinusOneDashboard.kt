@@ -115,7 +115,8 @@ fun PhoneMinusOneDashboard(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val german = remember { Locale.getDefault().language == "de" }
+    val currentLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0) ?: Locale.ENGLISH
+    val german = remember(currentLocale) { currentLocale.language == "de" }
     val bentoCols = metrics.bentoColumns.coerceIn(1, 3)
     val store = remember(context) { DiscoverAndSmartSpaceStore.get(context) }
     val personalizationStore = remember(context) { NewsPersonalizationStore.get(context) }
@@ -180,7 +181,7 @@ fun PhoneMinusOneDashboard(
                     customQueries = discoverCfg.newsCustomQueries,
                     customFeeds = discoverCfg.customRssFeeds,
                     mutedSources = discoverCfg.mutedNewsSources,
-                    locale = Locale.getDefault(),
+                    locale = currentLocale,
                     languageOverride = discoverCfg.newsLanguageOverride,
                     ecoConfig = ecoConfig,
                 )

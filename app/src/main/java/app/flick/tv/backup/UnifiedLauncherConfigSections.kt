@@ -6,7 +6,6 @@ import app.flick.tv.FlickApplication
 import de.faserf.cinema.state.CinemaSettingsStore
 import de.faserf.common.TuningConfigStore
 import de.faserf.configbackup.SecretCrypto
-import de.faserf.hamqtt.AndroidNotificationHiderPrefs
 import de.faserf.hamqtt.NotificationHideRule
 import de.faserf.hamqtt.NotificationHiderStore
 import de.faserf.hamqtt.phonelink.PhoneLinkConfigStore
@@ -20,7 +19,6 @@ import org.json.JSONObject
  */
 internal object UnifiedLauncherConfigSections {
     private const val PREFS_PER_DEVICE_AUDIO = "faserf_audio_device_profiles_v1"
-    private const val PREFS_PHONE_LINK = "faserf_phone_link_prefs"
     private const val PREFS_BUTTON_MAPPER = "faserf_button_mapper_prefs"
 
     fun exportTuning(tuning: TuningConfigStore?): JSONObject? {
@@ -278,7 +276,4 @@ internal object UnifiedLauncherConfigSections {
             smartSpaceObj?.let { put("smart_space", it) }
         }
     }
-
-    @Suppress("unused")
-    private fun touchPrefsRef() = AndroidNotificationHiderPrefs.PREFS_NAME + PREFS_PHONE_LINK
 }

@@ -5,27 +5,28 @@ import android.content.Context
 import app.flick.tv.cast.AndroidDeviceMeshBridge
 import app.flick.tv.cast.ClipboardEntry
 import app.flick.tv.cast.UniversalHandoffCoordinator
+import app.flick.tv.settings.AndroidRemoteSettingsProvider
 import de.faserf.common.DeviceModeHelper
 import de.faserf.common.EcosystemConfigStore
+import de.faserf.common.TuningConfigStore
 import de.faserf.hamqtt.HaRemoteSettingsWsClient
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mesh.MeshPlatform
-import de.faserf.remotesettings.RemoteSettingsMutationResponse
 
 internal object EcosystemDeviceMeshFactory {
-    fun createMeshWsClient(configStore: EcosystemConfigStore): HaRemoteSettingsWsClient =
-        HaRemoteSettingsWsClient(
-            localSchemaProvider = { null },
-            localMutator = { req ->
-                RemoteSettingsMutationResponse(
-                    ok = false,
-                    requestId = req.requestId,
-                    targetDeviceId = configStore.current.deviceId,
-                    entryId = req.entryId,
-                    error = "Settings provider unbound",
-                )
-            },
+    fun createMeshWsClient(
+        context: Context,
+        configStore: EcosystemConfigStore,
+        tuningStore: TuningConfigStore? = null,
+    ): HaRemoteSettingsWsClient {
+        val appCtx = context.applicationContext
+        val isTv = DeviceModeHelper.isTvHardware(appCtx)
+        val remoteProvider = AndroidRemoteSettingsProvider(appCtx, configStore, tuningStore, isTv = isTv)
+        return HaRemoteSettingsWsClient(
+            localSchemaProvider = { remoteProvider.buildSchema() },
+            localMutator = { req -> remoteProvider.applyMutation(req) },
         )
+    }
 
     fun createDeviceMeshBridge(
         context: Context,

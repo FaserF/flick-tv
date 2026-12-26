@@ -126,7 +126,8 @@ fun PhoneAtAGlanceHeader(
     clockStyle: PhoneClockStyle = PhoneClockStyle.AT_A_GLANCE,
 ) {
     val context = LocalContext.current
-    val german = remember { Locale.getDefault().language == "de" }
+    val currentLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0) ?: Locale.ENGLISH
+    val german = remember(currentLocale) { currentLocale.language == "de" }
     val store = remember(context) { DiscoverAndSmartSpaceStore.get(context) }
     val personalizationStore = remember(context) { SmartSpacePersonalizationStore.get(context) }
     val personalizationState by personalizationStore.state.collectAsStateWithLifecycle()
@@ -172,8 +173,8 @@ fun PhoneAtAGlanceHeader(
         onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
 
-    LaunchedEffect(haEntities.size, resumeTick) {
-        calendarSummary = LocalCalendarAndContactsProvider.summarizeCombinedCalendar(context = context, locale = Locale.getDefault())
+    LaunchedEffect(haEntities.size, resumeTick, currentLocale) {
+        calendarSummary = LocalCalendarAndContactsProvider.summarizeCombinedCalendar(context = context, locale = currentLocale)
             ?: haEntities.firstOrNull { it.domain == "calendar" && it.state.equals("on", true) }?.let {
                 SmartCalendarSummary(it.detail.ifBlank { it.name }, it.name, badge = "HA", accentHex = "#818CF8")
             }

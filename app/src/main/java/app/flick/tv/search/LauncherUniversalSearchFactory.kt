@@ -61,7 +61,7 @@ object LauncherUniversalSearchFactory {
         onOpenPluginHit: ((PluginSearchHit) -> Unit)? = null,
         onClose: () -> Unit,
     ): UniversalSearchEngine {
-        val german = Locale.getDefault().language.startsWith("de")
+        val german = (context.resources.configuration.locales.get(0) ?: Locale.ENGLISH).language.startsWith("de")
         val haRepo = ecosystem?.haLiveRepo ?: HaLiveStateRepository()
         val providers = listOfNotNull(
             PhoneAppsSearchProvider(

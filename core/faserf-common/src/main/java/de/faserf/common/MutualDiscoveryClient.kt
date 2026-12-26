@@ -58,6 +58,7 @@ class MutualDiscoveryClient(
         mqtt.registerHandler("$prefix/discovery/#") { topic, payload ->
             handleMqttAnnouncement(topic, payload)
         }
+        startMdns(MDNS_MEDIA_HUB_STANDARD, "media_hub")
         startMdns(MDNS_MEDIA_HUB, "media_hub")
         startMdns(MDNS_MEDIA_HUB_LEGACY, "media_hub")
         startMdns(MDNS_HERMES, "hermes")
@@ -208,6 +209,7 @@ class MutualDiscoveryClient(
 
     companion object {
         const val SCAN_TIMEOUT_MS = 15_000L
+        const val MDNS_MEDIA_HUB_STANDARD = "_mediahub-hub._tcp."
         const val MDNS_MEDIA_HUB = "_faserf-mediahub._tcp."
         const val MDNS_MEDIA_HUB_LEGACY = "_faserf-media._tcp."
         const val MDNS_HERMES = "_faserf-hermes._tcp."

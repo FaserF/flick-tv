@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.ambilight
 
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.pow
@@ -14,7 +15,7 @@ class DynamicBrightnessEngine(
     private val defaultMinDeltaPct: Int = 3,
     private val lumaGamma: Float = 0.85f,
 ) {
-    private val smoothedByEntity = mutableMapOf<String, Float>()
+    private val smoothedByEntity = ConcurrentHashMap<String, Float>()
 
     fun reset() {
         smoothedByEntity.clear()

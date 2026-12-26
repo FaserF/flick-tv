@@ -134,7 +134,10 @@ class PoTokenMinter(
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
     private val cacheLock = Any()
     private var cachedGlobal: PoTokenBundle? = null
-    private val cachedByVideo = LinkedHashMap<String, PoTokenBundle>()
+    private val cachedByVideo = object : LinkedHashMap<String, PoTokenBundle>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PoTokenBundle>?): Boolean =
+            size > MAX_CACHED_VIDEOS
+    }
 
     @Volatile
     private var cachedSignatureTimestamp: Int? = null
@@ -296,6 +299,7 @@ class PoTokenMinter(
 
     companion object {
         private const val TAG = "PoTokenMinter"
+        private const val MAX_CACHED_VIDEOS = 64
         const val DEFAULT_PO_TOKEN_TTL_SEC: Long = 6L * 60L * 60L
         private val defaultHttpClient: OkHttpClient by lazy {
             OkHttpClient.Builder().connectTimeout(4, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS).build()

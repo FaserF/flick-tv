@@ -102,7 +102,8 @@ fun RoutineStudioScreen(
     val isTv = remember(context, ecoCfg.formFactorOverride) {
         !DeviceModeHelper.isPhoneMode(context, ecoCfg.formFactorOverride)
     }
-    val localeTag = remember { Locale.getDefault().language }
+    val currentLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0) ?: Locale.ENGLISH
+    val localeTag = remember(currentLocale) { currentLocale.language }
     val autoLocale = remember(localeTag) { AutomationLocale.fromLanguageTag(localeTag) }
     val scope = rememberCoroutineScope()
 

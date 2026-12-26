@@ -229,7 +229,9 @@ class WallpaperRepository(context: Context, scope: CoroutineScope) {
                     publish(settings.value, photos)
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { /* Keep the last known folder and currently displayed image. */ }
+            catch (err: Exception) {
+                de.faserf.common.FaserfLogger.d("WallpaperRepo", "Folder refresh failed: ${err.message}")
+            }
         }
     }
 
@@ -301,7 +303,8 @@ class WallpaperRepository(context: Context, scope: CoroutineScope) {
                 provider.remove(task)
             }
             try { provider.execute(task) }
-            catch (_: java.util.concurrent.RejectedExecutionException) {
+            catch (err: java.util.concurrent.RejectedExecutionException) {
+                de.faserf.common.FaserfLogger.d("WallpaperRepo", "Folder scan rejected: ${err.message}")
                 if (continuation.isActive) continuation.resumeWithException(IOException("The photo provider is busy; try again"))
             }
         }

@@ -12,12 +12,68 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
 
 /**
  * Exchanges single-use Media Hub OIDC handoff codes via `/api/v1/auth/native-claim?format=json`
  * and launches external browser OIDC sign-in for Phone mode.
  */
 object NativeAuthClaimClient {
+    internal const val STATE_TTL_MS = 5 * 60 * 1_000L
+    private val secureRandom = SecureRandom()
+    private val stateLock = Any()
+
+    @Volatile
+    private var pendingAuthState: String? = null
+
+    @Volatile
+    private var pendingAuthExpiresAtMs: Long = 0L
+
+    internal fun issuePendingAuthState(nowMs: Long = System.currentTimeMillis()): String {
+        val bytes = ByteArray(24)
+        secureRandom.nextBytes(bytes)
+        val nonce = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        synchronized(stateLock) {
+            pendingAuthState = nonce
+            pendingAuthExpiresAtMs = nowMs + STATE_TTL_MS
+        }
+        return nonce
+    }
+
+    internal fun consumeValidAuthState(receivedState: String?, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val candidate = receivedState?.trim().orEmpty()
+        if (candidate.isEmpty()) return false
+        val expected: String
+        val expiresAt: Long
+        synchronized(stateLock) {
+            expected = pendingAuthState ?: return false
+            expiresAt = pendingAuthExpiresAtMs
+            if (nowMs > expiresAt) {
+                pendingAuthState = null
+                pendingAuthExpiresAtMs = 0L
+                return false
+            }
+            val matches = MessageDigest.isEqual(
+                expected.toByteArray(Charsets.UTF_8),
+                candidate.toByteArray(Charsets.UTF_8),
+            )
+            if (matches) {
+                pendingAuthState = null
+                pendingAuthExpiresAtMs = 0L
+            }
+            return matches
+        }
+    }
+
+    internal fun clearPendingAuthState() {
+        synchronized(stateLock) {
+            pendingAuthState = null
+            pendingAuthExpiresAtMs = 0L
+        }
+    }
+
     fun handleCallback(
         uri: Uri?,
         configStore: EcosystemConfigStore,
@@ -27,7 +83,14 @@ object NativeAuthClaimClient {
         if (uri == null) return
         val directToken = uri.getQueryParameter("token")?.takeIf { it.isNotBlank() }
         val code = uri.getQueryParameter("code")?.takeIf { it.isNotBlank() }
+        val state = uri.getQueryParameter("state")
         val scheme = uri.scheme.orEmpty()
+
+        if (directToken == null && code == null) return
+        if (!consumeValidAuthState(state)) {
+            FaserfLogger.w("AuthCallback", "Rejected unsolicited or expired auth callback for scheme=$scheme")
+            return
+        }
 
         if (directToken != null) {
             if (scheme == "mediahub") {
@@ -82,10 +145,15 @@ object NativeAuthClaimClient {
     fun launchExternalOidcLogin(context: Context, baseUrl: String) {
         val clean = baseUrl.trim().trimEnd('/')
         if (clean.isBlank()) return
+        val state = issuePendingAuthState()
         val next = URLEncoder.encode("/api/v1/auth/native-handoff?next=/", "UTF-8")
-        val authUri = Uri.parse("$clean/oidc/authorize?next=$next")
+        val encodedState = URLEncoder.encode(state, "UTF-8")
+        val authUri = Uri.parse("$clean/oidc/authorize?next=$next&state=$encodedState")
         val intent = Intent(Intent.ACTION_VIEW, authUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { context.startActivity(intent) }
-            .onFailure { FaserfLogger.w("AuthCallback", "External OIDC browser launch failed: ${it.message}") }
+            .onFailure {
+                clearPendingAuthState()
+                FaserfLogger.w("AuthCallback", "External OIDC browser launch failed: ${it.message}")
+            }
     }
 }

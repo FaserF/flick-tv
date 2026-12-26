@@ -78,7 +78,8 @@ fun AtAGlanceOverviewSheet(
     startInCustomize: Boolean = false,
 ) {
     val cs = MaterialTheme.colorScheme
-    val german = remember { Locale.getDefault().language == "de" }
+    val currentLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0) ?: Locale.ENGLISH
+    val german = remember(currentLocale) { currentLocale.language == "de" }
     val cfg by store.smartSpace.collectAsStateWithLifecycle()
     var customizeMode by remember { mutableStateOf(startInCustomize) }
 

@@ -104,7 +104,7 @@ internal fun buildPresetsAndProfilesSection(
     onMessage: (String) -> Unit,
 ): SettingsSection {
     val cfg = configStore.current
-    val isDe = Locale.getDefault().language.equals("de", ignoreCase = true)
+    val isDe = (context.resources.configuration.locales.get(0) ?: Locale.ENGLISH).language.equals("de", ignoreCase = true)
     val activePreset = LauncherPreset.fromId(cfg.activePreset)
     val hasServer = cfg.hermesHubUrl.isNotBlank() || cfg.mediaHubUrl.isNotBlank() || cfg.hermesUrl.isNotBlank()
     val presetTitle = if (isDe) activePreset.titleDe else activePreset.titleEn
@@ -223,7 +223,8 @@ internal fun PresetPickerConfirmDialog(
     onApply: (preset: LauncherPreset, preserveConnections: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val isDe = remember { Locale.getDefault().language.equals("de", ignoreCase = true) }
+    val currentLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0) ?: Locale.ENGLISH
+    val isDe = remember(currentLocale) { currentLocale.language.equals("de", ignoreCase = true) }
     var selected by remember(currentPreset) { mutableStateOf(currentPreset) }
     var preserveConnections by remember { mutableStateOf(true) }
 

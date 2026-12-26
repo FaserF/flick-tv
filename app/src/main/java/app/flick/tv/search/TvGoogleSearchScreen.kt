@@ -111,7 +111,8 @@ fun TvGoogleSearchScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val german = remember { Locale.getDefault().language.startsWith("de") }
+    val currentLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0) ?: Locale.ENGLISH
+    val german = remember(currentLocale) { currentLocale.language.startsWith("de") }
     val prefsStore = remember(context) { PhoneLauncherPrefsStore(context) }
     val personalizer = remember(context) { LauncherUniversalSearchFactory.loadPersonalizer(context) }
     val haSnap by ecosystem.haLiveRepo.state.collectAsState()

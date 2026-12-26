@@ -437,7 +437,7 @@ internal fun TvShellCoordinator(
                 else -> onSelectTab(target)
             }
         }
-        val isDe = remember { java.util.Locale.getDefault().language.equals("de", ignoreCase = true) }
+        val currentLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0) ?: java.util.Locale.ENGLISH; val isDe = remember(currentLocale) { currentLocale.language.equals("de", ignoreCase = true) }
         val hideUnavail = ecoCfg.hideUnavailableFeatures
         val tabAvailHints = remember(ecoCfg, isDe) { app.flick.tv.home.unavailableTabHintsFor(ecoCfg, isDe) }
         val tabAvailOk: (String) -> Boolean = { fid -> !hideUnavail || de.faserf.common.FeatureAvailabilityResolver.forFeature(ecoCfg, fid).available }

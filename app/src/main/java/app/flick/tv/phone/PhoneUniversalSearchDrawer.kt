@@ -486,7 +486,7 @@ fun PhoneUniversalSearchDrawer(
         configurePrompt?.let { target ->
             val eco = (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem
             app.flick.tv.ui.components.ConfigureFeaturePromptDialog(
-                availability = target, isGerman = java.util.Locale.getDefault().language.equals("de", ignoreCase = true), isTv = false,
+                availability = target, isGerman = (androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0) ?: java.util.Locale.ENGLISH).language.equals("de", ignoreCase = true), isTv = false,
                 onConfigureNow = { sec -> onClose(); eco?.openOverlay(app.flick.tv.EcosystemOverlay.LauncherSettings(initialSectionId = sec)) },
                 onToggleHideUnavailable = { eco?.configStore?.update { it.copy(hideUnavailableFeatures = true) }; eco?.configStore?.markLocalOverride("hide_unavailable_features") },
                 onDismiss = { configurePrompt = null },

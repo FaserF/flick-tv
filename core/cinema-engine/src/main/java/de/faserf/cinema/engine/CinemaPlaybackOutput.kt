@@ -10,6 +10,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.Display
 import android.view.Window
+import java.lang.ref.WeakReference
 import de.faserf.cinema.engine.mpv.DecoderHold
 import de.faserf.cinema.engine.mpv.MpvPlayerEngine
 import de.faserf.cinema.engine.output.DisplayInfo
@@ -168,10 +169,26 @@ class CinemaPlaybackOutput(
         handler.postDelayed(suppressionOver, PauseSuppression.length(delaySeconds).inWholeMilliseconds)
     }
 
-    override fun restore() {
+    private fun unregisterDisplayListener() {
+        handler.removeCallbacks(stopListening)
         if (listening) {
-            handler.removeCallbacks(stopListening)
-            handler.postDelayed(stopListening, RESTORE_WATCH_MS)
+            displays?.unregisterDisplayListener(modeListener)
+            listening = false
+        }
+    }
+
+    override fun restore() {
+        restoreInternal(keepDisplayListener = false)
+    }
+
+    private fun restoreInternal(keepDisplayListener: Boolean) {
+        if (keepDisplayListener) {
+            if (listening) {
+                handler.removeCallbacks(stopListening)
+                handler.postDelayed(stopListening, RESTORE_WATCH_MS)
+            }
+        } else {
+            unregisterDisplayListener()
         }
         handler.removeCallbacks(suppressionOver)
         suppression.clear()
@@ -190,10 +207,14 @@ class CinemaPlaybackOutput(
     override suspend fun restoreBeforeExit() {
         val content = shown.value
         val pinned = window()?.attributes?.preferredDisplayModeId ?: 0
-        restore()
-        if (content == null || pinned == 0 || content.id == initial?.id) return
-        val left = ModeSwitch.awaitLeft(shown, content.id)
-        Log.i(TAG, if (left) "Display left mode ${content.id}" else "Display stayed on mode ${content.id}")
+        restoreInternal(keepDisplayListener = true)
+        try {
+            if (content == null || pinned == 0 || content.id == initial?.id) return
+            val left = ModeSwitch.awaitLeft(shown, content.id)
+            Log.i(TAG, if (left) "Display left mode ${content.id}" else "Display stayed on mode ${content.id}")
+        } finally {
+            unregisterDisplayListener()
+        }
     }
 
     private fun hold() {
@@ -242,11 +263,13 @@ class CinemaPlaybackOutput(
         fun restoreMode(window: Window?, afterHdr: Boolean) {
             cancelPendingRestore()
             if (window == null || window.attributes.preferredDisplayModeId == 0) return
+            val windowRef = WeakReference(window)
             val restoreAction = Runnable {
                 pendingRestore = null
-                val attrs = window.attributes
+                val targetWindow = windowRef.get() ?: return@Runnable
+                val attrs = targetWindow.attributes
                 attrs.preferredDisplayModeId = 0
-                window.attributes = attrs
+                targetWindow.attributes = attrs
                 Log.i(TAG, "Restored preferred display mode to system default")
             }
             if (afterHdr) {

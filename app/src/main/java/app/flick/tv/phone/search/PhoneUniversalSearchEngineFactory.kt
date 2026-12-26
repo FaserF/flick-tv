@@ -65,7 +65,8 @@ internal fun rememberUniversalSearchSession(
     onCloseDrawer: () -> Unit,
 ): UniversalSearchSession {
     val personalizer = remember(context) { PhoneUniversalSearchPersonalizerStore.load(context) }
-    val german = remember { Locale.getDefault().language.startsWith("de") }
+    val currentLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0) ?: Locale.ENGLISH
+    val german = remember(currentLocale) { currentLocale.language.startsWith("de") }
     var state by remember { mutableStateOf(UniversalSearchState()) }
     var recentQueries by remember { mutableStateOf(personalizer.recentQueries()) }
     val haEmptySnap = remember { MutableStateFlow(HaLiveSnapshot()) }

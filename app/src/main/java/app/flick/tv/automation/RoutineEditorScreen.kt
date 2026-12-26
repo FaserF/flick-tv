@@ -83,7 +83,8 @@ fun RoutineEditorScreen(
 ) {
     val context = LocalContext.current
     val isTv = remember(context) { detectRoutineIsTv(context) }
-    val localeTag = remember { Locale.getDefault().language.ifBlank { "en" } }
+    val currentLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0) ?: Locale.ENGLISH
+    val localeTag = remember(currentLocale) { currentLocale.language.ifBlank { "en" } }
     val homeSsid = remember { de.faserf.hamqtt.HomePresenceMonitor.getHomeSsidPattern(context).ifBlank { "HOME_WIFI" } }
 
     var name by remember { mutableStateOf(initialRule.name) }

@@ -121,14 +121,14 @@ fun UnifiedFaserfSettingsHost(
     }
     val liveOsStatus = remember(context, osStatusTick) { PixelOsLiveStatusProvider.read(context) }
     val eco = remember(context) { (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem }
-    val remoteProvider = remember(context, configStore, tuningStore, isTv) {
-        AndroidRemoteSettingsProvider(context, configStore, tuningStore, isTv = isTv)
-    }
-    val haRemoteWsClient = remember(remoteProvider) {
-        de.faserf.hamqtt.HaRemoteSettingsWsClient(
-            localSchemaProvider = { remoteProvider.buildSchema() },
-            localMutator = { req -> remoteProvider.applyMutation(req) },
-        )
+    val haRemoteWsClient = remember(eco, context, configStore, tuningStore, isTv) {
+        eco?.meshWsClient ?: run {
+            val remoteProvider = AndroidRemoteSettingsProvider(context, configStore, tuningStore, isTv = isTv)
+            de.faserf.hamqtt.HaRemoteSettingsWsClient(
+                localSchemaProvider = { remoteProvider.buildSchema() },
+                localMutator = { req -> remoteProvider.applyMutation(req) },
+            )
+        }
     }
     val remoteSession = remember(cfg.deviceId, cfg.deviceName, isTv, haRemoteWsClient, videoSettingsScope) {
         val localId = cfg.deviceId.ifBlank { android.os.Build.MODEL.orEmpty().ifBlank { "android" } }
@@ -148,15 +148,11 @@ fun UnifiedFaserfSettingsHost(
         )
     }
     val remoteState by remoteSession.state.collectAsState()
-    androidx.compose.runtime.DisposableEffect(remoteSession, haRemoteWsClient, cfg.haUrl, cfg.haToken, cfg.deviceId) {
-        val secret = cfg.mqttPassword.ifBlank { cfg.haToken }
-        if (cfg.haUrl.isNotBlank() && cfg.haToken.isNotBlank() && cfg.deviceId.isNotBlank()) {
-            haRemoteWsClient.connect(cfg.haUrl, cfg.haToken, cfg.deviceId, secret)
-        }
+    androidx.compose.runtime.DisposableEffect(remoteSession, haRemoteWsClient, eco) {
         remoteSession.start()
         onDispose {
             remoteSession.stop()
-            haRemoteWsClient.disconnect()
+            if (eco == null) haRemoteWsClient.disconnect()
         }
     }
     val deviceSwitcher = remember(remoteState.devices, remoteState.selectedDeviceId, remoteState.syncStatusLabel, remoteSession) {

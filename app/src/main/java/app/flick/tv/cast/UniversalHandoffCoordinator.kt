@@ -57,6 +57,10 @@ class UniversalHandoffCoordinator(
     val clipboardService = UniversalClipboardService(
         context = context,
         serverClient = serverClient,
+        isKidsMode = {
+            val app = context.applicationContext as? app.flick.tv.FlickApplication
+            app?.runtime?.let { rt -> rt.profileSession.profile(rt.store.state.value)?.child == true } ?: false
+        },
         deviceNameProvider = { configStore.current.deviceName.ifBlank { "Android" } },
     )
     val continuityMedia = ContinuityMediaCapture(configStore)

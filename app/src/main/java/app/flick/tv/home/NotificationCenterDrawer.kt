@@ -80,7 +80,8 @@ fun NotificationCenterDrawer(
 ) {
     BackHandler(onBack = onDismiss)
     val context = LocalContext.current
-    val german = remember { Locale.getDefault().language.startsWith("de") }
+    val currentLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0) ?: Locale.ENGLISH
+    val german = remember(currentLocale) { currentLocale.language.startsWith("de") }
     LaunchedEffect(context) { LauncherNotificationHub.ensureInitialized(context) }
 
     val firstFilterFocus = remember { FocusRequester() }

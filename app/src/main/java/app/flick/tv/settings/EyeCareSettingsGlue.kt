@@ -20,7 +20,7 @@ internal fun buildEyeCareSettingsEntry(
     val coordinator = eco?.eyeCare
     val tuning = tuningStore.current
     val target = coordinator?.targetState?.value
-    val isDe = Locale.getDefault().language.equals("de", ignoreCase = true)
+    val isDe = (context.resources.configuration.locales.get(0) ?: Locale.ENGLISH).language.equals("de", ignoreCase = true)
     val summary = when {
         target?.cinemaPaused == true -> if (isDe) "2h Kino-Pause aktiv" else "2h cinema pause active"
         tuning.eyeCareEnabled && target?.active == true -> "${target.kelvin}K · ${(target.extraDimFraction * 100).toInt()}% Dim"

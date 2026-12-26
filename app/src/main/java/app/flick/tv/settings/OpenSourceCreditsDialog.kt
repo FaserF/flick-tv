@@ -15,7 +15,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +32,8 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import de.faserf.common.M3ExpressiveTokens
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Full-screen Open-Source Credits dialog rendering bundled GPL-3.0 & third-party license notices.
@@ -38,23 +41,25 @@ import de.faserf.common.M3ExpressiveTokens
 @Composable
 fun OpenSourceCreditsDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val noticesText = remember(context) {
-        val candidates = listOf("licenses/THIRD_PARTY_NOTICES.md", "licenses/gpl/GPL-3.0.txt")
-        val sections = buildList {
-            for (path in candidates) {
-                runCatching {
-                    context.assets.open(path).bufferedReader(Charsets.UTF_8).use { it.readText() }
-                }.getOrNull()?.takeIf { it.isNotBlank() }?.let { add("=== $path ===\n$it") }
+    val noticesText by produceState(initialValue = "Loading license notices…", context) {
+        value = withContext(Dispatchers.IO) {
+            val candidates = listOf("licenses/THIRD_PARTY_NOTICES.md", "licenses/gpl/GPL-3.0.txt")
+            val sections = buildList {
+                for (path in candidates) {
+                    runCatching {
+                        context.assets.open(path).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    }.getOrNull()?.takeIf { it.isNotBlank() }?.let { add("=== $path ===\n$it") }
+                }
+                val listed = runCatching { context.assets.list("licenses")?.sorted().orEmpty() }.getOrDefault(emptyList())
+                if (listed.isNotEmpty()) {
+                    add("=== Bundled License Folders ===\n" + listed.joinToString("\n") { "- assets/licenses/$it" })
+                }
             }
-            val listed = runCatching { context.assets.list("licenses")?.sorted().orEmpty() }.getOrDefault(emptyList())
-            if (listed.isNotEmpty()) {
-                add("=== Bundled License Folders ===\n" + listed.joinToString("\n") { "- assets/licenses/$it" })
+            if (sections.isEmpty()) {
+                "Smart Home Launcher — GPL-3.0-only.\nFull notices: ${ProjectLinks.LICENCES}"
+            } else {
+                sections.joinToString("\n\n")
             }
-        }
-        if (sections.isEmpty()) {
-            "Smart Home Launcher — GPL-3.0-only.\nFull notices: ${ProjectLinks.LICENCES}"
-        } else {
-            sections.joinToString("\n\n")
         }
     }
 

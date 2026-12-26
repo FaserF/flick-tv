@@ -30,12 +30,10 @@ class SettingsStore(context: Context, private val startupRecoveryFailed: Boolean
             val restored = restoreSettings(preferences.getString("settings", null), previouslyInitialized)
             check(!restored.requiresRecovery) { "Stored settings need recovery" }
             if (!preferences.contains("settings")) {
-                check(preferences.edit().putString("settings", SettingsCodec.write(restored.settings).toString()).commit()) {
-                    "Initial settings could not be saved"
-                }
+                preferences.edit().putString("settings", SettingsCodec.write(restored.settings).toString()).apply()
             }
             if (!installation.contains("initialized")) {
-                check(installation.edit().putBoolean("initialized", true).commit()) { "Setup could not be recorded" }
+                installation.edit().putBoolean("initialized", true).apply()
             }
             restored.settings
         }.getOrElse {

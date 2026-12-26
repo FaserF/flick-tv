@@ -56,7 +56,6 @@ internal fun buildOsAndLauncherSections(
 ): List<SettingsSection> {
     val cfg = configStore.current
     val tuning = tuningStore.current
-    @Suppress("UNUSED_EXPRESSION") phoneCfg
 
     val isTv = app.flick.tv.BuildConfig.TV_ONLY ||
         !de.faserf.common.DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)

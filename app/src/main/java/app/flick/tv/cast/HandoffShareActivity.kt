@@ -6,6 +6,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Process
+import android.system.Os
 import app.flick.tv.FlickApplication
 import app.flick.tv.MainActivity
 import de.faserf.cast.handoff.HandoffContentKind
@@ -14,8 +16,6 @@ import de.faserf.common.FaserfLogger
 import de.faserf.ecosystem.platform.Android18PlatformCompat
 import java.io.File
 import java.net.URI
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
@@ -104,7 +104,7 @@ class HandoffShareActivity : Activity() {
         val uris = extractStreamUris(incoming)
         if (uris.isNotEmpty()) {
             val mime = incoming?.type ?: "application/octet-stream"
-            CoroutineScope(Dispatchers.IO).launch {
+            app.ecosystem.ioScope.launch {
                 val uri = uris.first()
                 if (incoming != null) {
                     Android18PlatformCompat.attachExplicitUriGrant(incoming, uri, allowWrite = false)
@@ -147,12 +147,34 @@ class HandoffShareActivity : Activity() {
     }
 
     private suspend fun uploadUriAsDrop(uri: Uri, mimeType: String, app: FlickApplication): UniversalHandoffPayload? {
-        val fileName = uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { "shared_file" } ?: "shared_file"
+        if (uri.scheme.equals("file", ignoreCase = true)) {
+            FaserfLogger.w("HandoffShare", "Rejected file:// URI share")
+            return null
+        }
+        val rawPath = uri.path.orEmpty()
+        val dataDir = runCatching { File(applicationInfo.dataDir).canonicalPath }.getOrNull()
+        if (rawPath.isNotBlank() && dataDir != null) {
+            val canonical = runCatching { File(rawPath).canonicalPath }.getOrNull()
+            if (canonical != null && (canonical == dataDir || canonical.startsWith("$dataDir${File.separator}"))) {
+                FaserfLogger.w("HandoffShare", "Rejected URI pointing inside app data directory")
+                return null
+            }
+        }
+        val rawName = uri.lastPathSegment?.substringAfterLast('/').orEmpty()
+        val fileName = sanitizeFileName(rawName)
         val tmp = File(cacheDir, "drop-${System.currentTimeMillis()}-$fileName")
         return try {
-            contentResolver.openInputStream(uri)?.use { input ->
-                tmp.outputStream().use { out -> input.copyTo(out) }
-            } ?: return null
+            val pfd = contentResolver.openFileDescriptor(uri, "r") ?: return null
+            pfd.use { descriptor ->
+                val stat = runCatching { Os.fstat(descriptor.fileDescriptor) }.getOrNull()
+                if (stat != null && stat.st_uid == Process.myUid()) {
+                    FaserfLogger.w("HandoffShare", "Rejected descriptor owned by app UID")
+                    return null
+                }
+                android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
+                    tmp.outputStream().use { out -> input.copyTo(out) }
+                }
+            }
             val url = app.ecosystem.universalHandoff.serverClient.uploadFile(tmp, fileName, mimeType) ?: return null
             HandoffShareParser.parseFilePayload(fileName, mimeType, url)
         } catch (err: Exception) {
@@ -161,6 +183,14 @@ class HandoffShareActivity : Activity() {
         } finally {
             runCatching { if (tmp.exists()) tmp.delete() }
         }
+    }
+
+    internal fun sanitizeFileName(raw: String): String {
+        val stripped = raw.substringAfterLast('/').substringAfterLast('\\')
+            .replace(Regex("""[^A-Za-z0-9._-]"""), "_")
+            .trim('.', '_', ' ')
+            .take(80)
+        return stripped.ifBlank { "shared_file" }
     }
 
     private fun openMainLauncher() {

@@ -17,7 +17,6 @@ import org.json.JSONObject
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import java.io.ByteArrayInputStream
-import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
@@ -478,7 +477,4 @@ object GoogleNewsRssEngine {
             }
         }
     }
-
-    @Suppress("unused")
-    private fun encodeQuery(q: String): String = URLEncoder.encode(q, StandardCharsets.UTF_8.name())
 }

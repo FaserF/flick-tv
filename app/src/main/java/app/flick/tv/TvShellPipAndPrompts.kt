@@ -90,7 +90,7 @@ internal fun TvShellCameraPipAndPrompt(
     configurePromptTarget?.let { target ->
         ConfigureFeaturePromptDialog(
             availability = target,
-            isGerman = Locale.getDefault().language.equals("de", ignoreCase = true),
+            isGerman = (androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0) ?: Locale.ENGLISH).language.equals("de", ignoreCase = true),
             isTv = true,
             onConfigureNow = onConfigureSection,
             onToggleHideUnavailable = onHideUnavailable,

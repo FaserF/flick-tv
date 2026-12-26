@@ -52,7 +52,7 @@ fun HomeClockHeader(
         OsDateTimeFormat.formatTime(context, now)
     }
     val dateText = remember(now, configuration) {
-        val locale = configuration.locales.get(0) ?: java.util.Locale.getDefault()
+        val locale = configuration.locales.get(0) ?: java.util.Locale.ENGLISH
         val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEdMMM")
         java.text.SimpleDateFormat(pattern, locale).format(now)
     }

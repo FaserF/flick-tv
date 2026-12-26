@@ -63,20 +63,34 @@ object ExtraDebugCommands {
             host.configStore.update { it.copy(mediaHubToken = "") }
             JSONObject().put("ok", true).put("action", "logout")
         }
-        "check_update", "install_update", "get_update_status", "set_auto_update" -> {
-            val interval = intent.getIntExtra("interval_hours", 12)
-            FaserfLogger.i("ConfigReceiver", "Updater command $cmd interval=${interval}h")
+        "check_update", "get_update_status" -> {
+            val updater = (context.applicationContext as? FlickApplication)?.runtime?.updates
+            if (updater == null) {
+                JSONObject().put("ok", false).put("error", "Updater unavailable")
+            } else {
+                if (cmd == "check_update") updater.check()
+                val st = updater.state.value
+                JSONObject()
+                    .put("ok", true)
+                    .put("cmd", cmd)
+                    .put("version", st.currentVersion)
+                    .put("phase", st.phase.name)
+                    .put("available_version", st.release?.version ?: JSONObject.NULL)
+                    .put("progress", st.progress)
+                    .put("message", st.message ?: JSONObject.NULL)
+            }
+        }
+        "install_update", "set_auto_update" -> {
             JSONObject()
-                .put("ok", true)
+                .put("ok", false)
                 .put("cmd", cmd)
-                .put("version", BuildConfig.VERSION_NAME)
-                .put("interval_hours", interval)
+                .put("error", "Command '$cmd' is not supported via headless debug broadcast")
         }
         "test_notification" -> {
             val title = intent.getStringExtra("title") ?: "Media Hub Test"
             val artist = intent.getStringExtra("artist") ?: "Smart Home Launcher"
-            FaserfLogger.i("ConfigReceiver", "Test notification dispatched: $title - $artist")
-            JSONObject().put("ok", true).put("title", title).put("artist", artist)
+            FaserfLogger.i("ConfigReceiver", "Test notification requested: $title - $artist")
+            JSONObject().put("ok", false).put("error", "Synthetic test notification dispatch is not supported")
         }
         "eye_care_status" -> host.eyeCare.statusJson()
         "eye_care_test_break" -> {

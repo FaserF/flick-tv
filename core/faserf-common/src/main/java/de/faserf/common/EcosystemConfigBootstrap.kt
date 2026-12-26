@@ -8,6 +8,7 @@ import androidx.security.crypto.MasterKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
 /** Fast synchronous non-secret boot flags readable without touching Keystore Binder IPC. */
@@ -25,6 +26,29 @@ data class EcosystemFastBootstrap(
 internal object EcosystemConfigBootstrap {
     private const val FAST_PREFS_NAME = "faserf_ecosystem_fast_bootstrap"
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private data class DeltaWrite(
+        val prefs: SharedPreferences,
+        val prev: FaserfRuntimeConfig,
+        val next: FaserfRuntimeConfig,
+    )
+
+    private val deltaChannel = Channel<DeltaWrite>(Channel.UNLIMITED)
+
+    init {
+        ioScope.launch {
+            for (item in deltaChannel) {
+                runCatching {
+                    val ed = item.prefs.edit()
+                    if (writeDeltaToEditor(ed, item.prev, item.next)) {
+                        ed.apply()
+                    }
+                }.onFailure { err ->
+                    FaserfLogger.w("EcosystemConfig", "Async delta persist failed: ${err.message}", err)
+                }
+            }
+        }
+    }
 
     @Volatile private var cachedPrefs: SharedPreferences? = null
     @Volatile private var cachedMasterKey: MasterKey? = null
@@ -86,19 +110,25 @@ internal object EcosystemConfigBootstrap {
         }
     }
 
-    /** Writes only changed fields asynchronously on `Dispatchers.IO` to avoid Keystore churn. */
+    /** Enqueues a delta-only write onto a single ordered `Dispatchers.IO` channel. */
     fun writeDeltaAsync(
         prefs: SharedPreferences,
         prev: FaserfRuntimeConfig,
         next: FaserfRuntimeConfig,
     ) {
-        ioScope.launch {
-            val ed = prefs.edit()
-            var dirty = false
-            fun s(k: String, o: String, n: String) { if (o != n) { ed.putString(k, n); dirty = true } }
-            fun b(k: String, o: Boolean, n: Boolean) { if (o != n) { ed.putBoolean(k, n); dirty = true } }
-            fun i(k: String, o: Int, n: Int) { if (o != n) { ed.putInt(k, n); dirty = true } }
-            fun f(k: String, o: Float, n: Float) { if (o != n) { ed.putFloat(k, n); dirty = true } }
+        deltaChannel.trySend(DeltaWrite(prefs, prev, next))
+    }
+
+    internal fun writeDeltaToEditor(
+        ed: SharedPreferences.Editor,
+        prev: FaserfRuntimeConfig,
+        next: FaserfRuntimeConfig,
+    ): Boolean {
+        var dirty = false
+        fun s(k: String, o: String, n: String) { if (o != n) { ed.putString(k, n); dirty = true } }
+        fun b(k: String, o: Boolean, n: Boolean) { if (o != n) { ed.putBoolean(k, n); dirty = true } }
+        fun i(k: String, o: Int, n: Int) { if (o != n) { ed.putInt(k, n); dirty = true } }
+        fun f(k: String, o: Float, n: Float) { if (o != n) { ed.putFloat(k, n); dirty = true } }
 
             s("device_id", prev.deviceId, next.deviceId)
             s("device_name", prev.deviceName, next.deviceName)
@@ -121,6 +151,15 @@ internal object EcosystemConfigBootstrap {
             s("ha_screensaver_path", prev.haScreensaverPath, next.haScreensaverPath)
             b("use_ha_webview_dream", prev.useHaWebViewDream, next.useHaWebViewDream)
             s("spatial_depth_mode", prev.spatialDepthMode, de.faserf.tokens.SpatialDepthMode.fromWire(next.spatialDepthMode).wireValue)
+            b("show_notifications", prev.screensaverShowNotifications, next.screensaverShowNotifications)
+            b("show_ai_briefing", prev.screensaverShowAiBriefing, next.screensaverShowAiBriefing)
+            b("show_appliances", prev.screensaverShowAppliances, next.screensaverShowAppliances)
+            b("show_transit", prev.screensaverShowTransit, next.screensaverShowTransit)
+            b("show_calendar", prev.screensaverShowCalendar, next.screensaverShowCalendar)
+            b("show_news", prev.screensaverShowNews, next.screensaverShowNews)
+            b("show_media_picks", prev.screensaverShowMediaPicks, next.screensaverShowMediaPicks)
+            b("show_fleet_pill", prev.screensaverShowFleetPill, next.screensaverShowFleetPill)
+            b("living_room_chat_privacy", prev.livingRoomChatPrivacy, next.livingRoomChatPrivacy)
             s("media_hub_url", prev.mediaHubUrl, next.mediaHubUrl.trimEnd('/'))
             s("media_hub_public_url", prev.mediaHubPublicUrl, next.mediaHubPublicUrl.trimEnd('/'))
             s("media_hub_token", prev.mediaHubToken, next.mediaHubToken)
@@ -197,6 +236,7 @@ internal object EcosystemConfigBootstrap {
             b("cinema_icon_enabled", prev.cinemaIconEnabled, next.cinemaIconEnabled)
             b("video_icon_enabled", prev.videoIconEnabled, next.videoIconEnabled)
             b("shorts_icon_enabled", prev.shortsIconEnabled, next.shortsIconEnabled)
+            b("tv_standalone_virtual_apps_enabled", prev.tvStandaloneVirtualAppsEnabled, next.tvStandaloneVirtualAppsEnabled)
             s("video_backend_preference", prev.videoBackendPreference, next.videoBackendPreference.ifBlank { "auto" })
             s("video_settings_json", prev.videoSettingsJson, next.videoSettingsJson.ifBlank { "{}" })
             s("shorts_settings_json", prev.shortsSettingsJson, next.shortsSettingsJson.ifBlank { "{}" })
@@ -251,9 +291,16 @@ internal object EcosystemConfigBootstrap {
             i("virtual_android_poll_interval_seconds", prev.virtualAndroidPollIntervalSeconds, next.virtualAndroidPollIntervalSeconds.coerceIn(15, 600))
             b("virtual_android_mail_hub_badge_enabled", prev.virtualAndroidMailHubBadgeEnabled, next.virtualAndroidMailHubBadgeEnabled)
             b("always_on_fleet_bridge", prev.alwaysOnFleetBridge, next.alwaysOnFleetBridge)
-            LauncherSoundscapeConfig.writeDelta(prev, next, ::b, ::i, ::s)
-            DynamicWallpaperConfig.writeDelta(prev.dynamicWallpaper, next.dynamicWallpaper, ::b, ::i, ::s)
-            if (dirty) ed.apply()
+        LauncherSoundscapeConfig.writeDelta(prev, next, ::b, ::i, ::s)
+        if (prev.recommendation != next.recommendation) {
+            RecommendationConfig.save(ed, next.recommendation)
+            dirty = true
         }
+        if (prev.modularNav != next.modularNav) {
+            ModularMediaNavConfig.save(ed, next.modularNav)
+            dirty = true
+        }
+        DynamicWallpaperConfig.writeDelta(prev.dynamicWallpaper, next.dynamicWallpaper, ::b, ::i, ::s)
+        return dirty
     }
 }

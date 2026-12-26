@@ -62,7 +62,7 @@ internal fun TvSubTabContent(
         if (showInlineBanner) {
             app.flick.tv.ui.components.FeatureAvailabilityNoticeBanner(
                 availability = tabAvail!!,
-                isGerman = java.util.Locale.getDefault().language.equals("de", ignoreCase = true),
+                isGerman = (androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0) ?: java.util.Locale.ENGLISH).language.equals("de", ignoreCase = true),
                 isTv = true,
                 onConfigure = { sec -> ecosystem.openOverlay(EcosystemOverlay.LauncherSettings(initialSectionId = sec)) },
                 onHideUnavailable = {

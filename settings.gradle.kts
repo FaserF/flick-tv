@@ -119,6 +119,7 @@ if (localDesktopPackagesDir.resolve("settings.gradle.kts").exists()) {
         dependencySubstitution {
             substitute(module("de.faserf:desktop-shell-core")).using(project(":desktop-shell-core"))
             substitute(module("de.faserf:desktop-windows-core")).using(project(":desktop-windows-core"))
+            substitute(module("de.faserf:desktop-remote-agent")).using(project(":desktop-remote-agent"))
         }
     }
 }

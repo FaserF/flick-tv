@@ -88,7 +88,8 @@ fun SetupWizardDialog(
     val resolvedTuning = tuningStore ?: remember(context) {
         (context.applicationContext as? FlickApplication)?.ecosystem?.tuning
     }
-    val isDe = remember { Locale.getDefault().language.equals("de", ignoreCase = true) }
+    val currentLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0) ?: Locale.ENGLISH
+    val isDe = remember(currentLocale) { currentLocale.language.equals("de", ignoreCase = true) }
     val isTv = remember(context, ecoCfg.formFactorOverride) {
         BuildConfig.TV_ONLY || !DeviceModeHelper.isPhoneMode(context, ecoCfg.formFactorOverride)
     }

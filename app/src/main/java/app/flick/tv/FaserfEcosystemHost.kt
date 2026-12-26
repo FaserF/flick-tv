@@ -135,7 +135,7 @@ class FaserfEcosystemHost(private val context: Context) {
     }
     val googleCastBridge: GoogleCastNsdBridge by lazy { GoogleCastNsdBridge(context.applicationContext) }
     val meshWsClient: de.faserf.hamqtt.HaRemoteSettingsWsClient by lazy {
-        EcosystemDeviceMeshFactory.createMeshWsClient(configStore)
+        EcosystemDeviceMeshFactory.createMeshWsClient(context, configStore, tuning)
     }
     val deviceMeshBridge: app.flick.tv.cast.AndroidDeviceMeshBridge by lazy {
         EcosystemDeviceMeshFactory.createDeviceMeshBridge(

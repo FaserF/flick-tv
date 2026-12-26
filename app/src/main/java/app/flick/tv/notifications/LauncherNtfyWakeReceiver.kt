@@ -1,6 +1,5 @@
 package app.flick.tv.notifications
 
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -9,12 +8,30 @@ import de.faserf.common.FaserfLogger
 import de.faserf.notify.NotificationEnvelope
 import de.faserf.notify.TriageTier
 import de.faserf.notify.android.NtfyUnifiedPushWakeReceiver
+import de.faserf.notify.android.UnifiedPushContract
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
 
 /**
  * Zero-FCM UnifiedPush / ntfy wake receiver wiring `de.faserf:notify-android` into
  * Smart Home Launcher's notification and wake-sync pipeline.
  */
 class LauncherNtfyWakeReceiver : NtfyUnifiedPushWakeReceiver() {
+
+    override fun onReceive(context: Context?, intent: Intent?) {
+        val ctx = context?.applicationContext ?: return
+        val action = intent?.action ?: return
+        val token = intent.getStringExtra(UnifiedPushContract.EXTRA_TOKEN).orEmpty()
+        if (action == UnifiedPushContract.ACTION_MESSAGE || action == UnifiedPushContract.ACTION_UNREGISTERED) {
+            val expected = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_TOKEN, null).orEmpty()
+            if (expected.isBlank() || !constantTimeEquals(expected, token)) {
+                FaserfLogger.w(TAG, "Rejected UnifiedPush action=$action with invalid or missing connector token")
+                return
+            }
+        }
+        super.onReceive(context, intent)
+    }
 
     override fun onEnvelopeReceived(context: Context?, token: String, envelope: NotificationEnvelope) {
         val ctx = context?.applicationContext ?: return
@@ -38,10 +55,16 @@ class LauncherNtfyWakeReceiver : NtfyUnifiedPushWakeReceiver() {
 
     override fun onNewEndpoint(context: Context?, token: String, endpoint: String) {
         val ctx = context?.applicationContext ?: return
-        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
+        val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val storedToken = prefs.getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() }
+        val effectiveToken = storedToken ?: generateConnectorToken()
+        if (storedToken != null && !constantTimeEquals(storedToken, token)) {
+            FaserfLogger.w(TAG, "Rejected NEW_ENDPOINT with mismatched connector token")
+            return
+        }
+        prefs.edit()
             .putString(KEY_ENDPOINT, endpoint)
-            .putString(KEY_TOKEN, token)
+            .putString(KEY_TOKEN, effectiveToken)
             .apply()
         FaserfLogger.i(TAG, "UnifiedPush endpoint registered")
     }
@@ -113,8 +136,27 @@ class LauncherNtfyWakeReceiver : NtfyUnifiedPushWakeReceiver() {
         private const val PREFS_NAME = "faserf_unifiedpush_prefs"
         private const val KEY_ENDPOINT = "unifiedpush_endpoint"
         private const val KEY_TOKEN = "unifiedpush_token"
-        private const val CHANNEL_ALERTS = "hermes_unifiedpush_alerts"
-        private const val CHANNEL_URGENT = "hermes_unifiedpush_urgent"
         private const val TAG = "LauncherNtfyWakeReceiver"
+        private val secureRandom = SecureRandom()
+
+        fun getOrCreateConnectorToken(context: Context): String {
+            val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val existing = prefs.getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() }
+            if (existing != null) return existing
+            val generated = generateConnectorToken()
+            prefs.edit().putString(KEY_TOKEN, generated).apply()
+            return generated
+        }
+
+        internal fun generateConnectorToken(): String {
+            val bytes = ByteArray(32)
+            secureRandom.nextBytes(bytes)
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        }
+
+        internal fun constantTimeEquals(a: String, b: String): Boolean = MessageDigest.isEqual(
+            a.toByteArray(Charsets.UTF_8),
+            b.toByteArray(Charsets.UTF_8),
+        )
     }
 }

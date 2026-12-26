@@ -157,16 +157,14 @@ class FaserfConfigReceiver : BroadcastReceiver() {
                 "hermes_query" -> {
                     val q = intent.getStringExtra("query").orEmpty()
                     val t0 = System.currentTimeMillis()
-                    val apps = runtime.catalogue.let { emptyList<Pair<String, String>>() }
-                    val cont = runtime.store.state.value.let { emptyList<Pair<String, String>>() }
                     val appPairs = context.packageManager.queryIntentActivities(
                         Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER),
                         0,
                     ).map { it.loadLabel(context.packageManager).toString() to it.activityInfo.packageName }.distinctBy { it.second }
                     val res = de.faserf.hermesjarvis.HermesCommandRouter.routeLocalCommand(
                         rawQuery = q,
-                        installedApps = appPairs.ifEmpty { apps },
-                        continueItems = cont,
+                        installedApps = appPairs,
+                        continueItems = emptyList(),
                         ambilightEnabled = host.tuning.current.ambilightEnabled,
                     )
                     val latencyMs = System.currentTimeMillis() - t0

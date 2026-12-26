@@ -28,6 +28,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.File
 import java.util.Calendar
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Process-wide unified Notification Engine hub backing Overlay, NotificationCenterDrawer,
@@ -40,6 +41,7 @@ object LauncherNotificationHub {
 
     @Volatile
     private var appContext: Context? = null
+    private val hydrated = AtomicBoolean(false)
 
     val rotation = SurfaceRotationController(defaultManualPauseMs = 20_000L)
 
@@ -58,12 +60,16 @@ object LauncherNotificationHub {
     )
 
     fun ensureInitialized(context: Context) {
-        if (appContext != null) return
         val ctx = context.applicationContext
-        appContext = ctx
-        runCatching {
-            val file = File(ctx.filesDir, STORAGE_FILE)
-            if (file.exists()) inbox.hydrateFromJson(file.readText(Charsets.UTF_8))
+        if (appContext == null) appContext = ctx
+        if (!hydrated.compareAndSet(false, true)) return
+        scope.launch {
+            runCatching {
+                val file = File(ctx.filesDir, STORAGE_FILE)
+                if (file.exists()) inbox.hydrateFromJson(file.readText(Charsets.UTF_8))
+            }.onFailure { err ->
+                de.faserf.common.FaserfLogger.d("NotificationHub", "History hydrate skipped: ${err.message}")
+            }
         }
     }
 

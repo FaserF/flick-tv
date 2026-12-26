@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Android bridge over `cast-core` [SsdpDiscovery] and [DlnaAvTransportClient],
@@ -38,7 +39,9 @@ class DlnaAndroidBridge(
             runCatching { lock?.acquire() }
                 .onFailure { FaserfLogger.d(TAG, "MulticastLock acquire skipped: ${it.message}") }
             val found = try {
-                SsdpDiscovery.discover(timeoutMs = timeoutMs.toLong())
+                withTimeoutOrNull(timeoutMs.toLong() + 1_500L) {
+                    SsdpDiscovery.discover(timeoutMs = timeoutMs.toLong())
+                }.orEmpty()
             } catch (e: CancellationException) {
                 throw e
             } catch (err: Exception) {
