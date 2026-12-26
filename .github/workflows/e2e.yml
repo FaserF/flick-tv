@@ -110,6 +110,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cargo build --release --manifest-path desktop/omnidesk/Cargo.toml -p gamakay-daemon
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $sidecarDst = "desktop/app/omnidesk"
           New-Item -ItemType Directory -Path $sidecarDst -Force | Out-Null
           Copy-Item -LiteralPath "desktop/omnidesk/target/release/gamakay-daemon.exe" -Destination (Join-Path $sidecarDst "gamakay-daemon.exe") -Force
@@ -328,11 +329,33 @@ jobs:
           python3 -m http.server 18200 --directory demo-site/dist > /tmp/shl-demo-e2e.log 2>&1 &
           DEMO_PID=$!
           trap 'kill $HUB_PID $DEMO_PID 2>/dev/null || true; wait $HUB_PID $DEMO_PID 2>/dev/null || true' EXIT
-          for _ in $(seq 1 45); do
-            curl -fsS http://127.0.0.1:18198/api/health >/dev/null 2>&1 && break
+          for _ in $(seq 1 60); do
+            if python3 - <<'PY' >/dev/null 2>&1
+          import json, urllib.request
+          with urllib.request.urlopen("http://127.0.0.1:18198/api/health", timeout=3) as resp:
+              data = json.load(resp)
+          up = data.get("upstreams") or {}
+          assert data.get("ok") is True and up.get("media_hub", {}).get("ok") is True and up.get("hermes_hub", {}).get("ok") is True
+          PY
+            then
+              break
+            fi
             sleep 1
           done
-          curl -fsS http://127.0.0.1:18198/api/health
+          if ! python3 - <<'PY'
+          import json, sys, urllib.request
+          with urllib.request.urlopen("http://127.0.0.1:18198/api/health", timeout=5) as resp:
+              data = json.load(resp)
+          print(json.dumps(data))
+          up = data.get("upstreams") or {}
+          if not (data.get("ok") is True and up.get("media_hub", {}).get("ok") is True and up.get("hermes_hub", {}).get("ok") is True):
+              sys.exit(1)
+          PY
+          then
+            echo "::error::Hub upstreams did not become ready within 60s."
+            tail -n 120 /tmp/shl-hub-e2e.log || true
+            exit 1
+          fi
           NODE_PATH="$(pwd)/node_modules" node web/e2e/mini_os_e2e.spec.mjs
           node .faserf-template/scripts/test_ui_e2e.mjs \
             --url http://127.0.0.1:18198 \

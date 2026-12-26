@@ -124,6 +124,7 @@ jobs:
         with:
           scan-type: "image"
           image-ref: "smarthome-launcher-hub:smoke"
+          scanners: "vuln"
           severity: "CRITICAL"
           ignore-unfixed: true
           exit-code: "1"

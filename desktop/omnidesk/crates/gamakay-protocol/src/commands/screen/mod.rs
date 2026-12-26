@@ -337,9 +337,6 @@ pub fn encode_tft_data_chunks(
     pkts
 }
 
-/// Structured Home Assistant / Desktop Notification Card rendered to `128×128` pixels.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-
 mod card;
 pub use self::card::ScreenCard;
 

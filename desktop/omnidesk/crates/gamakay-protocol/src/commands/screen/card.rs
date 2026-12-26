@@ -1,5 +1,7 @@
 use super::*;
 
+/// Structured Home Assistant / Desktop Notification Card rendered to `128×128` pixels.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScreenCard {
     pub title: String,
     pub value: String,

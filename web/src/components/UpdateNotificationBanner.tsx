@@ -46,6 +46,12 @@ export function UpdateNotificationBanner({
   }, [currentVersion, channel]);
 
   useEffect(() => {
+    const win = window as {
+      FaserfDemo?: unknown;
+      __FASERF_DEMO_CONFIG__?: unknown;
+      __FASERF_DEMO_RUNTIME_LOADED__?: boolean;
+    };
+    if (win.FaserfDemo || win.__FASERF_DEMO_CONFIG__ || win.__FASERF_DEMO_RUNTIME_LOADED__) return;
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const ws = new WebSocket(`${proto}//${window.location.host}/api/ws/updates`);
     ws.onmessage = (ev) => {

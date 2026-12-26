@@ -349,7 +349,9 @@ jobs:
         shell: pwsh
         run: |
           cargo test --workspace --manifest-path desktop/omnidesk/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo build --release --manifest-path desktop/omnidesk/Cargo.toml -p gamakay-daemon
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $sidecarDst = "desktop/app/omnidesk"
           New-Item -ItemType Directory -Path $sidecarDst -Force | Out-Null
           Copy-Item -LiteralPath "desktop/omnidesk/target/release/gamakay-daemon.exe" -Destination (Join-Path $sidecarDst "gamakay-daemon.exe") -Force
