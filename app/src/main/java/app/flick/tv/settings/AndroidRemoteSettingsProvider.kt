@@ -183,7 +183,31 @@ class AndroidRemoteSettingsProvider(
             "hermes_hub_enabled" -> { configStore.update { it.copy(hermesHubEnabled = req.boolValue ?: it.hermesHubEnabled) }; null }
             "plugin_auto_sync_enabled" -> { configStore.update { it.copy(pluginAutoSyncEnabled = req.boolValue ?: it.pluginAutoSyncEnabled) }; null }
             "update_wifi_only" -> { configStore.update { it.copy(updateWifiOnly = req.boolValue ?: it.updateWifiOnly) }; null }
-            "update_channel" -> { configStore.update { it.copy(updateChannel = req.stringValue ?: it.updateChannel) }; null }
+            "update_channel" -> {
+                val ota = app.flick.tv.updates.LauncherOtaSettings(context)
+                val ch = app.flick.tv.updates.LauncherOtaPolicyRules.normalizeChannel(req.stringValue)
+                ota.setChannel(ch)
+                configStore.update { it.copy(updateChannel = ch.wire) }
+                app.flick.tv.updates.LauncherOtaScheduler.reschedule(context)
+                null
+            }
+            "update_check_interval_hours" -> {
+                val ota = app.flick.tv.updates.LauncherOtaSettings(context)
+                val hours = req.stringValue?.toIntOrNull() ?: req.floatValue?.toInt() ?: ota.checkIntervalHours
+                ota.checkIntervalHours = hours
+                app.flick.tv.updates.LauncherOtaScheduler.reschedule(context)
+                null
+            }
+            "update_auto_policy" -> {
+                val ota = app.flick.tv.updates.LauncherOtaSettings(context)
+                ota.autoUpdatePolicy = app.flick.tv.updates.LauncherAutoUpdatePolicy.fromWire(req.stringValue)
+                null
+            }
+            "update_silent_install" -> {
+                val ota = app.flick.tv.updates.LauncherOtaSettings(context)
+                ota.silentInstallEnabled = req.boolValue ?: ota.silentInstallEnabled
+                null
+            }
             "updates_check_now" -> { onCheckUpdates(); null }
             "ambilight_room_profile" -> {
                 val store = tuningStore ?: return "TuningStore unavailable"
@@ -324,33 +348,57 @@ class AndroidRemoteSettingsProvider(
         ),
     )
 
-    private fun buildUpdatesSection(cfg: FaserfRuntimeConfig): RemoteSettingsSection = RemoteSettingsSection(
-        id = "updates",
-        title = "Updates",
-        pillar = RemoteSettingsPillar.UPDATES,
-        iconKey = "update",
-        iconTint = "INFO",
-        order = 3,
-        groups = listOf(
-            RemoteSettingsGroup(
-                id = "upd",
-                title = "Update Preferences",
-                entries = listOf(
-                    RemoteSettingsEntry(
-                        "update_channel", RemoteSettingsEntryKind.SINGLE_CHOICE, "Update Channel",
-                        selectedId = cfg.updateChannel.ifBlank { "stable" },
-                        options = listOf(
-                            RemoteSettingsChoiceOption("stable", "Stable"),
-                            RemoteSettingsChoiceOption("beta", "Beta"),
-                            RemoteSettingsChoiceOption("nightly", "Nightly"),
+    private fun buildUpdatesSection(cfg: FaserfRuntimeConfig): RemoteSettingsSection {
+        val ota = app.flick.tv.updates.LauncherOtaSettings(context)
+        return RemoteSettingsSection(
+            id = "updates",
+            title = "Updates",
+            pillar = RemoteSettingsPillar.UPDATES,
+            iconKey = "update",
+            iconTint = "INFO",
+            order = 3,
+            groups = listOf(
+                RemoteSettingsGroup(
+                    id = "upd",
+                    title = "Update Preferences",
+                    entries = listOf(
+                        RemoteSettingsEntry(
+                            "update_channel", RemoteSettingsEntryKind.SINGLE_CHOICE, "Update Channel",
+                            selectedId = ota.channel.wire,
+                            options = listOf(
+                                RemoteSettingsChoiceOption("stable", "Stable"),
+                                RemoteSettingsChoiceOption("beta", "Beta"),
+                                RemoteSettingsChoiceOption("dev", "Dev (auto 4h)"),
+                            ),
                         ),
+                        RemoteSettingsEntry(
+                            "update_check_interval_hours", RemoteSettingsEntryKind.SINGLE_CHOICE, "Check Interval",
+                            selectedId = ota.checkIntervalHours.toString(),
+                            options = listOf(
+                                RemoteSettingsChoiceOption("4", "Every 4 hours"),
+                                RemoteSettingsChoiceOption("6", "Every 6 hours"),
+                                RemoteSettingsChoiceOption("12", "Every 12 hours"),
+                                RemoteSettingsChoiceOption("24", "Every 24 hours"),
+                                RemoteSettingsChoiceOption("0", "Manual only"),
+                            ),
+                        ),
+                        RemoteSettingsEntry(
+                            "update_auto_policy", RemoteSettingsEntryKind.SINGLE_CHOICE, "Auto-Update Policy",
+                            selectedId = ota.autoUpdatePolicy.wire,
+                            options = listOf(
+                                RemoteSettingsChoiceOption("check_notify", "Check & Notify"),
+                                RemoteSettingsChoiceOption("background_download", "Background Download"),
+                                RemoteSettingsChoiceOption("auto_install", "Full Auto-Update"),
+                            ),
+                        ),
+                        RemoteSettingsEntry("update_silent_install", RemoteSettingsEntryKind.TOGGLE, "Silent Install (Shizuku/Root)", checked = ota.silentInstallEnabled),
+                        RemoteSettingsEntry("update_wifi_only", RemoteSettingsEntryKind.TOGGLE, "Wi-Fi Only Downloads", checked = cfg.updateWifiOnly),
+                        RemoteSettingsEntry("updates_check_now", RemoteSettingsEntryKind.ACTION, "Check for Updates Now", iconKey = "update"),
                     ),
-                    RemoteSettingsEntry("update_wifi_only", RemoteSettingsEntryKind.TOGGLE, "Wi-Fi Only Downloads", checked = cfg.updateWifiOnly),
-                    RemoteSettingsEntry("updates_check_now", RemoteSettingsEntryKind.ACTION, "Check for Updates Now", iconKey = "update"),
                 ),
             ),
-        ),
-    )
+        )
+    }
 
     private fun buildAboutSection(cfg: FaserfRuntimeConfig, deviceName: String): RemoteSettingsSection = RemoteSettingsSection(
         id = "about",

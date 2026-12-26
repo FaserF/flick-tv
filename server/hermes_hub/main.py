@@ -129,6 +129,10 @@ async def on_startup(_app: web.Application) -> None:
     await start_paseo_bridge(_app)
     asyncio.create_task(sync_ha_entities_from_mcp())
     start_on_demand_watchdog()
+    from .update_engine_api import get_update_engine
+    from .update_scheduler import start_update_scheduler
+
+    start_update_scheduler(get_update_engine)
     _, hmas_loop = get_hmas_instances()
     hmas_loop.start()
     BOT["username"] = get_bot_username()
@@ -154,6 +158,9 @@ async def on_cleanup(_app: web.Application) -> None:
 
     _, hmas_loop = get_hmas_instances()
     hmas_loop.stop()
+    from .update_scheduler import stop_update_scheduler
+
+    await stop_update_scheduler()
     await stop_paseo_bridge(_app)
     await close_pg_state()
     await close_shared_pg_pool()

@@ -233,6 +233,48 @@ export async function fetchUpdateItemReleaseNotes(itemId: string): Promise<{ rel
   return apiJson<{ release_notes: string }>(`/api/v1/updates/items/${encodeURIComponent(itemId)}/release-notes`);
 }
 
+export interface UpdateSettings {
+  channel: "stable" | "beta" | "dev";
+  check_interval_hours: 0 | 4 | 6 | 12 | 24;
+  auto_update_policy: "check_notify" | "background_download" | "auto_install";
+  silent_install: boolean;
+  notify_mode: "os_and_badge" | "in_app_only" | "silent";
+  defer_during_playback: boolean;
+  custom_repo: string;
+  skipped_version: string;
+  snoozed_until: number;
+}
+
+export interface AggregatedChangelogResponse {
+  ok?: boolean;
+  repo?: string;
+  channel?: string;
+  entries: Array<{ tag: string; version: string; published_at: string; url: string; sections: Record<string, string[]>; markdown: string }>;
+  categories: Record<string, string[]>;
+  markdown: string;
+}
+
+export async function fetchUpdateSettings(): Promise<{ settings: UpdateSettings }> {
+  return apiJson<{ settings: UpdateSettings }>("/api/v1/updates/settings");
+}
+
+export async function saveUpdateSettings(patch: Partial<UpdateSettings>): Promise<{ ok: boolean; settings: UpdateSettings }> {
+  return apiJson<{ ok: boolean; settings: UpdateSettings }>("/api/v1/updates/settings", {
+    method: "PUT",
+    body: JSON.stringify(patch),
+  });
+}
+
+export async function fetchAggregatedChangelog(
+  fromVersion: string,
+  toVersion = "",
+  channel = "stable",
+): Promise<AggregatedChangelogResponse> {
+  const qs = new URLSearchParams({ from_version: fromVersion, channel });
+  if (toVersion) qs.set("to_version", toVersion);
+  return apiJson<AggregatedChangelogResponse>(`/api/v1/updates/changelog?${qs.toString()}`);
+}
+
 export async function resolveFleetUpdate(
   packageName = "de.fabiseitz.launcher",
   sourceHint = "fdroid",

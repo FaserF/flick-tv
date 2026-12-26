@@ -193,6 +193,10 @@ fun main(args: Array<String>) {
             controller.navigate(DesktopRoute.SETTINGS)
             appWindow.show()
         },
+        onCheckUpdates = {
+            controller.updateManager.checkNow(userInitiated = true)
+            appWindow.show()
+        },
     )
 
     var exitCode = 0

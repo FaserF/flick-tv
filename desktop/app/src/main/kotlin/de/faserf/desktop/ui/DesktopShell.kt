@@ -267,6 +267,11 @@ fun DesktopShell(
                     )
                 }
 
+                DesktopUpdateBannerAndModal(
+                    controller = controller,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+
                 state.toast?.let { message ->
                     Snackbar(
                         modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),

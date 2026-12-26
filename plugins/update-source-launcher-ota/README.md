@@ -1,3 +1,8 @@
 # Launcher OTA Updates
 
-Checks and installs SmartHome Launcher self-updates from GitHub Releases with SHA-256 verification across Android, Desktop, and Web.
+Canonical plugin configuring SmartHome Launcher self-updates across Android TV, Android Phone, Windows Desktop, and Web/Hub.
+
+- Default channel: `stable` (`check_interval_hours: 24`)
+- Switching channel to `dev` automatically switches checks to every `4h`
+- Supports `check_notify`, `background_download`, and `auto_install` policies with silent installation where available
+- Full SHA-256 and signature verification on Android and Windows

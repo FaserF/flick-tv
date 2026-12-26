@@ -1,7 +1,31 @@
 configuration:
   enabled:
     name: Launcher-OTA aktivieren
-    description: GitHub-Releases auf SmartHome-Launcher-Updates prüfen.
+    description: GitHub-Releases (oder benutzerdefinierten Feed) auf SmartHome-Launcher-Updates prüfen.
+  channel:
+    name: Update-Kanal
+    description: Stable (Standard), Beta (Vorabversionen/RCs) oder Dev (Nightly-Builds; setzt Intervall automatisch auf 4 Std.).
+  check_interval_hours:
+    name: Prüfintervall (Stunden)
+    description: Regelmäßige Hintergrundprüfung (0 = manuell, Standard 24 Std. bei Stable, automatisch 4 Std. bei Dev).
+  auto_update_policy:
+    name: Auto-Update-Richtlinie
+    description: check_notify (nur benachrichtigen), background_download (verifizieren & vorladen) oder auto_install (silent im Leerlauf/beim Beenden).
+  silent_install:
+    name: Silent Installation
+    description: Nutzt Shizuku/Root unter Android oder Inno Setup /VERYSILENT unter Windows nach Signatur- und SHA-256-Prüfung.
+  notify_mode:
+    name: Benachrichtigungsmodus
+    description: Steuert OS-Benachrichtigungen und In-App-Badges (os_and_badge, in_app_only, silent).
+  defer_during_playback:
+    name: Während Wiedergabe aufschieben
+    description: Aktive Medienwiedergabe niemals durch Alerts oder automatische Neustarts unterbrechen.
+  custom_repo:
+    name: Eigenes GitHub-Repository
+    description: Optionales owner/repo-Override für eigene Forks oder Testkanäle.
+  custom_feed_url:
+    name: Eigene Sparkle-Feed-URL
+    description: Optionaler signierter appcast.xml-Feed (Windows-Desktop).
   include_prerelease:
-    name: Vorabversionen einbeziehen
-    description: Neben stabilen Releases auch Beta-/Dev-Builds verfolgen.
+    name: Vorabversionen einbeziehen (Legacy)
+    description: Kompatibilitäts-Flag für Beta-/Dev-Kanäle, falls channel nicht explizit gesetzt ist.

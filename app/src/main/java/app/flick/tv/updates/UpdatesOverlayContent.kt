@@ -98,19 +98,21 @@ internal fun UpdatesOverlayContent(
         pre: Boolean = includePre,
         wifiOnly: Boolean = meteredGuard,
     ) {
-        val repo = ecoCfg.launcherRepo.trim().ifBlank { "FaserF/smarthome-launcher" }
+        val ota = LauncherOtaSettings(context)
+        val hours = when (newInterval) {
+            UpdateScheduleInterval.HOURLY -> 4
+            UpdateScheduleInterval.SIX_HOURS -> 6
+            UpdateScheduleInterval.TWELVE_HOURS -> 12
+            UpdateScheduleInterval.DAILY -> 24
+            UpdateScheduleInterval.WEEKLY -> 24
+        }
+        ota.checkIntervalHours = hours
+        prefs.backgroundNotificationsEnabled = enabled
+        prefs.wifiOnlyMeteredGuard = wifiOnly
         if (!enabled) {
-            UpdateWorker.cancel(context, repo)
+            LauncherOtaScheduler.cancelAll(context)
         } else {
-            UpdateWorker.schedule(
-                context = context,
-                ownerRepo = repo,
-                channel = if (pre) UpdateChannel.DEV else UpdateChannel.STABLE,
-                policy = AutoUpdatePolicy.CHECK_ONLY,
-                wifiOnly = wifiOnly,
-                flavor = if (BuildConfig.FULL_FLEET) "fullfleet" else null,
-                interval = newInterval,
-            )
+            LauncherOtaScheduler.reschedule(context)
         }
     }
 
@@ -118,12 +120,14 @@ internal fun UpdatesOverlayContent(
     val sizeLabel = updateState.release?.let { Formatter.formatShortFileSize(context, it.size) }
     val permNeeded = updateState.phase == UpdatePhase.Ready && !context.packageManager.canRequestPackageInstalls()
     val fleetPending = items.count { it.hasUpdate }
+    val silentEngine = remember(context) { updateController?.silentInstallEngine() }
     val otaModel = mapUpdateStateToOtaModel(
         state = updateState,
         buildLabel = "${BuildConfig.TARGET_ABI}${if (BuildConfig.FULL_FLEET) " · fullFleet" else ""}",
         downloadSizeLabel = sizeLabel,
         permissionNeeded = permNeeded,
         fleetPendingCount = fleetPending,
+        silentInstallEngine = silentEngine,
     )
     val settingsModel = remember(interval, bgNotifs, notifGranted, meteredGuard, includePre, localNetNeeded, isGerman, settingsTick) {
         UpdateSettingsUiModel(

@@ -103,6 +103,16 @@ data class DesktopPreferences(
     val tvCompanionPort: Int = 8765,
     val hotkeys: DesktopHotkeyConfig = DesktopHotkeyConfig(),
     val updateFeedUrl: String = "",
+    val updateChannel: String = "stable",
+    val updateCheckIntervalHours: Int = 24,
+    val updateAutoPolicy: String = "check_notify",
+    val updateSilentInstall: Boolean = true,
+    val updateNotifyMode: String = "os_and_badge",
+    val updateDeferDuringPlayback: Boolean = true,
+    val updateCustomRepo: String = "",
+    val updateSkippedVersion: String = "",
+    val updateSnoozedUntilMs: Long = 0L,
+    val lastLaunchedVersion: String = "",
     val receiverName: String = "Desktop Cinema",
     val haUrl: String = "",
     val companionEnabled: Boolean = true,
@@ -141,6 +151,16 @@ data class DesktopPreferences(
         put("tvCompanionPort", tvCompanionPort)
         put("hotkeys", hotkeys.toJson())
         put("updateFeedUrl", updateFeedUrl)
+        put("updateChannel", updateChannel)
+        put("updateCheckIntervalHours", updateCheckIntervalHours)
+        put("updateAutoPolicy", updateAutoPolicy)
+        put("updateSilentInstall", updateSilentInstall)
+        put("updateNotifyMode", updateNotifyMode)
+        put("updateDeferDuringPlayback", updateDeferDuringPlayback)
+        put("updateCustomRepo", updateCustomRepo)
+        put("updateSkippedVersion", updateSkippedVersion)
+        put("updateSnoozedUntilMs", updateSnoozedUntilMs)
+        put("lastLaunchedVersion", lastLaunchedVersion)
         put("receiverName", receiverName)
         put("haUrl", haUrl)
         put("companionEnabled", companionEnabled)
@@ -190,6 +210,16 @@ data class DesktopPreferences(
                 tvCompanionPort = obj.optInt("tvCompanionPort", 8765).coerceIn(1, 65535),
                 hotkeys = hotkeys,
                 updateFeedUrl = obj.optString("updateFeedUrl", ""),
+                updateChannel = obj.optString("updateChannel", "stable").ifBlank { "stable" },
+                updateCheckIntervalHours = obj.optInt("updateCheckIntervalHours", 24).takeIf { it in listOf(0, 4, 6, 12, 24) } ?: 24,
+                updateAutoPolicy = obj.optString("updateAutoPolicy", "check_notify").ifBlank { "check_notify" },
+                updateSilentInstall = obj.optBoolean("updateSilentInstall", true),
+                updateNotifyMode = obj.optString("updateNotifyMode", "os_and_badge").ifBlank { "os_and_badge" },
+                updateDeferDuringPlayback = obj.optBoolean("updateDeferDuringPlayback", true),
+                updateCustomRepo = obj.optString("updateCustomRepo", ""),
+                updateSkippedVersion = obj.optString("updateSkippedVersion", ""),
+                updateSnoozedUntilMs = obj.optLong("updateSnoozedUntilMs", 0L),
+                lastLaunchedVersion = obj.optString("lastLaunchedVersion", ""),
                 receiverName = obj.optString("receiverName", "Desktop Cinema").ifBlank { "Desktop Cinema" },
                 haUrl = obj.optString("haUrl", ""),
                 companionEnabled = obj.optBoolean("companionEnabled", true),

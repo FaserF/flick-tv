@@ -435,53 +435,7 @@ fun SettingsView(
             }
 
             DesktopSettingsPillarId.UPDATES -> {
-                GlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(tr("desk_updates_title"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(value = updateFeedUrl, onValueChange = { updateFeedUrl = it }, label = { Text(tr("desk_update_feed_url")) }, singleLine = true, modifier = Modifier.weight(1f))
-                            Button(modifier = Modifier.testTag("action/update.check"), enabled = updateFeedUrl.isNotBlank(), onClick = {
-                                controller.updatePreferences { it.copy(updateFeedUrl = updateFeedUrl.trim()) }
-                                scope.launch {
-                                    runCatching {
-                                        val updater = WindowsUpdater(
-                                            currentBuild = 1L,
-                                            feedUrl = updateFeedUrl.trim(),
-                                            publicKey = "",
-                                            directory = DesktopCache.dataDirectory().resolve("updates"),
-                                            installerName = de.faserf.desktop.windows.LauncherWindowsSupport.INSTALLER_NAME,
-                                        )
-                                        updater.check()
-                                    }.onSuccess { item ->
-                                        availableUpdate = item
-                                        updateStatus = item?.let { i18nBundle.get("desk_update_found", it.version) } ?: i18nBundle.get("desk_update_up_to_date")
-                                    }.onFailure { err -> updateStatus = err.message.orEmpty() }
-                                }
-                            }) { Text(tr("desk_check_updates")) }
-                        }
-                        availableUpdate?.let { upd ->
-                            Button(onClick = {
-                                scope.launch {
-                                    runCatching {
-                                        val updater = WindowsUpdater(
-                                            currentBuild = 1L,
-                                            feedUrl = updateFeedUrl.trim(),
-                                            publicKey = "",
-                                            directory = DesktopCache.dataDirectory().resolve("updates"),
-                                            installerName = de.faserf.desktop.windows.LauncherWindowsSupport.INSTALLER_NAME,
-                                        )
-                                        updater.install(upd) { p -> updateProgress = p }
-                                    }.onFailure { err -> updateStatus = err.message.orEmpty() }
-                                }
-                            }) { Text(tr("desk_install_update", upd.version)) }
-                        }
-                        updateProgress?.let { p -> LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth()) }
-                        OutlinedButton(onClick = { updateStatus = openSettingsUri(DesktopAboutMetadata.releasesUrl()) }) {
-                            Text("Open GitHub Releases")
-                        }
-                        if (updateStatus.isNotBlank()) Text(updateStatus, color = DesktopColors.AccentSecondary, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
+                DesktopUpdatesPanel(controller = controller)
             }
 
             DesktopSettingsPillarId.ABOUT -> {

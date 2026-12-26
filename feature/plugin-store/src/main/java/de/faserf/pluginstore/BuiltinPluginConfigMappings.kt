@@ -266,6 +266,21 @@ object BuiltinPluginConfigMappings {
                 omniRouteApiKey = secrets["api_key"] ?: current.omniRouteApiKey,
             )
             SLUG_SOUNDSCAPES -> current.copy(launcherSoundscapesEnabled = enabled)
+            SLUG_UPDATE_LAUNCHER_OTA -> {
+                val explicitChannel = cleanStr(options["channel"])?.lowercase()
+                val legacyPre = options["include_prerelease"] as? Boolean
+                val resolvedChannel = when {
+                    explicitChannel in setOf("stable", "beta", "dev") -> explicitChannel!!
+                    legacyPre == true -> "dev"
+                    legacyPre == false && current.updateChannel.isBlank() -> "stable"
+                    else -> current.updateChannel.ifBlank { "stable" }
+                }
+                val customRepo = cleanStr(options["custom_repo"])
+                current.copy(
+                    updateChannel = resolvedChannel,
+                    launcherRepo = customRepo ?: current.launcherRepo,
+                )
+            }
             else -> current
         }
     }
@@ -348,6 +363,16 @@ object BuiltinPluginConfigMappings {
             "model" to runtime.omniRouteModel,
         ) to mapOf("api_key" to runtime.omniRouteApiKey.ifBlank { null })
         SLUG_SOUNDSCAPES -> mapOf("enabled" to runtime.launcherSoundscapesEnabled) to emptyMap()
+        SLUG_UPDATE_LAUNCHER_OTA -> {
+            val ch = runtime.updateChannel.lowercase().takeIf { it in setOf("stable", "beta", "dev") } ?: "stable"
+            val defaultRepo = "FaserF/smarthome-launcher"
+            mapOf(
+                "enabled" to true,
+                "channel" to ch,
+                "include_prerelease" to (ch != "stable"),
+                "custom_repo" to runtime.launcherRepo.takeIf { it.isNotBlank() && it != defaultRepo }.orEmpty(),
+            ) to emptyMap()
+        }
         else -> emptyMap<String, Any?>() to emptyMap()
     }
 
@@ -370,6 +395,11 @@ object BuiltinPluginConfigMappings {
             SLUG_OMNIROUTE -> configured(runtime.omniRouteUrl.isNotBlank(), "OmniRoute configured", "OmniRoute URL not configured")
             SLUG_VIRTUAL_ANDROID -> configured(runtime.virtualAndroidUrl.isNotBlank(), "Cloud Phone configured", "Cloud Phone URL not configured")
             SLUG_OMNIDESK_PERIPHERALS -> PluginHealthStatus.HEALTHY to "Windows Desktop plugin"
+            SLUG_UPDATE_LAUNCHER_OTA -> {
+                val ch = runtime.updateChannel.ifBlank { "stable" }
+                val repo = runtime.launcherRepo.ifBlank { "FaserF/smarthome-launcher" }
+                PluginHealthStatus.HEALTHY to "Channel: $ch · $repo"
+            }
             SLUG_HA_MYDEALZ_DEALS,
             SLUG_HA_FOODSHARING_ALERTS,
             SLUG_HA_MAIL_HUB_NOTIFY,

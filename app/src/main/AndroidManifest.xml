@@ -401,6 +401,14 @@
                 <action android:name="de.faserf.automation.CONFIRM_ACTION" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:name=".updates.UpdateNotificationActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="app.flick.tv.updates.ACTION_SNOOZE_24H" />
+                <action android:name="app.flick.tv.updates.ACTION_SKIP_VERSION" />
+            </intent-filter>
+        </receiver>
         <service
             android:name=".style.MediaAdaptiveLiveWallpaperService"
             android:exported="true"

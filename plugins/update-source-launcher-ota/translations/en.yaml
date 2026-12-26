@@ -1,7 +1,31 @@
 configuration:
   enabled:
     name: Enable Launcher OTA
-    description: Check GitHub Releases for SmartHome Launcher updates.
+    description: Check GitHub Releases (or a custom feed) for SmartHome Launcher updates.
+  channel:
+    name: Update Channel
+    description: Choose stable (default), beta (pre-releases/RCs), or dev (nightly builds; automatically switches checks to every 4h).
+  check_interval_hours:
+    name: Check Interval (hours)
+    description: Periodic background check cadence (0 = manual, default 24h on stable, 4h auto-selected on dev).
+  auto_update_policy:
+    name: Auto-Update Policy
+    description: Choose check_notify (notify only), background_download (verify & stage), or auto_install (silent install when idle/on exit).
+  silent_install:
+    name: Silent Install
+    description: Use Shizuku/Root on Android or Inno Setup /VERYSILENT on Windows after signature and SHA-256 verification.
+  notify_mode:
+    name: Notification Mode
+    description: Control whether OS notifications and in-app badges are shown (os_and_badge, in_app_only, silent).
+  defer_during_playback:
+    name: Defer During Playback
+    description: Never interrupt active media playback with heads-up alerts or automatic restarts.
+  custom_repo:
+    name: Custom GitHub Repository
+    description: Optional owner/repo override for self-hosted forks or test channels.
+  custom_feed_url:
+    name: Custom Sparkle Feed URL
+    description: Optional signed appcast.xml feed override (Windows Desktop).
   include_prerelease:
-    name: Include Prereleases
-    description: Track beta/dev builds in addition to stable releases.
+    name: Include Prereleases (Legacy)
+    description: Legacy compatibility flag mapped to beta/dev channels when channel is not set explicitly.

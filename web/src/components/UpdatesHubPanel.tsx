@@ -2,32 +2,64 @@ import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, RefreshCw, RotateCcw, SkipForward } from "lucide-react";
 import {
   clearSkipUpdateItem,
+  fetchAggregatedChangelog,
   fetchManagedUpdateItems,
   fetchUpdateItemReleaseNotes,
+  fetchUpdateSettings,
   installManagedUpdateItem,
   refreshManagedUpdateItem,
+  saveUpdateSettings,
   skipManagedUpdateItem,
   triggerUpdateEngineCheck,
+  type AggregatedChangelogResponse,
   type ManagedUpdateItem,
+  type UpdateSettings,
 } from "../lib/ecosystemApi";
+import { UpdateChangelogSheet } from "./UpdateChangelogSheet";
+
+const INTERVAL_OPTIONS: Array<{ value: UpdateSettings["check_interval_hours"]; label: string }> = [
+  { value: 4, label: "4h" },
+  { value: 6, label: "6h" },
+  { value: 12, label: "12h" },
+  { value: 24, label: "24h" },
+  { value: 0, label: "Manual" },
+];
 
 export function UpdatesHubPanel() {
   const [items, setItems] = useState<ManagedUpdateItem[]>([]);
   const [selectedCat, setSelectedCat] = useState<string>("all");
   const [backupChoice, setBackupChoice] = useState<Record<string, boolean>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [aggNotes, setAggNotes] = useState<Record<string, AggregatedChangelogResponse>>({});
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [settings, setSettings] = useState<UpdateSettings | null>(null);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const res = await fetchManagedUpdateItems();
+      const [res, cfgRes] = await Promise.all([
+        fetchManagedUpdateItems(),
+        fetchUpdateSettings().catch(() => null),
+      ]);
       setItems(res.items ?? []);
+      if (cfgRes?.settings) setSettings(cfgRes.settings);
     } catch {
       setItems([]);
     }
   }, []);
+
+  const handleSettingChange = async (patch: Partial<UpdateSettings>) => {
+    try {
+      const res = await saveUpdateSettings(patch);
+      if (res.settings) {
+        setSettings(res.settings);
+        setFeedback(`Saved: ${res.settings.channel} · ${res.settings.check_interval_hours === 0 ? "manual" : `${res.settings.check_interval_hours}h`}`);
+      }
+    } catch (err) {
+      setFeedback(String(err));
+    }
+  };
 
   useEffect(() => {
     void load();
@@ -58,6 +90,14 @@ export function UpdatesHubPanel() {
         setNotes((prev) => ({ ...prev, [item.id]: res.release_notes || item.changelog_markdown || "" }));
       } catch {
         setNotes((prev) => ({ ...prev, [item.id]: item.changelog_markdown || "" }));
+      }
+    }
+    if (next && !aggNotes[item.id] && item.provider_id === "update-source-launcher-ota" && item.installed_version) {
+      try {
+        const agg = await fetchAggregatedChangelog(item.installed_version, item.latest_version, settings?.channel || "stable");
+        setAggNotes((prev) => ({ ...prev, [item.id]: agg }));
+      } catch {
+        // Keep per-item release notes fallback.
       }
     }
   };
@@ -105,6 +145,58 @@ export function UpdatesHubPanel() {
           Check All
         </button>
       </div>
+
+      {settings && (
+        <div className="rounded-xl border border-border bg-bg/60 p-3 flex flex-wrap items-center gap-3 text-xs">
+          <label className="inline-flex items-center gap-1.5 text-text-muted">
+            Channel
+            <select
+              aria-label="Update channel"
+              value={settings.channel}
+              onChange={(e) => void handleSettingChange({ channel: e.target.value as UpdateSettings["channel"] })}
+              className="rounded-lg border border-border bg-surface px-2 py-1 text-text"
+            >
+              <option value="stable">Stable</option>
+              <option value="beta">Beta</option>
+              <option value="dev">Dev (auto 4h)</option>
+            </select>
+          </label>
+          <label className="inline-flex items-center gap-1.5 text-text-muted">
+            Check
+            <select
+              aria-label="Update check interval"
+              value={settings.check_interval_hours}
+              onChange={(e) => void handleSettingChange({ check_interval_hours: Number(e.target.value) as UpdateSettings["check_interval_hours"] })}
+              className="rounded-lg border border-border bg-surface px-2 py-1 text-text"
+            >
+              {INTERVAL_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+          </label>
+          <label className="inline-flex items-center gap-1.5 text-text-muted">
+            Policy
+            <select
+              aria-label="Auto-update policy"
+              value={settings.auto_update_policy}
+              onChange={(e) => void handleSettingChange({ auto_update_policy: e.target.value as UpdateSettings["auto_update_policy"] })}
+              className="rounded-lg border border-border bg-surface px-2 py-1 text-text"
+            >
+              <option value="check_notify">Check & Notify</option>
+              <option value="background_download">Background Download</option>
+              <option value="auto_install">Full Auto-Update</option>
+            </select>
+          </label>
+          <label className="inline-flex items-center gap-1.5 text-text-muted cursor-pointer">
+            <input
+              type="checkbox"
+              checked={settings.silent_install}
+              onChange={(e) => void handleSettingChange({ silent_install: e.target.checked })}
+            />
+            Silent install
+          </label>
+        </div>
+      )}
 
       {feedback && <p className="text-xs text-accent-text">{feedback}</p>}
 
@@ -201,10 +293,12 @@ export function UpdatesHubPanel() {
                 </div>
               )}
 
-              {isOpen && changelog && (
-                <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-surface/60 p-2 text-[11px] text-text-muted">
-                  {changelog}
-                </pre>
+              {isOpen && (changelog || aggNotes[item.id]) && (
+                <UpdateChangelogSheet
+                  markdown={changelog}
+                  aggregated={aggNotes[item.id] ?? null}
+                  releaseUrl={item.release_url}
+                />
               )}
             </li>
           );

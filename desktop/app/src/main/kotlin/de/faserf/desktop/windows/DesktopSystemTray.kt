@@ -27,6 +27,7 @@ class DesktopSystemTray(
     private val onToggleRemoteAgent: (() -> Unit)? = null,
     private val onOpenSwitchCraft: () -> Unit = onShowWindow,
     private val onOpenSettings: () -> Unit = onShowWindow,
+    private val onCheckUpdates: (() -> Unit)? = null,
     private val iconPathProvider: () -> Path? = { AppWindow.resolveBrandIconPath("tray.ico") },
 ) : Closeable {
     @Volatile private var nativeTray: Win32SystemTray? = null
@@ -88,6 +89,9 @@ class DesktopSystemTray(
         add(TrayMenuItem(id = 105, label = "Phone Link", onClick = onOpenPhoneLink))
         add(TrayMenuItem(id = 106, label = "Open SwitchCraft", onClick = onOpenSwitchCraft))
         add(TrayMenuItem(id = 107, label = "Open Settings", onClick = onOpenSettings))
+        if (onCheckUpdates != null) {
+            add(TrayMenuItem(id = 115, label = "Check for Updates", onClick = onCheckUpdates))
+        }
         add(TrayMenuItem.separator(108))
         add(TrayMenuItem(id = 109, label = "Continuity: Pull to Here", onClick = onPullToHere))
         add(

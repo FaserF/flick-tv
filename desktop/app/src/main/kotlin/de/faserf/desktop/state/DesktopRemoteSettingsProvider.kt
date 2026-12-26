@@ -152,6 +152,32 @@ class DesktopRemoteSettingsProvider(
             "seerr_url" -> {
                 onUpdatePreferences { it.copy(seerrBaseUrl = req.stringValue ?: it.seerrBaseUrl) }; null
             }
+            "update_channel" -> {
+                val prev = de.faserf.desktop.updates.DesktopUpdateChannel.fromWire(preferencesProvider().updateChannel)
+                val next = de.faserf.desktop.updates.DesktopUpdateChannel.fromWire(req.stringValue)
+                val nextInterval = de.faserf.desktop.updates.DesktopUpdateLogic.effectiveIntervalForChannelChange(
+                    previous = prev,
+                    next = next,
+                    currentIntervalHours = preferencesProvider().updateCheckIntervalHours,
+                )
+                onUpdatePreferences { it.copy(updateChannel = next.wire, updateCheckIntervalHours = nextInterval) }
+                null
+            }
+            "update_check_interval_hours" -> {
+                val hrs = req.stringValue?.toIntOrNull() ?: req.floatValue?.toInt() ?: 24
+                val norm = if (hrs in de.faserf.desktop.updates.DesktopUpdateLogic.ALLOWED_INTERVAL_HOURS) hrs else 24
+                onUpdatePreferences { it.copy(updateCheckIntervalHours = norm) }
+                null
+            }
+            "update_auto_policy" -> {
+                val pol = de.faserf.desktop.updates.DesktopAutoUpdatePolicy.fromWire(req.stringValue)
+                onUpdatePreferences { it.copy(updateAutoPolicy = pol.wire) }
+                null
+            }
+            "update_silent_install" -> {
+                onUpdatePreferences { it.copy(updateSilentInstall = req.boolValue ?: it.updateSilentInstall) }
+                null
+            }
             "updates_check_now" -> { onCheckUpdates(); null }
             else -> "Unsupported Windows setting '${req.entryId}'"
         }
@@ -259,9 +285,39 @@ class DesktopRemoteSettingsProvider(
         groups = listOf(
             RemoteSettingsGroup(
                 id = "upd",
-                title = "Desktop Appcast Updater",
+                title = "Desktop Launcher Updater",
                 entries = listOf(
-                    RemoteSettingsEntry("update_feed_status", RemoteSettingsEntryKind.STATUS_PILL, "Feed", statusLabel = prefs.updateFeedUrl.ifBlank { "GitHub Releases" }),
+                    RemoteSettingsEntry(
+                        "update_channel", RemoteSettingsEntryKind.SINGLE_CHOICE, "Update Channel",
+                        selectedId = prefs.updateChannel.ifBlank { "stable" },
+                        options = listOf(
+                            RemoteSettingsChoiceOption("stable", "Stable"),
+                            RemoteSettingsChoiceOption("beta", "Beta"),
+                            RemoteSettingsChoiceOption("dev", "Dev (auto 4h)"),
+                        ),
+                    ),
+                    RemoteSettingsEntry(
+                        "update_check_interval_hours", RemoteSettingsEntryKind.SINGLE_CHOICE, "Check Interval",
+                        selectedId = prefs.updateCheckIntervalHours.toString(),
+                        options = listOf(
+                            RemoteSettingsChoiceOption("4", "Every 4 hours"),
+                            RemoteSettingsChoiceOption("6", "Every 6 hours"),
+                            RemoteSettingsChoiceOption("12", "Every 12 hours"),
+                            RemoteSettingsChoiceOption("24", "Every 24 hours"),
+                            RemoteSettingsChoiceOption("0", "Manual only"),
+                        ),
+                    ),
+                    RemoteSettingsEntry(
+                        "update_auto_policy", RemoteSettingsEntryKind.SINGLE_CHOICE, "Auto-Update Policy",
+                        selectedId = prefs.updateAutoPolicy.ifBlank { "check_notify" },
+                        options = listOf(
+                            RemoteSettingsChoiceOption("check_notify", "Check & Notify"),
+                            RemoteSettingsChoiceOption("background_download", "Background Download"),
+                            RemoteSettingsChoiceOption("auto_install", "Full Auto-Update"),
+                        ),
+                    ),
+                    RemoteSettingsEntry("update_silent_install", RemoteSettingsEntryKind.TOGGLE, "Silent Install", checked = prefs.updateSilentInstall),
+                    RemoteSettingsEntry("update_feed_status", RemoteSettingsEntryKind.STATUS_PILL, "Source", statusLabel = prefs.updateFeedUrl.ifBlank { prefs.updateCustomRepo.ifBlank { "GitHub Releases" } }),
                     RemoteSettingsEntry("updates_check_now", RemoteSettingsEntryKind.ACTION, "Check for Updates Now"),
                 ),
             ),

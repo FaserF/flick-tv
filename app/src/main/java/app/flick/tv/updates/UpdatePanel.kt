@@ -27,7 +27,7 @@ fun UpdatePanel(state: UpdateState, onCheck: () -> Unit, onDownload: () -> Unit,
     val status = state.message ?: when (state.phase) {
         UpdatePhase.Idle -> null
         UpdatePhase.Checking -> "Checking for updates…"
-        UpdatePhase.Current -> "Flick is up to date."
+        UpdatePhase.Current -> "Smart Home Launcher is up to date."
         UpdatePhase.Available -> state.release?.let { "Version ${it.version} is available." }
         UpdatePhase.Downloading -> "Downloading… ${state.progress}%"
         UpdatePhase.Verifying -> "Verifying update…"
@@ -37,7 +37,8 @@ fun UpdatePanel(state: UpdateState, onCheck: () -> Unit, onDownload: () -> Unit,
     TvPanel("Updates", onBack = onClose, focusKey = state.phase) {
         Column(Modifier.padding(start = TvLayout.RowTextInset, end = TvLayout.RowHorizontalPadding)) {
             val cacheTag = if (state.stale) " (cached)" else ""
-            Text("Installed ${state.currentVersion}$cacheTag", style = MaterialTheme.typography.bodySmall)
+            val channelTag = state.release?.channel?.takeIf { it.isNotBlank() }?.let { " · ${it.uppercase()}" }.orEmpty()
+            Text("Installed ${state.currentVersion}$channelTag$cacheTag", style = MaterialTheme.typography.bodySmall)
             status?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             state.changelog?.takeIf { it.isNotBlank() }?.let { md ->
                 Markdown(content = md)

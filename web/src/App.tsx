@@ -44,6 +44,7 @@ import { GlobalShortcutsModal } from "./components/pwa/GlobalShortcutsModal";
 import { usePwaRuntime } from "./lib/usePwaRuntime";
 import { isEditableTarget, matchesShortcutEvent } from "@faserf/pwa-core";
 import { NotificationCenterHost } from "./components/NotificationCenterHost";
+import { UpdateNotificationBanner } from "./components/UpdateNotificationBanner";
 import { SubAppShellChrome } from "./components/SubAppShellChrome";
 import { fetchSubAppConfig, type SubAppPublicConfig } from "./lib/subAppBridge";
 import { APP_IDENTITY } from "./config/appIdentity";
@@ -483,6 +484,10 @@ function AppShellInner() {
       <ShortcutsModal open={mp.shortcutsOpen} onClose={() => mp.setShortcutsOpen(false)} />
       <GlobalShortcutsModal open={globalShortcutsOpen} onClose={() => setGlobalShortcutsOpen(false)} />
       <SetupWizardModal open={showWizard} initialConfig={setupStatus ?? { preset: activePreset }} onClose={closeWizard} onCompleted={handleSetupCompleted} />
+      <UpdateNotificationBanner
+        isMediaPlaying={mp.isPlaying}
+        onOpenUpdates={() => setRoute("smarthome")}
+      />
     </>
   );
 }

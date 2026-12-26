@@ -8,7 +8,7 @@ import logging
 import os
 from typing import Any
 
-from aiohttp import web
+from aiohttp import ClientError, web
 
 from . import __version__
 from .auth import request_user
@@ -122,12 +122,19 @@ async def api_check_all_updates(request: web.Request) -> web.Response:
             body = await request.json()
         except (ValueError, TypeError):
             body = {}
+    cfg = {}
+    try:
+        from .update_scheduler import get_update_settings
+
+        cfg = get_update_settings()
+    except (ImportError, OSError, ValueError, RuntimeError) as exc:
+        log.debug("Failed loading update settings: %s", exc)
     engine = await get_update_engine()
     items = await engine.check_all(
         {
             "device_id": str(body.get("device_id") or "hub_server"),
             "device_name": str(body.get("device_name") or "SmartHome Hub"),
-            "channel": str(body.get("channel") or "beta"),
+            "channel": str(body.get("channel") or cfg.get("channel") or "stable"),
             "force": bool(body.get("force", True)),
         }
     )
@@ -195,6 +202,46 @@ async def api_release_notes_update_item(request: web.Request) -> web.Response:
     engine = await get_update_engine()
     notes = await engine.fetch_release_notes(request.match_info["item_id"])
     return web.json_response({"ok": True, "item_id": request.match_info["item_id"], "release_notes": notes or ""})
+
+
+@update_engine_routes.get("/api/v1/updates/settings")
+async def api_get_update_settings(_request: web.Request) -> web.Response:
+    from .update_scheduler import get_update_settings
+
+    return web.json_response({"ok": True, "settings": get_update_settings()})
+
+
+@update_engine_routes.put("/api/v1/updates/settings")
+async def api_put_update_settings(request: web.Request) -> web.Response:
+    if not request_user(request):
+        return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
+    try:
+        body = await request.json()
+    except (ValueError, TypeError):
+        return web.json_response({"ok": False, "error": "invalid_json"}, status=400)
+    if not isinstance(body, dict):
+        return web.json_response({"ok": False, "error": "invalid_body"}, status=400)
+    from .update_scheduler import update_settings
+
+    saved = update_settings(body)
+    return web.json_response({"ok": True, "settings": saved})
+
+
+@update_engine_routes.get("/api/v1/updates/changelog")
+async def api_get_aggregated_changelog(request: web.Request) -> web.Response:
+    from .update_scheduler import fetch_aggregated_changelog, get_update_settings
+
+    cfg = get_update_settings()
+    repo = str(request.query.get("repo") or cfg.get("custom_repo") or os.getenv("GITHUB_REPOSITORY", "FaserF/smarthome-launcher")).strip()
+    from_ver = str(request.query.get("from_version") or __version__).strip()
+    to_ver = str(request.query.get("to_version") or "").strip()
+    channel = str(request.query.get("channel") or cfg.get("channel") or "stable").strip()
+    try:
+        data = await fetch_aggregated_changelog(repo, from_version=from_ver, to_version=to_ver, channel=channel)
+        return web.json_response({"ok": True, "repo": repo, "channel": channel, **data})
+    except (ClientError, OSError, ValueError, RuntimeError, TimeoutError) as exc:
+        log.warning("Failed fetching aggregated changelog for %s: %s", repo, exc)
+        return web.json_response({"ok": False, "error": str(exc)}, status=502)
 
 
 @update_engine_routes.get("/api/ws/updates")

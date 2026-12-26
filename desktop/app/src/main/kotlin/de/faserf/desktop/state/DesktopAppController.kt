@@ -100,6 +100,16 @@ class DesktopAppController(
         baseUrlProvider = { _state.value.preferences.launcherAccountBaseUrl.ifBlank { _state.value.preferences.mediaHubBaseUrl } },
         tokenProvider = { getSecret("launcher_bearer_token") },
     )
+    val updateManager: de.faserf.desktop.updates.DesktopUpdateManager by lazy {
+        de.faserf.desktop.updates.DesktopUpdateManager(
+            scope = scope,
+            http = http,
+            preferencesProvider = { _state.value.preferences },
+            onUpdatePreferences = { block -> updatePreferences(block) },
+            isPlaybackActive = { _state.value.playback != null || musicController.state.value.isPlaying },
+            onNotifyToast = { title, body -> onTrayNotification?.invoke(title, body) },
+        )
+    }
     val videoController: DesktopVideoController by lazy { createVideoController(http, scope) }
 
     private val initialPrefs = settingsStore.loadPreferences()
@@ -185,6 +195,7 @@ class DesktopAppController(
         }
         if (!initialDeepLink.isNullOrBlank()) handleDeepLink(initialDeepLink)
         refreshActiveServer()
+        updateManager.start()
     }
 
     suspend fun reconnectRelay() {
@@ -439,6 +450,8 @@ class DesktopAppController(
     fun clearToast() = _state.update { it.copy(toast = null) }
 
     override fun close() {
+        updateManager.applyStagedUpdateOnExitIfPending()
+        updateManager.close()
         discordRpc.close()
         smtcBridge.clear()
         haSyncClient.disconnect()

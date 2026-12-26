@@ -115,18 +115,16 @@ class FlickApplication : Application(), ImageLoaderFactory {
             }
             runCatching {
                 val updatePrefs = UpdatePreferencesStore(this@FlickApplication)
+                val otaSettings = app.flick.tv.updates.LauncherOtaSettings(this@FlickApplication)
                 updatePrefs.persistDevChannelIfNeeded(BuildConfig.VERSION_NAME)
-                val repo = ecosystem.configStore.current.launcherRepo.trim().ifBlank { "FaserF/smarthome-launcher" }
-                if (updatePrefs.backgroundNotificationsEnabled) {
-                    UpdateWorker.schedule(
-                        context = this@FlickApplication,
-                        ownerRepo = repo,
-                        channel = if (updatePrefs.includePrerelease) UpdateChannel.DEV else UpdateChannel.STABLE,
-                        policy = AutoUpdatePolicy.CHECK_ONLY,
-                        wifiOnly = updatePrefs.wifiOnlyMeteredGuard,
-                        flavor = if (BuildConfig.FULL_FLEET) "fullfleet" else null,
-                        interval = updatePrefs.scheduleInterval,
-                    )
+                if (UpdatePreferencesStore.isPrereleaseVersion(BuildConfig.VERSION_NAME) && otaSettings.channel == UpdateChannel.STABLE) {
+                    otaSettings.setChannel(UpdateChannel.DEV)
+                }
+                if (updatePrefs.backgroundNotificationsEnabled && otaSettings.checkIntervalHours > 0) {
+                    app.flick.tv.updates.LauncherOtaScheduler.reschedule(this@FlickApplication)
+                    app.flick.tv.updates.LauncherOtaScheduler.scheduleStartupCheck(this@FlickApplication, delaySeconds = 30L)
+                } else {
+                    app.flick.tv.updates.LauncherOtaScheduler.cancelAll(this@FlickApplication)
                 }
             }
         }

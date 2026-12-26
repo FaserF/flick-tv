@@ -67,6 +67,7 @@ data class UpdateState(
 class UpdateController(context: Context, private val scope: CoroutineScope, private val canInstall: () -> Boolean) {
     private val app = context.applicationContext
     private val prefs by lazy { UpdatePreferencesStore(app) }
+    private val otaSettings by lazy { LauncherOtaSettings(app) }
     private val download by lazy { UpdateDownload() }
     private val installer by lazy { UpdateInstaller(app) }
     private val speedEstimator = DownloadSpeedEstimator()
@@ -96,14 +97,28 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
 
     fun setIncludePrerelease(enabled: Boolean) {
         if (UpdatePreferencesStore.isPrereleaseVersion(BuildConfig.VERSION_NAME)) return
-        prefs.includePrerelease = enabled
-        mutableState.update { it.copy(includePrerelease = enabled) }
+        setChannel(if (enabled) UpdateChannel.DEV else UpdateChannel.STABLE)
+    }
+
+    fun setChannel(channel: UpdateChannel, explicitIntervalHours: Int? = null): Int {
+        val nextInterval = otaSettings.setChannel(channel, explicitIntervalHours)
+        EcosystemConfigStore.get(app).update { it.copy(updateChannel = channel.wire) }
+        LauncherOtaScheduler.reschedule(app)
+        mutableState.update { it.copy(includePrerelease = channel != UpdateChannel.STABLE) }
         check()
+        return nextInterval
+    }
+
+    fun snoozeAvailableVersion(hours: Int = 24) {
+        otaSettings.snoozeForHours(hours)
+        LauncherUpdateNotifier.dismiss(app)
+        UpdateNotifications.dismiss(app)
     }
 
     fun ignoreAvailableVersion() {
         val ver = state.value.release?.version ?: return
         prefs.ignoredVersion = ver
+        LauncherUpdateNotifier.dismiss(app)
         UpdateNotifications.dismiss(app)
         mutableState.update { it.copy(ignoredVersion = ver) }
     }
@@ -154,7 +169,11 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
                 ?: ApkSafetyChecker.preferredDeviceAbi()
             val ecoCfg = EcosystemConfigStore.get(app).current
             val ownerRepo = ecoCfg.launcherRepo.trim().ifBlank { "FaserF/smarthome-launcher" }
-            val channel = if (includePre) UpdateChannel.DEV else UpdateChannel.fromWire(ecoCfg.updateChannel)
+            val channel = if (UpdatePreferencesStore.isPrereleaseVersion(BuildConfig.VERSION_NAME)) {
+                UpdateChannel.DEV
+            } else {
+                otaSettings.channel
+            }
             val checked = withTimeout(30_000) {
                 repository.check(
                     ownerRepo = ownerRepo,
@@ -310,9 +329,9 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
         val silentEngine = silentInstallEngine()
         if (silentEngine == null && !installer.allowed()) {
             UpdateForegroundCoordinator.runOrDeferInstall({ install(onPermissionRequired) })
-            mutableState.update { it.copy(message = "Allow Flick to install updates, installation will resume automatically.") }
+            mutableState.update { it.copy(message = "Allow Smart Home Launcher to install updates, installation will resume automatically.") }
             runCatching { onPermissionRequired(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}"))) }
-                .onFailure { mutableState.update { it.copy(message = "Open Android Settings and allow Flick under Install unknown apps, then return to Updates.") } }
+                .onFailure { mutableState.update { it.copy(message = "Open Android Settings and allow Smart Home Launcher under Install unknown apps, then return to Updates.") } }
             return
         }
         val epoch = generation.incrementAndGet()

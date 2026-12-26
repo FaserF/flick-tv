@@ -15,8 +15,14 @@ import de.faserf.common.EcosystemConfigStore
 import de.faserf.hamqtt.HaMqttBridgeService
 import de.faserf.settingsui.SettingsBadge
 import de.faserf.settingsui.SettingsCardGroup
+import de.faserf.settingsui.SettingsChoiceOption
 import de.faserf.settingsui.SettingsEntry
 import de.faserf.settingsui.SettingsTone
+import app.flick.tv.updates.LauncherAutoUpdatePolicy
+import app.flick.tv.updates.LauncherNotifyMode
+import app.flick.tv.updates.LauncherOtaPolicyRules
+import app.flick.tv.updates.LauncherOtaScheduler
+import app.flick.tv.updates.LauncherOtaSettings
 import de.faserf.updater.BuiltInUpdateCatalog
 import de.faserf.updater.UpdateCategoryIds
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +56,7 @@ internal fun buildUnifiedUpdateHubGroups(
     val pendingFleet = fleetItems.filter { it.hasUpdate }
     val morpheRun = fleet?.morpheLastRun?.value
     val app = context.applicationContext as? FlickApplication
+    val otaSettings = LauncherOtaSettings(context)
     val hasLauncherUpdate = updateState.phase == UpdatePhase.Available || updateState.phase == UpdatePhase.Ready
     val totalPending = pendingFleet.size + if (hasLauncherUpdate) 1 else 0
     val ioScope = CoroutineScope(Dispatchers.IO)
@@ -127,12 +134,82 @@ internal fun buildUnifiedUpdateHubGroups(
                 summary = if (hasLauncherUpdate) {
                     "v${updateState.release?.version.orEmpty()} ready — download & install signed APK"
                 } else {
-                    "Release channel: ${cfg.launcherRepo} (verified SHA-256)"
+                    "Channel: ${otaSettings.channel.wire} · ${cfg.launcherRepo} (SHA-256 verified)"
                 },
                 iconKey = "update",
                 iconTint = if (hasLauncherUpdate) SettingsTone.PRIMARY else SettingsTone.INFO,
-                badge = if (hasLauncherUpdate) SettingsBadge("v${updateState.release?.version.orEmpty()}", SettingsTone.PRIMARY) else SettingsBadge("OTA", SettingsTone.INFO),
+                badge = if (hasLauncherUpdate) SettingsBadge("v${updateState.release?.version.orEmpty()}", SettingsTone.PRIMARY) else SettingsBadge(otaSettings.channel.wire.uppercase(), SettingsTone.INFO),
                 onClick = onOpenUpdates,
+            ),
+            SettingsEntry.SingleChoice(
+                id = "ota_channel",
+                title = "Update Channel",
+                selectedId = otaSettings.channel.wire,
+                options = listOf(
+                    SettingsChoiceOption("stable", "Stable (default)"),
+                    SettingsChoiceOption("beta", "Beta / RC"),
+                    SettingsChoiceOption("dev", "Dev (auto 4h checks)"),
+                ),
+                onSelect = { raw ->
+                    val nextCh = LauncherOtaPolicyRules.normalizeChannel(raw)
+                    val nextInterval = otaSettings.setChannel(nextCh)
+                    configStore.update { it.copy(updateChannel = nextCh.wire) }
+                    LauncherOtaScheduler.reschedule(context)
+                    onMessage("Channel: ${nextCh.wire} · Checks every ${if (nextInterval == 0) "manual" else "${nextInterval}h"}")
+                },
+            ),
+            SettingsEntry.SingleChoice(
+                id = "ota_check_interval",
+                title = "Check Cadence",
+                selectedId = otaSettings.checkIntervalHours.toString(),
+                options = listOf(
+                    SettingsChoiceOption("4", "Every 4 hours"),
+                    SettingsChoiceOption("6", "Every 6 hours"),
+                    SettingsChoiceOption("12", "Every 12 hours"),
+                    SettingsChoiceOption("24", "Every 24 hours (default)"),
+                    SettingsChoiceOption("0", "Manual only"),
+                ),
+                onSelect = { raw ->
+                    val hrs = raw.toIntOrNull() ?: 24
+                    otaSettings.checkIntervalHours = hrs
+                    LauncherOtaScheduler.reschedule(context)
+                    onMessage(if (hrs == 0) "Automatic checks disabled" else "Checks every ${hrs}h")
+                },
+            ),
+            SettingsEntry.SingleChoice(
+                id = "ota_auto_policy",
+                title = "Auto-Update Policy",
+                selectedId = otaSettings.autoUpdatePolicy.wire,
+                options = LauncherAutoUpdatePolicy.entries.map {
+                    SettingsChoiceOption(it.wire, it.labelEn)
+                },
+                onSelect = { raw ->
+                    otaSettings.autoUpdatePolicy = LauncherAutoUpdatePolicy.fromWire(raw)
+                    onMessage("Auto-update: ${otaSettings.autoUpdatePolicy.labelEn}")
+                },
+            ),
+            SettingsEntry.Toggle(
+                id = "ota_silent_install",
+                title = "Silent Install (Shizuku / Root)",
+                summary = "Automatically install verified updates silently when idle",
+                checked = otaSettings.silentInstallEnabled,
+                onCheckedChange = { enabled -> otaSettings.silentInstallEnabled = enabled },
+            ),
+            SettingsEntry.SingleChoice(
+                id = "ota_notify_mode",
+                title = "Notification Mode",
+                selectedId = otaSettings.notifyMode.wire,
+                options = LauncherNotifyMode.entries.map {
+                    SettingsChoiceOption(it.wire, it.labelEn)
+                },
+                onSelect = { raw -> otaSettings.notifyMode = LauncherNotifyMode.fromWire(raw) },
+            ),
+            SettingsEntry.Toggle(
+                id = "ota_defer_playback",
+                title = "Defer During Playback",
+                summary = "Avoid alerts and restarts while media playback is active",
+                checked = otaSettings.deferDuringPlayback,
+                onCheckedChange = { enabled -> otaSettings.deferDuringPlayback = enabled },
             ),
             SettingsEntry.Action(
                 id = "open_whats_new",
