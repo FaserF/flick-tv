@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * HA WebSocket client implementing [RemoteSettingsTransport] (`smarthome_launcher/*`)
+ * HA WebSocket client implementing [RemoteSettingsTransport] (`smarthome_launcher/...`)
  * and answering incoming `settings_schema_get` / `settings_mutate` commands from sibling devices.
  */
 class HaRemoteSettingsWsClient(

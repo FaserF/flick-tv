@@ -371,4 +371,30 @@ internal object EcosystemGlueHelpers {
 
     fun hubFingerprint(cfg: FaserfRuntimeConfig): String? =
         cfg.mediaHubToken.ifBlank { cfg.haToken }.takeIf { it.isNotBlank() }?.hashCode()?.toUInt()?.toString(16)
+
+    fun handlePlayStoreIntercept(context: android.content.Context, appStoreEnabled: Boolean, openAppStore: () -> Boolean): Boolean {
+        if (appStoreEnabled) return openAppStore()
+        val intent = (context.packageManager.getLeanbackLaunchIntentForPackage(VirtualApps.REAL_PLAY_STORE_PKG)
+            ?: android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://home")))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }.onFailure { FaserfLogger.w("EcosystemHost", "Play Store launch failed", it) }
+        return true
+    }
+
+    fun resolveInterceptSurface(packageName: String): String? = when (packageName) {
+        VirtualApps.LAUNCHER_PKG, VirtualApps.SETTINGS_PKG -> "settings"
+        VirtualApps.CINEMA_PKG -> "cinema"
+        "de.faserf.virtual.media" -> "media"
+        "de.faserf.virtual.integrations" -> "integrations"
+        "de.faserf.virtual.updates" -> "updates"
+        VirtualApps.MUSIC_PKG, VirtualApps.MEDIA_HUB_PKG -> "music"
+        "de.faserf.virtual.shorts" -> "shorts"
+        "de.faserf.virtual.android" -> "virtual_android"
+        VirtualApps.HERMES_PKG -> "hermes"
+        VirtualApps.AUTOMATIONS_PKG, "de.faserf.virtual.automations" -> "automations"
+        "de.faserf.virtual.hermes.agy" -> "agents"
+        "de.faserf.virtual.nexscore" -> "nexscore"
+        VirtualApps.TV_REMOTE_PKG -> "tv_remote"
+        else -> null
+    }
 }

@@ -447,37 +447,17 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
             try {
                 val pending = withContext(Dispatchers.IO) { installer.pending() } ?: return@launch
                 if (generation.get() != epoch || cleanup?.isCompleted == false || !installer.matches(intent, pending)) return@launch
-                when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
-                    PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                        val confirmation = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
-                            else @Suppress("DEPRECATION") intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-                        if (activeSession != pending || state.value.phase != UpdatePhase.Installing ||
-                            confirmation == null || !canInstall()) {
-                            installer.abandon(pending)
-                            if (generation.get() != epoch) return@launch
-                            activeSession = null
-                            installFailed("Open Updates from an adult profile to try again.")
-                            return@launch
-                        }
-                        try { app.startActivity(confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        catch (_: Exception) {
-                            installer.abandon(pending)
-                            if (generation.get() != epoch) return@launch
-                            activeSession = null
-                            installFailed("Android could not open the installer. Try again.")
-                        }
-                    }
-                    PackageInstaller.STATUS_SUCCESS -> {
-                        if (!installer.clear(pending)) return@launch
-                        activeSession = null
-                        mutableState.value = UpdateState(phase = UpdatePhase.Current)
-                    }
-                    else -> {
-                        if (!installer.clear(pending)) return@launch
-                        activeSession = null
-                        installFailed(UpdateSilentInstallHelper.installFailureMessage(intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)))
-                    }
-                }
+                UpdateSilentInstallHelper.handleInstallerCallbackStatus(
+                    app = app,
+                    installer = installer,
+                    pending = pending,
+                    intent = intent,
+                    isCurrentAttempt = { activeSession == pending && state.value.phase == UpdatePhase.Installing && generation.get() == epoch },
+                    canInstall = ::canInstall,
+                    onClearActive = { if (generation.get() == epoch) activeSession = null },
+                    onSuccess = { mutableState.value = UpdateState(phase = UpdatePhase.Current) },
+                    onFailed = { msg -> if (generation.get() == epoch) installFailed(msg) },
+                )
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {

@@ -13,9 +13,15 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import de.faserf.hamqtt.companion.TvCompanionHttpHelpers.BoundedInputStream
+import de.faserf.hamqtt.companion.TvCompanionHttpHelpers.HttpHead
+import de.faserf.hamqtt.companion.TvCompanionHttpHelpers.extractBearer
+import de.faserf.hamqtt.companion.TvCompanionHttpHelpers.jsonStringList
+import de.faserf.hamqtt.companion.TvCompanionHttpHelpers.parseQuery
+import de.faserf.hamqtt.companion.TvCompanionHttpHelpers.readHttpHead
+import de.faserf.hamqtt.companion.TvCompanionHttpHelpers.readJsonBody
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -445,56 +451,6 @@ class TvCompanionServer(
             ?.hostAddress.orEmpty()
     }.getOrDefault("")
 
-    private data class HttpHead(val method: String, val path: String, val headers: Map<String, String>, val contentLength: Long)
-
-    private fun readHttpHead(input: InputStream): HttpHead? {
-        val buf = ByteArrayOutputStream()
-        var state = 0
-        while (buf.size() < 16_384) {
-            val b = input.read()
-            if (b == -1) return null
-            buf.write(b)
-            state = when {
-                b == '\r'.code && (state == 0 || state == 2) -> state + 1
-                b == '\n'.code && (state == 1 || state == 3) -> state + 1
-                else -> 0
-            }
-            if (state == 4) break
-        }
-        val lines = buf.toString("ISO_8859_1").split("\r\n").filter { it.isNotEmpty() }
-        val reqParts = lines.firstOrNull()?.split(" ") ?: return null
-        if (reqParts.size < 2) return null
-        val headers = mutableMapOf<String, String>()
-        lines.drop(1).forEach { line ->
-            val idx = line.indexOf(':')
-            if (idx > 0) headers[line.substring(0, idx).trim().lowercase()] = line.substring(idx + 1).trim()
-        }
-        return HttpHead(reqParts[0].uppercase(), reqParts[1], headers, headers["content-length"]?.toLongOrNull() ?: 0L)
-    }
-
-    private fun readJsonBody(input: InputStream, length: Long): JSONObject {
-        if (length <= 0L || length > 1_048_576L) return JSONObject()
-        val buf = ByteArray(length.toInt())
-        var read = 0
-        while (read < buf.size) {
-            val n = input.read(buf, read, buf.size - read)
-            if (n <= 0) break
-            read += n
-        }
-        return runCatching { JSONObject(String(buf, 0, read, Charsets.UTF_8)) }.getOrDefault(JSONObject())
-    }
-
-    private fun parseQuery(q: String): Map<String, String> = q.split('&').mapNotNull { part ->
-        val idx = part.indexOf('='); if (idx <= 0) null else URLDecoder.decode(part.substring(0, idx), "UTF-8") to URLDecoder.decode(part.substring(idx + 1), "UTF-8")
-    }.toMap()
-    private fun extractBearer(headers: Map<String, String>): String? = headers["authorization"]?.takeIf { it.startsWith("Bearer ", true) }?.substring(7)?.trim()
-    private fun jsonStringList(arr: JSONArray?): List<String> = if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { arr.optString(it).takeIf(String::isNotBlank) }
-    private class BoundedInputStream(private val src: InputStream, private var remaining: Long) : InputStream() {
-        override fun read(): Int { if (remaining <= 0L) return -1; val v = src.read(); if (v >= 0) remaining--; return v }
-        override fun read(b: ByteArray, off: Int, len: Int): Int {
-            if (remaining <= 0L) return -1; val n = src.read(b, off, minOf(len.toLong(), remaining).toInt()); if (n > 0) remaining -= n; return n
-        }
-    }
     companion object {
         const val DEFAULT_PORT = 8765
         const val SERVICE_TYPE = "_faserf-tv._tcp."

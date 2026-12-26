@@ -486,27 +486,13 @@ class FaserfEcosystemHost(private val context: Context) {
         VirtualAppRegistry.allApps.firstOrNull { it.virtualPackage.equals(packageName, ignoreCase = true) }?.let { app ->
             return openSurfaceById(app.id, standalone = false)
         }
-        val surface = when (packageName) {
-            VirtualApps.LAUNCHER_PKG, VirtualApps.SETTINGS_PKG -> "settings"
-            VirtualApps.CINEMA_PKG -> "cinema"
-            "de.faserf.virtual.media" -> "media"
-            "de.faserf.virtual.integrations" -> "integrations"
-            "de.faserf.virtual.updates" -> "updates"
-            VirtualApps.MUSIC_PKG, VirtualApps.MEDIA_HUB_PKG -> "music"
-            "de.faserf.virtual.shorts" -> "shorts"
-            "de.faserf.virtual.android" -> "virtual_android"
-            VirtualApps.VIDEO_PKG -> return openVideoOrBridge()
-            VirtualApps.HERMES_PKG -> "hermes"
-            VirtualApps.AUTOMATIONS_PKG, "de.faserf.virtual.automations" -> "automations"
-            "de.faserf.virtual.hermes.agy" -> "agents"
-            "de.faserf.virtual.nexscore" -> "nexscore"
-            VirtualApps.TV_REMOTE_PKG -> "tv_remote"
-            VirtualApps.PLAY_STORE_PKG -> {
-                if (configStore.current.appStoreEnabled) return openSurfaceById("app_store", standalone = false)
-                val intent = (context.packageManager.getLeanbackLaunchIntentForPackage(VirtualApps.REAL_PLAY_STORE_PKG) ?: Intent(Intent.ACTION_VIEW, Uri.parse("market://home"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); runCatching { context.startActivity(intent) }.onFailure { FaserfLogger.w("EcosystemHost", "Play Store launch failed", it) }; return true
+        if (packageName == VirtualApps.VIDEO_PKG) return openVideoOrBridge()
+        if (packageName == VirtualApps.PLAY_STORE_PKG) {
+            return EcosystemGlueHelpers.handlePlayStoreIntercept(context, configStore.current.appStoreEnabled) {
+                openSurfaceById("app_store", standalone = false)
             }
-            else -> return false
         }
+        val surface = EcosystemGlueHelpers.resolveInterceptSurface(packageName) ?: return false
         return openSurfaceById(surface, standalone = false)
     }
 

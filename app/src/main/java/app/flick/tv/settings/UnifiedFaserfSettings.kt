@@ -107,24 +107,8 @@ fun UnifiedFaserfSettingsHost(
     }
 
     val clipboard = remember(context) { context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager }
-    val exportCinemaJson: () -> Unit = {
-        val json = cinemaSettings.exportJson()
-        clipboard?.setPrimaryClip(ClipData.newPlainText("CinemaSettings", json))
-        onMessage(context.getString(R.string.msg_cinema_json_copied))
-    }
-    val importCinemaJson: () -> Unit = {
-        val raw = clipboard?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
-        if (raw.isBlank()) {
-            onMessage(context.getString(R.string.msg_clipboard_empty))
-        } else {
-            runCatching { CinemaSettings.importJson(raw) }
-                .onSuccess { imported ->
-                    onUpdateCinemaSettings { imported }
-                    onMessage(context.getString(R.string.msg_cinema_json_imported))
-                }
-                .onFailure { onMessage(context.getString(R.string.msg_cinema_json_invalid)) }
-        }
-    }
+    val exportCinemaJson: () -> Unit = { UnifiedSettingsClipboardHelper.exportCinemaJson(context, clipboard, cinemaSettings, onMessage) }
+    val importCinemaJson: () -> Unit = { UnifiedSettingsClipboardHelper.importCinemaJson(context, clipboard, onUpdateCinemaSettings, onMessage) }
 
     var osStatusTick by remember { mutableStateOf(0) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -481,74 +465,19 @@ fun UnifiedFaserfSettingsHost(
         )
     }
 
-    remoteState.pendingConfirmation?.let { pending ->
-        de.faserf.settingsui.RemoteConfirmationDialog(
-            pending = pending,
-            onConfirm = { remoteSession.confirmPendingMutation() },
-            onDismiss = { remoteSession.dismissPendingConfirmation() },
-        )
-    }
-
-    if (editingNewsletterEmail) {
-        NewsletterEmailOverrideDialog(
-            initialEmail = newsletterPrefs.emailOverride.orEmpty(),
-            onSave = { email ->
-                val next = newsletterPrefs.copy(emailOverride = email)
-                newsletterPrefs = next
-                videoSettingsScope.launch {
-                    de.faserf.common.NewsletterPreferencesHelper.updatePreferences(configStore.current, next)
-                        .onSuccess { newsletterPrefs = it; newsletterStatus = "Synced with StreamHub"; onMessage("E-Mail gespeichert") }
-                        .onFailure { err -> newsletterStatus = "Offline"; onMessage("Newsletter sync failed: ${err.message}") }
-                }
-            },
-            onDismiss = { editingNewsletterEmail = false },
-        )
-    }
-
-    if (showCredits) OpenSourceCreditsDialog(onDismiss = { showCredits = false })
-    if (showPresetPicker) {
-        PresetPickerConfirmDialog(
-            currentPreset = de.faserf.common.LauncherPreset.fromId(cfg.activePreset),
-            isTv = isTv,
-            onApply = { preset, preserve ->
-                applyLauncherPresetChoice(configStore, tuningStore, preset, isTv, preserve)
-                showPresetPicker = false
-                onMessage("Preset applied: ${preset.titleEn}")
-            },
-            onDismiss = { showPresetPicker = false },
-        )
-    }
-    if (editingLibraryBadges) LibraryBadgeMappingDialog(
-        currentSpec = cfg.jellyfinLibraryBadgeMappings, onDismiss = { editingLibraryBadges = false },
-        onSave = { s -> configStore.update { it.copy(jellyfinLibraryBadgeMappings = s) }; videoSettingsScope.launch { eco?.unifiedContinueRepo?.refresh() }; editingLibraryBadges = false; onMessage("Library badge mapping saved") },
+    UnifiedFaserfSettingsDialogs(
+        cfg = cfg, isTv = isTv, configStore = configStore, tuningStore = tuningStore, eco = eco,
+        remoteSession = remoteSession, scope = videoSettingsScope, cinemaSettings = cinemaSettings,
+        onUpdateCinemaSettings = onUpdateCinemaSettings, newsletterPrefs = newsletterPrefs,
+        onNewsletterPrefsChange = { p, st -> newsletterPrefs = p; if (st != null) newsletterStatus = st },
+        editingNewsletterEmail = editingNewsletterEmail, onDismissNewsletterEmail = { editingNewsletterEmail = false },
+        showCredits = showCredits, onDismissCredits = { showCredits = false },
+        showPresetPicker = showPresetPicker, onDismissPresetPicker = { showPresetPicker = false },
+        editingLibraryBadges = editingLibraryBadges, onDismissLibraryBadges = { editingLibraryBadges = false },
+        editingMpvConf = editingMpvConf, onDismissMpvConf = { editingMpvConf = false },
+        editingRecFilter = editingRecFilter, onDismissRecFilter = { editingRecFilter = null },
+        editingVideoFilter = editingVideoFilter, onDismissVideoFilter = { editingVideoFilter = null },
+        editingVirtualAndroid = editingVirtualAndroid, onDismissVirtualAndroid = { editingVirtualAndroid = false },
+        onMessage = onMessage,
     )
-    if (editingMpvConf) MpvConfEditDialog(
-        initialConfig = cinemaSettings.mpvCustomConfig, onDismiss = { editingMpvConf = false },
-        onSave = { s -> onUpdateCinemaSettings { it.copy(mpvCustomConfig = s) }; editingMpvConf = false },
-    )
-    editingRecFilter?.let { field ->
-        val r = cfg.recommendation
-        val init = when (field) { RecFilterField.EXCLUDED_TAGS -> r.recExcludedTags; RecFilterField.EXCLUDED_GENRES -> r.recExcludedGenres; RecFilterField.EXCLUDED_LANGUAGES -> r.recExcludedLanguages }
-        RecommendationFilterEditDialog(field, init, { v ->
-            configStore.update { c ->
-                c.copy(recommendation = when (field) {
-                    RecFilterField.EXCLUDED_TAGS -> c.recommendation.copy(recExcludedTags = v)
-                    RecFilterField.EXCLUDED_GENRES -> c.recommendation.copy(recExcludedGenres = v)
-                    RecFilterField.EXCLUDED_LANGUAGES -> c.recommendation.copy(recExcludedLanguages = v)
-                })
-            }
-        }, { editingRecFilter = null })
-    }
-    editingVideoFilter?.let { field ->
-        val cv = de.faserf.videoengine.VideoSettingsConfig.fromJson(cfg.videoSettingsJson)
-        val init = when (field) { VideoFilterField.KEYWORDS -> cv.keywordFilters.joinToString(", "); VideoFilterField.CHANNELS -> cv.channelFilters.joinToString(", "); VideoFilterField.AUDIO_LANGUAGE -> cv.preferredAudioLanguage }
-        VideoFilterEditDialog(field, init, { raw ->
-            val lv = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-            configStore.update { c ->
-                val p = de.faserf.videoengine.VideoSettingsConfig.fromJson(c.videoSettingsJson)
-                c.copy(videoSettingsJson = when (field) { VideoFilterField.KEYWORDS -> p.copy(keywordFilters = lv); VideoFilterField.CHANNELS -> p.copy(channelFilters = lv); VideoFilterField.AUDIO_LANGUAGE -> p.copy(preferredAudioLanguage = raw.trim()) }.toJson())
-            }
-        }, { editingVideoFilter = null })
-    }
-    if (editingVirtualAndroid) VirtualAndroidSettingsDialog(configStore = configStore, onDismiss = { editingVirtualAndroid = false }, onMessage = onMessage)
 }

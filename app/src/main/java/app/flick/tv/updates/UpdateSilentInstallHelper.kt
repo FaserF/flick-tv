@@ -2,7 +2,9 @@
 package app.flick.tv.updates
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.os.Build
 import app.flick.tv.BuildConfig
 import app.flick.tv.R
 import de.faserf.common.FaserfLogger
@@ -120,5 +122,51 @@ internal object UpdateSilentInstallHelper {
         PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "This update is not compatible with this Android device."
         PackageInstaller.STATUS_FAILURE_BLOCKED -> "Android blocked the update. Check install permissions and try again."
         else -> "Android could not install the update. You can try again."
+    }
+
+    fun extractConfirmationIntent(intent: Intent): Intent? =
+        if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+        else @Suppress("DEPRECATION") intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+
+    suspend fun handleInstallerCallbackStatus(
+        app: Context,
+        installer: UpdateInstaller,
+        pending: PendingUpdate,
+        intent: Intent,
+        isCurrentAttempt: () -> Boolean,
+        canInstall: () -> Boolean,
+        onClearActive: () -> Unit,
+        onSuccess: () -> Unit,
+        onFailed: (String) -> Unit,
+    ) {
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        when (status) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                val confirmation = extractConfirmationIntent(intent)
+                if (!isCurrentAttempt() || confirmation == null || !canInstall()) {
+                    installer.abandon(pending)
+                    onClearActive()
+                    onFailed("Open Updates from an adult profile to try again.")
+                    return
+                }
+                try {
+                    app.startActivity(confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (_: Exception) {
+                    installer.abandon(pending)
+                    onClearActive()
+                    onFailed("Android could not open the installer. Try again.")
+                }
+            }
+            PackageInstaller.STATUS_SUCCESS -> {
+                if (!installer.clear(pending)) return
+                onClearActive()
+                onSuccess()
+            }
+            else -> {
+                if (!installer.clear(pending)) return
+                onClearActive()
+                onFailed(installFailureMessage(status))
+            }
+        }
     }
 }
