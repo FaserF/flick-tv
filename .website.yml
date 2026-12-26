@@ -50,7 +50,7 @@ hero:
   status_icon: home
   title: Your Unified Mini-OS Hub for
   highlight: TV, Phone, Desktop & Web
-  subtitle: One open-source Mini-OS uniting 38 modular plugins (1 core OS + 33 default-on + 4 opt-in: OmniDesk, SwitchCraft, Morphe, NexScore), 25 Virtual Apps, Generic PWA Host, 3 built-in presets, single-Docker quickstart, Home Assistant MQTT, Cinema (libmpv), Music, 4-tier Video & AI agents.
+  subtitle: "One open-source Mini-OS uniting 38 modular plugins (1 core OS + 33 default-on + 4 opt-in: OmniDesk, SwitchCraft, Morphe, NexScore), 25 Virtual Apps, Generic PWA Host, 3 built-in presets, single-Docker quickstart, Home Assistant MQTT, Cinema (libmpv), Music, 4-tier Video & AI agents."
   light_image: docs/assets/screenshots/tv-home.webp
   dark_image: docs/assets/screenshots/tv-home.webp
   image_alt: Smart Home Launcher Compose TV home screen with apps dock and wallpapers
@@ -304,7 +304,7 @@ i18n:
       status_pill: Mini-OS Control Center · GPL-3.0-only
       title: Your Unified Mini-OS Hub for
       highlight: TV, Phone, Desktop & Web
-      subtitle: One open-source Mini-OS uniting 38 modular plugins (1 core OS + 33 default-on + 4 opt-in: OmniDesk, SwitchCraft, Morphe, NexScore), 25 Virtual Apps, Generic PWA Host, 3 built-in presets, single-Docker quickstart, Home Assistant MQTT, Cinema (libmpv), Music, 4-tier Video & AI agents.
+      subtitle: "One open-source Mini-OS uniting 38 modular plugins (1 core OS + 33 default-on + 4 opt-in: OmniDesk, SwitchCraft, Morphe, NexScore), 25 Virtual Apps, Generic PWA Host, 3 built-in presets, single-Docker quickstart, Home Assistant MQTT, Cinema (libmpv), Music, 4-tier Video & AI agents."
       action:
         "0": Download Releases
         "1": Read Docs
@@ -398,7 +398,7 @@ i18n:
       status_pill: Mini-OS-Steuerzentrale · GPL-3.0-only
       title: Dein zentraler Mini-OS-Hub für
       highlight: TV, Smartphone, Desktop & Web
-      subtitle: Ein modulares Mini-OS mit 38 Plugins (1 Core-OS + 33 Standard + 4 Opt-in: OmniDesk, SwitchCraft, Morphe, NexScore), 25 virtuellen Apps, Generic PWA Host, 3 Presets, Single-Docker-Quickstart, Home Assistant MQTT, Cinema (libmpv), Musik, 4-Stufen-Video & KI-Agenten.
+      subtitle: "Ein modulares Mini-OS mit 38 Plugins (1 Core-OS + 33 Standard + 4 Opt-in: OmniDesk, SwitchCraft, Morphe, NexScore), 25 virtuellen Apps, Generic PWA Host, 3 Presets, Single-Docker-Quickstart, Home Assistant MQTT, Cinema (libmpv), Musik, 4-Stufen-Video & KI-Agenten."
       action:
         "0": Releases herunterladen
         "1": Doku lesen
