@@ -240,25 +240,47 @@ internal object AutomationActionExecutors {
         adb: LoopbackAdbClient?,
     ): ActionStepResult {
         val v = vars.interpolate(spec.value)
+        val boundary = AutomationPowerSimExecutor.chargingBoundaryKey(ctx)
+        val nowMs = System.currentTimeMillis()
+        val guard = AutomationPowerSimExecutor.overrideGuard
         return when (spec.kind) {
             DeviceControlKind.BRIGHTNESS -> {
                 val level = v.toIntOrNull()?.coerceIn(0, 255) ?: 128
+                val curInt = runCatching { Settings.System.getInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS) }.getOrNull()
+                if (guard.shouldYieldToManual("brightness", curInt?.toString(), boundary, nowMs)) {
+                    return ActionStepResult("brightness", true, "yielded_manual_override")
+                }
+                if (AutomationPowerSimExecutor.isBatterySaverOn(ctx) && curInt != null && level < curInt) {
+                    return ActionStepResult("brightness", true, "yielded_battery_saver")
+                }
                 if (Settings.System.canWrite(ctx)) {
                     Settings.System.putInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS, level)
+                    guard.recordAutomationWrite("brightness", level.toString(), boundary)
                     ActionStepResult("brightness", true, "$level")
                 } else {
                     val r = runPriv(ctx, "settings put system screen_brightness $level", ShellPrivilegeLevel.AUTO, cfg, adb)
+                    if (r.succeeded) guard.recordAutomationWrite("brightness", level.toString(), boundary)
                     ActionStepResult("brightness", r.succeeded, r.output)
                 }
             }
             DeviceControlKind.SCREEN_TIMEOUT -> {
                 val ms = (v.toIntOrNull() ?: 60) * 1000
+                val cur = runCatching { Settings.System.getInt(ctx.contentResolver, Settings.System.SCREEN_OFF_TIMEOUT).toString() }.getOrNull()
+                if (guard.shouldYieldToManual("screen_timeout", cur, boundary, nowMs)) {
+                    return ActionStepResult("screen_timeout", true, "yielded_manual_override")
+                }
                 val r = runPriv(ctx, "settings put system screen_off_timeout $ms", ShellPrivilegeLevel.AUTO, cfg, adb)
+                if (r.succeeded) guard.recordAutomationWrite("screen_timeout", ms.toString(), boundary)
                 ActionStepResult("screen_timeout", r.succeeded, r.output)
             }
             DeviceControlKind.AUTO_ROTATE -> {
                 val on = if (v.equals("on", true) || v == "1" || v.equals("true", true)) 1 else 0
+                val cur = runCatching { Settings.System.getInt(ctx.contentResolver, Settings.System.ACCELEROMETER_ROTATION).toString() }.getOrNull()
+                if (guard.shouldYieldToManual("auto_rotate", cur, boundary, nowMs)) {
+                    return ActionStepResult("auto_rotate", true, "yielded_manual_override")
+                }
                 val r = runPriv(ctx, "settings put system accelerometer_rotation $on", ShellPrivilegeLevel.AUTO, cfg, adb)
+                if (r.succeeded) guard.recordAutomationWrite("auto_rotate", on.toString(), boundary)
                 ActionStepResult("auto_rotate", r.succeeded, "$on")
             }
             DeviceControlKind.LOCK_SCREEN -> {

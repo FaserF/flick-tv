@@ -201,8 +201,7 @@ internal class PluginRuntimeBinder(
         )
     }
 
-    private fun nexScoreManifest(): PluginManifest = manifestOrDefault(
-        BuiltinPluginConfigMappings.SLUG_NEXSCORE,
+    private fun nexScoreManifest(): PluginManifest = BuiltinPluginConfigBridge.normalizeOfficialManifest(
         PluginManifest(
             slug = BuiltinPluginConfigMappings.SLUG_NEXSCORE,
             name = "NexScore",
@@ -233,8 +232,9 @@ internal class PluginRuntimeBinder(
     }
 
     private val nexScoreHomeShelfPlugin: de.faserf.plugin.LauncherPlugin by lazy {
+        val resolvedManifest = nexScoreManifest()
         object : de.faserf.plugin.LauncherPlugin {
-            override val manifest: PluginManifest get() = nexScoreManifest()
+            override val manifest: PluginManifest = resolvedManifest
             override suspend fun checkHealth(): de.faserf.plugin.PluginHealthReport {
                 val active = isPluginActive(manifest.slug)
                 return de.faserf.plugin.PluginHealthReport(

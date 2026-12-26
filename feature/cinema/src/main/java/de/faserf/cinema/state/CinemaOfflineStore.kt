@@ -107,7 +107,7 @@ class CinemaOfflineStore(context: Context) {
             notifId,
             android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("faserf-app://cinema")).apply {
                 setPackage(appContext.packageName)
-                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_CLEAR_TOP)
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
             },
             android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
         )

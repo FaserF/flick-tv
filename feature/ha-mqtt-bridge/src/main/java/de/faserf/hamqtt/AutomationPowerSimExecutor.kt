@@ -7,7 +7,9 @@ import android.app.PendingIntent
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioManager
+import android.os.BatteryManager
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
@@ -18,6 +20,7 @@ import de.faserf.automation.ShellPrivilegeLevel
 import de.faserf.automation.SimSwitchKind
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
+import de.faserf.notify.eyecare.ManualOverrideGuard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -29,6 +32,18 @@ internal object AutomationPowerSimExecutor {
     private const val TAG = "AutoPowerSim"
     private const val CH_SIM = "automation_sim_failover"
     private const val NOTIF_SIM_ID = 4910
+    internal val overrideGuard = ManualOverrideGuard()
+
+    internal fun chargingBoundaryKey(ctx: Context): String {
+        val status = runCatching {
+            ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                ?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+        }.getOrDefault(0)
+        return if (status > 0) "charging" else "battery"
+    }
+
+    internal fun isBatterySaverOn(ctx: Context): Boolean =
+        runCatching { Settings.Global.getInt(ctx.contentResolver, "low_power", 0) == 1 }.getOrDefault(false)
 
     suspend fun executePowerControl(
         ctx: Context,
@@ -39,30 +54,47 @@ internal object AutomationPowerSimExecutor {
     ): ActionStepResult {
         val v = value.trim().lowercase()
         val isOn = v == "on" || v == "1" || v == "true"
+        val boundary = chargingBoundaryKey(ctx)
+        val nowMs = System.currentTimeMillis()
         return when (kind) {
             DeviceControlKind.AIRPLANE_MODE -> {
+                val cur = runCatching { Settings.Global.getInt(ctx.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0).toString() }.getOrNull()
+                if (overrideGuard.shouldYieldToManual("airplane_mode", cur, boundary, nowMs)) {
+                    return ActionStepResult("airplane_mode", true, "yielded_manual_override")
+                }
                 if (v == "on_keep_wifi") {
                     val cmd = "cmd connectivity airplane-mode enable && svc wifi enable"
                     val r = runPriv(ctx, cmd, cfg, adb)
-                    if (r.succeeded) return ActionStepResult("airplane:keep_wifi", true, "enabled_wifi_on")
+                    if (r.succeeded) {
+                        overrideGuard.recordAutomationWrite("airplane_mode", "1", boundary)
+                        return ActionStepResult("airplane:keep_wifi", true, "enabled_wifi_on")
+                    }
                     val fb = runCatching {
                         Settings.Global.putInt(ctx.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 1)
                     }.getOrDefault(false)
+                    if (fb) overrideGuard.recordAutomationWrite("airplane_mode", "1", boundary)
                     return ActionStepResult("airplane:keep_wifi", fb, if (fb) "settings_global" else r.output)
                 }
                 val cmd = "cmd connectivity airplane-mode ${if (isOn) "enable" else "disable"}"
                 val r = runPriv(ctx, cmd, cfg, adb)
                 if (r.succeeded) {
+                    overrideGuard.recordAutomationWrite("airplane_mode", if (isOn) "1" else "0", boundary)
                     ActionStepResult("airplane_mode", true, if (isOn) "on" else "off")
                 } else {
                     val fb = runCatching {
                         Settings.Global.putInt(ctx.contentResolver, Settings.Global.AIRPLANE_MODE_ON, if (isOn) 1 else 0)
                     }.getOrDefault(false)
+                    if (fb) overrideGuard.recordAutomationWrite("airplane_mode", if (isOn) "1" else "0", boundary)
                     ActionStepResult("airplane_mode", fb, if (fb) "settings_global" else r.output)
                 }
             }
             DeviceControlKind.BATTERY_SAVER -> {
+                val cur = runCatching { Settings.Global.getInt(ctx.contentResolver, "low_power", 0).toString() }.getOrNull()
+                if (overrideGuard.shouldYieldToManual("battery_saver", cur, boundary, nowMs)) {
+                    return ActionStepResult("battery_saver", true, "yielded_manual_override")
+                }
                 val r = runPriv(ctx, "cmd power set-mode ${if (isOn) 1 else 0}", cfg, adb)
+                if (r.succeeded) overrideGuard.recordAutomationWrite("battery_saver", if (isOn) "1" else "0", boundary)
                 ActionStepResult(
                     "battery_saver",
                     r.succeeded,
@@ -80,8 +112,13 @@ internal object AutomationPowerSimExecutor {
             }
             DeviceControlKind.REFRESH_RATE -> {
                 val hz = v.toIntOrNull()?.coerceIn(30, 144) ?: 60
+                val cur = runCatching { Settings.System.getFloat(ctx.contentResolver, "peak_refresh_rate").toInt().toString() }.getOrNull()
+                if (overrideGuard.shouldYieldToManual("refresh_rate", cur, boundary, nowMs)) {
+                    return ActionStepResult("refresh_rate", true, "yielded_manual_override")
+                }
                 val cmd = "settings put system peak_refresh_rate $hz && settings put system min_refresh_rate ${minOf(hz, 60)}"
                 val r = runPriv(ctx, cmd, cfg, adb)
+                if (r.succeeded) overrideGuard.recordAutomationWrite("refresh_rate", hz.toString(), boundary)
                 ActionStepResult(
                     "refresh_rate",
                     r.succeeded,
@@ -89,10 +126,15 @@ internal object AutomationPowerSimExecutor {
                 )
             }
             DeviceControlKind.AUTO_SYNC -> {
+                val cur = runCatching { if (ContentResolver.getMasterSyncAutomatically()) "1" else "0" }.getOrNull()
+                if (overrideGuard.shouldYieldToManual("auto_sync", cur, boundary, nowMs)) {
+                    return ActionStepResult("auto_sync", true, "yielded_manual_override")
+                }
                 val ok = runCatching {
                     ContentResolver.setMasterSyncAutomatically(isOn)
                     true
                 }.getOrDefault(false)
+                if (ok) overrideGuard.recordAutomationWrite("auto_sync", if (isOn) "1" else "0", boundary)
                 ActionStepResult(
                     "auto_sync",
                     ok,
