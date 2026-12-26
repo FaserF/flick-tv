@@ -63,6 +63,9 @@ def main() -> int:
         ("finance", "HUB_ENABLE_FINANCE"),
         ("ocr", "HUB_ENABLE_OCR"),
         ("shop", "HUB_ENABLE_SHOP"),
+        ("switchcraft", "SWITCHCRAFT_ENABLED"),
+        ("morphe", "MORPHE_ENABLED"),
+        ("nexscore", "NEXSCORE_ENABLED"),
     ):
         if env_key not in base_env and flag_key in state_features:
             val = "true" if state_features[flag_key] else "false"

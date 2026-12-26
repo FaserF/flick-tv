@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import inspect
 import os
 from pathlib import Path
 from typing import Any
@@ -11,9 +12,15 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from .core_loader import get_morphe_config, load_morphe_core
-from .store import MorpheRunStore, resolve_safe_local_file, verify_feed_token
+from .store import (
+    MorpheRunStore,
+    is_safe_segment,
+    resolve_safe_local_file,
+    resolve_safe_tagged_file,
+    verify_feed_token,
+)
 
-_REQUIRED_RUN_FIELDS = ("app_name", "source", "cli_jar", "patches_file", "input_apk")
+_REQUIRED_EXPLICIT_FIELDS = ("app_name", "source", "cli_jar", "patches_file", "input_apk")
 
 
 def _disabled() -> JSONResponse:
@@ -27,6 +34,27 @@ def _disabled() -> JSONResponse:
 
 
 def _noop_auth() -> None:
+    return None
+
+
+def _check_private_github_guard(cfg: Any, state: Any) -> JSONResponse | None:
+    if cfg.storage_mode != "private_github":
+        return None
+    from faserf_morphe.models import PublicRepoRefusedError
+    from faserf_morphe.publishers.storage import build_publisher_from_env
+
+    env = dict(os.environ)
+    env.setdefault("MORPHE_STORAGE_MODE", cfg.storage_mode)
+    if cfg.release_repo:
+        env.setdefault("MORPHE_RELEASE_REPO", cfg.release_repo)
+    try:
+        publisher = build_publisher_from_env(env, http_session=getattr(state, "morphe_http_session", None))
+        if hasattr(publisher, "verify_repo_is_private"):
+            publisher.verify_repo_is_private()
+    except PublicRepoRefusedError as exc:
+        return JSONResponse({"ok": False, "error": "public_repo_refused", "message": str(exc)}, status_code=403)
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "error": "invalid_storage_config", "message": str(exc)}, status_code=400)
     return None
 
 
@@ -50,11 +78,7 @@ def build_morphe_router(state: Any = None, get_user: Any | None = None) -> APIRo
         from faserf_morphe.publishers.fdroid import generate_automorph_catalog
 
         entries = run_store.load_manifest_entries(cfg)
-        return generate_automorph_catalog(
-            entries,
-            base_url=cfg.base_url,
-            repo_name=cfg.repo_name,
-        )
+        return generate_automorph_catalog(entries, base_url=cfg.base_url, repo_name=cfg.repo_name)
 
     @router.get("/repo/index-v2.json")
     async def get_fdroid_index_v2(request: Request) -> Any:
@@ -66,7 +90,9 @@ def build_morphe_router(state: Any = None, get_user: Any | None = None) -> APIRo
             if not verify_feed_token(provided, cfg.feed_token):
                 return JSONResponse({"error": "invalid_feed_token"}, status_code=401)
         elif get_user is not None:
-            get_user(request)
+            auth_result = get_user(request)
+            if inspect.isawaitable(auth_result):
+                await auth_result
         if not load_morphe_core():
             return JSONResponse({"error": "morphe_core_unavailable"}, status_code=503)
         from faserf_morphe.publishers.fdroid import FDroidRepoConfig, generate_fdroid_index_v2
@@ -74,6 +100,42 @@ def build_morphe_router(state: Any = None, get_user: Any | None = None) -> APIRo
         entries = run_store.load_manifest_entries(cfg)
         repo_cfg = FDroidRepoConfig(name=cfg.repo_name, address=cfg.repo_address)
         return generate_fdroid_index_v2(entries, repo_cfg, base_url=cfg.base_url)
+
+    @router.get("/check-updates", dependencies=auth_deps)
+    async def check_updates(force_full: bool = False) -> Any:
+        cfg = get_morphe_config(state)
+        if not cfg.enabled:
+            return _disabled()
+        if not load_morphe_core():
+            return JSONResponse({"error": "morphe_core_unavailable"}, status_code=503)
+        from faserf_morphe.engine.config_registry import load_app_registry
+        from faserf_morphe.engine.update_checker import plan_incremental_updates
+
+        override = os.getenv("MORPHE_REGISTRY_PATH", "").strip() or None
+        registry = load_app_registry(override)
+        targets = registry.to_target_specs()
+        entries = run_store.load_manifest_entries(cfg)
+        source_sigs = getattr(state, "morphe_source_signatures", None) or {}
+        plan = plan_incremental_updates(targets, entries, source_sigs, force_full=force_full)
+        return {
+            "ok": True,
+            "count": len(plan.to_rebuild),
+            "to_rebuild": [
+                {
+                    "app_name": item.target.app_name,
+                    "source": item.target.source,
+                    "arch": item.target.arch,
+                    "reasons": [str(r) for r in item.reasons],
+                    "desired_source_sig": item.desired_source_sig,
+                    "desired_app_version": item.desired_app_version,
+                }
+                for item in plan.to_rebuild
+            ],
+            "carry_over": [
+                {"key": e.key, "app_name": e.app_name, "source": e.source, "arch": e.arch, "version": e.built_version}
+                for e in plan.carry_over
+            ],
+        }
 
     @router.get("/runs", dependencies=auth_deps)
     async def list_runs() -> Any:
@@ -89,45 +151,89 @@ def build_morphe_router(state: Any = None, get_user: Any | None = None) -> APIRo
             return _disabled()
         if not load_morphe_core():
             return JSONResponse({"error": "morphe_core_unavailable"}, status_code=503)
-        body = await request.json()
+        try:
+            body = await request.json()
+        except ValueError:
+            body = {}
         if not isinstance(body, dict):
             return JSONResponse({"error": "invalid_payload"}, status_code=400)
-        missing = [k for k in _REQUIRED_RUN_FIELDS if not str(body.get(k) or "").strip()]
-        if missing:
-            return JSONResponse(
-                {"error": "missing_fields", "fields": missing},
-                status_code=400,
-            )
-        if body.get("publish", True) and cfg.storage_mode == "private_github":
-            from faserf_morphe.models import PublicRepoRefusedError
-            from faserf_morphe.publishers.storage import build_publisher_from_env
 
-            env = dict(os.environ)
-            env.setdefault("MORPHE_STORAGE_MODE", cfg.storage_mode)
-            if cfg.release_repo:
-                env.setdefault("MORPHE_RELEASE_REPO", cfg.release_repo)
-            try:
-                publisher = build_publisher_from_env(
-                    env,
-                    http_session=getattr(state, "morphe_http_session", None),
+        # Case 1: Empty payload -> enqueue all enabled apps from registry.
+        if not body:
+            from faserf_morphe.engine.config_registry import load_app_registry
+
+            if (guard := _check_private_github_guard(cfg, state)) is not None:
+                return guard
+            override = os.getenv("MORPHE_REGISTRY_PATH", "").strip() or None
+            registry = load_app_registry(override)
+            enabled = list(registry.enabled_apps())
+            if not enabled:
+                return JSONResponse({"ok": False, "error": "no_enabled_apps"}, status_code=400)
+            records = [
+                run_store.enqueue_run(
+                    state,
+                    {"app_id": app.app_name, "app_name": app.app_name, "source": app.source, "arch": app.arches[0] if app.arches else "universal", "publish": True},
+                    cfg=cfg,
                 )
-                if hasattr(publisher, "verify_repo_is_private"):
-                    publisher.verify_repo_is_private()
-            except PublicRepoRefusedError as exc:
-                return JSONResponse(
-                    {"ok": False, "error": "public_repo_refused", "message": str(exc)},
-                    status_code=403,
-                )
-            except ValueError as exc:
-                return JSONResponse({"ok": False, "error": "invalid_storage_config", "message": str(exc)}, status_code=400)
+                for app in enabled
+            ]
+            first = records[0]
+            return JSONResponse(
+                {"ok": True, "run_id": first["run_id"], "status": first["status"], "run": first, "runs": records},
+                status_code=202,
+            )
+
+        # Case 2: Registry lookup via app_id without explicit file paths.
+        has_explicit_any = any(str(body.get(k) or "").strip() for k in ("cli_jar", "patches_file", "input_apk"))
+        app_id = str(body.get("app_id") or "").strip().lower()
+        if app_id and not has_explicit_any:
+            from faserf_morphe.engine.config_registry import load_app_registry
+
+            override = os.getenv("MORPHE_REGISTRY_PATH", "").strip() or None
+            registry = load_app_registry(override)
+            app_spec = registry.apps.get(app_id)
+            if app_spec is None:
+                return JSONResponse({"ok": False, "error": "unknown_app", "app_id": app_id}, status_code=404)
+            if body.get("publish", True) and (guard := _check_private_github_guard(cfg, state)) is not None:
+                return guard
+            enriched = {
+                **body,
+                "app_id": app_spec.app_name,
+                "app_name": str(body.get("app_name") or app_spec.app_name),
+                "source": str(body.get("source") or app_spec.source),
+                "arch": str(body.get("arch") or (app_spec.arches[0] if app_spec.arches else "universal")),
+            }
+            record = run_store.enqueue_run(state, enriched, cfg=cfg)
+            return JSONResponse({"ok": True, "run_id": record["run_id"], "status": record["status"], "run": record}, status_code=202)
+
+        # Case 3: Explicit paths (tests & custom builds).
+        missing = [k for k in _REQUIRED_EXPLICIT_FIELDS if not str(body.get(k) or "").strip()]
+        if missing:
+            return JSONResponse({"error": "missing_fields", "fields": missing}, status_code=400)
+        if body.get("publish", True) and (guard := _check_private_github_guard(cfg, state)) is not None:
+            return guard
 
         record = run_store.enqueue_run(state, body, cfg=cfg)
-        return JSONResponse(
-            {"ok": True, "run_id": record["run_id"], "status": record["status"], "run": record},
-            status_code=202,
-        )
+        return JSONResponse({"ok": True, "run_id": record["run_id"], "status": record["status"], "run": record}, status_code=202)
 
-    @router.get("/download/{filename:path}", dependencies=auth_deps)
+    @router.get("/download/{tag}/{filename}", dependencies=auth_deps)
+    async def download_tagged_artifact(tag: str, filename: str) -> Any:
+        cfg = get_morphe_config(state)
+        if not cfg.enabled:
+            return _disabled()
+        if cfg.storage_mode != "local":
+            return JSONResponse(
+                {"error": "download_unavailable", "message": "Direct downloads require local storage mode."},
+                status_code=404,
+            )
+        if not is_safe_segment(tag) or not is_safe_segment(filename):
+            return JSONResponse({"error": "invalid_filename"}, status_code=400)
+        resolved = resolve_safe_tagged_file(cfg.local_dir, tag, filename)
+        if resolved is None:
+            return JSONResponse({"error": "not_found"}, status_code=404)
+        return FileResponse(path=str(resolved), filename=Path(resolved).name, media_type="application/vnd.android.package-archive")
+
+    @router.get("/download/{filename}", dependencies=auth_deps)
     async def download_artifact(filename: str) -> Any:
         cfg = get_morphe_config(state)
         if not cfg.enabled:
@@ -137,16 +243,12 @@ def build_morphe_router(state: Any = None, get_user: Any | None = None) -> APIRo
                 {"error": "download_unavailable", "message": "Direct downloads require local storage mode."},
                 status_code=404,
             )
-        if not filename or "/" in filename or "\\" in filename or ".." in filename or "\x00" in filename:
+        if not is_safe_segment(filename):
             return JSONResponse({"error": "invalid_filename"}, status_code=400)
         resolved = resolve_safe_local_file(cfg.local_dir, filename)
         if resolved is None:
             return JSONResponse({"error": "not_found"}, status_code=404)
-        return FileResponse(
-            path=str(resolved),
-            filename=Path(resolved).name,
-            media_type="application/vnd.android.package-archive",
-        )
+        return FileResponse(path=str(resolved), filename=Path(resolved).name, media_type="application/vnd.android.package-archive")
 
     @router.post("/deploy", dependencies=auth_deps)
     async def trigger_deploy(request: Request) -> Any:

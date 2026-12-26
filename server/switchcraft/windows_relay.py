@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Paired Windows Companion registry and Web-to-Windows relay dispatcher."""
+"""Paired Windows Companion registry and HTTP long-poll Web-to-Windows relay dispatcher."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ RELAY_ACTIONS: frozenset[str] = frozenset(
         "detect",
         "sign",
         "winget_install",
+        "winget_list",
         "winget_validate",
         "brute_force_help",
         "launch_sandbox",
@@ -25,6 +26,7 @@ RELAY_ACTIONS: frozenset[str] = frozenset(
 )
 
 DEFAULT_HEARTBEAT_TTL_S = 120.0
+DEFAULT_RELAY_TIMEOUT_S = 25.0
 
 
 @dataclass
@@ -51,7 +53,7 @@ class WindowsAgentRecord:
 
 
 class WindowsAgentRegistry:
-    """Tracks online paired Windows Companion nodes and dispatches relay actions."""
+    """Tracks online Windows Companion nodes and awaits real long-poll relay results."""
 
     def __init__(self, *, heartbeat_ttl_s: float = DEFAULT_HEARTBEAT_TTL_S) -> None:
         self._ttl_s = max(5.0, float(heartbeat_ttl_s))
@@ -59,6 +61,8 @@ class WindowsAgentRegistry:
         self._agents: dict[str, WindowsAgentRecord] = {}
         self._pending: dict[str, list[dict[str, Any]]] = {}
         self._results: dict[str, dict[str, Any]] = {}
+        self._result_waiters: dict[str, tuple[asyncio.AbstractEventLoop, asyncio.Event]] = {}
+        self._task_waiters: dict[str, list[tuple[asyncio.AbstractEventLoop, asyncio.Event]]] = {}
         self._dispatcher: Callable[[WindowsAgentRecord, str, dict[str, Any]], Any] | None = None
 
     def set_dispatcher(
@@ -98,6 +102,7 @@ class WindowsAgentRegistry:
         with self._lock:
             removed = self._agents.pop(agent_id, None) is not None
             self._pending.pop(agent_id, None)
+            self._task_waiters.pop(agent_id, None)
             return removed
 
     def list_online(self) -> list[WindowsAgentRecord]:
@@ -107,21 +112,63 @@ class WindowsAgentRegistry:
             for aid in expired:
                 self._agents.pop(aid, None)
                 self._pending.pop(aid, None)
+                self._task_waiters.pop(aid, None)
             return sorted(self._agents.values(), key=lambda r: r.last_seen, reverse=True)
 
     def has_online_agent(self) -> bool:
         return bool(self.list_online())
 
+    def _notify_task_waiters_locked(self, agent_id: str) -> None:
+        waiters = self._task_waiters.pop(agent_id, [])
+        for loop, evt in waiters:
+            if not loop.is_closed():
+                loop.call_soon_threadsafe(evt.set)
+
     def poll_tasks(self, agent_id: str) -> list[dict[str, Any]]:
+        """Immediately return and clear pending tasks for ``agent_id`` (also updates heartbeat)."""
         with self._lock:
             if agent_id in self._agents:
                 self._agents[agent_id].last_seen = time.time()
             tasks = self._pending.pop(agent_id, [])
             return list(tasks)
 
-    def submit_result(self, task_id: str, result: dict[str, Any]) -> None:
+    async def poll_tasks_async(self, agent_id: str, wait_s: float = 0.0) -> list[dict[str, Any]]:
+        """Return pending tasks for ``agent_id``, optionally long-polling up to ``wait_s``."""
+        tasks = self.poll_tasks(agent_id)
+        if tasks or wait_s <= 0:
+            return tasks
+        loop = asyncio.get_running_loop()
+        event = asyncio.Event()
+        with self._lock:
+            if agent_id in self._agents:
+                self._agents[agent_id].last_seen = time.time()
+            existing = self._pending.pop(agent_id, [])
+            if existing:
+                return list(existing)
+            self._task_waiters.setdefault(agent_id, []).append((loop, event))
+        try:
+            await asyncio.wait_for(event.wait(), timeout=wait_s)
+        except TimeoutError:
+            return []
+        finally:
+            with self._lock:
+                waiters = self._task_waiters.get(agent_id, [])
+                self._task_waiters[agent_id] = [(lp, ev) for lp, ev in waiters if ev is not event]
+                if not self._task_waiters[agent_id]:
+                    self._task_waiters.pop(agent_id, None)
+        return self.poll_tasks(agent_id)
+
+    def submit_result(self, task_id: str, result: dict[str, Any]) -> bool:
+        """Store ``result`` for ``task_id`` and wake any awaiting relay caller."""
         with self._lock:
             self._results[task_id] = dict(result)
+            waiter = self._result_waiters.pop(task_id, None)
+        if waiter is not None:
+            loop, event = waiter
+            if not loop.is_closed():
+                loop.call_soon_threadsafe(event.set)
+            return True
+        return False
 
     async def dispatch(
         self,
@@ -129,12 +176,16 @@ class WindowsAgentRegistry:
         payload: dict[str, Any],
         *,
         preferred_agent_id: str | None = None,
-    ) -> tuple[bool, dict[str, Any]]:
-        """Dispatch ``action`` to an online Windows agent or return offline envelope."""
+        timeout_s: float = DEFAULT_RELAY_TIMEOUT_S,
+    ) -> tuple[int, dict[str, Any]]:
+        """Dispatch ``action`` to an online Windows agent and await its result via Event.
+
+        Returns ``(http_status_code, response_envelope)``.
+        """
         online = self.list_online()
         if not online:
             return (
-                False,
+                503,
                 {
                     "ok": False,
                     "error": "paired_windows_required",
@@ -150,7 +201,7 @@ class WindowsAgentRegistry:
             match = next((rec for rec in online if rec.agent_id == preferred_agent_id), None)
             if match is None:
                 return (
-                    False,
+                    503,
                     {
                         "ok": False,
                         "error": "paired_windows_required",
@@ -165,7 +216,7 @@ class WindowsAgentRegistry:
             if inspect.isawaitable(res):
                 res = await res
             return (
-                True,
+                200,
                 {
                     "ok": True,
                     "agent_id": agent.agent_id,
@@ -175,7 +226,10 @@ class WindowsAgentRegistry:
             )
 
         task_id = uuid.uuid4().hex[:16]
+        loop = asyncio.get_running_loop()
+        event = asyncio.Event()
         with self._lock:
+            self._result_waiters[task_id] = (loop, event)
             self._pending.setdefault(agent.agent_id, []).append(
                 {
                     "task_id": task_id,
@@ -184,14 +238,36 @@ class WindowsAgentRegistry:
                     "created_at": time.time(),
                 }
             )
-        await asyncio.sleep(0)
+            self._notify_task_waiters_locked(agent.agent_id)
+
+        try:
+            await asyncio.wait_for(event.wait(), timeout=max(0.05, float(timeout_s)))
+        except TimeoutError:
+            with self._lock:
+                self._result_waiters.pop(task_id, None)
+                self._results.pop(task_id, None)
+            return (
+                504,
+                {
+                    "ok": False,
+                    "error": "relay_timeout",
+                    "task_id": task_id,
+                    "agent_id": agent.agent_id,
+                    "action": action,
+                    "message": f"Timed out waiting for agent '{agent.agent_id}' result.",
+                },
+            )
+
+        with self._lock:
+            result_data = self._results.pop(task_id, {})
         return (
-            True,
+            200,
             {
                 "ok": True,
-                "status": "queued",
+                "status": "completed",
                 "task_id": task_id,
                 "agent_id": agent.agent_id,
                 "action": action,
+                "result": result_data,
             },
         )

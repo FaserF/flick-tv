@@ -41,6 +41,9 @@ FEATURE_FLAG_KEYS: tuple[str, ...] = (
     "HUB_ENABLE_FINANCE",
     "HUB_ENABLE_OCR",
     "HUB_ENABLE_SHOP",
+    "SWITCHCRAFT_ENABLED",
+    "MORPHE_ENABLED",
+    "NEXSCORE_ENABLED",
 )
 
 
@@ -104,6 +107,9 @@ def get_feature_flags() -> dict[str, bool]:
         "finance": env_bool("HUB_ENABLE_FINANCE", False),
         "ocr": env_bool("HUB_ENABLE_OCR", False),
         "shop": env_bool("HUB_ENABLE_SHOP", False),
+        "switchcraft": env_bool("SWITCHCRAFT_ENABLED", False),
+        "morphe": env_bool("MORPHE_ENABLED", False),
+        "nexscore": env_bool("NEXSCORE_ENABLED", False),
     }
 
 

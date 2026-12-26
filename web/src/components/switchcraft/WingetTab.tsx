@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { useState } from "react";
-import { Download, FileCode2, Search } from "lucide-react";
+import { Download, FileCode2, Info, Search, X } from "lucide-react";
 import { useI18n } from "../../i18n";
 import {
   downloadTextFile,
+  fetchWingetPackageDetail,
   generateWingetManifest,
   searchWingetPackages,
   type WingetManifestBundle,
   type WingetPackage,
+  type WingetPackageDetail,
 } from "../../lib/switchcraftApi";
 
 type ManifestTab = "installer" | "locale" | "version";
@@ -16,6 +18,7 @@ export function WingetTab({ disabled = false }: { disabled?: boolean }) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<WingetPackage[]>([]);
+  const [detail, setDetail] = useState<WingetPackageDetail | null>(null);
   const [pkgId, setPkgId] = useState("");
   const [name, setName] = useState("");
   const [version, setVersion] = useState("1.0.0");
@@ -48,6 +51,19 @@ export function WingetTab({ disabled = false }: { disabled?: boolean }) {
     setPublisher(pkg.publisher ?? "");
   };
 
+  const handleOpenDetail = async (pkg: WingetPackage) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const full = await fetchWingetPackageDetail(pkg.id);
+      setDetail(full);
+    } catch {
+      setNotice(t("common.error"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pkgId.trim() || !name.trim() || disabled) return;
@@ -55,12 +71,12 @@ export function WingetTab({ disabled = false }: { disabled?: boolean }) {
     setNotice(null);
     try {
       const bundle = await generateWingetManifest({
-        package_id: pkgId.trim(),
-        name: name.trim(),
-        version: version.trim() || "1.0.0",
+        package_identifier: pkgId.trim(),
+        package_name: name.trim(),
+        package_version: version.trim() || "1.0.0",
         publisher: publisher.trim() || undefined,
         installer_url: installerUrl.trim() || undefined,
-        sha256: sha256.trim() || undefined,
+        installer_sha256: sha256.trim() || undefined,
       });
       setManifest(bundle);
     } catch {
@@ -86,6 +102,13 @@ export function WingetTab({ disabled = false }: { disabled?: boolean }) {
         : `${manifest.package_id}.yaml`
     : "";
 
+  const handleDownloadAll = () => {
+    if (!manifest) return;
+    for (const [fname, content] of Object.entries(manifest.files)) {
+      downloadTextFile(fname, content, "text/yaml;charset=utf-8");
+    }
+  };
+
   return (
     <div className="space-y-4">
       <form onSubmit={(e) => void handleSearch(e)} className="flex flex-wrap gap-2">
@@ -105,19 +128,51 @@ export function WingetTab({ disabled = false }: { disabled?: boolean }) {
       {results.length > 0 && (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {results.map((pkg) => (
-            <button
-              key={pkg.id}
-              type="button"
-              onClick={() => handleSelect(pkg)}
-              className="rounded-xl border border-border bg-surface/50 p-3 text-left transition hover:border-sky-400/40"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-xs font-semibold text-text">{pkg.name}</span>
-                <span className="font-mono text-[10px] text-text-muted">{pkg.version}</span>
-              </div>
-              <div className="truncate font-mono text-[10px] text-accent-text">{pkg.id}</div>
-            </button>
+            <div key={pkg.id} className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface/50 p-3">
+              <button type="button" onClick={() => handleSelect(pkg)} className="min-w-0 flex-1 text-left">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs font-semibold text-text">{pkg.name}</span>
+                  <span className="font-mono text-[10px] text-text-muted">{pkg.version}</span>
+                </div>
+                <div className="truncate font-mono text-[10px] text-accent-text">{pkg.id}</div>
+              </button>
+              <button
+                type="button"
+                aria-label={`Details for ${pkg.id}`}
+                onClick={() => void handleOpenDetail(pkg)}
+                className="rounded-lg border border-border bg-bg/70 p-1.5 text-text-muted hover:text-text"
+              >
+                <Info className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
           ))}
+        </div>
+      )}
+
+      {detail && (
+        <div role="dialog" aria-modal="true" aria-label={detail.name} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-surface p-5 space-y-3 shadow-xl">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-text">{detail.name}</h3>
+                <p className="font-mono text-[11px] text-accent-text">{detail.id} · v{detail.version}</p>
+              </div>
+              <button type="button" aria-label="Close" onClick={() => setDetail(null)} className="rounded-lg border border-border p-1 text-text-muted hover:text-text">
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            {detail.description && <p className="text-xs text-text-muted">{detail.description}</p>}
+            <dl className="grid grid-cols-2 gap-2 text-xs">
+              {detail.publisher && <div><dt className="text-[10px] text-text-subtle">Publisher</dt><dd className="text-text">{detail.publisher}</dd></div>}
+              {detail.license && <div><dt className="text-[10px] text-text-subtle">License</dt><dd className="text-text">{detail.license}</dd></div>}
+              {detail.silent_switches && <div className="col-span-2"><dt className="text-[10px] text-text-subtle">Silent Switches</dt><dd className="font-mono text-text">{detail.silent_switches}</dd></div>}
+            </dl>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => { handleSelect(detail); setDetail(null); }} className="rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-semibold text-on-accent">
+                Use in Manifest
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -151,22 +206,22 @@ export function WingetTab({ disabled = false }: { disabled?: boolean }) {
                   type="button"
                   aria-pressed={activeFile === tab}
                   onClick={() => setActiveFile(tab)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
-                    activeFile === tab ? "bg-sky-500/20 text-accent-text" : "border border-border text-text-muted"
-                  }`}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-medium ${activeFile === tab ? "bg-sky-500/20 text-accent-text" : "border border-border text-text-muted"}`}
                 >
                   {tab}.yaml
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              onClick={() => downloadTextFile(currentFilename, currentContent, "text/yaml;charset=utf-8")}
-              className="inline-flex items-center gap-1 rounded-lg bg-sky-500/20 px-2.5 py-1 text-xs font-medium text-accent-text"
-            >
-              <Download className="h-3 w-3" aria-hidden="true" />
-              {t("switchcraft.download")}
-            </button>
+            <div className="flex gap-1.5">
+              <button type="button" onClick={() => downloadTextFile(currentFilename, currentContent, "text/yaml;charset=utf-8")} className="inline-flex items-center gap-1 rounded-lg bg-sky-500/20 px-2.5 py-1 text-xs font-medium text-accent-text">
+                <Download className="h-3 w-3" aria-hidden="true" />
+                {t("switchcraft.download")}
+              </button>
+              <button type="button" onClick={handleDownloadAll} className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs text-text hover:bg-surface-2">
+                <Download className="h-3 w-3" aria-hidden="true" />
+                All 3
+              </button>
+            </div>
           </div>
           <pre className="max-h-72 overflow-auto rounded-xl bg-surface/60 p-3 font-mono text-[11px] text-text">{currentContent}</pre>
         </div>

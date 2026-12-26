@@ -1,19 +1,36 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { useRef, useState } from "react";
-import { Copy, FileUp, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Copy, FileUp, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { useI18n } from "../../i18n";
 import { analyzeInstaller, type SwitchCraftAnalyzeResult } from "../../lib/switchcraftApi";
 
 export interface AnalyzerTabProps {
   disabled?: boolean;
   result: SwitchCraftAnalyzeResult | null;
-  onAnalyzed: (res: SwitchCraftAnalyzeResult) => void;
+  onAnalyzed: (res: SwitchCraftAnalyzeResult | null) => void;
+}
+
+function parseOsvInput(raw: string): Array<{ name: string; version: string }> | undefined {
+  const items = raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const idx = part.lastIndexOf("@");
+      if (idx <= 0) return null;
+      return { name: part.slice(0, idx).trim(), version: part.slice(idx + 1).trim() };
+    })
+    .filter((p): p is { name: string; version: string } => Boolean(p && p.name && p.version));
+  return items.length > 0 ? items : undefined;
 }
 
 export function AnalyzerTab({ disabled = false, result, onAnalyzed }: AnalyzerTabProps) {
   const { t } = useI18n();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [checkVt, setCheckVt] = useState(false);
+  const [checkOsv, setCheckOsv] = useState(false);
+  const [osvInput, setOsvInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -23,13 +40,26 @@ export function AnalyzerTab({ disabled = false, result, onAnalyzed }: AnalyzerTa
     setBusy(true);
     setError(null);
     try {
-      const analyzed = await analyzeInstaller(file);
+      const analyzed = await analyzeInstaller(file, {
+        check_vt: checkVt,
+        osv_packages: checkOsv ? parseOsvInput(osvInput) ?? osvInput.trim() : undefined,
+      });
       onAnalyzed(analyzed);
     } catch {
       setError(t("common.error"));
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleClear = () => {
+    onAnalyzed(null);
+    setError(null);
+    setCheckVt(false);
+    setCheckOsv(false);
+    setOsvInput("");
+    setCopied(false);
+    if (inputRef.current) inputRef.current.value = "";
   };
 
   const handleCopyHash = async () => {
@@ -45,6 +75,47 @@ export function AnalyzerTab({ disabled = false, result, onAnalyzed }: AnalyzerTa
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-surface/40 px-4 py-3 text-xs text-text">
+        <label className="inline-flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={checkOsv}
+            disabled={disabled || busy}
+            onChange={(e) => setCheckOsv(e.target.checked)}
+            className="rounded border-border"
+          />
+          <span>OSV Vulnerability Check</span>
+        </label>
+        <label className="inline-flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={checkVt}
+            disabled={disabled || busy}
+            onChange={(e) => setCheckVt(e.target.checked)}
+            className="rounded border-border"
+          />
+          <span>VirusTotal Hash Check</span>
+        </label>
+        {checkOsv && (
+          <input
+            value={osvInput}
+            onChange={(e) => setOsvInput(e.target.value)}
+            disabled={disabled || busy}
+            placeholder="OSV packages (e.g. openssl@3.0.12, zlib@1.2.13)"
+            className="min-w-[240px] flex-1 rounded-xl border border-border bg-bg/70 px-3 py-1.5 font-mono text-[11px] text-text"
+          />
+        )}
+        <button
+          type="button"
+          disabled={disabled || busy}
+          onClick={handleClear}
+          className="ml-auto inline-flex items-center gap-1 rounded-xl border border-border bg-bg/70 px-3 py-1.5 text-xs text-text-muted hover:text-text disabled:opacity-50"
+        >
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
+          Clear
+        </button>
+      </div>
+
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -57,9 +128,7 @@ export function AnalyzerTab({ disabled = false, result, onAnalyzed }: AnalyzerTa
           void handleFile(e.dataTransfer.files?.[0]);
         }}
         className={`flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed p-8 text-center transition ${
-          dragging
-            ? "border-sky-400 bg-sky-500/10"
-            : "border-border bg-surface/40"
+          dragging ? "border-sky-400 bg-sky-500/10" : "border-border bg-surface/40"
         } ${disabled ? "opacity-60" : ""}`}
       >
         <FileUp className="h-8 w-8 text-accent-text" aria-hidden="true" />

@@ -213,6 +213,7 @@ async def get_capabilities(request: web.Request) -> web.Response:
 async def get_client_bootstrap(request: web.Request) -> web.Response:
     """Return strictly non-secret central defaults for connecting TV, Phone, Web & Desktop clients."""
     from server.bootstrap_config import build_client_bootstrap_payload
+    from server.config import get_feature_flags
 
     uid = request_user(request)
     caps_resp = await detect_capabilities_live(uid)
@@ -221,6 +222,7 @@ async def get_client_bootstrap(request: web.Request) -> web.Response:
         capabilities=caps_resp.get("capabilities") or {},
         instance_cfg=inst,
     )
+    payload["features"] = {**(payload.get("features") or {}), **get_feature_flags()}
     return web.json_response(payload)
 
 
@@ -257,7 +259,7 @@ async def update_setup(request: web.Request) -> web.Response:
     if not isinstance(body, dict):
         return web.json_response({"error": "json object required"}, status=400)
     updated = save_instance_config({**body, "setup_completed": True})
-    if "preset" in body or "integrations" in body or "smarthome" in body:
+    if any(k in body for k in ("preset", "integrations", "smarthome", "features", "plugin_defaults")):
         from server.bootstrap_config import STATE_FILENAME, _atomic_write_json, _deep_merge, load_server_config_state
         from server.presets import get_preset, normalize_preset_id
         from pathlib import Path
@@ -267,6 +269,13 @@ async def update_setup(request: web.Request) -> web.Response:
         preset_data = get_preset(preset_id)
         state["preset"] = preset_id
         state["instance"] = _deep_merge(state.get("instance") or {}, {"instance_name": updated["instance_name"], "default_locale": updated["default_locale"], "public_url": updated["public_url"]})
+        if isinstance(body.get("features"), dict):
+            state["features"] = _deep_merge(state.get("features") or preset_data["features"], body["features"])
+        if isinstance(body.get("plugin_defaults"), dict):
+            state["plugin_defaults"] = _deep_merge(
+                state.get("plugin_defaults") or dict(preset_data.get("plugin_defaults") or {}),
+                body["plugin_defaults"],
+            )
         if isinstance(body.get("integrations"), dict):
             state["integrations"] = _deep_merge(state.get("integrations") or {}, body["integrations"])
         if isinstance(body.get("smarthome"), dict):

@@ -11,8 +11,9 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 
+from .community_switches import search_community_switches
 from .core_loader import (
     get_max_upload_bytes,
     get_switchcraft_data_dir,
@@ -23,6 +24,8 @@ from .ops import (
     analyze_installer_file,
     build_intunewin_from_uploads,
     request_ai_suggestion,
+    resolve_artifact_path,
+    save_intunewin_artifact,
     save_upload_limited,
 )
 from .routes_graph import register_graph_crud_and_relay_routes
@@ -32,12 +35,14 @@ from .windows_relay import RELAY_ACTIONS, WindowsAgentRegistry
 CAPABILITIES: tuple[str, ...] = (
     "analyze",
     "intunewin",
+    "artifacts",
     "generate_ps",
     "generate_psadt",
     "generate_macos",
     "generate_winget_manifest",
     "generate_wsb",
     "winget_search",
+    "community_switches",
     "ai_suggest",
     "graph_intune",
     "graph_entra",
@@ -61,6 +66,24 @@ def _disabled() -> JSONResponse:
 
 def _noop_auth() -> None:
     return None
+
+
+def _serialize_winget_pkg(pkg: Any) -> dict[str, Any]:
+    pkg_id = getattr(pkg, "package_identifier", "")
+    version = getattr(pkg, "latest_version", "")
+    return {
+        "id": pkg_id,
+        "package_identifier": pkg_id,
+        "name": getattr(pkg, "name", ""),
+        "publisher": getattr(pkg, "publisher", ""),
+        "version": version,
+        "latest_version": version,
+        "description": getattr(pkg, "description", ""),
+        "homepage": getattr(pkg, "homepage", ""),
+        "license": getattr(pkg, "license", ""),
+        "tags": list(getattr(pkg, "tags", []) or []),
+        "source": getattr(pkg, "source", ""),
+    }
 
 
 def build_switchcraft_router(state: Any = None, get_user: Any | None = None) -> APIRouter:
@@ -127,16 +150,15 @@ def build_switchcraft_router(state: Any = None, get_user: Any | None = None) -> 
                 return JSONResponse({"ok": False, "error": "analyze_failed", "message": str(exc)}, status_code=400)
 
         if record_history:
-            analysis = result.get("analysis") or {}
             store.add_item(
                 "history",
                 {
                     "kind": "analyze",
                     "file_name": orig_name,
-                    "installer_type": analysis.get("installer_type"),
-                    "product_name": analysis.get("product_name"),
-                    "product_version": analysis.get("product_version"),
-                    "sha256": analysis.get("sha256"),
+                    "installer_type": result.get("installer_type"),
+                    "product_name": result.get("product_name"),
+                    "product_version": result.get("product_version"),
+                    "sha256": result.get("sha256"),
                 },
                 state=state,
                 max_items=500,
@@ -150,6 +172,7 @@ def build_switchcraft_router(state: Any = None, get_user: Any | None = None) -> 
         setup_file: str | None = Form(None),
         package_name: str | None = Form(None),
         output_filename: str | None = Form(None),
+        output_name: str | None = Form(None),
         return_base64: bool = Form(True),
     ) -> Any:
         if (resp := _gate()) is not None:
@@ -160,24 +183,43 @@ def build_switchcraft_router(state: Any = None, get_user: Any | None = None) -> 
                 extra_files,
                 setup_file=setup_file,
                 package_name=package_name,
-                output_filename=output_filename,
+                output_filename=output_filename or output_name,
                 state=state,
             )
         except Exception as exc:  # noqa: BLE001
             return JSONResponse({"ok": False, "error": "intunewin_failed", "message": str(exc)}, status_code=400)
 
+        artifact_id, _ = save_intunewin_artifact(raw_bytes, state=state)
+        download_url = f"/api/v1/switchcraft/artifacts/{artifact_id}"
+
         if not return_base64:
             headers = {
                 "Content-Disposition": f'attachment; filename="{meta["output_filename"]}"',
                 "X-Setup-File": meta["setup_file"],
+                "X-Artifact-Id": artifact_id,
             }
             return Response(content=raw_bytes, media_type="application/octet-stream", headers=headers)
 
         return {
             "ok": True,
+            "artifact_id": artifact_id,
+            "download_url": download_url,
             **meta,
             "intunewin_b64": base64.b64encode(raw_bytes).decode("ascii"),
         }
+
+    @router.get("/artifacts/{artifact_id}", dependencies=auth_deps)
+    async def get_artifact(artifact_id: str) -> Any:
+        if (resp := _gate()) is not None:
+            return resp
+        path = resolve_artifact_path(artifact_id, state=state)
+        if path is None:
+            return JSONResponse({"ok": False, "error": "not_found"}, status_code=404)
+        return FileResponse(
+            path=str(path),
+            filename=f"{artifact_id}.intunewin",
+            media_type="application/octet-stream",
+        )
 
     @router.post("/generate/ps", dependencies=auth_deps)
     async def generate_ps(request: Request) -> Any:
@@ -201,14 +243,23 @@ def build_switchcraft_router(state: Any = None, get_user: Any | None = None) -> 
             version=str(body.get("version") or "1.0.0"),
             product_code=body.get("product_code"),
         )
-        result: dict[str, Any] = {"ok": True, "script": script, "filename": "install.ps1"}
+        files: dict[str, str] = {"install.ps1": script}
+        result: dict[str, Any] = {
+            "ok": True,
+            "content": script,
+            "script": script,
+            "filename": "install.ps1",
+            "files": files,
+        }
         if body.get("include_detection", True):
-            result["detection_script"] = generate_intune_detection_ps1(
+            det = generate_intune_detection_ps1(
                 app_name=app_name,
                 min_version=body.get("min_version") or body.get("version"),
                 product_code=body.get("product_code"),
                 file_path=body.get("detection_file_path"),
             )
+            result["detection_script"] = det
+            files["detect.ps1"] = det
         return result
 
     @router.post("/generate/psadt", dependencies=auth_deps)
@@ -234,7 +285,8 @@ def build_switchcraft_router(state: Any = None, get_user: Any | None = None) -> 
             app_arch=str(body.get("app_arch") or "x64"),
             app_lang=str(body.get("app_lang") or "EN"),
         )
-        return {"ok": True, "script": script, "filename": "Invoke-AppDeployToolkit.ps1"}
+        fname = "Invoke-AppDeployToolkit.ps1"
+        return {"ok": True, "content": script, "script": script, "filename": fname, "files": {fname: script}}
 
     @router.post("/generate/macos", dependencies=auth_deps)
     async def generate_macos(request: Request) -> Any:
@@ -261,9 +313,16 @@ def build_switchcraft_router(state: Any = None, get_user: Any | None = None) -> 
             pre_install=str(body.get("pre_install") or ""),
             post_install=str(body.get("post_install") or ""),
         )
-        result: dict[str, Any] = {"ok": True, "script": script, "filename": "install.sh"}
+        files: dict[str, str] = {"install.sh": script}
+        result: dict[str, Any] = {
+            "ok": True,
+            "content": script,
+            "script": script,
+            "filename": "install.sh",
+            "files": files,
+        }
         if body.get("include_mobileconfig"):
-            result["mobileconfig"] = generate_macos_mobileconfig(
+            profile = generate_macos_mobileconfig(
                 identifier=str(body.get("profile_identifier") or f"{meta.bundle_id or 'com.example.app'}.profile"),
                 display_name=str(meta.product_name or "Managed App"),
                 payload_type=str(body.get("payload_type") or "com.apple.security.firewall"),
@@ -271,6 +330,8 @@ def build_switchcraft_router(state: Any = None, get_user: Any | None = None) -> 
                 organization=str(body.get("organization") or "Organization"),
                 description=str(body.get("description") or "Managed configuration profile"),
             )
+            result["mobileconfig"] = profile
+            files["profile.mobileconfig"] = profile
         return result
 
     @router.post("/generate/winget-manifest", dependencies=auth_deps)
@@ -313,8 +374,11 @@ def build_switchcraft_router(state: Any = None, get_user: Any | None = None) -> 
                 description=body.get("description"),
                 tags=list(body["tags"]) if body.get("tags") else None,
             )
+            first_name, first_content = next(iter(bundle.files.items()), ("", ""))
             return {
                 "ok": True,
+                "content": first_content,
+                "filename": first_name,
                 "package_identifier": bundle.package_identifier,
                 "package_version": bundle.package_version,
                 "default_locale": bundle.default_locale,
@@ -346,7 +410,7 @@ def build_switchcraft_router(state: Any = None, get_user: Any | None = None) -> 
             memory_in_mb=int(body["memory_in_mb"]) if body.get("memory_in_mb") is not None else None,
             default_read_only=bool(body.get("default_read_only", True)),
         )
-        return {"ok": True, "wsb": wsb_xml, "filename": "sandbox.wsb"}
+        return {"ok": True, "content": wsb_xml, "wsb": wsb_xml, "filename": "sandbox.wsb", "files": {"sandbox.wsb": wsb_xml}}
 
     @router.get("/winget/search", dependencies=auth_deps)
     async def winget_search(q: str = "", take: int = 10) -> Any:
@@ -359,26 +423,36 @@ def build_switchcraft_router(state: Any = None, get_user: Any | None = None) -> 
         client = getattr(state, "switchcraft_winget_client", None) or WingetClient()
         try:
             packages = client.search_packages(q, take=max(1, min(take, 50)))
-            return {
-                "ok": True,
-                "query": q,
-                "packages": [
-                    {
-                        "package_identifier": p.package_identifier,
-                        "name": p.name,
-                        "publisher": p.publisher,
-                        "latest_version": p.latest_version,
-                        "description": p.description,
-                        "homepage": p.homepage,
-                        "license": p.license,
-                        "tags": list(p.tags),
-                        "source": p.source,
-                    }
-                    for p in packages
-                ],
-            }
+            return {"ok": True, "query": q, "packages": [_serialize_winget_pkg(p) for p in packages]}
         except Exception as exc:  # noqa: BLE001
             return JSONResponse({"ok": False, "error": "winget_error", "message": str(exc)}, status_code=502)
+
+    @router.get("/winget/package/{pkg_id:path}", dependencies=auth_deps)
+    async def winget_package_detail(pkg_id: str) -> Any:
+        if (resp := _gate()) is not None:
+            return resp
+        if not load_packaging_core():
+            return JSONResponse({"error": "packaging_core_unavailable"}, status_code=503)
+        from faserf_packaging.clients.winget_client import WingetClient
+
+        clean_id = pkg_id.strip()
+        if not clean_id or ".." in clean_id or "\x00" in clean_id:
+            return JSONResponse({"ok": False, "error": "invalid_package_id"}, status_code=400)
+        client = getattr(state, "switchcraft_winget_client", None) or WingetClient()
+        try:
+            pkg = client.get_package(clean_id)
+            if pkg is None:
+                return JSONResponse({"ok": False, "error": "not_found"}, status_code=404)
+            return {"ok": True, "package": _serialize_winget_pkg(pkg)}
+        except Exception as exc:  # noqa: BLE001
+            return JSONResponse({"ok": False, "error": "winget_error", "message": str(exc)}, status_code=502)
+
+    @router.get("/community-switches", dependencies=auth_deps)
+    async def community_switches(q: str = "") -> Any:
+        if (resp := _gate()) is not None:
+            return resp
+        matches = search_community_switches(q)
+        return {"ok": True, "query": q, "items": matches, "switches": matches}
 
     @router.post("/ai/suggest", dependencies=auth_deps)
     async def ai_suggest(request: Request) -> Any:

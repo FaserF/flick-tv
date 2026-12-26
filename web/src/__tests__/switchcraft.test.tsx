@@ -31,11 +31,11 @@ describe("SwitchCraftView", () => {
     );
   });
 
-  it("uploads installer in AnalyzerTab and previews PS/PSADT/WSB scripts in PackagingWizardTab", async () => {
+  it("uploads installer with OSV/VT flags, previews PSADT v4, and builds .intunewin", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
-      if (url.includes("/api/v1/switchcraft/agent-status")) {
-        return new Response(JSON.stringify({ online: false }), { status: 200 });
+      if (url.includes("/api/v1/switchcraft/windows-agent/status")) {
+        return new Response(JSON.stringify({ windows_agent_online: false, agents: [] }), { status: 200 });
       }
       if (url.includes("/api/v1/switchcraft/analyze")) {
         return new Response(
@@ -46,7 +46,6 @@ describe("SwitchCraftView", () => {
             product_name: "DemoApp",
             version: "1.2.3",
             silent_install: "/qn /norestart",
-            msi_product_code: "{1234-5678}",
             osv_status: "clean",
             osv_vulns: 0,
             vt_status: "clean",
@@ -55,17 +54,30 @@ describe("SwitchCraftView", () => {
           { status: 200 },
         );
       }
-      if (url.includes("/api/v1/switchcraft/package/script")) {
+      if (url.includes("/api/v1/switchcraft/generate/psadt")) {
         return new Response(
           JSON.stringify({
-            format: "psadt_v4",
+            ok: true,
             filename: "Invoke-AppDeployToolkit.ps1",
             content: "Start-ADTMsiProcess -Action Install -FilePath 'DemoApp-1.2.3.msi'",
           }),
           { status: 200 },
         );
       }
-      return new Response(JSON.stringify({}), { status: 200 });
+      if (url.includes("/api/v1/switchcraft/intunewin")) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            artifact_id: "art-1",
+            filename: "DemoApp.intunewin",
+            download_url: "/api/v1/switchcraft/artifacts/art-1",
+            detection_xml: "<ApplicationInfo />",
+            size_bytes: 2048,
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ ok: true, items: [] }), { status: 200 });
     });
 
     render(
@@ -73,6 +85,12 @@ describe("SwitchCraftView", () => {
         <SwitchCraftView />
       </I18nProvider>,
     );
+
+    fireEvent.click(screen.getByLabelText("VirusTotal Hash Check"));
+    fireEvent.click(screen.getByLabelText("OSV Vulnerability Check"));
+    fireEvent.change(screen.getByPlaceholderText(/OSV packages/), {
+      target: { value: "openssl@3.0.12" },
+    });
 
     const fileInput = screen.getByLabelText("Select installer");
     const file = new File(["binary"], "DemoApp-1.2.3.msi", { type: "application/octet-stream" });
@@ -82,25 +100,119 @@ describe("SwitchCraftView", () => {
     expect(screen.getByText("MSI")).toBeTruthy();
     expect(screen.getByText("OSV: clean (0)")).toBeTruthy();
 
+    const analyzeCall = fetchMock.mock.calls.find(([u]) => String(u).includes("/api/v1/switchcraft/analyze"));
+    const analyzeBody = analyzeCall?.[1]?.body as FormData;
+    expect(analyzeBody.get("check_vt")).toBe("true");
+    expect(analyzeBody.get("osv_packages")).toBe(JSON.stringify([{ name: "openssl", version: "3.0.12" }]));
+
     fireEvent.click(screen.getByRole("tab", { name: "Packaging Wizard" }));
     fireEvent.click(screen.getByRole("button", { name: "PSADT v4" }));
+    fireEvent.change(screen.getByPlaceholderText("Contoso"), { target: { value: "AcmeCorp" } });
     fireEvent.click(screen.getByRole("button", { name: "Preview Script" }));
 
-    await waitFor(() =>
-      expect(screen.getByText(/Start-ADTMsiProcess/)).toBeTruthy(),
-    );
-    expect(screen.getByText("Invoke-AppDeployToolkit.ps1")).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringContaining("/api/v1/switchcraft/package/script"),
-      expect.objectContaining({ method: "POST" }),
-    );
+    await waitFor(() => expect(screen.getByText(/Start-ADTMsiProcess/)).toBeTruthy());
+    const psadtCall = fetchMock.mock.calls.find(([u]) => String(u).includes("/api/v1/switchcraft/generate/psadt"));
+    expect(JSON.parse(String(psadtCall?.[1]?.body))).toMatchObject({
+      app_vendor: "AcmeCorp",
+      app_arch: "x64",
+    });
+
+    const iwInput = screen.getByLabelText("Select installer for .intunewin");
+    fireEvent.change(iwInput, { target: { files: [file] } });
+    fireEvent.click(screen.getByRole("button", { name: "Build .intunewin" }));
+    await waitFor(() => expect(screen.getByText("DemoApp.intunewin")).toBeTruthy());
+    expect(screen.getByText("<ApplicationInfo />")).toBeTruthy();
   });
 
-  it("grays out WindowsLocalToolsTab when agent offline and calls relay when online", async () => {
+  it("handles Intune/Entra/Exchange, Winget detail modal, Stacks/Library/Community DB safely", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
-      if (url.includes("/api/v1/switchcraft/agent-status")) {
-        return new Response(JSON.stringify({ online: false }), { status: 200 });
+      if (url.includes("/api/v1/switchcraft/windows-agent/status")) {
+        return new Response(JSON.stringify({ windows_agent_online: false, agents: [] }), { status: 200 });
+      }
+      if (url.includes("/api/v1/switchcraft/intune/apps")) {
+        return new Response(JSON.stringify({ apps: [{ id: "a1", display_name: "7-Zip" }] }), { status: 200 });
+      }
+      if (url.includes("/api/v1/switchcraft/intune/scripts")) {
+        return new Response(JSON.stringify({ scripts: [] }), { status: 200 });
+      }
+      if (url.includes("/api/v1/switchcraft/entra/groups/g1/members")) {
+        return new Response(JSON.stringify({ members: [{ id: "u1", display_name: "Alice" }] }), { status: 200 });
+      }
+      if (url.includes("/api/v1/switchcraft/entra/groups")) {
+        return new Response(JSON.stringify({ groups: [{ id: "g1", display_name: "Pilot Users", member_count: 1 }] }), { status: 200 });
+      }
+      if (url.includes("/api/v1/switchcraft/exchange/mailflow")) {
+        return new Response(JSON.stringify({ ok: true, action: "traffic_stats", sent: 42 }), { status: 200 });
+      }
+      if (url.includes("/api/v1/switchcraft/winget/search")) {
+        return new Response(
+          JSON.stringify({ packages: [{ package_identifier: "7zip.7zip", name: "7-Zip", latest_version: "24.09" }] }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/api/v1/switchcraft/winget/package/7zip.7zip")) {
+        return new Response(
+          JSON.stringify({ package_identifier: "7zip.7zip", name: "7-Zip", latest_version: "24.09", publisher: "Igor Pavlov" }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/api/v1/switchcraft/stacks")) {
+        return new Response(JSON.stringify({ ok: true, items: [{ id: "s1", name: "Dev Stack" }] }), { status: 200 });
+      }
+      if (url.includes("/api/v1/switchcraft/library")) {
+        return new Response(JSON.stringify({ ok: true, items: [{ id: "l1", name: "Notepad++", silent_install: "/S" }] }), { status: 200 });
+      }
+      if (url.includes("/api/v1/switchcraft/history")) {
+        return new Response(JSON.stringify({ ok: true, items: [{ id: "h1", file_name: "setup.exe", installer_type: "NSIS", created_at: 1700000000000 }] }), { status: 200 });
+      }
+      if (url.includes("/api/v1/switchcraft/community-switches")) {
+        return new Response(JSON.stringify({ items: [{ name: "7-Zip", installer_type: "EXE", silent_install: "/S" }] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+
+    render(
+      <I18nProvider>
+        <SwitchCraftView />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Intune & Exchange" }));
+    await waitFor(() => expect(screen.getByText("7-Zip")).toBeTruthy());
+    fireEvent.click(screen.getByText("Pilot Users"));
+    await waitFor(() => expect(screen.getByText("Alice")).toBeTruthy());
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "traffic_stats" } });
+    fireEvent.click(screen.getByRole("button", { name: "Run Exchange Action" }));
+    await waitFor(() => expect(screen.getByText(/"sent": 42/)).toBeTruthy());
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/api/v1/switchcraft/exchange/mailflow"),
+      expect.objectContaining({ method: "POST", body: expect.stringContaining('"action":"traffic_stats"') }),
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Winget" }));
+    fireEvent.change(screen.getByPlaceholderText("Search Winget packages…"), { target: { value: "7zip" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() => expect(screen.getByText("7zip.7zip")).toBeTruthy());
+    fireEvent.click(screen.getByLabelText("Details for 7zip.7zip"));
+    await waitFor(() => expect(screen.getByText("Igor Pavlov")).toBeTruthy());
+    fireEvent.click(screen.getByLabelText("Close"));
+
+    fireEvent.click(screen.getByRole("tab", { name: "Stacks & History" }));
+    await waitFor(() => expect(screen.getByText("Dev Stack")).toBeTruthy());
+    expect(screen.getByText("Notepad++")).toBeTruthy();
+    expect(screen.getByText("setup.exe")).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText(/Search community switches/), { target: { value: "7-Zip" } });
+    const searchBtns = screen.getAllByRole("button", { name: "Search" });
+    fireEvent.click(searchBtns[0]);
+    await waitFor(() => expect(screen.getByText("/S")).toBeTruthy());
+  });
+
+  it("uses canonical relay actions and respects online/offline status", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/switchcraft/windows-agent/status")) {
+        return new Response(JSON.stringify({ windows_agent_online: false, agents: [] }), { status: 200 });
       }
       return new Response(JSON.stringify({}), { status: 200 });
     });
@@ -112,22 +224,20 @@ describe("SwitchCraftView", () => {
     );
 
     fireEvent.click(screen.getByRole("tab", { name: "Windows Local Tools" }));
-    await waitFor(() =>
-      expect(screen.getByText("Requires paired Windows Desktop app")).toBeTruthy(),
-    );
-    const offlineCard = document.querySelector('[data-relay-tool="registry_detection"]');
-    expect(offlineCard?.getAttribute("data-relay-disabled")).toBe("true");
+    await waitFor(() => expect(screen.getByText("Requires paired Windows Desktop app")).toBeTruthy());
+    expect(document.querySelector('[data-relay-tool="detect"]')?.getAttribute("data-relay-disabled")).toBe("true");
     unmount();
 
     fetchMock.mockImplementation(async (input) => {
       const url = String(input);
-      if (url.includes("/api/v1/switchcraft/agent-status")) {
-        return new Response(JSON.stringify({ online: true, agent_name: "Desktop-01" }), { status: 200 });
+      if (url.includes("/api/v1/switchcraft/windows-agent/status")) {
+        return new Response(
+          JSON.stringify({ windows_agent_online: true, agents: [{ agent_id: "w1", hostname: "Desktop-01" }] }),
+          { status: 200 },
+        );
       }
-      if (url.includes("/api/v1/switchcraft/windows-relay/registry_detection")) {
-        return new Response(JSON.stringify({ ok: true, action: "registry_detection", output: "FOUND HKLM\\Demo" }), {
-          status: 200,
-        });
+      if (url.includes("/api/v1/switchcraft/windows-relay/detect")) {
+        return new Response(JSON.stringify({ ok: true, action: "detect", output: "FOUND HKLM\\Demo" }), { status: 200 });
       }
       return new Response(JSON.stringify({}), { status: 200 });
     });
@@ -140,11 +250,10 @@ describe("SwitchCraftView", () => {
 
     await waitFor(() => expect(screen.getByText("Windows Agent: Desktop-01")).toBeTruthy());
     fireEvent.click(screen.getByRole("tab", { name: "Windows Local Tools" }));
-    const onlineCard = document.querySelector('[data-relay-tool="registry_detection"]');
-    expect(onlineCard?.getAttribute("data-relay-disabled")).toBe("false");
+    expect(document.querySelector('[data-relay-tool="detect"]')?.getAttribute("data-relay-disabled")).toBe("false");
+    expect(document.querySelector('[data-relay-tool="winget_list"]')).toBeTruthy();
 
-    const runButtons = screen.getAllByRole("button", { name: "Run" });
-    fireEvent.click(runButtons[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Run" })[0]);
     await waitFor(() => expect(screen.getByText("FOUND HKLM\\Demo")).toBeTruthy());
   });
 });

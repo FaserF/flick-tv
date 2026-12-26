@@ -158,7 +158,7 @@ def create_gateway_app(
     ).rstrip("/")
     resolved_static = static_dir or Path(os.environ.get("HUB_STATIC_DIR", str(Path(__file__).resolve().parent.parent / "web" / "dist")))
 
-    app = web.Application(client_max_size=64 * 1024 * 1024)
+    app = web.Application(client_max_size=260 * 1024 * 1024)
     app[KEY_MEDIA_URL] = resolved_media
     app[KEY_HERMES_URL] = resolved_hermes
     app[KEY_STATIC_DIR] = resolved_static

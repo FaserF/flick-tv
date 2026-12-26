@@ -302,11 +302,31 @@ internal fun FaserfOverlayHost(
                             onMessage(context.getString(R.string.store_export_copied, slug))
                         },
                         appsTabContent = {
+                            val appStorePlugin = ecosystem.pluginRuntime.appStorePlugin
                             de.faserf.appstore.AppStoreScreen(
-                                plugin = ecosystem.pluginRuntime.appStorePlugin,
+                                plugin = appStorePlugin,
                                 initialAppId = target.initialAppId,
+                                morphePortalUrl = ecoCfg.morphePortalUrl.ifBlank { ecoCfg.mediaHubUrl },
+                                morpheFeedToken = ecoCfg.morphePortalToken,
+                                isMorpheActive = ecosystem.isPluginActive("morphe"),
+                                onInstallMorpheApp = { entry ->
+                                    val url = entry.downloadUrl.trim()
+                                    if (url.isBlank()) {
+                                        onMessage("No download URL for ${entry.appName}")
+                                    } else scope.launch {
+                                        if (url.startsWith("https://", ignoreCase = true)) {
+                                            val req = de.faserf.appstore.InstallRequest(entry.packageName.ifBlank { entry.appName }, de.faserf.appstore.StoreBackend.GITHUB_RELEASES, entry.appName, versionName = entry.versionName, downloadUrl = url)
+                                            val res = de.faserf.appstore.StorePackageInstallerBridge(context).downloadAndInstall(req, url)
+                                            onMessage("${entry.appName}: ${res.message}")
+                                            if (res.state == de.faserf.appstore.InstallState.FAILED) openDocsUrl(url)
+                                        } else {
+                                            openDocsUrl(url)
+                                            onMessage("Opened download for ${entry.appName}")
+                                        }
+                                    }
+                                },
                                 onAcceptGplayTos = {
-                                    val m = ecosystem.pluginRuntime.appStorePlugin.manifest
+                                    val m = appStorePlugin.manifest
                                     val opts = ecosystem.pluginStoreController.configStore.load(m).options.toMutableMap()
                                     opts["gplayapi_tos_accepted"] = true
                                     opts["enable_gplayapi"] = true

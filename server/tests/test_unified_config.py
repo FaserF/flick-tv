@@ -60,8 +60,8 @@ def test_identity_env_overrides() -> None:
 
 def test_feature_flag_keys_match_dict() -> None:
     flags = get_feature_flags()
-    assert len(FEATURE_FLAG_KEYS) == len(flags) == 7
-    for key in ("media", "hermes", "webhooks", "calls", "finance", "ocr", "shop"):
+    assert len(FEATURE_FLAG_KEYS) == len(flags) == 10
+    for key in ("media", "hermes", "webhooks", "calls", "finance", "ocr", "shop", "switchcraft", "morphe", "nexscore"):
         assert key in flags
 
 

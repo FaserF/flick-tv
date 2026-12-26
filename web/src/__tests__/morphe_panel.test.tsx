@@ -26,24 +26,22 @@ describe("MorpheAppsPanel", () => {
     expect(onEnable).toHaveBeenCalledTimes(1);
   });
 
-  it("renders storage mode badge, catalog cards, runs, and triggers rebuild & deploy", async () => {
+  it("supports dual keys, check-updates, rebuild payload, and deploy", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = String(input);
       if (url.includes("/api/v1/morphe/status")) {
-        return new Response(
-          JSON.stringify({ storage_mode: "r2", patcher_version: "5.2.0" }),
-          { status: 200 },
-        );
+        return new Response(JSON.stringify({ storage_mode: "r2", patcher_version: "5.2.0" }), { status: 200 });
       }
       if (url.includes("/api/v1/morphe/catalog.json")) {
         return new Response(
           JSON.stringify({
             apps: [
               {
-                id: "video-client",
-                name: "Video Client",
+                app_id: "video-client",
+                app_name: "Video Client",
                 package_name: "org.example.video",
                 version: "19.16.39",
+                url: "https://example.invalid/video.apk",
                 patches: ["sponsor-skip", "amoled"],
               },
             ],
@@ -56,11 +54,28 @@ describe("MorpheAppsPanel", () => {
           JSON.stringify({
             runs: [
               {
-                id: "run-1",
+                run_id: "run-1",
                 app_id: "video-client",
-                status: "success",
-                started_at: "2026-12-26T01:00:00Z",
+                status: "succeeded",
+                created_at: "2026-12-26T01:00:00Z",
                 message: "APK uploaded",
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/api/v1/morphe/check-updates")) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            updates: [
+              {
+                app_id: "video-client",
+                app_name: "Video Client",
+                current_version: "19.16.39",
+                latest_version: "19.20.01",
+                update_available: true,
               },
             ],
           }),
@@ -86,13 +101,34 @@ describe("MorpheAppsPanel", () => {
     expect(screen.getByText("Storage: r2")).toBeTruthy();
     expect(screen.getByText("v5.2.0")).toBeTruthy();
     expect(screen.getByText("sponsor-skip")).toBeTruthy();
+    expect(screen.getByText("succeeded")).toBeTruthy();
     expect(screen.getByText("APK uploaded")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "APK" }).getAttribute("href")).toBe("https://example.invalid/video.apk");
+
+    fireEvent.click(screen.getByRole("button", { name: "Check Updates" }));
+    await waitFor(() => expect(screen.getByText(/19\.20\.01/)).toBeTruthy());
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/api/v1/morphe/check-updates"),
+      expect.anything(),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Trigger Rebuild" }));
     await waitFor(() => expect(screen.getByText("Morphe rebuild triggered.")).toBeTruthy());
-    expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringContaining("/api/v1/morphe/run"),
-      expect.objectContaining({ method: "POST" }),
+    const allRunCall = fetchMock.mock.calls.find(
+      ([u, i]) => String(u).includes("/api/v1/morphe/run") && i?.method === "POST",
+    );
+    expect(allRunCall?.[1]?.body).toBe("{}");
+
+    fireEvent.click(screen.getByRole("button", { name: "Rebuild" }));
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([u, i]) =>
+            String(u).includes("/api/v1/morphe/run") &&
+            i?.method === "POST" &&
+            i?.body === JSON.stringify({ app_id: "video-client" }),
+        ),
+      ).toBe(true),
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Deploy Fleet" }));

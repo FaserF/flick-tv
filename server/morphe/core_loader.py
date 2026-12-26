@@ -70,6 +70,31 @@ class MorpheConfig:
     repo_address: str
     java_available: bool
     has_feed_token: bool
+    keystore_b64: str = ""
+    keystore_path: str = ""
+    keystore_password: str = ""
+    key_password: str = ""
+    key_alias: str = ""
+    sign_required: bool = False
+
+    @property
+    def has_keystore(self) -> bool:
+        return bool((self.keystore_b64 or self.keystore_path) and self.keystore_password and self.key_alias)
+
+    def build_keystore_config(self) -> Any | None:
+        """Build a ``faserf_morphe.engine.signer.KeystoreConfig`` if configured."""
+        if not self.has_keystore or not load_morphe_core():
+            return None
+        from faserf_morphe.engine.signer import KeystoreConfig
+
+        ks_path = Path(self.keystore_path) if self.keystore_path else None
+        return KeystoreConfig(
+            store_password=self.keystore_password,
+            key_alias=self.key_alias,
+            key_password=self.key_password or self.keystore_password,
+            path=ks_path,
+            base64_data=self.keystore_b64,
+        )
 
     def to_status_dict(self) -> dict[str, Any]:
         return {
@@ -78,6 +103,8 @@ class MorpheConfig:
             "release_repo": self.release_repo,
             "java_available": self.java_available,
             "has_feed_token": self.has_feed_token,
+            "has_keystore": self.has_keystore,
+            "sign_required": self.sign_required,
             "core_available": load_morphe_core(),
         }
 
@@ -109,6 +136,14 @@ def get_morphe_config(state: Any = None) -> MorpheConfig:
     repo_address = str(
         os.getenv("MORPHE_REPO_ADDRESS") or opts.get("morphe_repo_address") or base_url
     ).strip()
+    keystore_b64 = str(os.getenv("MORPHE_KEYSTORE_B64") or opts.get("morphe_keystore_b64") or "").strip()
+    keystore_path = str(os.getenv("MORPHE_KEYSTORE_PATH") or opts.get("morphe_keystore_path") or "").strip()
+    keystore_password = str(
+        os.getenv("MORPHE_KEYSTORE_PASSWORD") or opts.get("morphe_keystore_password") or ""
+    ).strip()
+    key_password = str(os.getenv("MORPHE_KEY_PASSWORD") or opts.get("morphe_key_password") or "").strip()
+    key_alias = str(os.getenv("MORPHE_KEY_ALIAS") or opts.get("morphe_key_alias") or "").strip()
+    sign_required = _read_bool(os.getenv("MORPHE_SIGN_REQUIRED", opts.get("morphe_sign_required")), False)
     return MorpheConfig(
         enabled=is_morphe_enabled(state),
         storage_mode=storage_mode,
@@ -121,6 +156,12 @@ def get_morphe_config(state: Any = None) -> MorpheConfig:
         repo_address=repo_address,
         java_available=shutil.which("java") is not None,
         has_feed_token=bool(feed_token),
+        keystore_b64=keystore_b64,
+        keystore_path=keystore_path,
+        keystore_password=keystore_password,
+        key_password=key_password,
+        key_alias=key_alias,
+        sign_required=sign_required,
     )
 
 

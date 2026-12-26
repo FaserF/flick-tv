@@ -11,52 +11,66 @@ import {
 
 interface LocalToolDef {
   id: WindowsRelayAction;
-  titleKey: string;
-  descKey: string;
+  title: string;
+  description: string;
   placeholder: string;
   paramKey: string;
 }
 
 const LOCAL_TOOLS: LocalToolDef[] = [
   {
-    id: "registry_detection",
-    titleKey: "switchcraft.tool_registry",
-    descKey: "switchcraft.tool_registry_desc",
+    id: "detect",
+    title: "Detection Tester",
+    description: "Run installer/registry detection rules on paired Windows host.",
     placeholder: "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\...",
-    paramKey: "registry_path",
+    paramKey: "target",
   },
   {
-    id: "authenticode_sign",
-    titleKey: "switchcraft.tool_sign",
-    descKey: "switchcraft.tool_sign_desc",
+    id: "sign",
+    title: "Authenticode Signing",
+    description: "Sign installers or scripts with your code-signing certificate.",
     placeholder: "C:\\Packages\\setup.msi",
     paramKey: "file_path",
   },
   {
-    id: "winget_local",
-    titleKey: "switchcraft.tool_winget",
-    descKey: "switchcraft.tool_winget_desc",
+    id: "winget_install",
+    title: "winget Install",
+    description: "Install a Winget package locally on the paired Windows agent.",
     placeholder: "Mozilla.Firefox",
     paramKey: "package_id",
   },
   {
-    id: "bruteforce_help",
-    titleKey: "switchcraft.tool_bruteforce",
-    descKey: "switchcraft.tool_bruteforce_desc",
+    id: "winget_list",
+    title: "winget List",
+    description: "List installed packages via winget on the paired Windows agent.",
+    placeholder: "Optional filter (e.g. Firefox)",
+    paramKey: "query",
+  },
+  {
+    id: "winget_validate",
+    title: "winget Validate",
+    description: "Validate a Winget manifest directory with winget.exe.",
+    placeholder: "C:\\Manifests\\Publisher.App",
+    paramKey: "manifest_path",
+  },
+  {
+    id: "brute_force_help",
+    title: "Brute-force Help Parser",
+    description: "Probe silent switches using /?, /help, --help.",
     placeholder: "C:\\Temp\\installer.exe",
     paramKey: "file_path",
   },
   {
-    id: "sandbox_launch",
-    titleKey: "switchcraft.tool_sandbox",
-    descKey: "switchcraft.tool_sandbox_desc",
+    id: "launch_sandbox",
+    title: "Sandbox .wsb Launch",
+    description: "Test installer inside Windows Sandbox.",
     placeholder: "C:\\Packages\\test.wsb",
     paramKey: "wsb_path",
   },
   {
-    id: "sap_wizard",
-    titleKey: "switchcraft.tool_sap",
-    descKey: "switchcraft.tool_sap_desc",
+    id: "sap_admin",
+    title: "SAP Admin Tool",
+    description: "Generate or inspect SAP GUI deployment packages.",
     placeholder: "SAPGUI_800",
     paramKey: "package_name",
   },
@@ -80,9 +94,9 @@ export function WindowsLocalToolsTab({ agent, disabled = false }: WindowsLocalTo
     if (blocked) return;
     setRunning(tool.id);
     try {
-      const res = await runWindowsRelayAction(tool.id, {
-        [tool.paramKey]: params[tool.id] ?? "",
-      });
+      const value = params[tool.id] ?? "";
+      const payload: Record<string, unknown> = value ? { [tool.paramKey]: value } : {};
+      const res = await runWindowsRelayAction(tool.id, payload);
       setResults((prev) => ({ ...prev, [tool.id]: res }));
     } catch {
       setResults((prev) => ({
@@ -110,6 +124,12 @@ export function WindowsLocalToolsTab({ agent, disabled = false }: WindowsLocalTo
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {LOCAL_TOOLS.map((tool) => {
           const res = results[tool.id];
+          const formattedOutput =
+            res?.output ??
+            (res?.result !== undefined ? JSON.stringify(res.result, null, 2) : undefined) ??
+            res?.message ??
+            res?.error ??
+            (res?.ok ? t("common.action_done") : t("common.error"));
           return (
             <div
               key={tool.id}
@@ -122,9 +142,9 @@ export function WindowsLocalToolsTab({ agent, disabled = false }: WindowsLocalTo
               <div>
                 <h3 className="flex items-center gap-1.5 text-xs font-semibold text-text">
                   <Terminal className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
-                  {t(tool.titleKey)}
+                  {tool.title}
                 </h3>
-                <p className="mt-0.5 text-[11px] text-text-muted">{t(tool.descKey)}</p>
+                <p className="mt-0.5 text-[11px] text-text-muted">{tool.description}</p>
               </div>
               <div className="flex gap-2">
                 <input
@@ -150,7 +170,7 @@ export function WindowsLocalToolsTab({ agent, disabled = false }: WindowsLocalTo
                     res.ok ? "bg-emerald-500/10 text-ok" : "bg-rose-500/10 text-err"
                   }`}
                 >
-                  {res.output ?? res.error ?? (res.ok ? t("common.action_done") : t("common.error"))}
+                  {formattedOutput}
                 </pre>
               )}
             </div>

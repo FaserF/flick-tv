@@ -28,8 +28,10 @@ faserf-ai-core @ https://github.com/FaserF/repo-template/releases/download/v11.0
 faserf-addon-sdk @ https://github.com/FaserF/repo-template/releases/download/v11.0.0/faserf_addon_sdk-11.0.0-py3-none-any.whl
 faserf-update-core @ https://github.com/FaserF/repo-template/releases/download/v11.0.0/faserf_update_core-11.0.0-py3-none-any.whl
 # Optional SwitchCraft & Morphe single-container dependencies (opt-in at runtime)
-pefile>=2024.8.26
+boto3>=1.35.0
 olefile>=0.47
+pefile>=2024.8.26
 py7zr>=0.22.0
+requests>=2.32.0
 git+https://github.com/FaserF/repo-template.git@main#subdirectory=packages/faserf-packaging-core
 git+https://github.com/FaserF/repo-template.git@main#subdirectory=packages/faserf-morphe-core

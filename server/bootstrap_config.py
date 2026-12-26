@@ -102,7 +102,7 @@ def _validate_config(raw: dict[str, Any]) -> None:
     preset = raw.get("preset")
     if preset is not None and str(preset).strip().lower() not in PRESET_IDS:
         raise ValueError(f"Unknown preset={preset!r}; expected one of {PRESET_IDS}.")
-    for dict_key in ("instance", "features", "integrations", "smarthome", "client_defaults"):
+    for dict_key in ("instance", "features", "plugin_defaults", "integrations", "smarthome", "client_defaults"):
         if dict_key in raw and not isinstance(raw[dict_key], dict):
             raise ValueError(f"'{dict_key}' must be an object/mapping.")
     if "fleet" in raw and not isinstance(raw["fleet"], (dict, list)):
@@ -162,6 +162,7 @@ def load_server_config_state(data_dir: str | Path | None = None) -> dict[str, An
         "preset": preset["id"],
         "instance": {},
         "features": preset["features"],
+        "plugin_defaults": dict(preset.get("plugin_defaults") or {}),
         "integrations": {},
         "smarthome": {"entities": preset["smarthome_entities"], "custom_integrations": [], "systemd_allowlist": []},
         "fleet": [],
@@ -250,6 +251,10 @@ def run_startup_bootstrap_import(
             "preset": preset_id,
             "instance": _deep_merge(prev.get("instance") or {}, expanded.get("instance") or {}),
             "features": _deep_merge(preset_data["features"], expanded.get("features") or {}),
+            "plugin_defaults": _deep_merge(
+                dict(preset_data.get("plugin_defaults") or {}),
+                expanded.get("plugin_defaults") or {},
+            ),
             "integrations": _deep_merge(prev.get("integrations") or {}, expanded.get("integrations") or {}),
             "smarthome": {
                 "entities": merged_entities,
@@ -310,6 +315,9 @@ def build_client_bootstrap_payload(
     """Build strictly sanitized, non-secret central defaults payload for connecting clients."""
     state = load_server_config_state(data_dir)
     inst = instance_cfg or state.get("instance") or {}
+    preset_data = get_preset(state.get("preset", "default"))
+    features = _deep_merge(preset_data.get("features") or {}, state.get("features") or {})
+    plugin_defaults = _deep_merge(preset_data.get("plugin_defaults") or {}, state.get("plugin_defaults") or {})
     return {
         "ok": True,
         "schema_version": SUPPORTED_SCHEMA_VERSION,
@@ -317,6 +325,8 @@ def build_client_bootstrap_payload(
         "instance_name": inst.get("instance_name") or "Smart Home Launcher Hub",
         "default_locale": inst.get("default_locale") or "en",
         "capabilities": capabilities or {},
+        "features": {str(k): bool(v) for k, v in features.items()},
+        "plugin_defaults": {str(k): bool(v) for k, v in plugin_defaults.items()},
         "client_defaults": _strip_secrets_recursive(state.get("client_defaults") or {}),
         "smarthome_entities": get_configured_smarthome_entities(data_dir),
         "automation_templates": _strip_secrets_recursive(state.get("automations") or []),

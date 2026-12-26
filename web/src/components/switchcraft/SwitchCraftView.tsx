@@ -41,7 +41,11 @@ export function SwitchCraftView({
 }: SwitchCraftViewProps) {
   const { t } = useI18n();
   const [tab, setTab] = useState<SwitchCraftTabId>("analyzer");
-  const [agent, setAgent] = useState<SwitchCraftAgentStatus>({ online: false });
+  const [agent, setAgent] = useState<SwitchCraftAgentStatus>({
+    online: false,
+    windows_agent_online: false,
+    agents: [],
+  });
   const [analysis, setAnalysis] = useState<SwitchCraftAnalyzeResult | null>(null);
   const [enabling, setEnabling] = useState(false);
 

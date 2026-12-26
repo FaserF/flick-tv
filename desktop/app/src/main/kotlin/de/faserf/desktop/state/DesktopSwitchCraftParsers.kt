@@ -11,28 +11,31 @@ import org.json.JSONObject
 
 /** Pure JSON decoders for incoming SwitchCraft `switchcraft_relay` requests. */
 internal object DesktopSwitchCraftParsers {
-    fun parseDetectionRule(obj: JSONObject): DetectionRule? = when (obj.optString("type").lowercase()) {
-        "file" -> DetectionRule.FileDetectionRule(
-            path = obj.optString("path"),
-            exactVersion = obj.optString("exact_version").ifBlank { null },
-            minVersion = obj.optString("min_version").ifBlank { null },
-        )
-        "registry" -> {
-            val root = when (obj.optString("root").uppercase()) {
-                "HKCU", "CURRENT_USER" -> WindowsRegistry.Root.CURRENT_USER
-                "HKCR", "CLASSES_ROOT" -> WindowsRegistry.Root.CLASSES_ROOT
-                else -> WindowsRegistry.Root.LOCAL_MACHINE
-            }
-            DetectionRule.RegistryDetectionRule(
-                root = root,
-                keyPath = obj.optString("key_path"),
-                valueName = obj.optString("value_name"),
-                expectedValue = obj.optString("expected_value").ifBlank { null },
-                checkExistsOnly = obj.optBoolean("check_exists_only", false),
+    fun parseDetectionRule(obj: JSONObject): DetectionRule? {
+        val src = obj.optJSONObject("rule") ?: obj
+        return when (src.optString("type").lowercase()) {
+            "file" -> DetectionRule.FileDetectionRule(
+                path = src.optString("path"),
+                exactVersion = src.optString("exact_version").ifBlank { null },
+                minVersion = src.optString("min_version").ifBlank { null },
             )
+            "registry" -> {
+                val root = when (src.optString("root").uppercase()) {
+                    "HKCU", "CURRENT_USER" -> WindowsRegistry.Root.CURRENT_USER
+                    "HKCR", "CLASSES_ROOT" -> WindowsRegistry.Root.CLASSES_ROOT
+                    else -> WindowsRegistry.Root.LOCAL_MACHINE
+                }
+                DetectionRule.RegistryDetectionRule(
+                    root = root,
+                    keyPath = src.optString("key_path"),
+                    valueName = src.optString("value_name"),
+                    expectedValue = src.optString("expected_value").ifBlank { null },
+                    checkExistsOnly = src.optBoolean("check_exists_only", false),
+                )
+            }
+            "msi" -> DetectionRule.MsiProductCodeRule(src.optString("product_code"))
+            else -> null
         }
-        "msi" -> DetectionRule.MsiProductCodeRule(obj.optString("product_code"))
-        else -> null
     }
 
     fun parseWsbConfig(obj: JSONObject): WsbConfig {
@@ -58,23 +61,26 @@ internal object DesktopSwitchCraftParsers {
         )
     }
 
-    fun parseSapCommand(obj: JSONObject): SapPackageCommand? = when (obj.optString("command").lowercase()) {
-        "single_file", "create" -> {
-            val pkgs = obj.optJSONArray("packages")?.let { arr ->
-                (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }
-            }.orEmpty()
-            SapPackageCommand.SingleFileInstaller(
-                sourceServerDir = obj.optString("source_server_dir"),
-                outputPath = obj.optString("output_path"),
-                packages = pkgs,
-                silent = obj.optBoolean("silent", false),
+    fun parseSapCommand(obj: JSONObject): SapPackageCommand? {
+        val kind = obj.optString("command").ifBlank { obj.optString("mode") }.trim().lowercase()
+        return when (kind) {
+            "single_file", "singlefile", "single_file_installer", "singlefileinstaller", "create" -> {
+                val pkgs = obj.optJSONArray("packages")?.let { arr ->
+                    (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }
+                }.orEmpty()
+                SapPackageCommand.SingleFileInstaller(
+                    sourceServerDir = obj.optString("source_server_dir"),
+                    outputPath = obj.optString("output_path"),
+                    packages = pkgs,
+                    silent = obj.optBoolean("silent", false),
+                )
+            }
+            "merge", "merge_updates", "mergeupdates" -> SapPackageCommand.MergeUpdates(
+                sourceUpdateDir = obj.optString("source_update_dir"),
+                targetServerDir = obj.optString("target_server_dir"),
             )
+            "list", "list_packages", "listpackages" -> SapPackageCommand.ListPackages(obj.optString("server_dir"))
+            else -> null
         }
-        "merge" -> SapPackageCommand.MergeUpdates(
-            sourceUpdateDir = obj.optString("source_update_dir"),
-            targetServerDir = obj.optString("target_server_dir"),
-        )
-        "list" -> SapPackageCommand.ListPackages(obj.optString("server_dir"))
-        else -> null
     }
 }

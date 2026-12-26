@@ -27,6 +27,7 @@ LABEL org.opencontainers.image.title="Smart Home Launcher Super-App Hub" \
       org.opencontainers.image.licenses="GPL-3.0-only"
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
+      apksigner \
       ca-certificates \
       curl \
       default-jre-headless \
@@ -37,7 +38,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libffi-dev \
       libssl-dev \
       openssh-client \
+      p7zip-full \
       poppler-utils \
+      zipalign \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /srv

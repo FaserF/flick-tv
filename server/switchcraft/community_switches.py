@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Curated built-in silent switch database for common enterprise installers."""
+
+from __future__ import annotations
+
+from typing import Any
+
+COMMUNITY_SWITCHES: tuple[dict[str, Any], ...] = (
+    {"id": "7zip.7zip", "name": "7-Zip", "publisher": "Igor Pavlov", "installer_type": "nsis", "silent_install": "/S", "silent_uninstall": "Uninstall.exe /S", "detection_hint": r"HKLM\SOFTWARE\7-Zip", "notes": "MSI also supports /qn /norestart."},
+    {"id": "Google.Chrome", "name": "Google Chrome", "publisher": "Google", "installer_type": "msi", "silent_install": "/qn /norestart", "silent_uninstall": "msiexec /x {ProductCode} /qn /norestart", "detection_hint": r"HKLM\SOFTWARE\Google\Chrome\BLBeacon", "notes": "Use Enterprise MSI bundle."},
+    {"id": "Mozilla.Firefox", "name": "Mozilla Firefox", "publisher": "Mozilla", "installer_type": "nsis", "silent_install": "-ms", "silent_uninstall": r'"C:\Program Files\Mozilla Firefox\uninstall\helper.exe" -ms', "detection_hint": r"HKLM\SOFTWARE\Mozilla\Mozilla Firefox", "notes": "Also supports /S or MSI /qn."},
+    {"id": "VideoLAN.VLC", "name": "VLC media player", "publisher": "VideoLAN", "installer_type": "nsis", "silent_install": "/L=1033 /S", "silent_uninstall": r'"C:\Program Files\VideoLAN\VLC\uninstall.exe" /S', "detection_hint": r"HKLM\SOFTWARE\VideoLAN\VLC", "notes": "Add /NCRC if needed."},
+    {"id": "Adobe.Acrobat.Reader.64-bit", "name": "Adobe Acrobat Reader", "publisher": "Adobe", "installer_type": "exe", "silent_install": "/sAll /rs /rps /msi /norestart /quiet EULA_ACCEPT=YES", "silent_uninstall": "msiexec /x {ProductCode} /qn /norestart", "detection_hint": r"HKLM\SOFTWARE\Adobe\Adobe Acrobat\DC", "notes": "Enterprise EXE wrapper around MSI."},
+    {"id": "Notepad++.Notepad++", "name": "Notepad++", "publisher": "Notepad++ Team", "installer_type": "nsis", "silent_install": "/S", "silent_uninstall": r'"C:\Program Files\Notepad++\uninstall.exe" /S', "detection_hint": r"HKLM\SOFTWARE\Notepad++", "notes": "Case-sensitive uppercase /S."},
+    {"id": "Git.Git", "name": "Git for Windows", "publisher": "The Git Development Community", "installer_type": "inno", "silent_install": "/VERYSILENT /NORESTART /NOCANCEL /SP- /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS", "silent_uninstall": r'"C:\Program Files\Git\unins000.exe" /VERYSILENT /NORESTART', "detection_hint": r"HKLM\SOFTWARE\GitForWindows", "notes": "Pass /LOADINF=git.inf for custom options."},
+    {"id": "Microsoft.VisualStudioCode", "name": "Visual Studio Code", "publisher": "Microsoft", "installer_type": "inno", "silent_install": "/VERYSILENT /NORESTART /MERGETASKS=!runcode,addcontextmenufiles,addtopath", "silent_uninstall": "unins000.exe /VERYSILENT /NORESTART", "detection_hint": r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", "notes": "Use system installer for Intune device context."},
+    {"id": "OpenJS.NodeJS.LTS", "name": "Node.js", "publisher": "OpenJS Foundation", "installer_type": "msi", "silent_install": "/qn /norestart", "silent_uninstall": "msiexec /x {ProductCode} /qn /norestart", "detection_hint": r"HKLM\SOFTWARE\Node.js", "notes": "Prefer LTS MSI package."},
+    {"id": "Python.Python.3.14", "name": "Python", "publisher": "Python Software Foundation", "installer_type": "burn", "silent_install": "/quiet InstallAllUsers=1 PrependPath=1 Include_test=0", "silent_uninstall": "/uninstall /quiet", "detection_hint": r"HKLM\SOFTWARE\Python\PythonCore", "notes": "Machine-wide install requires elevation."},
+    {"id": "Zoom.Zoom", "name": "Zoom Workplace", "publisher": "Zoom", "installer_type": "msi", "silent_install": "/qn /norestart ZoomAutoUpdate=true", "silent_uninstall": "msiexec /x {ProductCode} /qn /norestart", "detection_hint": r"HKLM\SOFTWARE\ZoomUMX", "notes": "Use ZoomInstallerFull.msi."},
+    {"id": "Microsoft.Teams", "name": "Microsoft Teams", "publisher": "Microsoft", "installer_type": "msix", "silent_install": "teamsbootstrapper.exe -p", "silent_uninstall": "teamsbootstrapper.exe -x", "detection_hint": "MSIX:MSTeams", "notes": "New Teams bootstrapper for Win32/Intune."},
+    {"id": "SlackTechnologies.Slack", "name": "Slack", "publisher": "Slack Technologies", "installer_type": "msi", "silent_install": "/qn /norestart", "silent_uninstall": "msiexec /x {ProductCode} /qn /norestart", "detection_hint": r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", "notes": "Use Machine-Wide MSI."},
+    {"id": "PuTTY.PuTTY", "name": "PuTTY", "publisher": "Simon Tatham", "installer_type": "msi", "silent_install": "/qn /norestart", "silent_uninstall": "msiexec /x {ProductCode} /qn /norestart", "detection_hint": r"HKLM\SOFTWARE\SimonTatham\PuTTY", "notes": "Standard WiX MSI."},
+    {"id": "WinSCP.WinSCP", "name": "WinSCP", "publisher": "Martin Prikryl", "installer_type": "inno", "silent_install": "/VERYSILENT /NORESTART /ALLUSERS", "silent_uninstall": "unins000.exe /VERYSILENT /NORESTART", "detection_hint": r"HKLM\SOFTWARE\WOW6432Node\Martin Prikryl\WinSCP 2", "notes": "Inno Setup installer."},
+    {"id": "TimKosse.FileZilla.Client", "name": "FileZilla Client", "publisher": "Tim Kosse", "installer_type": "nsis", "silent_install": "/S", "silent_uninstall": r'"C:\Program Files\FileZilla FTP Client\uninstall.exe" /S', "detection_hint": r"HKLM\SOFTWARE\FileZilla Client", "notes": "NSIS installer."},
+    {"id": "WireGuard.WireGuard", "name": "WireGuard", "publisher": "WireGuard LLC", "installer_type": "msi", "silent_install": "/qn /norestart DO_NOT_LAUNCH=1", "silent_uninstall": "msiexec /x {ProductCode} /qn /norestart", "detection_hint": r"HKLM\SOFTWARE\WireGuard", "notes": "DO_NOT_LAUNCH suppresses GUI after setup."},
+    {"id": "Tailscale.Tailscale", "name": "Tailscale", "publisher": "Tailscale Inc.", "installer_type": "msi", "silent_install": "/qn /norestart TS_UNATTENDEDMODE=always", "silent_uninstall": "msiexec /x {ProductCode} /qn /norestart", "detection_hint": r"HKLM\SOFTWARE\Tailscale IPN", "notes": "MSI supports TS_AUTHKEY for enrollment."},
+    {"id": "Docker.DockerDesktop", "name": "Docker Desktop", "publisher": "Docker Inc.", "installer_type": "exe", "silent_install": "install --quiet --accept-license --backend=wsl-2", "silent_uninstall": "uninstall --quiet", "detection_hint": r"HKLM\SOFTWARE\Docker Inc.\Docker Desktop", "notes": "Requires WSL2 or Hyper-V feature."},
+    {"id": "EclipseAdoptium.Temurin.21.JDK", "name": "Java Temurin", "publisher": "Eclipse Adoptium", "installer_type": "msi", "silent_install": "/qn /norestart ADDLOCAL=FeatureMain,FeatureEnvironment,FeatureJarFileRunWith,FeatureJavaHome", "silent_uninstall": "msiexec /x {ProductCode} /qn /norestart", "detection_hint": r"HKLM\SOFTWARE\Eclipse Adoptium", "notes": "Also applies to Temurin 17/21/25 JRE & JDK."},
+    {"id": "Microsoft.DotNet.Runtime.10", "name": ".NET Runtime", "publisher": "Microsoft", "installer_type": "burn", "silent_install": "/install /quiet /norestart", "silent_uninstall": "/uninstall /quiet /norestart", "detection_hint": r"HKLM\SOFTWARE\dotnet\Setup\InstalledVersions", "notes": "Applies to .NET 8/9/10 Desktop Runtime & SDK."},
+    {"id": "Microsoft.PowerShell", "name": "PowerShell", "publisher": "Microsoft", "installer_type": "msi", "silent_install": "/qn /norestart ENABLE_PSREMOTING=1 REGISTER_MANIFEST=1", "silent_uninstall": "msiexec /x {ProductCode} /qn /norestart", "detection_hint": r"HKLM\SOFTWARE\Microsoft\PowerShellCore", "notes": "Supports ADD_EXPLORER_CONTEXT_MENU_OPENPOWERSHELL=1."},
+    {"id": "TheDocumentFoundation.LibreOffice", "name": "LibreOffice", "publisher": "The Document Foundation", "installer_type": "msi", "silent_install": "/qn /norestart ALLUSERS=1", "silent_uninstall": "msiexec /x {ProductCode} /qn /norestart", "detection_hint": r"HKLM\SOFTWARE\LibreOffice", "notes": "Standard MSI package."},
+    {"id": "GIMP.GIMP", "name": "GIMP", "publisher": "The GIMP Team", "installer_type": "inno", "silent_install": "/VERYSILENT /NORESTART /ALLUSERS /MERGETASKS=!desktopicon", "silent_uninstall": "unins000.exe /VERYSILENT /NORESTART", "detection_hint": r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", "notes": "Inno Setup installer."},
+    {"id": "Inkscape.Inkscape", "name": "Inkscape", "publisher": "Inkscape", "installer_type": "msi", "silent_install": "/qn /norestart", "silent_uninstall": "msiexec /x {ProductCode} /qn /norestart", "detection_hint": r"HKLM\SOFTWARE\Inkscape", "notes": "MSI package recommended over EXE."},
+    {"id": "OBSProject.OBSStudio", "name": "OBS Studio", "publisher": "OBS Project", "installer_type": "nsis", "silent_install": "/S", "silent_uninstall": r'"C:\Program Files\obs-studio\uninstall.exe" /S', "detection_hint": r"HKLM\SOFTWARE\OBS Studio", "notes": "NSIS installer."},
+    {"id": "Bitwarden.Bitwarden", "name": "Bitwarden", "publisher": "Bitwarden Inc.", "installer_type": "nsis", "silent_install": "/S /allusers", "silent_uninstall": "Uninstall Bitwarden.exe /S /allusers", "detection_hint": r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", "notes": "Electron NSIS installer."},
+    {"id": "KeePassXCTeam.KeePassXC", "name": "KeePassXC", "publisher": "KeePassXC Team", "installer_type": "msi", "silent_install": "/qn /norestart", "silent_uninstall": "msiexec /x {ProductCode} /qn /norestart", "detection_hint": r"HKLM\SOFTWARE\KeePassXC", "notes": "Prefer official MSI."},
+    {"id": "SumatraPDF.SumatraPDF", "name": "SumatraPDF", "publisher": "Krzysztof Kowalczyk", "installer_type": "exe", "silent_install": "-s -all-users", "silent_uninstall": "-uninstall -s", "detection_hint": r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\SumatraPDF", "notes": "Custom lightweight installer flags."},
+    {"id": "Greenshot.Greenshot", "name": "Greenshot", "publisher": "Greenshot", "installer_type": "inno", "silent_install": "/VERYSILENT /NORESTART /SUPPRESSMSGBOXES", "silent_uninstall": "unins000.exe /VERYSILENT /NORESTART", "detection_hint": r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Greenshot_is1", "notes": "Inno Setup installer."},
+    {"id": "voidtools.Everything", "name": "Everything", "publisher": "voidtools", "installer_type": "nsis", "silent_install": "/S", "silent_uninstall": r'"C:\Program Files\Everything\Uninstall.exe" /S', "detection_hint": r"HKLM\SOFTWARE\voidtools\Everything", "notes": "Pass -app-data or -install-service via MSI/EXE options."},
+    {"id": "RARLab.WinRAR", "name": "WinRAR", "publisher": "win.rar GmbH", "installer_type": "exe", "silent_install": "/S", "silent_uninstall": r'"C:\Program Files\WinRAR\uninstall.exe" /S', "detection_hint": r"HKLM\SOFTWARE\WinRAR", "notes": "SFX installer; /S uppercase."},
+    {"id": "Giorgiotani.Peazip", "name": "PeaZip", "publisher": "Giorgio Tani", "installer_type": "inno", "silent_install": "/VERYSILENT /NORESTART /SUPPRESSMSGBOXES", "silent_uninstall": "unins000.exe /VERYSILENT /NORESTART", "detection_hint": r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", "notes": "Inno Setup installer."},
+    {"id": "HandBrake.HandBrake", "name": "HandBrake", "publisher": "HandBrake Team", "installer_type": "nsis", "silent_install": "/S", "silent_uninstall": r'"C:\Program Files\HandBrake\uninst.exe" /S', "detection_hint": r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\HandBrake", "notes": "Requires .NET Desktop Runtime."},
+)
+
+
+def search_community_switches(query: str = "") -> list[dict[str, Any]]:
+    """Filter curated silent-switch entries by substring match across key fields."""
+    needle = query.strip().lower()
+    if not needle:
+        return [dict(item) for item in COMMUNITY_SWITCHES]
+    matches: list[dict[str, Any]] = []
+    for item in COMMUNITY_SWITCHES:
+        haystack = " ".join(
+            str(item.get(k) or "")
+            for k in ("id", "name", "publisher", "installer_type", "silent_install", "notes")
+        ).lower()
+        if needle in haystack:
+            matches.append(dict(item))
+    return matches
