@@ -11,28 +11,28 @@ from aiohttp import web
 log = logging.getLogger("hub.company")
 company_routes = web.RouteTableDef()
 
+_DATA_DIR = os.getenv("HUB_DATA_DIR") or os.getenv("DATA_DIR") or "/data"
+_HERMES_DATA_DIR = os.getenv("HERMES_DATA_DIR") or "/hermes-data"
+
 KNOWLEDGE_PATHS = [
     os.path.join(os.path.dirname(os.path.dirname(__file__)), "personal", "hermes", "memories/staff/registry.json"),
-    "/data/memories/staff/registry.json",
-    "/data/staff/registry.json",
-    "/opt/docker/stacks/jarvis/data/hub/memories/staff/registry.json",
-    "/opt/docker/stacks/jarvis/data/hermes/knowledge/memories/staff/registry.json",
+    os.path.join(_DATA_DIR, "memories/staff/registry.json"),
+    os.path.join(_DATA_DIR, "staff/registry.json"),
+    os.path.join(_HERMES_DATA_DIR, "knowledge/memories/staff/registry.json"),
     "/opt/data/memories/staff/registry.json",
     os.path.join(os.path.dirname(__file__), "static", "memories/staff/registry.json"),
 ]
 
 STAFF_DIRS = [
     os.path.join(os.path.dirname(os.path.dirname(__file__)), "personal", "hermes", "staff_memories"),
-    "/data/staff",
-    "/opt/docker/stacks/jarvis/data/hub/staff",
-    "/opt/docker/stacks/jarvis/data/hermes/knowledge/staff",
+    os.path.join(_DATA_DIR, "staff"),
+    os.path.join(_HERMES_DATA_DIR, "knowledge/staff"),
     "/opt/data/memories/staff",
-    "/opt/docker/stacks/jarvis/data/hermes/memories/staff",
+    os.path.join(_HERMES_DATA_DIR, "memories/staff"),
 ]
 
 PROPOSALS_PATHS = [
-    "/data/hiring_proposals.json",
-    "/opt/docker/stacks/jarvis/data/hub/hiring_proposals.json",
+    os.path.join(_DATA_DIR, "hiring_proposals.json"),
     "/opt/data/hiring_proposals.json",
 ]
 

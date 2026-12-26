@@ -161,15 +161,15 @@ async def _compute_tv_screensaver_payload(
                 "urgent": str(rice).lower() in ("warm", "keep_warm", "done", "fertig"),
             }
         )
-    coal = states.get("shisha_coal_timer", "unavailable")
-    if coal not in ("unavailable", "unknown", "0", "00:00", "off", ""):
-        appliances.append(f"🔥 Kohleanzünder: {coal}")
+    custom_timer = states.get("appliance_timer", "unavailable")
+    if custom_timer not in ("unavailable", "unknown", "0", "00:00", "off", ""):
+        appliances.append(f"🔥 Timer: {custom_timer}")
         appliance_cards.append(
             {
-                "id": "shisha_coal_timer",
-                "name": "Kohleanzünder",
-                "state_label": "Heizt",
-                "eta_label": str(coal),
+                "id": "appliance_timer",
+                "name": "Geräte-Timer",
+                "state_label": "Aktiv",
+                "eta_label": str(custom_timer),
                 "icon": "🔥",
                 "accent_hex": "#EF4444",
                 "urgent": True,

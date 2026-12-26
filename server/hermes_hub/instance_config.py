@@ -55,7 +55,8 @@ def load_instance_config() -> dict[str, Any]:
             log.warning("Failed reading instance config: %s", exc)
 
     return {
-        "instance_name": stored.get("instance_name") or os.getenv("HUB_INSTANCE_NAME", "Hermes Super App"),
+        "instance_name": stored.get("instance_name") or os.getenv("HUB_INSTANCE_NAME", "Smart Home Launcher Hub"),
+        "preset": stored.get("preset") or os.getenv("HUB_PRESET", "default"),
         "public_url": stored.get("public_url") or PUBLIC_URL,
         "default_locale": stored.get("default_locale") or os.getenv("HUB_DEFAULT_LOCALE", "en"),
         "multi_user_enabled": bool(
@@ -76,6 +77,7 @@ def save_instance_config(patch: dict[str, Any]) -> dict[str, Any]:
     current = load_instance_config()
     allowed_keys = {
         "instance_name",
+        "preset",
         "public_url",
         "default_locale",
         "multi_user_enabled",
@@ -207,6 +209,21 @@ async def get_capabilities(request: web.Request) -> web.Response:
     return web.json_response(await detect_capabilities_live(uid))
 
 
+@instance_routes.get("/api/v1/client-bootstrap")
+async def get_client_bootstrap(request: web.Request) -> web.Response:
+    """Return strictly non-secret central defaults for connecting TV, Phone, Web & Desktop clients."""
+    from server.bootstrap_config import build_client_bootstrap_payload
+
+    uid = request_user(request)
+    caps_resp = await detect_capabilities_live(uid)
+    inst = load_instance_config()
+    payload = build_client_bootstrap_payload(
+        capabilities=caps_resp.get("capabilities") or {},
+        instance_cfg=inst,
+    )
+    return web.json_response(payload)
+
+
 @instance_routes.get("/api/v1/setup")
 async def get_setup_status(request: web.Request) -> web.Response:
     """Return sanitized first-run setup wizard state."""
@@ -240,4 +257,21 @@ async def update_setup(request: web.Request) -> web.Response:
     if not isinstance(body, dict):
         return web.json_response({"error": "json object required"}, status=400)
     updated = save_instance_config({**body, "setup_completed": True})
+    if "preset" in body or "integrations" in body or "smarthome" in body:
+        from server.bootstrap_config import STATE_FILENAME, _atomic_write_json, _deep_merge, load_server_config_state
+        from server.presets import get_preset, normalize_preset_id
+        from pathlib import Path
+
+        state = load_server_config_state(DATA_DIR)
+        preset_id = normalize_preset_id(body.get("preset") or state.get("preset") or "default")
+        preset_data = get_preset(preset_id)
+        state["preset"] = preset_id
+        state["instance"] = _deep_merge(state.get("instance") or {}, {"instance_name": updated["instance_name"], "default_locale": updated["default_locale"], "public_url": updated["public_url"]})
+        if isinstance(body.get("integrations"), dict):
+            state["integrations"] = _deep_merge(state.get("integrations") or {}, body["integrations"])
+        if isinstance(body.get("smarthome"), dict):
+            state["smarthome"] = _deep_merge(state.get("smarthome") or {"entities": preset_data["smarthome_entities"]}, body["smarthome"])
+        state["client_defaults"] = _deep_merge(preset_data["client_defaults"], state.get("client_defaults") or {})
+        state["updated_at"] = int(time.time())
+        _atomic_write_json(Path(DATA_DIR) / STATE_FILENAME, state)
     return web.json_response({"ok": True, "config": updated})

@@ -365,7 +365,6 @@ def check_command_ruin(command: str) -> tuple[bool, list[str]]:
         "id_ed25519",
         "id_rsa",
         "oracle_key.pem",
-        "/opt/docker/stacks/jarvis/.env",
         ".context",
         ".agent",
     )

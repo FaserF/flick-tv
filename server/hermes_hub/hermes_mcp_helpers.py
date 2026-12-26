@@ -25,7 +25,6 @@ log = logging.getLogger("hub.hermes_mcp_helpers")
 
 HERMES_DATA_CANDIDATES: tuple[str, ...] = (
     "/hermes-data",
-    "/opt/docker/stacks/jarvis/data/hermes",
     "/opt/data",
 )
 _SKILL_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")

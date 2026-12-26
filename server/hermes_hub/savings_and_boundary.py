@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import sqlite3
@@ -10,11 +11,12 @@ from typing import Any
 
 from aiohttp import web
 
+log = logging.getLogger("hub.savings_boundary")
 savings_boundary_routes = web.RouteTableDef()
 
 OMNIROUTE_SQLITE = os.getenv(
     "OMNIROUTE_STORAGE_PATH",
-    "/opt/docker/stacks/jarvis/data/omniroute/storage.sqlite",
+    os.path.join(os.getenv("HUB_DATA_DIR") or os.getenv("DATA_DIR") or "/data", "omniroute", "storage.sqlite"),
 )
 
 # Cloud-Equivalent Baseline (Claude Sonnet 4.6 / GPT-4o commercial API pricing per 1M tokens)
@@ -90,8 +92,8 @@ def compute_savings_metrics() -> dict[str, Any]:
                     "total_duration_s": round(float(r30["dur_s"] or 0.0), 1),
                 }
             con.close()
-        except Exception:
-            pass
+        except (sqlite3.Error, OSError) as exc:
+            log.debug("OmniRoute savings query skipped: %s", exc)
 
     if stats_24h["reqs"] == 0 and stats_30d["reqs"] == 0:
         stats_30d = {
@@ -181,7 +183,7 @@ def scan_data_boundaries(*, strict: bool = False) -> dict[str, Any]:
             "category": "credentials",
             "status": "pass" if env_ignored else "fail",
             "target": _redact_path(gitignore_path),
-            "detail": "Secrets managed via Infisical (SmartLife/Jarvis-Fleet) and excluded from Git via .gitignore.",
+            "detail": f"Secrets managed via Infisical ({os.getenv('INFISICAL_PROJECT', 'smarthome-launcher')}) and excluded from Git via .gitignore.",
         }
     )
 

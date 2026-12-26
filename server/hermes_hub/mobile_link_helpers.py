@@ -187,7 +187,9 @@ def resolve_filter_script(base_file: str) -> str:
         ),
     )
     if not os.path.exists(filter_script):
-        alt = "/opt/docker/stacks/jarvis/personal/hermes/scripts/phone_webhook_filter.py"
+        alt = os.path.join(
+            os.environ.get("HERMES_DATA_DIR", "/hermes-data"), "scripts", "phone_webhook_filter.py"
+        )
         if os.path.exists(alt):
             filter_script = alt
     return filter_script

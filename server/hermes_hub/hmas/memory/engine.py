@@ -312,7 +312,7 @@ class ContinuousLearningEngine:
         return [{"task_id": r[0], "approach": r[1], "outcome": r[2], "lessons": r[3]} for r in rows]
 
     def get_dialectic_theory_of_mind(
-        self, peer_id: str = "fabian", category: str | None = None
+        self, peer_id: str = "owner", category: str | None = None
     ) -> list[dict[str, Any]]:
         """Retrieve Honcho-parity cognitive conclusions and Theory-of-Mind profile."""
         return self.dialectic.query_conclusions(peer_id=peer_id, category=category, min_confidence=0.6, limit=10)

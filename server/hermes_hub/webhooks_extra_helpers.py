@@ -160,10 +160,13 @@ def persist_and_format_openwrt_event(data: dict[str, Any]) -> tuple[str, str, bo
         "details": details or data,
     }
     for path in (
-        "/opt/docker/stacks/jarvis/data/hermes/knowledge/openwrt_events.jsonl",
+        os.getenv("OPENWRT_EVENTS_JSONL", ""),
+        os.path.join(os.getenv("HERMES_DATA_DIR", "/hermes-data"), "knowledge/openwrt_events.jsonl"),
         "/opt/data/knowledge/openwrt_events.jsonl",
-        "/data/knowledge/openwrt_events.jsonl",
+        os.path.join(os.getenv("HUB_DATA_DIR", "/data"), "knowledge/openwrt_events.jsonl"),
     ):
+        if not path:
+            continue
         try:
             if os.path.isdir(os.path.dirname(path)):
                 with open(path, "a", encoding="utf-8") as fh:

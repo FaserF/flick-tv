@@ -50,26 +50,25 @@ def load_all_routines() -> list[dict[str, Any]]:
                 log.debug("Routine load skipped for %s: %s", path, exc)
 
     if not merged:
-        defaults = [
-            {
-                "playbook_id": "pb_gaming_pc_steam_ready",
-                "name": "Gaming PC Wake -> Steam + Auto-Updates Ready",
-                "channel": "telegram_chat",
-                "trigger_pattern": "Mach meinen PC an, starte Steam und aktualisiere alle Spiele",
-                "stage1_action": "ha_call_service(input_boolean.fabian_pc_strom=on) + delayed_wol(6s)",
-                "stage2_wait": "tcp_poll(gaming-pc:6767, max_wait=240s)",
-                "stage2_continuation": [
-                    "gaming_pc_manage_app(steam, start)",
-                    "winget upgrade --all --silent",
-                    "telegram_notify(ready)",
-                ],
-                "autonomous": True,
-                "hits": 3,
+        from server.bootstrap_config import load_server_config_state
+
+        state_autos = load_server_config_state().get("automations") or []
+        for idx, auto in enumerate(state_autos):
+            if not isinstance(auto, dict):
+                continue
+            rid = str(auto.get("playbook_id") or auto.get("routine_id") or auto.get("id") or f"preset_{idx}")
+            merged[rid] = {
+                "playbook_id": rid,
+                "name": str(auto.get("name") or rid),
+                "channel": "preset",
+                "trigger_pattern": str(auto.get("trigger_pattern") or ""),
+                "stage1_action": str(auto.get("stage1_action") or ""),
+                "stage2_wait": str(auto.get("stage2_wait") or ""),
+                "stage2_continuation": auto.get("stage2_continuation") or [],
+                "autonomous": bool(auto.get("autonomous", False)),
+                "hits": 0,
                 "updated_at": time.time(),
             }
-        ]
-        for d in defaults:
-            merged[d["playbook_id"]] = d
 
     return list(merged.values())
 

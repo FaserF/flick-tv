@@ -33,8 +33,11 @@ SECRET_SCRUB_PATTERNS = [
     (re.compile(r"\b\d{8,10}:[A-Za-z0-9_-]{30,}\b"), "<REDACTED_BOT_TOKEN>"),
     (re.compile(r"\b(?:sk|key|pk)_[A-Za-z0-9_-]{16,}\b"), "<REDACTED_API_KEY>"),
     (re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b"), "<REDACTED_IP>"),
-    (re.compile(r"\b649657901\b"), "<USER_CHAT_ID>"),
     (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "<REDACTED_EMAIL>"),
+] + [
+    (re.compile(rf"\b{re.escape(uid.strip())}\b"), "<USER_CHAT_ID>")
+    for uid in ALLOWED_USER_ID.split(",")
+    if uid.strip().isdigit()
 ]
 
 

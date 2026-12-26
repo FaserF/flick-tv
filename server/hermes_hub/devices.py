@@ -53,7 +53,6 @@ def normalize_device_id(raw_id: str | None) -> str:
         "pixel-10",
         "pixel-10-pro",
         "google-pixel-10-pro",
-        "fabian-pixel10p",
         "phone",
         "hermes-mobile",
     ):

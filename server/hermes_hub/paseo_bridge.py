@@ -1,13 +1,10 @@
 """Paseo multi-node WebSocket event forwarder for Hermes Agent Hub.
 
-Maintains resilient WebSocket event streams to all four Paseo nodes:
-1. Oracle VM Paseo (ws://paseo:6767/ws or ws://localhost:6767/ws)
-2. Home Assistant Paseo Worker (ws://localhost:6767/ws)
-3. Dell Precision Worker (ws://localhost:6767/ws)
-4. Gaming PC Worker (ws://localhost:6767/ws)
+Maintains resilient WebSocket event streams to Paseo nodes configured via
+server-config.yaml (``fleet.nodes``) or ``PASEO_WS_URL`` / ``PASEO_URL``.
 
 High-signal events (completion, errors, permission requests) are forwarded
-directly to the Paseo webhook pipeline and Telegram TOPIC_CODE.
+directly to the Paseo webhook pipeline and configured notification topics.
 """
 
 import asyncio
@@ -19,34 +16,43 @@ from typing import Any
 import aiohttp
 from aiohttp import WSMsgType, web
 
+from server.bootstrap_config import get_configured_fleet_nodes
+
 from .config import PASEO_KEY, PASEO_URL
 from .webhooks import process_paseo_event
 
 log = logging.getLogger("hub.paseo_bridge")
 
-PASEO_NODES = [
-    {
-        "name": "oracle-paseo",
-        "url": os.getenv("ORACLE_PASEO_WS_URL")
-        or (PASEO_URL.replace("http://", "ws://").replace("https://", "wss://") + "/ws"),
-    },
-    {
-        "name": "ha-paseo",
-        "url": os.getenv("HA_PASEO_WS_URL", "ws://localhost:6767/ws"),
-    },
-    {
-        "name": "build-worker",
-        "url": os.getenv("DELL_PASEO_WS_URL", "ws://localhost:6767/ws"),
-    },
-    {
-        "name": "gaming-pc",
-        "url": os.getenv("GAMING_PASEO_WS_URL", "ws://localhost:6767/ws"),
-    },
-    {
-        "name": "notebook-worker",
-        "url": os.getenv("NOTEBOOK_PASEO_WS_URL", "ws://localhost:6767/ws"),
-    },
-]
+
+def _load_paseo_nodes() -> list[dict[str, str]]:
+    configured = [
+        {"name": str(n.get("id") or n.get("name")), "url": str(n.get("ws_url") or "")}
+        for n in get_configured_fleet_nodes()
+        if isinstance(n, dict) and n.get("ws_url")
+    ]
+    if configured:
+        return configured
+    nodes = [
+        {
+            "name": "primary-paseo",
+            "url": os.getenv("PASEO_WS_URL")
+            or os.getenv("PRIMARY_PASEO_WS_URL")
+            or (PASEO_URL.replace("http://", "ws://").replace("https://", "wss://") + "/ws"),
+        }
+    ]
+    for env_name, node_name in (
+        ("HA_PASEO_WS_URL", "ha-paseo"),
+        ("BUILD_PASEO_WS_URL", "build-worker"),
+        ("GPU_PASEO_WS_URL", "gpu-worker"),
+        ("NOTEBOOK_PASEO_WS_URL", "notebook-worker"),
+    ):
+        url = os.getenv(env_name, "").strip()
+        if url:
+            nodes.append({"name": node_name, "url": url})
+    return nodes
+
+
+PASEO_NODES = _load_paseo_nodes()
 
 SUBSCRIPTION_EVENTS = [
     "agent_attention_required",

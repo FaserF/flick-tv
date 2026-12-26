@@ -13,11 +13,13 @@ from .config import DATA_DIR
 
 log = logging.getLogger("hub.kanban")
 
+import os
+
+_HERMES_DATA_DIR = os.getenv("HERMES_DATA_DIR") or "/hermes-data"
+
 DB_PATHS = [
+    Path(_HERMES_DATA_DIR) / "kanban.db",
     Path("/hermes-data/kanban.db"),
-    Path("/data/kanban.db"),
-    Path("/opt/docker/stacks/jarvis/data/hermes/kanban.db"),
-    Path("/host/opt/docker/stacks/jarvis/data/hermes/kanban.db"),
     Path(DATA_DIR) / "kanban.db",
 ]
 _VALID_STATUSES = {"triage", "todo", "ready", "running", "blocked", "review", "scheduled", "done"}

@@ -9,12 +9,15 @@ from typing import Any
 
 log = logging.getLogger("hub.autopilot")
 
+_HERMES_DATA_DIR = os.environ.get("HERMES_DATA_DIR") or "/hermes-data"
+_DATA_DIR = os.environ.get("HUB_DATA_DIR") or os.environ.get("DATA_DIR") or "/data"
+
 SHORTS_STATE_CANDIDATES = (
+    os.path.join(_HERMES_DATA_DIR, "shorts/state.json"),
     "/opt/data/shorts/state.json",
-    "/opt/docker/stacks/jarvis/data/hermes/shorts/state.json",
+    os.path.join(_HERMES_DATA_DIR, "shorts_pipeline_state.json"),
     "/opt/data/shorts_pipeline_state.json",
-    "/opt/docker/stacks/jarvis/data/hermes/shorts_pipeline_state.json",
-    os.environ.get("SHORTS_PIPELINE_STATE", "/data/shorts_pipeline_state.json"),
+    os.environ.get("SHORTS_PIPELINE_STATE", os.path.join(_DATA_DIR, "shorts_pipeline_state.json")),
     "/tmp/shorts_pipeline_state.json",
 )
 
@@ -247,8 +250,8 @@ def _load_github_and_coding_snapshot() -> dict[str, Any]:
 
     repo_state = _read_json_candidates(
         (
+            os.path.join(_HERMES_DATA_DIR, "scripts/state/autonomous_engine_state.json"),
             "/opt/data/scripts/state/autonomous_engine_state.json",
-            "/opt/docker/stacks/jarvis/data/hermes/scripts/state/autonomous_engine_state.json",
         ),
         {"dispatched_tasks": {}, "reviewed_prs": {}},
     )

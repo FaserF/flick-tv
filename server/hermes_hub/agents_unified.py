@@ -1,7 +1,7 @@
 """Unified Agent & Task Gateway service for OmniRoute, Paseo and AGY fleets.
 
 Provides cached, single-hop agent status, load-based quota synthesis, and intelligent
-auto-cascade dispatching across compute nodes (Oracle VM, Dell Precision, HA, Gaming PC, Lenovo).
+auto-cascade dispatching across configured compute nodes.
 """
 
 from __future__ import annotations
@@ -23,14 +23,19 @@ _cache_lock = asyncio.Lock()
 _cached_data: dict[str, Any] = {}
 _cached_time: float = 0.0
 
-# Node priority weights & constraints based on fleet topology
+# Node priority weights & constraints based on generic fleet roles
 NODE_CAPACITIES = {
-    "oracle": {"max_tasks": 3, "power_cost": "free", "ram_gb": 24, "priority": 1},
-    "dell": {"max_tasks": 10, "power_cost": "medium", "ram_gb": 32, "priority": 1},
-    "gaming": {"max_tasks": 4, "power_cost": "high", "ram_gb": 16, "priority": 2},
-    "lenovo": {"max_tasks": 2, "power_cost": "low", "ram_gb": 8, "priority": 2},
+    "primary": {"max_tasks": 3, "power_cost": "free", "ram_gb": 24, "priority": 1},
+    "build": {"max_tasks": 10, "power_cost": "medium", "ram_gb": 32, "priority": 1},
+    "gpu": {"max_tasks": 4, "power_cost": "high", "ram_gb": 16, "priority": 2},
+    "laptop": {"max_tasks": 2, "power_cost": "low", "ram_gb": 8, "priority": 2},
     "ha": {"max_tasks": 2, "power_cost": "low", "ram_gb": 4, "priority": 3},
 }
+# Backward-compatible aliases for legacy callers
+NODE_CAPACITIES["oracle"] = NODE_CAPACITIES["primary"]
+NODE_CAPACITIES["dell"] = NODE_CAPACITIES["build"]
+NODE_CAPACITIES["gaming"] = NODE_CAPACITIES["gpu"]
+NODE_CAPACITIES["lenovo"] = NODE_CAPACITIES["laptop"]
 
 
 async def get_omniroute_cloud_agents() -> list[dict[str, Any]]:

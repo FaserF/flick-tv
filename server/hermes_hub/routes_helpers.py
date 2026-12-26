@@ -96,7 +96,6 @@ async def build_models_payload() -> dict[str, Any]:
     priority_order = (
         "personal-gemini-fast-cascade",
         "gemini-fast-llm",
-        "custom-fabian-ai",
         "gemini-assistant-cascade",
         "domain-rag-cascade",
         "fast-cascade",

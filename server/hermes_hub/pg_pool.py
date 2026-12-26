@@ -30,11 +30,18 @@ def resolve_pg_config(dbname: str = "hermes_memory") -> dict[str, Any]:
     """Resolve PostgreSQL connection parameters from environment or stack `.env`."""
     pwd = os.environ.get("PGPASSWORD") or os.environ.get("MCPHUB_POSTGRES_PASSWORD") or ""
     if not pwd:
-        for env_path in (
-            "/opt/docker/stacks/jarvis/.env",
-            "/opt/data/.env",
-            "/host/opt/docker/stacks/jarvis/.env",
-        ):
+        data_dir = os.environ.get("HUB_DATA_DIR") or os.environ.get("DATA_DIR") or "/data"
+        env_candidates = [
+            p
+            for p in (
+                os.environ.get("HUB_ENV_PATH", "").strip(),
+                os.path.join(data_dir, ".env"),
+                "/opt/data/.env",
+                "/data/.env",
+            )
+            if p
+        ]
+        for env_path in env_candidates:
             p = Path(env_path)
             if p.exists():
                 try:

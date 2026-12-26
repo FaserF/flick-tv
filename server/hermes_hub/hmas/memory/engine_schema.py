@@ -7,15 +7,15 @@ from typing import Any
 DEFAULT_SEED_PREFERENCES: tuple[tuple[str, str, str, str, float], ...] = (
     (
         "finance_trading",
-        "ing_fints_father_mentor",
-        "Prioritize and boost (+6% to +10% confidence, 1.35x weight) tickers bought or held by Owner's father in ING Direkt-Depot (FinTS).",
+        "portfolio_mentor_signals",
+        "Correlate configured portfolio watchlist and market signals with risk guardrails before trade recommendations.",
         "system_seed",
         0.98,
     ),
     (
         "mobility_commute",
-        "s6_zorneding_starnberg_buffer",
-        "Correlate DB S6 (Zorneding <-> Starnberg Nord) delays with DWD rain probability and M365/Google Calendar appointments; alert 15m earlier on delay/rain.",
+        "transit_commute_buffer",
+        "Correlate configured public transit delays with weather rain probability and calendar appointments; alert 15m earlier on delay/rain.",
         "system_seed",
         0.95,
     ),
@@ -128,7 +128,7 @@ def default_time_habit_predictions(h: int, w: int) -> list[dict[str, Any]]:
         return [
             {
                 "domain": "mobility_commute",
-                "action": "Morning S6 Commute Check (Zorneding -> Starnberg Nord) + DWD Rain + Calendar Briefing",
+                "action": "Morning Commute Check + Weather Forecast + Calendar Briefing",
                 "hour": h,
                 "weekday": w,
                 "occurrences": 20,
@@ -139,7 +139,7 @@ def default_time_habit_predictions(h: int, w: int) -> list[dict[str, Any]]:
         return [
             {
                 "domain": "lifestyle_evening",
-                "action": "Return S6 Commute + Chefkoch Recipe matched with Aldi/Edeka/Lidl Deals + Kitchen Prep",
+                "action": "Return Commute + Recipe Ideas matched with Local Grocery Deals + Kitchen Prep",
                 "hour": h,
                 "weekday": w,
                 "occurrences": 15,
@@ -150,7 +150,7 @@ def default_time_habit_predictions(h: int, w: int) -> list[dict[str, Any]]:
         return [
             {
                 "domain": "leisure_and_wealth",
-                "action": "Evening Shisha / Jellyfin / Gaming-PC Session + US Market Close & ING Mentor Vector Sync",
+                "action": "Evening Media / Workstation Session + Market Close & Portfolio Sync",
                 "hour": h,
                 "weekday": w,
                 "occurrences": 18,
@@ -177,12 +177,12 @@ def build_cross_domain_synergies(live_context: dict[str, Any] | None = None) -> 
         {
             "id": "synergy_commute_calendar_weather",
             "domains": [
-                "ha-db_infoscreen (S6)",
-                "dwd-weather",
-                "M365 & Google Calendar",
-                "Telegram Mobility (commute)",
+                "transit_sensor",
+                "weather",
+                "calendar",
+                "notifications",
             ],
-            "mechanism": "Correlates first Starnberg appointment with live DB S6 Zorneding delay and DWD rain forecast to dynamically shift departure alerts.",
+            "mechanism": "Correlates first calendar appointment with live transit delay and weather forecast to dynamically shift departure alerts.",
             "active": True,
         },
         {
@@ -193,8 +193,8 @@ def build_cross_domain_synergies(live_context: dict[str, Any] | None = None) -> 
         },
         {
             "id": "synergy_energy_appliances_presence",
-            "domains": ["Shelly Pro 3EM", "Washing Machine", "ha-dhl", "Pixel / OpenWrt Presence"],
-            "mechanism": "Tracks real-time house wattage, appliance completion times, and DHL parcel arrivals relative to Owner's home presence.",
+            "domains": ["power_meter", "appliance_sensors", "parcel_tracker", "presence"],
+            "mechanism": "Tracks real-time house wattage, appliance completion times, and parcel arrivals relative to home presence.",
             "active": True,
         },
         {

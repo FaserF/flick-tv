@@ -53,29 +53,11 @@ ALLOWED_HERMES_SCRIPTS: dict[str, set[str]] = {
     "studio_i2v_queue.py": {"", "--drain --max-jobs 3"},
 }
 
-# Static allowlist of Oracle VM Tier B systemd .service units.
-ALLOWED_SYSTEMD_UNITS: set[str] = {
-    "komodo-backup-sync.service",
-    "ha-ssl-sync.service",
-    "jarvis-maintenance.service",
-    "oracle-hygiene.service",
-    "media-library-normalize.service",
-    "jarvis-backup.service",
-    "ha-hygiene.service",
-    "github-runner-prune.service",
-    "paseo-cli-autoupdate.service",
-    "sync-certs-ds920.service",
-    "trivy-security-scan.service",
-    "jellyfin-livetv-cleanup.service",
-    "jellyfin-db-healthcheck.service",
-    "anime-dual-audio-upgrade.service",
-    "dispatcharr-channel-sorter.service",
-    "jarvis-synthetic-probes.service",
-    "jarvis-budget-guard.service",
-    "jarvis-memory-consolidate.service",
-    "jarvis-langfuse-eval.service",
-    "jarvis-auto-maintenance.service",
-}
+from server.bootstrap_config import get_configured_systemd_allowlist
+
+# Configurable allowlist of systemd .service units (empty by default for safety).
+# Populate via HUB_SYSTEMD_ALLOWLIST env var or server-config.yaml smarthome.systemd_allowlist.
+ALLOWED_SYSTEMD_UNITS: set[str] = get_configured_systemd_allowlist()
 
 _EXEC_HISTORY: dict[str, dict[str, Any]] = {}
 _MAX_HISTORY = 200

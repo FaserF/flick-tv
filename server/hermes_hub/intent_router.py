@@ -232,17 +232,30 @@ async def get_predictive_context(query: str) -> dict[str, Any]:
     }
 
     async def _fetch_smart_home() -> dict[str, Any]:
-        commute_task = upstream.mcphub_call_tool(
-            "home-assistant",
-            "ha_get_state",
-            {"entity_id": "sensor.db_infoscreen_zorneding_starnberg_nord"},
-        )
-        weather_task = upstream.mcphub_call_tool(
-            "home-assistant",
-            "ha_get_state",
-            {"entity_id": "weather.ebersberg_ebersberg"},
-        )
-        commute_state, weather_state = await asyncio.gather(commute_task, weather_task, return_exceptions=True)
+        from server.bootstrap_config import get_configured_smarthome_entities
+
+        ent = get_configured_smarthome_entities()
+        commute_eid = ent.get("commute_sensor", "").strip()
+        weather_eid = ent.get("weather", "weather.home").strip()
+        commute_state: Any = {}
+        if commute_eid:
+            commute_task = upstream.mcphub_call_tool(
+                "home-assistant",
+                "ha_get_state",
+                {"entity_id": commute_eid},
+            )
+            weather_task = upstream.mcphub_call_tool(
+                "home-assistant",
+                "ha_get_state",
+                {"entity_id": weather_eid},
+            )
+            commute_state, weather_state = await asyncio.gather(commute_task, weather_task, return_exceptions=True)
+        else:
+            weather_state = await upstream.mcphub_call_tool(
+                "home-assistant",
+                "ha_get_state",
+                {"entity_id": weather_eid},
+            )
         return {
             "commute": {} if isinstance(commute_state, Exception) else commute_state,
             "weather": {} if isinstance(weather_state, Exception) else weather_state,
@@ -305,7 +318,7 @@ async def get_predictive_context(query: str) -> dict[str, Any]:
     return context
 
 
-async def enforce_and_register_temporal_job(query: str, chat_id: str | int = 649657901) -> dict[str, Any] | None:
+async def enforce_and_register_temporal_job(query: str, chat_id: str | int = "") -> dict[str, Any] | None:
     """Enforce temporal promise and actively register the cron job in Hermes (`cronjob_manage`)."""
     job_spec = check_and_enforce_temporal_promise(query, chat_id=chat_id)
     if not job_spec:
@@ -331,7 +344,7 @@ async def enforce_and_register_temporal_job(query: str, chat_id: str | int = 649
     return job_spec
 
 
-def check_and_enforce_temporal_promise(query: str, chat_id: str | int = 649657901) -> dict[str, Any] | None:
+def check_and_enforce_temporal_promise(query: str, chat_id: str | int = "") -> dict[str, Any] | None:
     """
     Enforce follow-up & temporal job creation:
     Whenever an intent contains a future promise or time constraint,

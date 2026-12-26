@@ -52,7 +52,7 @@ _BACKGROUND_DELEGATIONS: dict[str, dict[str, Any]] = {}
 
 
 def _owner_uid() -> str:
-    return (cfg.ALLOWED_USER_ID.split(",")[0].strip() if cfg.ALLOWED_USER_ID else "") or "649657901"
+    return cfg.ALLOWED_USER_ID.split(",")[0].strip() if cfg.ALLOWED_USER_ID else ""
 
 
 def _require_internal_auth(request: web.Request) -> str:

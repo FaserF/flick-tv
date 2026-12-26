@@ -7,6 +7,7 @@ and reformulates messy user requests into canonical engineering & testing specif
 
 from __future__ import annotations
 
+import os
 import re
 from typing import Any
 
@@ -100,7 +101,7 @@ def evaluate_task_complexity(query: str) -> dict[str, Any]:
                     "id": "credential_source",
                     "question": "Woher sollen die Test-Credentials / Tokens bezogen werden?",
                     "options": [
-                        "(Empfohlen) Sicher aus Infisical (Projekt Jarvis-Fleet / Pfad prod/test)",
+                        f"(Empfohlen) Sicher aus Infisical (Projekt {os.getenv('INFISICAL_PROJECT', 'smarthome-launcher')} / Pfad prod/test)",
                         "Manuelle einmalige Eingabe über verschlüsselten One-Time-Link",
                     ],
                 }

@@ -12,6 +12,7 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
+from server.bootstrap_config import load_server_config_state, run_startup_bootstrap_import
 from server.config import (
     DEFAULT_HERMES_INTERNAL_PORT,
     DEFAULT_MEDIA_INTERNAL_PORT,
@@ -48,7 +49,25 @@ def _spawn(cmd: list[str], env: dict[str, str], name: str) -> subprocess.Popen[A
 
 def main() -> int:
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO").upper())
+    bootstrap_res = run_startup_bootstrap_import()
+    if bootstrap_res.get("imported"):
+        log.info("Startup bootstrap config applied (preset=%s)", bootstrap_res.get("preset"))
     base_env = os.environ.copy()
+    state = load_server_config_state()
+    state_features = state.get("features") or {}
+    for flag_key, env_key in (
+        ("media", "HUB_ENABLE_MEDIA"),
+        ("hermes", "HUB_ENABLE_HERMES"),
+        ("webhooks", "HUB_ENABLE_WEBHOOKS"),
+        ("calls", "HUB_ENABLE_CALLS"),
+        ("finance", "HUB_ENABLE_FINANCE"),
+        ("ocr", "HUB_ENABLE_OCR"),
+        ("shop", "HUB_ENABLE_SHOP"),
+    ):
+        if env_key not in base_env and flag_key in state_features:
+            val = "true" if state_features[flag_key] else "false"
+            base_env[env_key] = val
+            os.environ[env_key] = val
     identity = get_app_identity()
     flags = get_feature_flags()
     upstream_hub_url = get_upstream_hub_url()

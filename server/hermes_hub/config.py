@@ -1,6 +1,7 @@
 """Environment configuration for Hermes Agent Hub."""
 
 import os
+import secrets
 
 from .config_overlay import env_or_overlay
 
@@ -55,10 +56,30 @@ TELEGRAM_OIDC_CLIENT_SECRET = os.getenv("TELEGRAM_OIDC_CLIENT_SECRET", "").strip
 TELEGRAM_OIDC_SCOPES = os.getenv("TELEGRAM_OIDC_SCOPES", "openid profile").strip() or "openid profile"
 TELEGRAM_OIDC_PROVIDER_NAME = os.getenv("TELEGRAM_OIDC_PROVIDER_NAME", "Telegram SSO").strip() or "Telegram SSO"
 
-_raw_secret = os.getenv("HUB_SESSION_SECRET", "").strip()
-if not _raw_secret:
-    raise RuntimeError("HUB_SESSION_SECRET environment variable is strictly required for session security!")
-SESSION_SECRET = _raw_secret.encode()
+def _resolve_session_secret() -> bytes:
+    env_secret = os.getenv("HUB_SESSION_SECRET", "").strip()
+    if env_secret:
+        return env_secret.encode("utf-8")
+    secret_path = os.path.join(DATA_DIR, ".session_secret")
+    try:
+        if os.path.isfile(secret_path):
+            existing = open(secret_path, encoding="utf-8").read().strip()
+            if existing:
+                return existing.encode("utf-8")
+    except OSError:
+        pass
+    generated = secrets.token_hex(32)
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        fd = os.open(secret_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(generated)
+    except OSError:
+        pass
+    return generated.encode("utf-8")
+
+
+SESSION_SECRET = _resolve_session_secret()
 SESSION_TTL = int(os.getenv("HUB_SESSION_TTL", str(30 * 86400)))
 
 HERMES_INTERNAL_URL = str(
@@ -163,7 +184,7 @@ WHATSAPP_ALLOWED_NUMBERS = {
 CLOUDFLARE_ACCOUNT_ID = os.getenv("CLOUDFLARE_ACCOUNT_ID", "")
 CLOUDFLARE_API_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN", "")
 CLOUDFLARE_D1_DATABASE_ID = os.getenv("CLOUDFLARE_D1_DATABASE_ID", "")
-CLOUDFLARE_VECTORIZE_INDEX = os.getenv("CLOUDFLARE_VECTORIZE_INDEX", "jarvis-agent-memory")
+CLOUDFLARE_VECTORIZE_INDEX = os.getenv("CLOUDFLARE_VECTORIZE_INDEX", "smarthome-agent-memory")
 _pg_host = os.getenv("POSTGRES_HOST", "").strip()
 _pg_user = os.getenv("POSTGRES_USER", "mcphub").strip()
 _pg_pass = (os.getenv("POSTGRES_PASSWORD") or os.getenv("MCPHUB_POSTGRES_PASSWORD") or "").strip()

@@ -156,7 +156,6 @@ class HermesCEO(BaseAgent):
                 "light",
                 "media",
                 "commute",
-                "zorneding",
                 "mail",
                 "calendar",
                 "teams",

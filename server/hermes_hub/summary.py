@@ -104,9 +104,11 @@ def _digest(act: dict) -> str:
 
 
 async def get_summary(force: bool = False, user_id: str = "") -> dict:
+    from .config import ALLOWED_USER_ID
     from .users import build_dynamic_context, get_user_profile
 
-    profile = get_user_profile(user_id) if user_id else get_user_profile("649657901")
+    default_uid = (ALLOWED_USER_ID.split(",")[0].strip() if ALLOWED_USER_ID else "") or "owner"
+    profile = get_user_profile(user_id or default_uid)
     perms = profile["permissions"]
     role = profile["role"]
 

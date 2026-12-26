@@ -43,7 +43,18 @@ def get_spotify_credentials() -> dict[str, str]:
     if all(creds.values()):
         return creds
     key_map = {"SPOTIFY_CLIENT_ID": "client_id", "SPOTIFY_CLIENT_SECRET": "client_secret", "SPOTIFY_REFRESH_TOKEN": "refresh_token", "SPOTIFY_SP_DC": "sp_dc"}
-    for env_path in (Path("/opt/docker/stacks/spotube/.env"), Path("/opt/docker/stacks/jarvis/.env"), Path("/host/opt/docker/stacks/spotube/.env"), Path("/host/opt/docker/stacks/jarvis/.env")):
+    data_dir = os.getenv("HUB_DATA_DIR") or os.getenv("DATA_DIR") or "/data"
+    env_candidates = [
+        p
+        for p in (
+            os.getenv("SPOTUBE_ENV_PATH", "").strip(),
+            os.getenv("HUB_ENV_PATH", "").strip(),
+            os.path.join(data_dir, ".env"),
+            "/data/.env",
+        )
+        if p
+    ]
+    for env_path in (Path(p) for p in env_candidates):
         if env_path.is_file():
             try:
                 for line in env_path.read_text(encoding="utf-8").splitlines():
@@ -173,7 +184,20 @@ async def fetch_ha_music_context(session: aiohttp.ClientSession) -> dict[str, An
     h = now.hour
     tod = "morning" if 5 <= h < 12 else "afternoon" if 12 <= h < 17 else "evening" if 17 <= h < 22 else "night"
     ctx: dict[str, Any] = {"timestamp": now.isoformat(), "time_of_day": tod, "current_activity": "idle", "occupancy": "home", "weather": "clear"}
-    tpl = "activity={{ states('sensor.current_activity') }}|||person={{ states('person.fabian') }}|||pc={{ states('input_boolean.fabian_pc_strom') }}|||tv={{ states('media_player.wohnzimmer_tv') }}|||weather={{ states('weather.ebersberg_ebersberg') }}"
+    from server.bootstrap_config import get_configured_smarthome_entities
+
+    ent = get_configured_smarthome_entities()
+    person_eid = ent.get("primary_person", "person.owner")
+    pc_eid = ent.get("primary_pc_power", "input_boolean.workstation_power")
+    tv_eid = ent.get("tv_player", "media_player.living_room_tv")
+    weather_eid = ent.get("weather", "weather.home")
+    tpl = (
+        f"activity={{{{ states('sensor.current_activity') }}}}|||"
+        f"person={{{{ states('{person_eid}') }}}}|||"
+        f"pc={{{{ states('{pc_eid}') }}}}|||"
+        f"tv={{{{ states('{tv_eid}') }}}}|||"
+        f"weather={{{{ states('{weather_eid}') }}}}"
+    )
     payload = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "ha_eval_template", "arguments": {"template": tpl}}}
     try:
         async with session.post(HA_MCP_URL, json=payload, headers={"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}, timeout=3.5) as resp:

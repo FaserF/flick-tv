@@ -29,34 +29,28 @@ IGNORED_SWITCH_PATTERNS = (
 )
 
 COLLOQUIAL_FALLBACKS: dict[str, str] = {
-    "handy suchen": "input_button.find_fabian_s_phone_by_sound",
-    "finde mein handy": "input_button.find_fabian_s_phone_by_sound",
-    "wo ist mein handy": "input_button.find_fabian_s_phone_by_sound",
-    "ipad suchen": "input_button.find_fabian_s_ipad_by_sound",
-    "finde mein ipad": "input_button.find_fabian_s_ipad_by_sound",
-    "wo ist mein ipad": "input_button.find_fabian_s_ipad_by_sound",
-    "shisha": "input_button.kohleanzunder_timer",
-    "kohleanzuender": "input_button.kohleanzunder_timer",
-    "kohlenanzuender": "input_button.kohleanzunder_timer",
-    "rollaeden": "scene.ines_alles_zu",
-    "rollos": "scene.ines_alles_zu",
-    "alle rollaeden": "scene.ines_alles_zu",
-    "alle rollos": "scene.ines_alles_zu",
-    "pc strom": "input_boolean.fabian_pc_strom",
-    "gaming pc strom": "input_boolean.fabian_pc_strom",
-    "pc": "input_boolean.fabian_pc_strom",
-    "bettlicht": "light.yeelink_bslamp2_22e2_light",
-    "bett": "light.yeelink_bslamp2_22e2_light",
-    "bettlampe": "light.yeelink_bslamp2_22e2_light",
-    "nachttisch": "light.yeelink_bslamp2_22e2_light",
-    "nachttischlampe": "light.yeelink_bslamp2_22e2_light",
+    "handy suchen": "input_button.find_primary_phone",
+    "finde mein handy": "input_button.find_primary_phone",
+    "wo ist mein handy": "input_button.find_primary_phone",
+    "tablet suchen": "input_button.find_primary_tablet",
+    "rollaeden": "scene.all_covers_close",
+    "rollos": "scene.all_covers_close",
+    "alle rollaeden": "scene.all_covers_close",
+    "alle rollos": "scene.all_covers_close",
+    "pc strom": "input_boolean.workstation_power",
+    "pc": "input_boolean.workstation_power",
+    "bettlicht": "light.bedroom_lamp",
+    "bett": "light.bedroom_lamp",
+    "bettlampe": "light.bedroom_lamp",
+    "nachttisch": "light.bedroom_lamp",
+    "nachttischlampe": "light.bedroom_lamp",
 }
 
 SMARTHOME_INTENT_RE = re.compile(
     r"\b(licht|lampe|leuchte|led|bettlicht|nachttisch|stehlampe|deckenlampe|"
     r"rollo|rollos|rollladen|rolllaeden|rollaeden|jalousie|"
     r"heizung|thermostat|temperatur|grad|warm|kalt|klima|"
-    r"steckdose|schalter|strom|shisha|kohleanz[uü]nder|ventilator|lüfter|luefter|"
+    r"steckdose|schalter|strom|ventilator|lüfter|luefter|"
     r"staubsauger|saugroboter|roborock|sauger|"
     r"fernseher|tv|fernbedienung|lautst[aä]rke|stumm|pause|weiter|"
     r"wohnzimmer|schlafzimmer|b[uü]ro|arbeitszimmer|k[uü]che|badezimmer|flur|"
@@ -84,7 +78,7 @@ GEMMA_HA_TOOLS: list[dict[str, Any]] = [
                     },
                     "entity_id": {
                         "type": "string",
-                        "description": "Target entity_id (e.g. light.wohnzimmer, cover.schlafzimmer, scene.ines_alles_zu)",
+                        "description": "Target entity_id (e.g. light.living_room, cover.bedroom, scene.all_covers_close)",
                     },
                     "target_name": {
                         "type": "string",
@@ -131,7 +125,7 @@ def build_aliases_and_catalog(pairs: list[tuple[str, str, str]]) -> tuple[dict[s
         obj_id = eid.split(".", 1)[1]
         _add_alias(fn, eid)
         _add_alias(obj_id.replace("_", " "), eid)
-        clean_obj = obj_id.replace("fabian_", "").replace("_", " ")
+        clean_obj = obj_id.replace("owner_", "").replace("_", " ")
         clean_fn = fn.replace("Owner", "").replace("Strom", "").strip()
         if clean_obj:
             _add_alias(clean_obj, eid)

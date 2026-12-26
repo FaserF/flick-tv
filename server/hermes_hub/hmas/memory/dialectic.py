@@ -1,7 +1,7 @@
 """Hermes Dialectic Engine (Honcho-Parity Cognitive Theory of Mind & Conclusion Deriver).
 
 Adapts the core strengths of Honcho (Plastic Labs) without external Docker/Redis containers:
-1. Peer Paradigm: Models interactions as bidirectional Peer-to-Peer observations (e.g. user:fabian <-> agent:hermes).
+1. Peer Paradigm: Models interactions as bidirectional Peer-to-Peer observations (e.g. user:owner <-> agent:hermes).
 2. Cognitive Conclusion Deriver: Evaluates premises, context, and message exchanges to synthesize abstract,
    high-order conclusions about user cognitive state, working styles, objectives, and behavioral boundaries.
 3. Premise-to-Conclusion Traceability: Stores each conclusion with supporting premises and confidence scores.
@@ -222,7 +222,7 @@ class DialecticMemoryEngine:
 
     def query_conclusions(
         self,
-        peer_id: str = "fabian",
+        peer_id: str = "owner",
         category: str | None = None,
         min_confidence: float = 0.6,
         limit: int = 15,

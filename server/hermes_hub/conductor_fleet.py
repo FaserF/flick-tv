@@ -2,69 +2,29 @@
 
 from __future__ import annotations
 
+from server.bootstrap_config import get_configured_fleet_nodes
+
 from .smart_queue import DAGEngine, TaskPriority
 
 COWORKER_ROUTES: dict[str, list[str]] = {
-    "infra-ops": ["komodo", "shielddns", "cloudflare"],
-    "code-architect": ["compute-workers", "github", "openwiki"],
+    "infra-ops": ["komodo", "dns", "cloudflare"],
+    "code-architect": ["compute-workers", "github", "docs"],
     "smarthome-media": ["home-assistant", "media-arr", "jellyfin"],
     "qa-inspector": ["playwright"],
-    "devices-worker": ["gaming-pc", "android-adb", "mobile-link"],
+    "devices-worker": ["workstation", "android-adb", "mobile-link"],
 }
 
-RUNNERS = [
+_DEFAULT_RUNNERS = [
     {
         "id": "primary-node",
         "url": "http://paseo:6767",
-        "name": "Oracle VM (ARM64 Edge)",
-        "clis": [{"profile": "opencode"}, {"profile": "kilo"}, {"profile": "hermes"}],
-    },
-    {
-        "id": "build-worker",
-        "url": "http://127.0.0.1:8090",
-        "name": "Dell Precision Worker (32GB RAM)",
-        "clis": [
-            {"profile": "opencode"},
-            {"profile": "kilo"},
-            {"profile": "docker"},
-            {"profile": "playwright"},
-        ],
-    },
-    {
-        "id": "gaming-pc",
-        "url": "http://127.0.0.1:8090",
-        "name": "Gaming PC Worker (RTX 3060 12GB VRAM / i5-12400F)",
-        "clis": [
-            {"profile": "opencode"},
-            {"profile": "antigravity"},
-            {"profile": "kilo"},
-            {"profile": "hermes"},
-            {"profile": "playwright"},
-        ],
-    },
-    {
-        "id": "ha-paseo",
-        "url": "http://127.0.0.1:8090",
-        "name": "Home Assistant OS Worker",
-        "clis": [{"profile": "paseo"}, {"profile": "ha-config"}],
-    },
-    {
-        "id": "notebook-worker",
-        "url": "http://127.0.0.1:8090",
-        "name": "Dell Latitude 7490 Windows 11 Notebook Worker (i5-8350U / 8GB RAM)",
-        "clis": [{"profile": "opencode"}, {"profile": "antigravity"}, {"profile": "paseo"}, {"profile": "hermes"}],
-    },
-    {
-        "id": "ha-agy",
-        "url": "http://127.0.0.1:8090",
-        "name": "Home Assistant Antigravity Headless (AGY Fleet)",
-        "clis": [
-            {"profile": "antigravity"},
-            {"profile": "a2a"},
-            {"profile": "ha-config"},
-        ],
+        "name": "Primary Hub Node",
+        "clis": [{"profile": "opencode"}, {"profile": "hermes"}],
     },
 ]
+
+# Configured runners come from server-config.yaml (fleet.nodes), falling back to the primary node.
+RUNNERS: list[dict[str, object]] = get_configured_fleet_nodes() or list(_DEFAULT_RUNNERS)
 
 
 def select_target_runner(prompt: str) -> str:

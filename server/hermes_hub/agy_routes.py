@@ -16,8 +16,9 @@ from aiohttp import web
 log = logging.getLogger("hub.agy_routes")
 agy_routes = web.RouteTableDef()
 
-STATE_FILE = Path(os.environ.get("AGY_QUOTA_STATE_FILE", "/opt/docker/stacks/jarvis/secrets/.agy_quota_state.json"))
-OVERVIEW_FILE = Path(os.environ.get("AGY_OVERVIEW_FILE", "/data/agy_overview.json"))
+_DATA_DIR = os.environ.get("HUB_DATA_DIR") or os.environ.get("DATA_DIR") or "/data"
+STATE_FILE = Path(os.environ.get("AGY_QUOTA_STATE_FILE", os.path.join(_DATA_DIR, ".agy_quota_state.json")))
+OVERVIEW_FILE = Path(os.environ.get("AGY_OVERVIEW_FILE", os.path.join(_DATA_DIR, "agy_overview.json")))
 NODE_STATUS_URLS = {
     "oracle": os.environ.get("AGY_ORACLE_URL", "http://127.0.0.1:7681"),
     "dell": os.environ.get("AGY_DELL_URL", "http://127.0.0.1:7681"),
@@ -265,7 +266,8 @@ async def agy_node_action(request: web.Request) -> web.Response:
         disabled = {k.lower() for k in (state.get("disabled_accounts") or {})}
         if target_account and target_account.lower() in disabled:
             return web.json_response({"error": "account_disabled_or_tos_banned", "account": target_account}, status=409)
-        rotator = Path("/opt/docker/stacks/jarvis/scripts/agy_quota_rotator.py")
+        rotator_env = os.environ.get("AGY_QUOTA_ROTATOR_SCRIPT", "").strip()
+        rotator = Path(rotator_env) if rotator_env else Path(_DATA_DIR) / "scripts" / "agy_quota_rotator.py"
         if rotator.exists() and node in {"oracle", "dell", "ha"}:
             cmd = ["python3", str(rotator), "--rotate", node, "--allow-rotate"]
             if target_account:

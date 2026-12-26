@@ -25,7 +25,7 @@ def load_active_open_loops() -> list[dict[str, Any]]:
     """Load unresolved open loops from Hermes World-State Ledger state files."""
     for path in (
         os.getenv("OPEN_LOOPS_STATE_PATH", ""),
-        "/opt/docker/stacks/jarvis/data/hermes/scripts/state/open_loops_ledger.json",
+        os.path.join(os.getenv("HERMES_DATA_DIR", "/hermes-data"), "scripts/state/open_loops_ledger.json"),
         "/opt/data/scripts/state/open_loops_ledger.json",
         os.path.join(
             os.path.dirname(os.path.abspath(__file__)),

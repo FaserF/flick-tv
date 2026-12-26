@@ -159,10 +159,10 @@ async def whatsapp_webhook(request: web.Request) -> web.Response:
     if text or msg_type not in ("text", "empty"):
         for path in (
             os.getenv("WHATSAPP_KNOWLEDGE_JSONL", ""),
-            "/opt/docker/stacks/jarvis/data/hermes/knowledge/whatsapp_messages.jsonl",
+            os.path.join(os.getenv("HERMES_DATA_DIR", "/hermes-data"), "knowledge/whatsapp_messages.jsonl"),
             "/opt/data/knowledge/whatsapp_messages.jsonl",
-            "/data/knowledge/whatsapp_messages.jsonl",
-            "/data/whatsapp_messages.jsonl",
+            os.path.join(os.getenv("HUB_DATA_DIR", "/data"), "knowledge/whatsapp_messages.jsonl"),
+            os.path.join(os.getenv("HUB_DATA_DIR", "/data"), "whatsapp_messages.jsonl"),
         ):
             if not path:
                 continue

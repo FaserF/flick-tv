@@ -197,27 +197,33 @@ async def try_intercept_native_assistant_command(
             return "Guten Abend Owner! Wie kann ich dir helfen?"
         return "Hallo Owner! Ich bin bereit, wie kann ich dir helfen?"
 
-    if "shisha" in lower or "kohleanzünder" in lower or "kohle an" in lower:
+    if "appliance timer" in lower or "geräte-timer" in lower or "geraete-timer" in lower:
+        from server.bootstrap_config import get_configured_smarthome_entities
+
         from .smart_home import call_ha_mcp_service
 
-        async def _press_shisha_ha() -> None:
-            try:
-                await call_ha_mcp_service("input_button", "press", "input_button.kohleanzunder_timer")
-            except Exception as exc:
-                log.debug("HA shisha button sync skipped: %s", exc)
+        btn_eid = get_configured_smarthome_entities().get("appliance_timer_button", "").strip()
+        if btn_eid:
 
-        asyncio.create_task(_press_shisha_ha())
+            async def _press_appliance_btn() -> None:
+                try:
+                    domain, _, _ = btn_eid.partition(".")
+                    await call_ha_mcp_service(domain or "input_button", "press", btn_eid)
+                except Exception as exc:
+                    log.debug("HA appliance timer button sync skipped: %s", exc)
+
+            asyncio.create_task(_press_appliance_btn())
         schedule_cross_device_timer(
             seconds=600,
-            label="Shisha Kohle",
+            label="Appliance Timer",
             kind="timer",
             origin_device_id=origin_device_id,
             origin_platform=origin_platform,
         )
         return (
-            "💨 **Shisha Kohleanzünder aktiviert**\n\n"
-            "- **Dauer:** `10 Minuten`\n"
-            "- **Status:** Die Kohlen glühen durch und Hermes meldet sich, sobald sie fertig sind."
+            "⏱️ **Appliance Timer started**\n\n"
+            "- **Duration:** `10 minutes`\n"
+            "- **Status:** Hermes will notify you when the timer completes."
         )
 
     is_timer = bool(

@@ -28,8 +28,8 @@ DECISIONS_ENDPOINT = os.getenv(
 DECISIONS_MODEL = os.getenv("GEMINI_DECISIONS_MODEL", "gemini-decision-2")
 CREDIT_STATE_PATHS = (
     os.getenv("VERTEX_CREDIT_STATE_PATH", ""),
+    os.path.join(os.getenv("HERMES_DATA_DIR", "/hermes-data"), "state", "vertex_credit_state.json"),
     "/opt/data/state/vertex_credit_state.json",
-    "/opt/docker/stacks/jarvis/data/hermes/state/vertex_credit_state.json",
 )
 
 

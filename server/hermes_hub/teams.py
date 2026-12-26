@@ -336,10 +336,10 @@ async def download_teams_package(_request: web.Request) -> web.StreamResponse:
     """Download the generated Microsoft Teams App package (HermesTeamsBot.zip)."""
     import os
 
+    data_dir = os.getenv("HUB_DATA_DIR") or os.getenv("DATA_DIR") or "/data"
     candidate_paths = [
+        os.path.join(data_dir, "HermesTeamsBot.zip"),
         "/data/HermesTeamsBot.zip",
-        "/opt/docker/stacks/jarvis/data/hub/HermesTeamsBot.zip",
-        "/opt/docker/stacks/jarvis/teams-app/HermesTeamsBot.zip",
         "teams-app/HermesTeamsBot.zip",
     ]
     zip_path = next((p for p in candidate_paths if os.path.isfile(p)), None)

@@ -22,10 +22,13 @@ ISSUE_OR_PR_RE = re.compile(r"#(\d+)\b")
 
 
 def _get_github_token() -> str:
-    for candidate in (
+    candidates = [
         Path(__file__).resolve().parent.parent / "scripts" / "github_app_auth.py",
-        Path("/opt/docker/stacks/jarvis/scripts/github_app_auth.py"),
-    ):
+    ]
+    env_script = os.getenv("GITHUB_APP_AUTH_SCRIPT", "").strip()
+    if env_script:
+        candidates.append(Path(env_script))
+    for candidate in candidates:
         if candidate.is_file():
             try:
                 import importlib.util

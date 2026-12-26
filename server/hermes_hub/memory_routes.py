@@ -26,10 +26,12 @@ def _require_auth(request: web.Request) -> None:
 
 
 def _read_core_memory_lines(limit: int = 40) -> list[dict[str, str]]:
+    hermes_dir = os.getenv("HERMES_DATA_DIR", "/hermes-data")
     for cand in (
+        os.path.join(hermes_dir, "memories", "MEMORY.md"),
+        os.path.join(hermes_dir, "MEMORY.md"),
         "/hermes-data/memories/MEMORY.md",
         "/hermes-data/MEMORY.md",
-        "/opt/docker/stacks/jarvis/data/hermes/memories/MEMORY.md",
     ):
         if os.path.isfile(cand):
             try:

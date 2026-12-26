@@ -307,7 +307,7 @@ async def build_personalized_news_feed(
             )
         )
     elif cat == "local":
-        q = profile["region"] or "Munich"
+        q = profile["region"] or os.getenv("DEFAULT_NEWS_REGION", "Germany")
         streams.append(
             (
                 "google_news_search",

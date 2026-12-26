@@ -257,7 +257,7 @@ async def try_execute_instant_smarthome(message: str, room_hint: str = "") -> st
     if not SMARTHOME_INTENT_RE.search(message) and not SMARTHOME_INTENT_RE.search(norm_msg):
         return None
 
-    if re.search(r"\b(gaming\s*pc|fabian\s*pc|pc\s+strom|wake\s+on\s+lan)\b", norm_msg) and re.search(
+    if re.search(r"\b(gaming\s*pc|workstation\s*pc|pc\s+strom|wake\s+on\s+lan)\b", norm_msg) and re.search(
         r"\b(an|ein|einschalten|start|wake|aufwecken)\b", norm_msg
     ):
         return None

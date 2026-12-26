@@ -174,8 +174,6 @@ def _fallback_semantic_intent(q: str) -> str:
             "steckdose",
             "heizung",
             "schalte",
-            "shisha",
-            "kohleanzuender",
             "waschmaschine",
             "airfryer",
             "reiskocher",

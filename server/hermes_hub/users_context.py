@@ -154,7 +154,7 @@ def detect_topic_slug(text: str) -> str:
     ):
         return "code"
     if re.search(
-        r"\b(sbahn|s-bahn|zorneding|starnberg|pendeln|commute|bahn|zug|abfahrt|fit|schlaf|schritte|gesundheit|wetter|dwd|regen)\b",
+        r"\b(sbahn|s-bahn|pendeln|commute|bahn|zug|abfahrt|fit|schlaf|schritte|gesundheit|wetter|dwd|regen)\b",
         t,
     ):
         return "commute"

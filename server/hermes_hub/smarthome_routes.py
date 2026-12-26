@@ -9,6 +9,8 @@ from typing import Any
 
 from aiohttp import web
 
+from server.bootstrap_config import get_configured_custom_integrations, get_configured_smarthome_entities
+
 from .smart_home import call_ha_mcp_service, render_ha_template
 
 log = logging.getLogger("hub.smarthome")
@@ -18,68 +20,34 @@ _ECOSYSTEM_CACHE_TTL_S = 15.0
 _ecosystem_cache: tuple[float, dict[str, Any]] | None = None
 _ecosystem_lock = asyncio.Lock()
 
-HA_LIFESTYLE_ENTITIES = {
-    "commute_s6": "sensor.zorneding_departures_via_starnberg_nord",
-    "weather_ebersberg": "weather.ebersberg_ebersberg",
-    "rain_probability": "sensor.ebersberg_precipitation_probability_2",
-    "power_watts": "sensor.shellypro3em_007007427c18_leistung",
-    "finanzfluss_net_worth": "sensor.finanzfluss_net_worth",
-    "fints_ing_depot": "sensor.finanzfluss_account_xxx_2376",
-    "fints_ing_giro": "sensor.finanzfluss_account_xxx_8409",
-    "shisha_coal_timer": "sensor.coal_lighter_finish_duration",
-    "airfryer_timer": "sensor.careli_maf05a_d482_left_time",
-    "washing_machine": "sensor.washing_machine_mode",
-    "washing_machine_finish": "sensor.washing_machine_finish_time",
-    "rice_cooker_timer": "sensor.chunmi_eh1_f9ef_left_time",
-    "chefkoch_recipe": "sensor.chefkoch_random_recipe",
-    "chefkoch_vegan": "sensor.chefkoch_vegan_recipe",
-    "squash_slots": "sensor.eversports_squash_next_available",
-    "phoenix_bad": "sensor.phoenix_bad_ottobrunn",
-    "newsletter_mail": "sensor.reviewernetwork_mail",
-    "gaming_pc_power": "input_boolean.fabian_pc_strom",
-}
+
+def get_ha_lifestyle_entities() -> dict[str, str]:
+    """Return configured smart home entity map (from server-config.yaml / preset)."""
+    return get_configured_smarthome_entities()
 
 
 async def query_ha_lifestyle_snapshot() -> dict[str, Any]:
-    """Query all key Home Assistant custom integrations and appliance sensors in a single template call."""
-    tpl_parts = [f"{k}={{{{ states('{eid}') }}}}" for k, eid in HA_LIFESTYLE_ENTITIES.items()]
-    template = "|||".join(tpl_parts)
-    states_out: dict[str, str] = {k: "unavailable" for k in HA_LIFESTYLE_ENTITIES}
-    try:
-        res_str = await render_ha_template(template, timeout_sec=4.0)
-        if res_str:
-            for item in res_str.split("|||"):
-                if "=" in item:
-                    k, v = item.split("=", 1)
-                    states_out[k.strip()] = v.strip()
-    except Exception as exc:
-        log.debug("HA lifestyle snapshot query fallback: %s", exc)
+    """Query all configured Home Assistant entities in a single template call."""
+    entities = get_ha_lifestyle_entities()
+    states_out: dict[str, str] = {k: "unavailable" for k in entities}
+    if entities:
+        tpl_parts = [f"{k}={{{{ states('{eid}') }}}}" for k, eid in entities.items()]
+        template = "|||".join(tpl_parts)
+        try:
+            res_str = await render_ha_template(template, timeout_sec=4.0)
+            if res_str:
+                for item in res_str.split("|||"):
+                    if "=" in item:
+                        k, v = item.split("=", 1)
+                        states_out[k.strip()] = v.strip()
+        except Exception as exc:
+            log.debug("HA lifestyle snapshot query fallback: %s", exc)
 
     return {
         "ok": True,
-        "entities": HA_LIFESTYLE_ENTITIES,
+        "entities": entities,
         "states": states_out,
-        "custom_integrations": [
-            "ha-openwrt",
-            "ha-db_infoscreen",
-            "ha-finanzfluss",
-            "ha-chefkoch",
-            "ha-foodsharing",
-            "ha-grocery-deals",
-            "ha-aldi",
-            "ha-edeka",
-            "ha-lidl",
-            "ha-dhl",
-            "ha-boulderwelt",
-            "ha-dieliga",
-            "ha-kadermanager",
-            "ha-keyforsteam",
-            "ha-whatsapp",
-            "ha-aegisbot",
-            "ha-cloudflare",
-            "ha-speedport",
-            "ha-googlehome",
-        ],
+        "custom_integrations": get_configured_custom_integrations(),
     }
 
 
@@ -111,25 +79,30 @@ async def smarthome_ecosystem_endpoint(request: web.Request) -> web.Response:
 
 @smarthome_routes.post("/api/smarthome/appliance")
 async def smarthome_appliance_action(request: web.Request) -> web.Response:
-    """Execute specialized Home Assistant appliance and lifestyle actions (Shisha, Klingel, Phone Find, Recipe)."""
+    """Execute specialized Home Assistant appliance and lifestyle actions (Doorbell, Phone Find, Covers, Workstation)."""
     try:
         body: dict[str, Any] = await request.json()
     except Exception:
         return web.json_response({"error": "Invalid JSON body"}, status=400)
 
     action = str(body.get("action", "")).strip().lower()
-    action_map: dict[str, tuple[str, str, str, dict[str, Any] | None]] = {
-        "shisha_start": ("input_button", "press", "input_button.kohleanzunder_timer", None),
-        "klingel": ("automation", "trigger", "automation.telegram_virtual_bell", None),
-        "find_phone": ("input_button", "press", "input_button.find_fabian_s_phone_by_sound", None),
-        "find_ipad": ("input_button", "press", "input_button.find_fabian_s_ipad_by_sound", None),
-        "reload_recipe": ("homeassistant", "reload_config_entry", "sensor.chefkoch_random_recipe", None),
-        "rollos_zu": ("scene", "turn_on", "scene.ines_alles_zu", None),
-        "rollos_auf": ("scene", "turn_on", "scene.ines_alles_auf", None),
-    }
+    entities = get_ha_lifestyle_entities()
+    action_map: dict[str, tuple[str, str, str, dict[str, Any] | None]] = {}
+    if entities.get("find_phone_button"):
+        action_map["find_phone"] = ("input_button", "press", entities["find_phone_button"], None)
+    if entities.get("find_tablet_button"):
+        action_map["find_tablet"] = ("input_button", "press", entities["find_tablet_button"], None)
+    if entities.get("doorbell_automation"):
+        action_map["doorbell"] = ("automation", "trigger", entities["doorbell_automation"], None)
+    if entities.get("covers_close_scene"):
+        action_map["covers_close"] = ("scene", "turn_on", entities["covers_close_scene"], None)
+    if entities.get("covers_open_scene"):
+        action_map["covers_open"] = ("scene", "turn_on", entities["covers_open_scene"], None)
+    if entities.get("primary_pc_power"):
+        action_map["toggle_workstation"] = ("input_boolean", "toggle", entities["primary_pc_power"], None)
     if action not in action_map:
         return web.json_response(
-            {"error": f"Unknown appliance action '{action}'", "supported": list(action_map.keys())},
+            {"error": f"Action '{action}' is not configured on this instance", "supported": list(action_map.keys())},
             status=400,
         )
 
