@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
@@ -18,12 +18,7 @@ const appIdentity = JSON.parse(readFileSync(identityPath, "utf-8")) as {
   defaultPort: number;
 };
 
-const hasFaserfNotifications = existsSync(
-  resolve(__dirname, "node_modules/@faserf/notifications/dist/index.js"),
-);
-const faserfNotificationsEntry = hasFaserfNotifications
-  ? resolve(__dirname, "node_modules/@faserf/notifications/dist/index.js")
-  : resolve(__dirname, "src/lib/faserf-notifications/index.ts");
+const faserfNotificationsEntry = resolve(__dirname, "src/lib/faserf-notifications/index.ts");
 
 export default defineConfig({
   base: "./",

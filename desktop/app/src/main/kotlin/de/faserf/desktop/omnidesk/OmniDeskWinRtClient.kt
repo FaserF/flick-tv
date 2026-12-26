@@ -28,7 +28,7 @@ data class WindowsHelloResult(
 )
 
 /**
- * Typed client for `omnidesk-daemon` `/api/v1/winrt/*` endpoints.
+ * Typed client for `omnidesk-daemon` `/api/v1/winrt/` endpoints.
  *
  * Also implements [WindowsToastBridge.WinRtToastTransport] so [WindowsToastBridge] uses
  * low-latency WinRT COM toast activation when the sidecar is online and gracefully falls back
