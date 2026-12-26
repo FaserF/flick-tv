@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -84,7 +85,8 @@ fun IntegrationsHubScreen(
     val scope = rememberCoroutineScope()
     val registry = remember(configStore) { IntegrationsRegistryFactory.build(context, configStore) }
     val cfg = configStore.current
-    val isDe = remember { Locale.getDefault().language.equals("de", ignoreCase = true) }
+    val activeLocale = LocalConfiguration.current.locales.get(0) ?: Locale.US
+    val isDe = remember(activeLocale) { activeLocale.language.equals("de", ignoreCase = true) }
     val connectors = remember(registry, cfg) {
         registry.all().filter { conn ->
             if (!MiniOsProviderBridge.isPluginActive(pluginSlugForIntegration(conn.id.slug))) return@filter false

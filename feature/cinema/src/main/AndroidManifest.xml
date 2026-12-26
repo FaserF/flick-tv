@@ -13,7 +13,7 @@
             android:colorMode="hdr"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|keyboard|navigation"
             android:excludeFromRecents="false"
-            android:exported="true"
+            android:exported="false"
             android:launchMode="singleTop"
             android:process=":player"
             android:supportsPictureInPicture="true"

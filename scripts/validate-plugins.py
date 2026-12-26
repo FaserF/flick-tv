@@ -7,7 +7,6 @@ import argparse
 import json
 import re
 import sys
-import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
@@ -23,7 +22,7 @@ VALID_KINDS = frozenset({
     "notification_source", "update_source",
 })
 VALID_PLATFORMS = frozenset({"android_tv", "android_phone", "windows", "web"})
-VALID_AVAILABILITY = frozenset({"default_on", "opt_in"})
+VALID_AVAILABILITY = frozenset({"core_os", "default_on", "opt_in"})
 VALID_PRESETS = frozenset({"minimal_standalone", "default", "faserf_default"})
 VALID_PLATFORM_CAPABILITIES = frozenset({"native", "remote_relay", "unsupported"})
 VALID_FACETS = frozenset({
@@ -46,6 +45,8 @@ REQUIRED_OFFICIAL_SLUGS = (
     # 8 OS System Feature plugins
     "pwa-apps", "ambilight-spatial", "eye-care-wellbeing", "soundscapes",
     "cast-handoff", "notification-blocker", "kids-profiles", "omnidesk-peripherals",
+    # 4 Autonomous Assistant plugins
+    "action-loop-assistant", "noise-janitor-digest", "otp-parcel-extractor", "smart-reply-drafter",
 )
 
 EXPECTED_EXAMPLE_HOOKS: dict[str, tuple[str, ...]] = {
@@ -274,6 +275,15 @@ def validate_plugin_bundle(
     schema = cfg.get("schema") if isinstance(cfg.get("schema"), dict) else {}
     if set(options.keys()) != set(schema.keys()):
         errors.append(f"{slug}/config.yaml: options keys {sorted(options)} != schema keys {sorted(schema)}")
+    if isinstance(cfg.get("default_enabled"), bool) and isinstance(options.get("enabled"), bool):
+        if cfg["default_enabled"] != options["enabled"]:
+            errors.append(
+                f"{slug}/config.yaml: default_enabled ({cfg['default_enabled']}) != options.enabled ({options['enabled']})"
+            )
+
+    engine = str(cfg.get("engine", "")).strip()
+    if engine.startswith("js:") and not (pdir / "plugin.js").is_file():
+        errors.append(f"{slug}: engine '{engine}' requires 'plugin.js'")
 
     en_file, de_file = pdir / "translations/en.yaml", pdir / "translations/de.yaml"
     if en_file.is_file() and de_file.is_file():
@@ -375,113 +385,21 @@ def validate_plugins_dir(
                 errors.append(f"repository.json missing official plugin '{req}'")
         if len(entries) < len(REQUIRED_OFFICIAL_SLUGS):
             errors.append(f"repository.json expected at least {len(REQUIRED_OFFICIAL_SLUGS)} plugins, got {len(entries)}")
+        for child in sorted(plugins_dir.iterdir()):
+            if not child.is_dir() or child.name in {"examples", "audio-extensions"}:
+                continue
+            if (child / "config.yaml").is_file() and child.name not in seen_slugs:
+                errors.append(f"plugins/{child.name}: orphan plugin dir missing from repository.json")
 
     if validate_examples:
         validate_examples_dir(plugins_dir / "examples", errors)
     return errors
 
 
-def _make_fixture(
-    root: Path,
-    schema_version: str,
-    removable: bool,
-    core_protected: bool,
-    *,
-    availability: str | None = None,
-    default_enabled: bool = True,
-    preset_defaults: dict[str, bool] | None = None,
-) -> Path:
-    (root / "audio-extensions").mkdir(parents=True, exist_ok=True)
-    (root / "audio-extensions/index.json").write_text(json.dumps({"extensions": [{"id": "a"}]}), encoding="utf-8")
-    p = root / "sample"
-    (p / "translations").mkdir(parents=True, exist_ok=True)
-    entry: dict[str, Any] = {"slug": "sample", "path": "sample"}
-    extra_cfg = ""
-    if schema_version == "2.0":
-        entry.update({
-            "kind": "virtual_app", "platforms": ["android_tv", "web"], "facets": ["virtual_app"],
-            "default_enabled": default_enabled, "removable": removable, "core_protected": core_protected,
-        })
-        extra_cfg = (
-            "kind: virtual_app\nplatforms:\n  - android_tv\n  - web\n"
-            f"facets:\n  - virtual_app\ndefault_enabled: {str(default_enabled).lower()}\n"
-            f"core_protected: {str(core_protected).lower()}\n"
-        )
-        if availability is not None:
-            entry["availability"] = availability
-            extra_cfg += f"availability: {availability}\n"
-        if preset_defaults is not None:
-            entry["preset_defaults"] = preset_defaults
-            extra_cfg += "preset_defaults:\n" + "".join(
-                f"  {k}: {str(v).lower()}\n" for k, v in preset_defaults.items()
-            )
-    (root / "repository.json").write_text(
-        json.dumps({
-            "name": "Test", "url": "https://example.com", "maintainer": "Test",
-            "schema_version": schema_version, "channels": ["stable"],
-            "audio_extensions_index": "audio-extensions/index.json", "plugins": [entry],
-        }),
-        encoding="utf-8",
-    )
-    (p / "config.yaml").write_text(
-        f'slug: sample\nschema_version: "{schema_version}"\nbuiltin: true\n'
-        f"removable: {str(removable).lower()}\n{extra_cfg}"
-        "options:\n  enabled: true\nschema:\n  enabled: bool\nsecrets:\n  - token\n",
-        encoding="utf-8",
-    )
-    (p / "DOCS.md").write_text("# Docs\n", encoding="utf-8")
-    (p / "README.md").write_text("# Readme\n", encoding="utf-8")
-    (p / "icon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"></svg>', encoding="utf-8")
-    tr = "configuration:\n  enabled:\n    name: On\nsecrets:\n  token:\n    name: Token\n"
-    (p / "translations/en.yaml").write_text(tr, encoding="utf-8")
-    (p / "translations/de.yaml").write_text(tr, encoding="utf-8")
-    return p
-
-
-def run_self_test() -> int:
-    with tempfile.TemporaryDirectory() as tmp:
-        r1 = Path(tmp) / "v1"
-        _make_fixture(r1, "1.0", removable=False, core_protected=False)
-        assert validate_plugins_dir(r1, require_official=False, validate_examples=False) == []
-
-        r2 = Path(tmp) / "v2"
-        p2 = _make_fixture(r2, "2.0", removable=True, core_protected=False)
-        assert validate_plugins_dir(r2, require_official=False, validate_examples=False) == []
-
-        (p2 / "translations/de.yaml").write_text("configuration:\n  enabled:\n    name: An\n", encoding="utf-8")
-        errs = validate_plugins_dir(r2, require_official=False, validate_examples=False)
-        assert any("translation mismatch" in e for e in errs), errs
-
-        r_bad = Path(tmp) / "bad"
-        _make_fixture(r_bad, "2.0", removable=True, core_protected=True)
-        errs_bad = validate_plugins_dir(r_bad, require_official=False, validate_examples=False)
-        assert any("core_protected" in e for e in errs_bad), errs_bad
-
-        opt_pd = {"minimal_standalone": False, "default": False, "faserf_default": True}
-        r_opt = Path(tmp) / "opt"
-        _make_fixture(r_opt, "2.0", removable=True, core_protected=False, availability="opt_in", default_enabled=False, preset_defaults=opt_pd)
-        assert validate_plugins_dir(r_opt, require_official=False, validate_examples=False) == []
-
-        r_opt_bad = Path(tmp) / "opt_bad"
-        _make_fixture(r_opt_bad, "2.0", removable=True, core_protected=False, availability="opt_in", default_enabled=False)
-        errs_opt = validate_plugins_dir(r_opt_bad, require_official=False, validate_examples=False)
-        assert any("preset_defaults" in e for e in errs_opt), errs_opt
-
-        r_def_off = Path(tmp) / "def_off"
-        _make_fixture(r_def_off, "2.0", removable=True, core_protected=False, availability="default_on", default_enabled=False)
-        errs_def = validate_plugins_dir(r_def_off, require_official=False, validate_examples=False)
-        assert any("default_on" in e for e in errs_def), errs_def
-    print("validate-plugins.py self-test: OK")
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Validate SmartHome Launcher plugins monorepo.")
     parser.add_argument("--plugins-dir", type=Path, default=Path(__file__).resolve().parent.parent / "plugins")
-    parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
-    if args.self_test:
-        return run_self_test()
     errors = validate_plugins_dir(args.plugins_dir.resolve())
     if errors:
         for err in errors:

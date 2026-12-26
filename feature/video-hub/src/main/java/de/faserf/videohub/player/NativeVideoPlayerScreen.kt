@@ -284,7 +284,7 @@ fun NativeVideoPlayerScreen(
             (selectedCaption ?: bundle.captions.firstOrNull())?.let { transcriptCues = TranscriptParser.fetchTranscript(it, translateToLang) }
         }
     }
-    LaunchedEffect(state.activeSocialSheet, state.liveChatContinuation) {
+    LaunchedEffect(state.activeSocialSheet) {
         if (state.activeSocialSheet != VideoSocialTab.LIVE_CHAT) return@LaunchedEffect
         while (true) { controller.loadLiveChat(); delay(4_000L) }
     }
@@ -335,8 +335,9 @@ fun NativeVideoPlayerScreen(
         }
     }
 
-    LaunchedEffect(bundle.videoId, bundle.sponsorSegments, settings.sponsorBlockEnabled, settings.sponsorPolicy, exoPlayer, mpvEngine, whitelistVersion, abStartMs, abEndMs) {
-        while (true) {
+    LaunchedEffect(bundle.videoId, bundle.sponsorSegments, settings.sponsorBlockEnabled, settings.sponsorPolicy, exoPlayer, mpvEngine, whitelistVersion, abStartMs, abEndMs, isPlaying) {
+        if (!isPlaying) return@LaunchedEffect
+        while (isPlaying) {
             exoPlayer?.let { positionMs = it.currentPosition.coerceAtLeast(0L); if (it.duration > 0L) durationMs = it.duration }
             controller.updatePlaybackPosition(positionMs)
             val a = abStartMs; val b = abEndMs

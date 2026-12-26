@@ -57,6 +57,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -121,6 +122,7 @@ fun HermesAgentScreen(
     topContentInset: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val context = LocalContext.current
+    val activeLocale = LocalConfiguration.current.locales.get(0) ?: Locale.US
     val cfg = configStore.current
     val scope = rememberCoroutineScope()
     val entryFocus = remember { FocusRequester() }
@@ -250,7 +252,7 @@ fun HermesAgentScreen(
                 val intent = HermesSpeechHelper.applyLowLatencyExtras(
                     Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, activeLocale)
                         .putExtra(RecognizerIntent.EXTRA_PROMPT, "Ask Hermes AI…")
                 )
                 voiceLauncher.launch(intent)

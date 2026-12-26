@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Coordinates the SmartHome Launcher Unified Store Hub and its underlying [MiniOsKernel].
@@ -78,21 +79,29 @@ class PluginStoreController(
     private val _uiState = MutableStateFlow(PluginStoreUiState(currentPlatform = currentPlatform))
     val uiState: StateFlow<PluginStoreUiState> = _uiState.asStateFlow()
 
-    private val docsBySlug = mutableMapOf<String, String>()
-    private val translationsBySlug = mutableMapOf<String, PluginTranslations>()
-    private val healthBySlug = mutableMapOf<String, PluginHealthReport>()
+    private val docsBySlug = ConcurrentHashMap<String, String>()
+    private val translationsEnBySlug = ConcurrentHashMap<String, PluginTranslations>()
+    private val translationsDeBySlug = ConcurrentHashMap<String, PluginTranslations>()
+    private val translationsBySlug = ConcurrentHashMap<String, PluginTranslations>()
+    private val healthBySlug = ConcurrentHashMap<String, PluginHealthReport>()
+
+    fun translationsFor(slug: String, languageTag: String): PluginTranslations? =
+        if (languageTag.startsWith("de", ignoreCase = true)) translationsDeBySlug[slug] ?: translationsEnBySlug[slug]
+        else translationsEnBySlug[slug] ?: translationsDeBySlug[slug]
 
     fun bootstrapCatalog(catalog: BundledPluginCatalog) {
         val runtime = runtimeConfigProvider()
         catalog.officialPlugins.forEach { asset ->
             val manifest = BuiltinPluginConfigBridge.normalizeOfficialManifest(asset.manifest)
             docsBySlug[manifest.slug] = asset.docsMarkdown
+            asset.translationsEn?.let { translationsEnBySlug[manifest.slug] = it }
+            asset.translationsDe?.let { translationsDeBySlug[manifest.slug] = it }
             (asset.translationsEn ?: asset.translationsDe)?.let { translationsBySlug[manifest.slug] = it }
             BuiltinPluginConfigBridge.migrateFromRuntimeConfig(manifest, configStore, runtime)
-            val plugin = if (manifest.slug == BuiltinPluginConfigBridge.SLUG_PWA_APPS) {
-                BuiltinPluginConfigBridge.createPwaLauncherPlugin(manifest)
-            } else {
-                BuiltinPluginConfigBridge.createBuiltinPlugin(manifest, configStore, runtimeConfigProvider)
+            val plugin = when {
+                manifest.slug == BuiltinPluginConfigBridge.SLUG_PWA_APPS -> BuiltinPluginConfigBridge.createPwaLauncherPlugin(manifest)
+                manifest.engine.startsWith("js:") && asset.pluginJs != null -> PluginStoreRemoteAndAi.createSandboxedPlugin(manifest, configStore, asset.pluginJs, sandboxRuntime)
+                else -> BuiltinPluginConfigBridge.createBuiltinPlugin(manifest, configStore, runtimeConfigProvider)
             }
             registry.register(plugin)
         }
@@ -124,17 +133,9 @@ class PluginStoreController(
         return count
     }
 
-    fun selectTab(tab: PluginStoreTab) {
-        _uiState.update { it.copy(activeTab = tab, errorMessage = null, statusMessage = null) }
-    }
-
-    fun selectCategory(category: PluginStoreCategoryFilter) {
-        _uiState.update { it.copy(selectedCategory = category) }
-    }
-
-    fun selectPlugin(slug: String?) {
-        _uiState.update { it.copy(selectedPluginSlug = slug, validationErrors = emptyList(), errorMessage = null) }
-    }
+    fun selectTab(tab: PluginStoreTab) { _uiState.update { it.copy(activeTab = tab, errorMessage = null, statusMessage = null) } }
+    fun selectCategory(category: PluginStoreCategoryFilter) { _uiState.update { it.copy(selectedCategory = category) } }
+    fun selectPlugin(slug: String?) { _uiState.update { it.copy(selectedPluginSlug = slug, validationErrors = emptyList(), errorMessage = null) } }
 
     fun isPluginActive(slug: String): Boolean {
         val plugin = registry.get(slug) ?: return slug == BuiltinPluginConfigBridge.SLUG_APP_STORE
@@ -255,6 +256,8 @@ class PluginStoreController(
             PluginStoreRemoteAndAi.deletePersistedPackage(thirdPartyStorageDir, removed.slug)
             PluginStoreSyncHelper.recordTombstone(thirdPartyStorageDir, removed.slug, meta?.kind ?: PluginSyncKind.GITHUB, removed.version, deviceIdProvider())
             docsBySlug.remove(removed.slug)
+            translationsEnBySlug.remove(removed.slug)
+            translationsDeBySlug.remove(removed.slug)
             translationsBySlug.remove(removed.slug)
             healthBySlug.remove(removed.slug)
             kernel.refreshState()

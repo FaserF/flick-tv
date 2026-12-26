@@ -266,11 +266,14 @@ private fun ShortMediaSurface(
                     WebView(ctx).apply {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
                         settings.mediaPlaybackRequiresUserGesture = false
                         webViewClient = WebViewClient()
                         loadUrl(item.webFallbackUrl)
                     }
                 },
+                onRelease = { it.stopLoading(); it.destroy() },
             )
         }
         else -> {

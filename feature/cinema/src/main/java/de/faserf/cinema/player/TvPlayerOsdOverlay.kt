@@ -36,6 +36,7 @@ import de.faserf.designsystem.player.ProSplitTrackSheet
 import de.faserf.designsystem.player.ProTrackOption
 import java.text.SimpleDateFormat
 import java.util.Date
+import androidx.compose.ui.platform.LocalConfiguration
 import java.util.Locale
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -159,8 +160,9 @@ fun TvPlayerOsdOverlay(
                     Brush.verticalGradient(listOf(Color(0xBB000000), Color.Transparent, Color(0xDD000000))),
                 ),
             ) {
-                val liveClock = remember(state.positionMs / 30_000L) {
-                    SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+                val activeLocale = LocalConfiguration.current.locales.get(0) ?: Locale.US
+                val liveClock = remember(state.positionMs / 30_000L, activeLocale) {
+                    SimpleDateFormat("HH:mm", activeLocale).format(Date())
                 }
                 val liveEndsAt = CinemaTrackAndSyncHelper.formatEndsAtTime(
                     System.currentTimeMillis(),

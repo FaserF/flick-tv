@@ -28,10 +28,18 @@ class PrivateDnsAutoSwitchMonitor(
     private val started = AtomicBoolean(false)
     @Volatile private var lastSnapshot: NetworkSnapshot? = null
 
-    private val callback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) = evaluate()
-        override fun onLost(network: Network) = evaluate()
-        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) = evaluate()
+    private val callback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        object : ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO) {
+            override fun onAvailable(network: Network) = evaluate()
+            override fun onLost(network: Network) = evaluate()
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) = evaluate()
+        }
+    } else {
+        object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = evaluate()
+            override fun onLost(network: Network) = evaluate()
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) = evaluate()
+        }
     }
 
     fun start() {

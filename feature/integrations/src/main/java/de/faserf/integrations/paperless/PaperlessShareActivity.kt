@@ -5,15 +5,19 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import android.provider.OpenableColumns
+import android.system.Os
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.File
 
 /**
  * Android Share Sheet receiver (`ACTION_SEND` / `ACTION_SEND_MULTIPLE`) uploading shared PDFs
@@ -35,12 +39,16 @@ class PaperlessShareActivity : ComponentActivity() {
             return
         }
         Toast.makeText(this, "Uploading ${uris.size} file(s) to Paperless-ngx…", Toast.LENGTH_SHORT).show()
-        CoroutineScope(Dispatchers.IO).launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             var ok = 0
             uris.forEach { uri ->
+                if (!isSafeSharedUri(uri)) {
+                    FaserfLogger.w(TAG, "Rejected unsafe shared URI scheme/owner: ${uri.scheme}")
+                    return@forEach
+                }
                 val mime = contentResolver.getType(uri) ?: "application/octet-stream"
                 val name = resolveFileName(uri) ?: "scan_${System.currentTimeMillis()}"
-                val bytes = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+                val bytes = readBoundedBytes(uri, MAX_UPLOAD_BYTES)
                 if (bytes != null && bytes.isNotEmpty()) {
                     client.uploadDocument(bytes, name, mime, title = name.substringBeforeLast('.'))
                         .onSuccess { ok++ }
@@ -57,6 +65,48 @@ class PaperlessShareActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun isSafeSharedUri(uri: Uri): Boolean {
+        val scheme = uri.scheme?.lowercase().orEmpty()
+        if (scheme == "file" || scheme != "content") return false
+        val dataDir = runCatching { File(applicationInfo.dataDir).canonicalPath }.getOrNull()
+        val pfd = runCatching { contentResolver.openFileDescriptor(uri, "r") }.getOrNull() ?: return false
+        return pfd.use { descriptor ->
+            val uidOk = runCatching {
+                Os.fstat(descriptor.fileDescriptor).st_uid != Process.myUid()
+            }.getOrDefault(false)
+            if (!uidOk) return@use false
+            if (dataDir != null) {
+                val procPath = runCatching { Os.readlink("/proc/self/fd/${descriptor.fd}") }.getOrNull()
+                if (procPath != null) {
+                    val canonical = runCatching { File(procPath).canonicalPath }.getOrNull()
+                    if (canonical != null && (canonical == dataDir || canonical.startsWith("$dataDir${File.separator}"))) {
+                        return@use false
+                    }
+                }
+            }
+            true
+        }
+    }
+
+    private fun readBoundedBytes(uri: Uri, maxBytes: Int): ByteArray? = runCatching {
+        contentResolver.openInputStream(uri)?.use { input ->
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                total += n
+                if (total > maxBytes) {
+                    FaserfLogger.w(TAG, "Rejected oversized shared file (>$maxBytes bytes)")
+                    return@use null
+                }
+                out.write(buf, 0, n)
+            }
+            out.toByteArray()
+        }
+    }.getOrNull()
 
     private fun extractUris(intent: Intent?): List<Uri> {
         if (intent == null) return emptyList()
@@ -91,5 +141,6 @@ class PaperlessShareActivity : ComponentActivity() {
 
     companion object {
         private const val TAG = "PaperlessShareActivity"
+        private const val MAX_UPLOAD_BYTES = 25 * 1024 * 1024
     }
 }

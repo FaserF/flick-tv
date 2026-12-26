@@ -38,9 +38,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Central orchestrator for the Phone-only Shorts Virtual App.
@@ -74,10 +77,11 @@ class ShortsHubController(
     private val libraryFile = File(storageDir, "shorts_library_v1.json")
     private val settingsFile = File(storageDir, "shorts_settings_v1.json")
 
-    private val rawPool = linkedMapOf<String, ShortItem>()
-    private val seenKeys = linkedSetOf<String>()
-    private var nextYtCursor = ""
-    private var currentItemStartedMs = 0L
+    private val rawPool = ConcurrentHashMap<String, ShortItem>()
+    private val seenKeys = ConcurrentHashMap.newKeySet<String>()
+    private val loadFeedMutex = Mutex()
+    @Volatile private var nextYtCursor = ""
+    @Volatile private var currentItemStartedMs = 0L
 
     private val _uiState = MutableStateFlow(ShortsHubUiState())
     val uiState: StateFlow<ShortsHubUiState> = _uiState.asStateFlow()
@@ -217,23 +221,28 @@ class ShortsHubController(
     }
 
     suspend fun loadFeed(reset: Boolean = false) {
-        if (_uiState.value.isLoadingFeed) return
-        _uiState.update { it.copy(isLoadingFeed = true, errorMessage = "") }
-        if (reset) nextYtCursor = ""
-        val anon = _uiState.value.settings.anonymousYouTubeMode
-        val seeds = vectorEngine.topSeedTopics(limit = 4)
-        val (ytItems, ytNext) = runCatching { youtubeAdapter.fetchFeed(seeds, nextYtCursor, anon) }
-            .getOrDefault(emptyList<ShortItem>() to "")
-        val igDeferred = scope.async { runCatching { instagramAdapter.fetchFeed(seeds, "", anon).first }.getOrDefault(emptyList()) }
-        val ttDeferred = scope.async { runCatching { tiktokAdapter.fetchFeed(seeds, "", anon).first }.getOrDefault(emptyList()) }
-        nextYtCursor = ytNext
-        ytItems.forEach { rawPool[it.itemKey] = it }
-        igDeferred.await().forEach { rawPool[it.itemKey] = it }
-        ttDeferred.await().forEach { rawPool[it.itemKey] = it }
-        rerankFeed()
-        _uiState.update { it.copy(isLoadingFeed = false, providerStatuses = buildStatuses(it.settings)) }
-        val first = _uiState.value.feed.firstOrNull()
-        if (first != null && !first.isPlayableNatively) resolveItemStream(first)
+        if (!loadFeedMutex.tryLock()) return
+        try {
+            _uiState.update { it.copy(isLoadingFeed = true, errorMessage = "") }
+            if (reset) nextYtCursor = ""
+            val anon = _uiState.value.settings.anonymousYouTubeMode
+            val seeds = vectorEngine.topSeedTopics(limit = 4)
+            val (ytItems, ytNext) = runCatching { youtubeAdapter.fetchFeed(seeds, nextYtCursor, anon) }
+                .getOrDefault(emptyList<ShortItem>() to "")
+            val igDeferred = scope.async { runCatching { instagramAdapter.fetchFeed(seeds, "", anon).first }.getOrDefault(emptyList()) }
+            val ttDeferred = scope.async { runCatching { tiktokAdapter.fetchFeed(seeds, "", anon).first }.getOrDefault(emptyList()) }
+            nextYtCursor = ytNext
+            ytItems.forEach { rawPool[it.itemKey] = it }
+            igDeferred.await().forEach { rawPool[it.itemKey] = it }
+            ttDeferred.await().forEach { rawPool[it.itemKey] = it }
+            rerankFeed()
+            _uiState.update { it.copy(providerStatuses = buildStatuses(it.settings)) }
+            val first = _uiState.value.feed.firstOrNull()
+            if (first != null && !first.isPlayableNatively) resolveItemStream(first)
+        } finally {
+            _uiState.update { it.copy(isLoadingFeed = false) }
+            loadFeedMutex.unlock()
+        }
     }
 
     suspend fun openByUrlOrId(rawUrlOrId: String, providerHint: String? = null) {

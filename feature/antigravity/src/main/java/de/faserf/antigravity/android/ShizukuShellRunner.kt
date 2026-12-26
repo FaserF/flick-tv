@@ -26,16 +26,20 @@ object ShizukuShellRunner {
         if (commands.isEmpty() || !isReady()) return@withContext false
         runCatching {
             val clazz = Class.forName(SHIZUKU_CLASS)
-            val newProc = clazz.getMethod(
+            val newProc = clazz.getDeclaredMethod(
                 "newProcess",
                 Array<String>::class.java,
                 Array<String>::class.java,
                 String::class.java,
-            )
+            ).apply { isAccessible = true }
             for (cmd in commands) {
                 val proc = newProc.invoke(null, arrayOf("sh", "-c", cmd), null, null) as? Process
                     ?: return@withContext false
+                val outThread = Thread { proc.inputStream.bufferedReader().use { it.readText() } }.apply { isDaemon = true; start() }
+                val errThread = Thread { proc.errorStream.bufferedReader().use { it.readText() } }.apply { isDaemon = true; start() }
                 val exit = proc.waitFor()
+                outThread.join(2_000L)
+                errThread.join(2_000L)
                 if (exit != 0) {
                     FaserfLogger.w(TAG, "Shizuku command exited with $exit")
                     return@withContext false

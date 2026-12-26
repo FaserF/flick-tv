@@ -368,18 +368,18 @@ class WindowsPcRemoteController(
         client.listApps().onSuccess { apps -> _state.update { it.copy(apps = apps) } }.onFailure { recordError(it, "List apps") }
     }
 
-    fun setLivePolling(enabled: Boolean) {
+    fun setLivePolling(enabled: Boolean, telegramApproved: Boolean = false) {
         _state.update { it.copy(isLivePolling = enabled) }
-        if (enabled && _state.value.activeTab == PcRemoteTab.SCREEN && _state.value.isPaired) startLivePolling()
+        if (enabled && _state.value.activeTab == PcRemoteTab.SCREEN && _state.value.isPaired) startLivePolling(telegramApproved)
         else stopLivePolling()
     }
 
-    fun startLivePolling() {
+    fun startLivePolling(telegramApproved: Boolean = false) {
         if (pollJob?.isActive == true || !_state.value.isPaired) return
         _state.update { it.copy(isLivePolling = true) }
         pollJob = scope.launch {
             while (isActive) {
-                refreshScreenshot(telegramApproved = true)
+                refreshScreenshot(telegramApproved = telegramApproved)
                 delay(pollIntervalMs.coerceAtLeast(400L))
             }
         }

@@ -1,6 +1,7 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => Array.from(document.querySelectorAll(s));
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   let token = localStorage.getItem('tv_companion_token') || '';
   let ws = null;
   let curDir = 'Download';
@@ -82,15 +83,15 @@
   const loadVitals = () => api('/api/v1/vitals').then(renderVitals).catch(() => {});
   const loadProcs = () => api('/api/v1/processes').then((d) => {
     $('#proc-list').innerHTML = (d.processes || []).map((p) =>
-      `<div class="item"><div class="item-meta"><div class="item-title">${p.label}</div><div class="item-sub">${p.package} · ${p.rss_mb} MB</div></div>` +
-      `<button class="chip-btn" data-stop="${p.package}">Stop</button></div>`).join('') || '<div class="muted">No processes</div>';
+      `<div class="item"><div class="item-meta"><div class="item-title">${esc(p.label)}</div><div class="item-sub">${esc(p.package)} · ${esc(p.rss_mb)} MB</div></div>` +
+      `<button class="chip-btn" data-stop="${esc(p.package)}">Stop</button></div>`).join('') || '<div class="muted">No processes</div>';
     $$('[data-stop]').forEach((b) => b.onclick = async () => { await api('/api/v1/processes/stop', { method: 'POST', json: { package: b.dataset.stop } }); loadProcs(); });
   }).catch(() => {});
 
   const loadApps = () => api('/api/v1/apps').then((d) => {
     $('#app-list').innerHTML = (d.apps || []).map((a) =>
-      `<div class="item"><div class="item-meta"><div class="item-title">${a.label}</div><div class="item-sub">${a.package} · ${a.version || ''}</div></div>` +
-      `<button class="chip-btn" data-launch="${a.package}">Open</button></div>`).join('') || '<div class="muted">No apps</div>';
+      `<div class="item"><div class="item-meta"><div class="item-title">${esc(a.label)}</div><div class="item-sub">${esc(a.package)} · ${esc(a.version || '')}</div></div>` +
+      `<button class="chip-btn" data-launch="${esc(a.package)}">Open</button></div>`).join('') || '<div class="muted">No apps</div>';
     $$('[data-launch]').forEach((b) => b.onclick = () => api('/api/v1/apps/launch', { method: 'POST', json: { package: b.dataset.launch } }));
   }).catch(() => {});
 
@@ -99,10 +100,10 @@
     $('#files-path').textContent = `/sdcard/${curDir}`;
     $('#file-list').innerHTML = (d.files || []).map((f) => {
       const actions = f.dir
-        ? `<button class="chip-btn" data-cd="${f.path}">Open</button>`
-        : `${f.is_apk ? `<button class="chip-btn" data-inst="${f.path}">Install</button>` : ''}` +
+        ? `<button class="chip-btn" data-cd="${esc(f.path)}">Open</button>`
+        : `${f.is_apk ? `<button class="chip-btn" data-inst="${esc(f.path)}">Install</button>` : ''}` +
           `<a class="chip-btn" href="/api/v1/files/download?path=${encodeURIComponent(f.path)}&token=${encodeURIComponent(token)}">↓</a>`;
-      return `<div class="item"><div class="item-meta"><div class="item-title">${f.dir ? '📁 ' : ''}${f.name}</div><div class="item-sub">${f.dir ? 'Folder' : `${(f.size / 1048576).toFixed(1)} MB`}</div></div><div class="row gap-sm">${actions}</div></div>`;
+      return `<div class="item"><div class="item-meta"><div class="item-title">${f.dir ? '📁 ' : ''}${esc(f.name)}</div><div class="item-sub">${f.dir ? 'Folder' : `${(f.size / 1048576).toFixed(1)} MB`}</div></div><div class="row gap-sm">${actions}</div></div>`;
     }).join('') || '<div class="muted">Empty folder</div>';
     $$('[data-cd]').forEach((b) => b.onclick = () => { curDir = b.dataset.cd; loadFiles(); });
     $$('[data-inst]').forEach((b) => b.onclick = async () => {
@@ -114,8 +115,8 @@
 
   const loadDebloat = () => api('/api/v1/debloat').then((d) => {
     $('#debloat-list').innerHTML = (d.items || []).map((i) =>
-      `<div class="item"><div class="item-meta"><div class="item-title">${i.label}</div><div class="item-sub">${i.vendor} · ${i.reason}</div></div>` +
-      `<button class="chip-btn" data-deb="${i.package}" data-dis="${i.disabled}">${i.disabled ? 'Undo' : 'Disable'}</button></div>`).join('') || '<div class="muted">No bloatware detected</div>';
+      `<div class="item"><div class="item-meta"><div class="item-title">${esc(i.label)}</div><div class="item-sub">${esc(i.vendor)} · ${esc(i.reason)}</div></div>` +
+      `<button class="chip-btn" data-deb="${esc(i.package)}" data-dis="${esc(i.disabled)}">${i.disabled ? 'Undo' : 'Disable'}</button></div>`).join('') || '<div class="muted">No bloatware detected</div>';
     $$('[data-deb]').forEach((b) => b.onclick = async () => {
       const ep = b.dataset.dis === 'true' ? '/api/v1/debloat/undo' : '/api/v1/debloat/apply';
       await api(ep, { method: 'POST', json: { packages: [b.dataset.deb] } });
@@ -136,15 +137,15 @@
     const sel = $('#tcl-audio-output-sel');
     if (sel && Array.isArray(d.audio_output_catalog)) {
       sel.innerHTML = d.audio_output_catalog.map((o) =>
-        `<option value="${o.id}"${o.id === d.audio_output ? ' selected' : ''}>${o.label}</option>`).join('');
+        `<option value="${esc(o.id)}"${o.id === d.audio_output ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
     }
   }).catch(() => {});
 
   const loadTclAudit = () => api('/api/v1/tv/tcl/audit').then((d) => {
     const list = $('#tcl-audit-list'); if (!list) return;
     list.innerHTML = (d.items || []).map((i) =>
-      `<div class="item"><div class="item-meta"><div class="item-title">${i.title}</div><div class="item-sub">${i.current} → ${i.recommended}</div></div>` +
-      (i.is_optimal ? '<span>OK</span>' : (i.can_auto_apply ? `<button class="chip-btn" data-tcl-fix="${i.id}">Fix</button>` : '<span>Manual</span>')) +
+      `<div class="item"><div class="item-meta"><div class="item-title">${esc(i.title)}</div><div class="item-sub">${esc(i.current)} → ${esc(i.recommended)}</div></div>` +
+      (i.is_optimal ? '<span>OK</span>' : (i.can_auto_apply ? `<button class="chip-btn" data-tcl-fix="${esc(i.id)}">Fix</button>` : '<span>Manual</span>')) +
       '</div>').join('');
     $$('[data-tcl-fix]').forEach((b) => b.onclick = async () => {
       await api('/api/v1/tv/tcl/optimize', { method: 'POST', json: { id: b.dataset.tclFix } });
@@ -154,8 +155,8 @@
 
   const loadAccess = () => api('/api/v1/access').then((d) => {
     $('#access-list').innerHTML = (d.devices || []).map((dev) =>
-      `<div class="item"><div class="item-meta"><div class="item-title">${dev.name}</div><div class="item-sub">${dev.ip}</div></div>` +
-      `<button class="chip-btn" data-rev="${dev.id}">Revoke</button></div>`).join('') || '<div class="muted">No paired devices</div>';
+      `<div class="item"><div class="item-meta"><div class="item-title">${esc(dev.name)}</div><div class="item-sub">${esc(dev.ip)}</div></div>` +
+      `<button class="chip-btn" data-rev="${esc(dev.id)}">Revoke</button></div>`).join('') || '<div class="muted">No paired devices</div>';
     $$('[data-rev]').forEach((b) => b.onclick = async () => { await api('/api/v1/access/revoke', { method: 'POST', json: { id: b.dataset.rev } }); loadAccess(); });
   }).catch(() => {});
 

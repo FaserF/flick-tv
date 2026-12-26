@@ -1,6 +1,6 @@
 # Cloud Phone Plugin Documentation
 
-Opt-in remote virtual Android screen stream, app launcher, and notification bridge across devices.
+Enabled by default (`default_enabled: true`); remote virtual Android screen stream, app launcher, and notification bridge across devices.
 
 - **Kind:** `virtual_app`
 - **Platforms:** `android_tv`, `android_phone`, `windows`, `web`

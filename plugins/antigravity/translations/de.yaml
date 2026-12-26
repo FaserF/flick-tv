@@ -20,3 +20,9 @@ configuration:
   local_android_node_enabled:
     name: Lokaler Android-17-AVF-Node
     description: Aktiviert direkte localhost:7681-Steuerung, Terminal-Intents und 1-Click-Onboarding auf Android-17+-Geräten.
+  default_mode:
+    name: Standard-Ausführungsmodus
+    description: Standard-Modus für Prompt-Ausführung (standard, plan, fswarm, swarm-review, deep-sharded, goal, relay-omniroute, relay-agx, relay-paseo).
+  relay_fallback:
+    name: Notfall-Relay-Fallback
+    description: Optionales Fallback-Relay bei niedrigem Kontingent (off, omniroute, agx, paseo).

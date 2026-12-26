@@ -117,17 +117,22 @@ class TvCompanionActions(
     }
 
     fun launchApp(pkg: String): JSONObject {
+        val cleanPkg = pkg.trim()
+        if (!PACKAGE_NAME_RE.matches(cleanPkg)) return JSONObject().put("ok", false).put("error", "Invalid package name")
         val pm = context.packageManager
-        val intent = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
+        val intent = pm.getLeanbackLaunchIntentForPackage(cleanPkg) ?: pm.getLaunchIntentForPackage(cleanPkg)
             ?: return JSONObject().put("ok", false).put("error", "App not launchable")
         return runCatching {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            JSONObject().put("ok", true).put("package", pkg)
+            JSONObject().put("ok", true).put("package", cleanPkg)
         }.getOrElse { JSONObject().put("ok", false).put("error", it.message ?: "Launch failed") }
     }
 
     suspend fun uninstallApp(pkg: String): JSONObject {
         val cleanPkg = pkg.trim()
+        if (!PACKAGE_NAME_RE.matches(cleanPkg)) {
+            return JSONObject().put("ok", false).put("error", "Invalid package name").put("blocked", true)
+        }
         val isProtected = cleanPkg == context.packageName || cleanPkg in TvDebloatCatalog.protectedPackages
         val isSystem = TvCompanionExtendedActions.isSystemPackage(context, cleanPkg)
         val isSafeDebloat = TvDebloatCatalog.isSafeToDisable(cleanPkg)
@@ -194,14 +199,18 @@ class TvCompanionActions(
     }
 
     suspend fun stopProcess(pkg: String): JSONObject {
-        if (pkg == context.packageName || pkg in TvDebloatCatalog.protectedPackages) {
+        val cleanPkg = pkg.trim()
+        if (!PACKAGE_NAME_RE.matches(cleanPkg)) {
+            return JSONObject().put("ok", false).put("error", "Invalid package name")
+        }
+        if (cleanPkg == context.packageName || cleanPkg in TvDebloatCatalog.protectedPackages) {
             return JSONObject().put("ok", false).put("error", "Cannot stop protected package")
         }
-        val res = adb.shell("am force-stop $pkg", adbHost(), adbPort())
-        if (res.isSuccess) return JSONObject().put("ok", true).put("via", "force-stop").put("package", pkg)
+        val res = adb.shell("am force-stop $cleanPkg", adbHost(), adbPort())
+        if (res.isSuccess) return JSONObject().put("ok", true).put("via", "force-stop").put("package", cleanPkg)
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        runCatching { am.killBackgroundProcesses(pkg) }
-        return JSONObject().put("ok", true).put("via", "kill-background").put("package", pkg)
+        runCatching { am.killBackgroundProcesses(cleanPkg) }
+        return JSONObject().put("ok", true).put("via", "kill-background").put("package", cleanPkg)
     }
 
     suspend fun installUploadedFile(file: File, filename: String): JSONObject = withContext(Dispatchers.IO) {
@@ -215,13 +224,33 @@ class TvCompanionActions(
         val tempDir = File(context.cacheDir, "split_${System.currentTimeMillis()}").apply { mkdirs() }
         try {
             val apkFiles = mutableListOf<File>()
+            var totalBytes = 0L
+            var entryCount = 0
+            val buf = ByteArray(8192)
             ZipInputStream(file.inputStream().buffered()).use { zis ->
                 var entry = zis.nextEntry
                 while (entry != null) {
-                    if (!entry.isDirectory && entry.name.endsWith(".apk", true)) {
-                        val safeName = File(entry.name).name
-                        val dest = File(tempDir, safeName)
-                        dest.outputStream().use { out -> zis.copyTo(out) }
+                    val norm = entry.name.replace('\\', '/')
+                    if (norm.startsWith("/") || norm.split('/').any { it == ".." }) {
+                        return@withContext JSONObject().put("ok", false).put("error", "Blocked unsafe archive entry")
+                    }
+                    if (!entry.isDirectory && norm.endsWith(".apk", true)) {
+                        entryCount++
+                        if (entryCount > MAX_SPLIT_ENTRIES) {
+                            return@withContext JSONObject().put("ok", false).put("error", "Bundle exceeds entry limit")
+                        }
+                        val dest = File(tempDir, "${entryCount - 1}_split.apk")
+                        dest.outputStream().buffered().use { out ->
+                            while (true) {
+                                val n = zis.read(buf)
+                                if (n <= 0) break
+                                totalBytes += n
+                                if (totalBytes > MAX_SPLIT_BYTES) {
+                                    return@withContext JSONObject().put("ok", false).put("error", "Bundle exceeds extracted size limit")
+                                }
+                                out.write(buf, 0, n)
+                            }
+                        }
                         apkFiles.add(dest)
                     }
                     entry = zis.nextEntry
@@ -240,7 +269,7 @@ class TvCompanionActions(
                     val pushed = adb.pushFile(apk, remote, adbHost(), adbPort())
                     if (pushed.isFailure) return@withContext JSONObject().put("ok", false).put("error", "ADB push failed for split ${apk.name}")
                     remoteList.add(remote)
-                    adb.shell("pm install-write -S ${apk.length()} $sessionId ${idx}_${apk.name} '$remote'", adbHost(), adbPort())
+                    adb.shell("pm install-write -S ${apk.length()} $sessionId ${idx}_split.apk '$remote'", adbHost(), adbPort())
                 }
                 val commit = adb.shell("pm install-commit $sessionId", adbHost(), adbPort()).getOrDefault("")
                 JSONObject().put("ok", commit.contains("Success", true)).put("via", "adb-split").put("output", commit.trim())
@@ -257,10 +286,10 @@ class TvCompanionActions(
     fun resolveSafePath(relPath: String): File? {
         val clean = relPath.trim().trimStart('/').replace('\\', '/')
         if (clean.startsWith("app/", ignoreCase = true) || clean.equals("app", ignoreCase = true)) {
-            val appRoot = context.filesDir.canonicalFile
+            val dropsRoot = File(context.filesDir, "companion_drops").canonicalFile
             val sub = clean.removePrefix("app").removePrefix("APP").trimStart('/')
-            val candidate = if (sub.isBlank()) appRoot else File(appRoot, sub).canonicalFile
-            return if (candidate.path == appRoot.path || candidate.path.startsWith(appRoot.path + File.separator)) candidate else null
+            val candidate = if (sub.isBlank()) dropsRoot else File(dropsRoot, sub).canonicalFile
+            return if (candidate.path == dropsRoot.path || candidate.path.startsWith(dropsRoot.path + File.separator)) candidate else null
         }
         val root = Environment.getExternalStorageDirectory().canonicalFile
         val candidate = if (clean.isBlank()) root else File(root, clean).canonicalFile
@@ -298,8 +327,11 @@ class TvCompanionActions(
 
     fun deleteFile(relPath: String): JSONObject {
         val target = resolveSafePath(relPath) ?: return JSONObject().put("ok", false).put("error", "Invalid path")
-        val root = Environment.getExternalStorageDirectory().canonicalFile
-        if (target.path == root.path || !target.exists()) return JSONObject().put("ok", false).put("error", "Cannot delete path")
+        val extRoot = Environment.getExternalStorageDirectory().canonicalFile
+        val dropsRoot = File(context.filesDir, "companion_drops").canonicalFile
+        if (target.path == extRoot.path || target.path == dropsRoot.path || !target.exists()) {
+            return JSONObject().put("ok", false).put("error", "Cannot delete path")
+        }
         val ok = if (target.isDirectory) target.deleteRecursively() else target.delete()
         return JSONObject().put("ok", ok)
     }
@@ -311,8 +343,9 @@ class TvCompanionActions(
 
     suspend fun applyDebloat(packages: List<String>): JSONObject {
         val results = JSONArray()
-        packages.forEach { pkg ->
-            if (!TvDebloatCatalog.isSafeToDisable(pkg)) {
+        packages.forEach { raw ->
+            val pkg = raw.trim()
+            if (!PACKAGE_NAME_RE.matches(pkg) || !TvDebloatCatalog.isSafeToDisable(pkg)) {
                 results.put(JSONObject().put("package", pkg).put("ok", false).put("error", "Not in safe debloat catalog"))
                 return@forEach
             }
@@ -325,8 +358,14 @@ class TvCompanionActions(
     }
 
     suspend fun undoDebloat(packages: List<String>): JSONObject {
+        val history = TvDebloatCatalog.getDisabledHistory(context)
         val results = JSONArray()
-        packages.forEach { pkg ->
+        packages.forEach { raw ->
+            val pkg = raw.trim()
+            if (!PACKAGE_NAME_RE.matches(pkg) || (!TvDebloatCatalog.isSafeToDisable(pkg) && pkg !in history)) {
+                results.put(JSONObject().put("package", pkg).put("ok", false).put("error", "Package not in safe catalog or disabled history"))
+                return@forEach
+            }
             val res = adb.shell("pm enable $pkg", adbHost(), adbPort())
             val ok = res.isSuccess && !res.getOrDefault("").contains("Exception", true)
             if (ok) TvDebloatCatalog.recordRestored(context, pkg)
@@ -425,6 +464,9 @@ class TvCompanionActions(
     }
 
     companion object {
+        private val PACKAGE_NAME_RE = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
+        private const val MAX_SPLIT_ENTRIES = 64
+        private const val MAX_SPLIT_BYTES = 512L * 1024L * 1024L
         private val keyCodeMap = mapOf(
             "DPAD_UP" to KeyEvent.KEYCODE_DPAD_UP,
             "DPAD_DOWN" to KeyEvent.KEYCODE_DPAD_DOWN,

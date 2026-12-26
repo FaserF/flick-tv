@@ -1,6 +1,6 @@
 # Ambilight Spatial Plugin Documentation
 
-Opt-in screen-to-LED spatial color extraction synced to Home Assistant light segments with daily rate budgeting.
+Enabled by default (`default_enabled: true`); screen-to-LED spatial color extraction synced to Home Assistant light segments with daily rate budgeting.
 
 - **Kind:** `system_feature`
 - **Platforms:** `android_tv`, `windows`

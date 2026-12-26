@@ -8,9 +8,19 @@ import sys
 import tempfile
 from pathlib import Path
 
-VALID_KINDS = ("virtual_app", "audio_provider", "media_provider", "interface", "system_feature", "hybrid")
+VALID_KINDS = (
+    "virtual_app",
+    "audio_provider",
+    "media_provider",
+    "interface",
+    "system_feature",
+    "hybrid",
+    "autonomous_assistant",
+    "notification_source",
+    "update_source",
+)
 VALID_PLATFORMS = ("android_tv", "android_phone", "windows", "web")
-VALID_AVAILABILITY = ("default_on", "opt_in")
+VALID_AVAILABILITY = ("core_os", "default_on", "opt_in")
 VALID_FACETS = (
     "home_shelves",
     "virtual_app",
@@ -18,6 +28,9 @@ VALID_FACETS = (
     "media_provider",
     "connector_interface",
     "search_provider",
+    "notification_assistant",
+    "notification_source",
+    "update_source",
 )
 
 DEFAULT_FACETS_BY_KIND: dict[str, list[str]] = {
@@ -27,6 +40,9 @@ DEFAULT_FACETS_BY_KIND: dict[str, list[str]] = {
     "interface": ["connector_interface"],
     "system_feature": [],
     "hybrid": ["virtual_app", "home_shelves", "connector_interface"],
+    "autonomous_assistant": ["notification_assistant"],
+    "notification_source": ["notification_source"],
+    "update_source": ["update_source"],
 }
 
 HOOK_TEMPLATES: dict[str, str] = {

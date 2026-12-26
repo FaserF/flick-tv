@@ -10,7 +10,7 @@ import de.faserf.plugin.PluginPlatform
 
 /**
  * Canonical slug registry, legacy [FaserfRuntimeConfig] migrations, write-back mappings,
- * and health checks for all 38 official plugins in `plugins/repository.json`.
+ * and health checks for all 58 official plugins in `plugins/repository.json`.
  */
 object BuiltinPluginConfigMappings {
     const val SLUG_MEDIA_HUB = "media-hub"
@@ -47,11 +47,14 @@ object BuiltinPluginConfigMappings {
     const val SLUG_SOUNDSCAPES = "soundscapes"
     const val SLUG_CAST_HANDOFF = "cast-handoff"
     const val SLUG_NOTIFICATION_BLOCKER = "notification-blocker"
-    const val SLUG_NOTIFICATION_ASSISTANT = "notification-assistant"
     const val SLUG_KIDS_PROFILES = "kids-profiles"
     const val SLUG_OMNIDESK_PERIPHERALS = "omnidesk-peripherals"
     const val SLUG_SWITCHCRAFT = "switchcraft"
     const val SLUG_NEXSCORE = "nexscore"
+    const val SLUG_ACTION_LOOP_ASSISTANT = "action-loop-assistant"
+    const val SLUG_NOISE_JANITOR_DIGEST = "noise-janitor-digest"
+    const val SLUG_OTP_PARCEL_EXTRACTOR = "otp-parcel-extractor"
+    const val SLUG_SMART_REPLY_DRAFTER = "smart-reply-drafter"
     const val SLUG_SOURCE_ANDROID_OS = "source-android-os"
     const val SLUG_SOURCE_WINDOWS_OS = "source-windows-os"
     const val SLUG_SOURCE_REDROID = "source-redroid"
@@ -78,6 +81,8 @@ object BuiltinPluginConfigMappings {
         val platforms: List<PluginPlatform> = PluginPlatform.entries,
         val coreProtected: Boolean = false,
         val virtualAppId: String? = null,
+        val defaultEnabled: Boolean = true,
+        val engine: String? = null,
     )
 
     private val WIN_WEB = listOf(PluginPlatform.WINDOWS, PluginPlatform.WEB)
@@ -91,7 +96,7 @@ object BuiltinPluginConfigMappings {
         OfficialPluginFallback(SLUG_JELLYFIN, "Jellyfin & Emby", PluginKind.HYBRID, "media", virtualAppId = "media"),
         OfficialPluginFallback(SLUG_SEERR, "Seerr", PluginKind.VIRTUAL_APP, "media", virtualAppId = "media"),
         OfficialPluginFallback(SLUG_HOME_ASSISTANT, "Home Assistant", PluginKind.HYBRID, "smart_home", virtualAppId = "home"),
-        OfficialPluginFallback(SLUG_ANTIGRAVITY, "Antigravity Agents", PluginKind.HYBRID, "ai", virtualAppId = "agents"),
+        OfficialPluginFallback(SLUG_ANTIGRAVITY, "Antigravity Agents", PluginKind.HYBRID, "ai", virtualAppId = "agents", defaultEnabled = false),
         OfficialPluginFallback(SLUG_STREAMING_HUB, "Streaming Hub", PluginKind.HYBRID, "media", TV_PHONE_WIN, virtualAppId = "media"),
         OfficialPluginFallback(SLUG_MESSAGING_HUB, "Messaging Hub", PluginKind.HYBRID, "communications", TV_PHONE_WIN, virtualAppId = "messages"),
         OfficialPluginFallback(SLUG_APP_STORE, "Native App Store", PluginKind.VIRTUAL_APP, "store", coreProtected = true, virtualAppId = "store"),
@@ -141,6 +146,10 @@ object BuiltinPluginConfigMappings {
         OfficialPluginFallback(SLUG_UPDATE_APPS, "Apps & Stores Updater", PluginKind.UPDATE_SOURCE, "apps"),
         OfficialPluginFallback(SLUG_UPDATE_MORPHE, "Morphe Updates", PluginKind.UPDATE_SOURCE, "morphe", TV_PHONE),
         OfficialPluginFallback(SLUG_UPDATE_HOME_ASSISTANT, "Home Assistant Updates", PluginKind.UPDATE_SOURCE, "home_assistant"),
+        OfficialPluginFallback(SLUG_ACTION_LOOP_ASSISTANT, "Action Loop Assistant", PluginKind.AUTONOMOUS_ASSISTANT, "assistant", engine = "js:action-loop-assistant"),
+        OfficialPluginFallback(SLUG_NOISE_JANITOR_DIGEST, "Noise Janitor & Digest", PluginKind.AUTONOMOUS_ASSISTANT, "wellbeing", engine = "js:noise-janitor-digest"),
+        OfficialPluginFallback(SLUG_OTP_PARCEL_EXTRACTOR, "OTP & Parcel Extractor", PluginKind.AUTONOMOUS_ASSISTANT, "assistant", PHONE_WIN_WEB, engine = "js:otp-parcel-extractor"),
+        OfficialPluginFallback(SLUG_SMART_REPLY_DRAFTER, "Smart Reply Drafter", PluginKind.AUTONOMOUS_ASSISTANT, "assistant", PHONE_WIN_WEB, engine = "js:smart-reply-drafter"),
     )
 
     val ALL_OFFICIAL_SLUGS: Set<String> = ALL_OFFICIAL_PLUGINS.map { it.slug }.toSet()
@@ -161,8 +170,8 @@ object BuiltinPluginConfigMappings {
         builtin = true,
         removable = !entry.coreProtected,
         coreProtected = entry.coreProtected,
-        defaultEnabled = true,
-        engine = "native:${entry.slug}",
+        defaultEnabled = entry.defaultEnabled,
+        engine = entry.engine ?: "native:${entry.slug}",
         kind = entry.kind,
         platforms = entry.platforms,
         virtualAppId = entry.virtualAppId,

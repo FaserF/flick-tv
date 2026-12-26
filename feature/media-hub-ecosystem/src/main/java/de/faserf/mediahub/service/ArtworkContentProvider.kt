@@ -18,10 +18,12 @@ class ArtworkContentProvider : ContentProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         val ctx = context ?: throw FileNotFoundException("Provider context unavailable")
         val key = uri.lastPathSegment?.replace(Regex("[^a-zA-Z0-9._-]"), "").orEmpty()
-        if (key.isBlank()) throw FileNotFoundException("Missing artwork key")
-        val cacheDir = File(ctx.cacheDir, "faserf_artwork")
-        val target = File(cacheDir, key)
-        if (!target.canonicalPath.startsWith(cacheDir.canonicalPath) || !target.isFile) {
+        if (key.isBlank() || key == "." || key == ".." || key.contains("..")) {
+            throw FileNotFoundException("Missing or invalid artwork key")
+        }
+        val cacheDir = File(ctx.cacheDir, "faserf_artwork").canonicalFile
+        val target = File(cacheDir, key).canonicalFile
+        if (!target.path.startsWith(cacheDir.path + File.separator) || !target.isFile) {
             throw FileNotFoundException("Artwork not cached: $key")
         }
         return ParcelFileDescriptor.open(target, ParcelFileDescriptor.MODE_READ_ONLY)

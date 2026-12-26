@@ -44,14 +44,33 @@ class CompanionAuthStore(
     var pairingExpiresAtMs: Long = 0L
         private set
 
-    init {
-        ensureActivePairingSession()
+    @Volatile
+    private var failedAttempts: Int = 0
+
+    @Volatile
+    private var lockoutUntilMs: Long = 0L
+
+    @Synchronized
+    fun isPairingActive(nowMs: Long = System.currentTimeMillis()): Boolean =
+        pairingPin.isNotBlank() && qrSecret.isNotBlank() && nowMs < pairingExpiresAtMs && nowMs >= lockoutUntilMs
+
+    @Synchronized
+    fun isLockedOut(nowMs: Long = System.currentTimeMillis()): Boolean = nowMs < lockoutUntilMs
+
+    @Synchronized
+    fun openPairingWindow(): Pair<String, String> = rotatePairingSession()
+
+    @Synchronized
+    fun closePairingWindow() {
+        pairingPin = ""
+        qrSecret = ""
+        pairingExpiresAtMs = 0L
     }
 
     @Synchronized
     fun ensureActivePairingSession(): Pair<String, String> {
         val now = System.currentTimeMillis()
-        if (pairingPin.isBlank() || qrSecret.isBlank() || now >= pairingExpiresAtMs) {
+        if (!isPairingActive(now)) {
             rotatePairingSession()
         }
         return pairingPin to qrSecret
@@ -64,23 +83,36 @@ class CompanionAuthStore(
         val secretBytes = ByteArray(16).also(rng::nextBytes)
         qrSecret = secretBytes.joinToString("") { "%02x".format(it) }
         pairingExpiresAtMs = System.currentTimeMillis() + PAIRING_TTL_MS
+        failedAttempts = 0
         return pairingPin to qrSecret
     }
 
     @Synchronized
     fun pairWithCredential(credential: String, deviceName: String, remoteIp: String): PairedDeviceToken? {
-        ensureActivePairingSession()
+        val now = System.currentTimeMillis()
+        if (now < lockoutUntilMs) return null
+        if (!isPairingActive(now)) return null
         val clean = credential.trim()
         if (clean.isEmpty()) return null
         val pinMatch = constantTimeEquals(clean, pairingPin)
         val qrMatch = constantTimeEquals(clean.lowercase(), qrSecret.lowercase())
-        if (!pinMatch && !qrMatch) return null
+        if (!pinMatch && !qrMatch) {
+            failedAttempts++
+            if (failedAttempts >= MAX_FAILED_ATTEMPTS) {
+                failedAttempts = 0
+                lockoutUntilMs = now + LOCKOUT_MS
+                closePairingWindow()
+            }
+            return null
+        }
+
+        failedAttempts = 0
+        closePairingWindow()
 
         val tokenBytes = ByteArray(32).also(rng::nextBytes)
         val bearer = tokenBytes.joinToString("") { "%02x".format(it) }
         val deviceId = UUID.randomUUID().toString().take(8)
         val safeName = deviceName.trim().take(48).ifBlank { "Companion Device" }
-        val now = System.currentTimeMillis()
         val arr = readEntries()
         arr.put(
             JSONObject()
@@ -173,6 +205,8 @@ class CompanionAuthStore(
         private const val PREFS_NAME = "faserf_companion_auth"
         private const val KEY_DEVICES = "paired_devices"
         private const val PAIRING_TTL_MS = 10 * 60 * 1000L
+        private const val MAX_FAILED_ATTEMPTS = 5
+        private const val LOCKOUT_MS = 5 * 60 * 1000L
 
         internal fun sha256Hex(input: String): String {
             val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))

@@ -15,6 +15,7 @@ import de.faserf.plugin.PluginPermission
 import de.faserf.plugin.PluginSearchHit
 import de.faserf.plugin.PluginShelf
 import de.faserf.plugin.PluginShelfItem
+import de.faserf.plugin.SandboxedPluginRuntime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -116,7 +117,27 @@ class AppStorePlugin(
                     progressPct = 100,
                 )
             }
-            else -> install(cmd.toInstallRequest())
+            else -> {
+                val req = cmd.toInstallRequest()
+                val urlsToCheck = (listOfNotNull(req.downloadUrl) + req.downloadUrls)
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                val disallowed = urlsToCheck.firstOrNull { url ->
+                    !SandboxedPluginRuntime.isDomainAllowed(url, manifest.allowedDomains)
+                }
+                if (disallowed != null) {
+                    FaserfLogger.w(TAG, "Rejected relay APK install from disallowed domain: $disallowed")
+                    InstallStatus(
+                        appId = req.appId,
+                        backend = StoreBackend.REMOTE_FLEET,
+                        state = InstallState.FAILED,
+                        message = "Relay download domain not in manifest allowedDomains.",
+                        progressPct = 0,
+                    )
+                } else {
+                    install(req)
+                }
+            }
         }
         return RemoteInstallProtocol.RemoteInstallAck(
             commandId = cmd.commandId,

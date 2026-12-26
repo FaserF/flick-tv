@@ -72,10 +72,16 @@ fun ProviderLoginWebViewSheet(
                     )
                     Button(
                         onClick = {
-                            val cookies = CookieManager.getInstance().getCookie(cookieDomain).orEmpty()
+                            val cm = CookieManager.getInstance()
+                            val cookies = cm.getCookie(cookieDomain).orEmpty()
                             if (cookies.isNotBlank()) onCookiesCaptured(cookies)
-                            CookieManager.getInstance().removeAllCookies(null)
-                            CookieManager.getInstance().flush()
+                            cookies.split(';').forEach { pair ->
+                                val name = pair.substringBefore('=').trim()
+                                if (name.isNotEmpty()) {
+                                    cm.setCookie(cookieDomain, "$name=; Max-Age=0; Path=/")
+                                }
+                            }
+                            cm.flush()
                             onDismiss()
                         },
                     ) {
@@ -88,6 +94,8 @@ fun ProviderLoginWebViewSheet(
                         WebView(ctx).apply {
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                             webViewClient = object : WebViewClient() {
@@ -99,6 +107,7 @@ fun ProviderLoginWebViewSheet(
                             loadUrl(loginUrl)
                         }
                     },
+                    onRelease = { it.stopLoading(); it.destroy() },
                 )
             }
         }

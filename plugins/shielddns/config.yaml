@@ -10,6 +10,7 @@ category: connectivity
 virtual_app_id: 
 builtin: true
 default_enabled: true
+availability: default_on
 core_protected: false
 removable: true
 engine: native:shielddns

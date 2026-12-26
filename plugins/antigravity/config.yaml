@@ -10,7 +10,12 @@ removable: true
 kind: hybrid
 category: ai
 virtual_app_id: agents
-default_enabled: true
+default_enabled: false
+availability: opt_in
+preset_defaults:
+  minimal_standalone: false
+  default: false
+  faserf_default: true
 core_protected: false
 platforms:
   - android_tv
@@ -43,6 +48,8 @@ options:
   companion_ai_quips_enabled: true
   proactive_alerts_enabled: true
   local_android_node_enabled: true
+  default_mode: "standard"
+  relay_fallback: "off"
 schema:
   enabled: bool
   agy_skin_mascot_enabled: bool
@@ -51,4 +58,6 @@ schema:
   companion_ai_quips_enabled: bool
   proactive_alerts_enabled: bool
   local_android_node_enabled: bool
+  default_mode: string
+  relay_fallback: string
 secrets: []

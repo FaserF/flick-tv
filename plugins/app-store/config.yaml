@@ -11,6 +11,7 @@ kind: virtual_app
 category: store
 virtual_app_id: store
 default_enabled: true
+availability: core_os
 core_protected: true
 platforms:
   - android_tv

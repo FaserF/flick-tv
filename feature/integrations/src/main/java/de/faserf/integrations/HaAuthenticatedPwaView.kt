@@ -87,8 +87,8 @@ internal object HaPwaAuthInjector {
     }
 
     fun buildBootstrapHtml(hassUrl: String, accessToken: String, targetUrl: String): String {
-        val setJs = buildHassTokensJs(hassUrl, accessToken)
-        val quotedTarget = JSONObject.quote(targetUrl)
+        val setJs = buildHassTokensJs(hassUrl, accessToken).replace("</", "<\\/")
+        val quotedTarget = JSONObject.quote(targetUrl).replace("</", "<\\/")
         return "<!doctype html><html><head><meta charset='utf-8'></head><body>" +
             "<script>$setJs;window.location.replace($quotedTarget);</script>" +
             "</body></html>"
@@ -166,6 +166,8 @@ fun HaAuthenticatedPwaView(
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
                         settings.databaseEnabled = true
                         settings.mixedContentMode = if (origin.startsWith("https://", ignoreCase = true)) {
                             WebSettings.MIXED_CONTENT_NEVER_ALLOW
@@ -211,6 +213,7 @@ fun HaAuthenticatedPwaView(
                         webViewRef = this
                     }
                 },
+                onRelease = { it.stopLoading(); it.destroy(); if (webViewRef === it) webViewRef = null },
             )
         }
     }

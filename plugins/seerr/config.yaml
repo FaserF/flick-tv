@@ -11,6 +11,7 @@ kind: virtual_app
 category: media
 virtual_app_id: media
 default_enabled: true
+availability: default_on
 core_protected: false
 platforms:
   - android_tv

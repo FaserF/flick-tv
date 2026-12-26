@@ -28,6 +28,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import androidx.compose.ui.platform.LocalConfiguration
 import java.util.Locale
 import de.faserf.common.M3ExpressiveTokens
 import de.faserf.designsystem.tokens.FaserfDarkColors
@@ -39,7 +40,8 @@ fun MediaFilterBar(
     firstItemFocus: FocusRequester? = null,
     modifier: Modifier = Modifier,
 ) {
-    val isGerman = Locale.getDefault().language.equals("de", ignoreCase = true)
+    val activeLocale = LocalConfiguration.current.locales.get(0) ?: Locale.US
+    val isGerman = activeLocale.language.equals("de", ignoreCase = true)
     LazyRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(10.dp),

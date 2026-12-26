@@ -75,15 +75,6 @@
             android:name="de.faserf.hamqtt.digest.DigestActionReceiver"
             android:exported="false" />
 
-        <receiver
-            android:name="de.faserf.hamqtt.AutomationTelephonyReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.PHONE_STATE" />
-                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
-            </intent-filter>
-        </receiver>
-
         <service
             android:name="de.faserf.hamqtt.AutomationQuickTile1Service"
             android:exported="true"

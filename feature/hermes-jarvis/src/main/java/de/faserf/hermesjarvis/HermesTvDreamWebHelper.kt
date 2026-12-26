@@ -143,6 +143,15 @@ internal fun buildSetSpatialDepthJs(mode: String, dimFactor: Float, nightFlat: B
         "}catch(e){}})();"
 }
 
+internal fun extractUrlOrigin(url: String): String? = runCatching {
+    val uri = java.net.URI(url.trim())
+    val scheme = uri.scheme?.lowercase() ?: return@runCatching null
+    val host = uri.host?.lowercase() ?: return@runCatching null
+    val defaultPort = when (scheme) { "https", "wss" -> 443; "http", "ws" -> 80; else -> -1 }
+    val port = if (uri.port > 0) uri.port else defaultPort
+    if (port > 0 && port != defaultPort) "$scheme://$host:$port" else "$scheme://$host"
+}.getOrNull()
+
 private val healthHttpClient = FaserfHttpPool.client(
     connectTimeoutMs = 4_000,
     readTimeoutMs = 4_000,
@@ -257,11 +266,15 @@ internal fun createConfiguredHaWebView(
                 val activeBase = if (isFallbackTried() && settings.haFallbackUrl.isNotBlank()) settings.haFallbackUrl else base0
                 view.evaluateJavascript(kioskCssJs, null)
                 if (!isAuthInjected() && settings.haToken.isNotBlank() && url.contains("/auth/authorize")) {
-                    markAuthInjected(true)
-                    val js = auth.buildHassTokensScript(activeBase, settings.haToken)
-                    if (js.isNotBlank()) {
-                        view.evaluateJavascript(js) { view.loadUrl("${activeBase.trimEnd('/')}$path") }
-                        return
+                    val pageOrigin = extractUrlOrigin(url)
+                    val baseOrigin = extractUrlOrigin(activeBase)
+                    if (pageOrigin != null && pageOrigin == baseOrigin) {
+                        markAuthInjected(true)
+                        val js = auth.buildHassTokensScript(activeBase, settings.haToken)
+                        if (js.isNotBlank()) {
+                            view.evaluateJavascript(js) { view.loadUrl("${activeBase.trimEnd('/')}$path") }
+                            return
+                        }
                     }
                 }
                 if (!url.contains("/auth/authorize")) {

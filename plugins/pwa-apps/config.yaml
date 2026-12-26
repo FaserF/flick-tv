@@ -10,6 +10,7 @@ category: apps
 virtual_app_id: web_apps
 builtin: true
 default_enabled: true
+availability: default_on
 core_protected: false
 removable: true
 engine: native:pwa-apps

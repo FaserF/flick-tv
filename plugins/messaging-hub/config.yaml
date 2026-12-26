@@ -11,6 +11,7 @@ kind: hybrid
 category: communications
 virtual_app_id: messages
 default_enabled: true
+availability: default_on
 core_protected: false
 platforms:
   - android_tv

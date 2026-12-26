@@ -111,7 +111,7 @@ interface VideoHubBridgeGateway {
 }
 
 /**
- * Default Android implementation delegating directly to `de.faserf:video-bridge-core:10.0.0`.
+ * Default Android implementation delegating directly to `de.faserf:video-bridge-core:11.x`.
  */
 class AndroidVideoHubBridgeGateway(
     context: Context,

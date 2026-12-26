@@ -153,6 +153,10 @@ class TvCompanionServer(
             }
 
             if ((path == "/ws" || path == "/ws/cast") && req.headers["upgrade"].equals("websocket", ignoreCase = true)) {
+                if (!TvCompanionHttpHelpers.isAllowedWsOrigin(req.headers, localLanIp())) {
+                    writeJson(output, 403, """{"ok":false,"error":"Forbidden origin"}""")
+                    return
+                }
                 val token = query["token"] ?: extractBearer(req.headers)
                 if (auth.authenticate(token, remoteIp) == null) {
                     writeJson(output, 401, """{"ok":false,"error":"Unauthorized"}""")
@@ -196,6 +200,14 @@ class TvCompanionServer(
                     writeJson(output, 200, info.toString())
                 }
                 req.method == "POST" && path == "/api/v1/pair" -> {
+                    if (auth.isLockedOut()) {
+                        writeJson(output, 429, JSONObject().put("ok", false).put("error", "Too many failed attempts; locked out").toString())
+                        return
+                    }
+                    if (!auth.isPairingActive()) {
+                        writeJson(output, 403, JSONObject().put("ok", false).put("error", "Pairing window closed; open pairing on TV").toString())
+                        return
+                    }
                     val body = readJsonBody(input, req.contentLength)
                     val cred = body.optString("pin").ifBlank { body.optString("secret") }
                     val devName = body.optString("device_name", req.headers["user-agent"].orEmpty().take(32))
@@ -257,6 +269,10 @@ class TvCompanionServer(
                 actions.listFilesJson(query["path"].orEmpty())
             }
             req.method == "POST" && (path == "/api/v1/files" || path == "/api/v1/files/upload") -> {
+                if (req.contentLength <= 0L || req.contentLength > TvCompanionHttpHelpers.MAX_UPLOAD_BYTES) {
+                    writeJson(output, 400, """{"ok":false,"error":"Invalid or oversized upload"}""")
+                    return
+                }
                 val dir = query["path"].orEmpty().ifBlank { "Download" }
                 val name = req.headers["x-filename"] ?: query["name"] ?: "upload_${System.currentTimeMillis()}"
                 actions.saveUploadedFile(dir, URLDecoder.decode(name, "UTF-8"), BoundedInputStream(input, req.contentLength))
@@ -375,6 +391,9 @@ class TvCompanionServer(
     }
 
     private suspend fun handleStreamingInstall(req: HttpHead, input: InputStream): JSONObject {
+        if (req.contentLength <= 0L || req.contentLength > TvCompanionHttpHelpers.MAX_UPLOAD_BYTES) {
+            return JSONObject().put("ok", false).put("error", "Invalid or oversized APK upload")
+        }
         val rawName = req.headers["x-filename"]?.let { URLDecoder.decode(it, "UTF-8") } ?: "sideload.apk"
         val safeName = File(rawName).name.ifBlank { "sideload.apk" }
         val tmp = File(context.cacheDir, "companion_upload_${System.currentTimeMillis()}_$safeName")
@@ -434,7 +453,7 @@ class TvCompanionServer(
             writeJson(output, 404, """{"ok":false,"error":"Asset missing"}""")
             return
         }
-        val hdr = "HTTP/1.1 200 OK\r\nContent-Type: $contentType\r\nContent-Length: ${bytes.size}\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n"
+        val hdr = "HTTP/1.1 200 OK\r\nContent-Type: $contentType\r\nContent-Length: ${bytes.size}\r\nCache-Control: no-store\r\nContent-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
         output.write(hdr.toByteArray(Charsets.US_ASCII))
         output.write(bytes)
         output.flush()
@@ -448,7 +467,7 @@ class TvCompanionServer(
     }
 
     private fun writeBinary(output: OutputStream, code: Int, contentType: String, bytes: ByteArray) {
-        val hdr = "HTTP/1.1 $code OK\r\nContent-Type: $contentType\r\nContent-Length: ${bytes.size}\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n"
+        val hdr = "HTTP/1.1 $code OK\r\nContent-Type: $contentType\r\nContent-Length: ${bytes.size}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
         output.write(hdr.toByteArray(Charsets.US_ASCII))
         output.write(bytes)
         output.flush()
@@ -456,8 +475,8 @@ class TvCompanionServer(
 
     private fun writeJson(output: OutputStream, code: Int, json: String) {
         val bytes = json.toByteArray(Charsets.UTF_8)
-        val status = when (code) { 200 -> "OK"; 204 -> "No Content"; 400 -> "Bad Request"; 401 -> "Unauthorized"; 404 -> "Not Found"; 503 -> "Service Unavailable"; else -> "Error" }
-        val hdr = "HTTP/1.1 $code $status\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: Authorization, Content-Type, X-Filename\r\nAccess-Control-Allow-Methods: GET, POST, DELETE, OPTIONS\r\nConnection: close\r\n\r\n"
+        val status = when (code) { 200 -> "OK"; 204 -> "No Content"; 400 -> "Bad Request"; 401 -> "Unauthorized"; 403 -> "Forbidden"; 404 -> "Not Found"; 429 -> "Too Many Requests"; 503 -> "Service Unavailable"; else -> "Error" }
+        val hdr = "HTTP/1.1 $code $status\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
         output.write(hdr.toByteArray(Charsets.US_ASCII))
         if (bytes.isNotEmpty()) output.write(bytes)
         output.flush()

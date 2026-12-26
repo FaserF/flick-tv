@@ -70,9 +70,15 @@ class StorePackageInstallerBridge(
                 }
                 downloadedFiles.add(dest)
             }
-            if (downloadedFiles.size == 1 && !request.expectedSha256.isNullOrBlank()) {
-                val actual = sha256Hex(downloadedFiles.first())
-                if (!actual.equals(request.expectedSha256, ignoreCase = true)) {
+            if (!request.expectedSha256.isNullOrBlank()) {
+                val expectedList = request.expectedSha256!!.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                val matches = if (downloadedFiles.size == 1) {
+                    sha256Hex(downloadedFiles.first()).equals(expectedList.first(), ignoreCase = true)
+                } else {
+                    expectedList.size == downloadedFiles.size &&
+                        downloadedFiles.zip(expectedList).all { (f, exp) -> sha256Hex(f).equals(exp, ignoreCase = true) }
+                }
+                if (!matches) {
                     return@withContext InstallStatus(
                         appId = request.appId,
                         backend = request.backend,
@@ -146,10 +152,13 @@ class StorePackageInstallerBridge(
         val clazz = Class.forName("rikka.shizuku.Shizuku")
         val ping = clazz.getMethod("pingBinder").invoke(null) as? Boolean ?: false
         check(ping) { "Shizuku binder not running" }
-        val newProc = clazz.getMethod("newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java)
+        val newProc = clazz.getDeclaredMethod("newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java)
+            .apply { isAccessible = true }
         val total = apks.sumOf { it.length() }
         val create = newProc.invoke(null, arrayOf("pm", "install-create", "-r", "-S", total.toString()), null, null) as Process
+        val errThread = Thread { create.errorStream.bufferedReader().use { it.readText() } }.apply { isDaemon = true; start() }
         val out = create.inputStream.bufferedReader().readText()
+        errThread.join(2_000L)
         check(create.waitFor() == 0) { "pm install-create failed" }
         val sid = Regex("""\[(\d+)]""").find(out)?.groupValues?.get(1) ?: error("No session ID in: $out")
         apks.forEachIndexed { idx, file ->
@@ -245,6 +254,8 @@ class StorePackageInstallerBridge(
     companion object {
         private const val TAG = "StoreInstallerBridge"
         private const val USER_AGENT = "SmartHomeLauncher-AppStore/1.0"
+        private const val MAX_BUNDLE_ENTRIES = 64
+        private const val MAX_BUNDLE_BYTES = 512L * 1024L * 1024L
         private val BUNDLE_EXTENSIONS = setOf("apkm", "xapk", "apks", "zip")
 
         internal fun installEscalationOrder(preferSilent: Boolean): List<String> =
@@ -263,6 +274,9 @@ class StorePackageInstallerBridge(
             if (!workDir.mkdirs()) error("Unable to create split staging dir")
             val canonicalRoot = workDir.canonicalPath + File.separator
             val extracted = mutableListOf<File>()
+            var totalBytes = 0L
+            var entryCount = 0
+            val buf = ByteArray(8192)
             ZipFile(bundleFile).use { zip ->
                 val entries = zip.entries()
                 while (entries.hasMoreElements()) {
@@ -273,14 +287,26 @@ class StorePackageInstallerBridge(
                         throw SecurityException("Blocked zip-slip entry: $normalized")
                     }
                     if (!normalized.lowercase().endsWith(".apk")) continue
-                    val baseName = normalized.substringAfterLast('/')
-                    if (baseName.isBlank()) throw SecurityException("Unsafe APK entry: $normalized")
-                    val outFile = File(workDir, baseName)
+                    entryCount++
+                    if (entryCount > MAX_BUNDLE_ENTRIES) {
+                        throw SecurityException("Bundle exceeds max APK entry count ($MAX_BUNDLE_ENTRIES)")
+                    }
+                    val outFile = File(workDir, "${entryCount - 1}_split.apk")
                     if (!outFile.canonicalPath.startsWith(canonicalRoot)) {
                         throw SecurityException("Blocked path traversal: $normalized")
                     }
                     zip.getInputStream(entry).use { input ->
-                        outFile.outputStream().use { output -> input.copyTo(output) }
+                        outFile.outputStream().buffered().use { output ->
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n <= 0) break
+                                totalBytes += n
+                                if (totalBytes > MAX_BUNDLE_BYTES) {
+                                    throw SecurityException("Bundle exceeds max extracted size")
+                                }
+                                output.write(buf, 0, n)
+                            }
+                        }
                     }
                     extracted.add(outFile)
                 }

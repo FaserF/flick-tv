@@ -5,6 +5,7 @@ import de.faserf.common.FaserfLogger
 import de.faserf.hamqtt.PluginRelayRouter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,6 +14,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Selects which smart-home inventory sources populate [GoogleHomeRelayDriver.structuresFlow].
@@ -75,7 +77,8 @@ class GoogleHomeRelayDriver(
 
     @Volatile
     private var lastAck: GoogleHomeCommandResult? = null
-    private var started = false
+    private val started = AtomicBoolean(false)
+    private val collectorJobs = mutableListOf<Job>()
 
     fun setSourceMode(mode: GoogleHomeSourceMode) {
         if (_sourceMode.value == mode) return
@@ -84,29 +87,29 @@ class GoogleHomeRelayDriver(
     }
 
     fun start() {
-        if (started) return
-        started = true
+        if (!started.compareAndSet(false, true)) return
         PluginRelayRouter.registerHandler(GoogleHomeRelayProtocol.NAMESPACE) { topic, payload ->
             handleRelayMessage(topic, payload)
         }
         _capabilities.value = _capabilities.value.copy(relayConnected = true)
         if (isRelayHost && localDriver != null) {
-            scope.launch {
+            collectorJobs += scope.launch {
                 localDriver.structuresFlow.collect {
                     googleHomeStructures = it
                     recomputeStructures()
                     publishSnapshot()
                 }
             }
-            scope.launch { localDriver.automationsFlow.collect { _automations.value = it; publishSnapshot() } }
-            scope.launch { localDriver.cameraEventsFlow.collect { _events.value = it; publishSnapshot() } }
+            collectorJobs += scope.launch { localDriver.automationsFlow.collect { _automations.value = it; publishSnapshot() } }
+            collectorJobs += scope.launch { localDriver.cameraEventsFlow.collect { _events.value = it; publishSnapshot() } }
         }
-        scope.launch { refreshStructures() }
+        collectorJobs += scope.launch { refreshStructures() }
     }
 
     fun stop() {
-        if (!started) return
-        started = false
+        if (!started.compareAndSet(true, false)) return
+        collectorJobs.forEach { it.cancel() }
+        collectorJobs.clear()
         PluginRelayRouter.unregisterHandler(GoogleHomeRelayProtocol.NAMESPACE)
         _capabilities.value = _capabilities.value.copy(relayConnected = false)
     }

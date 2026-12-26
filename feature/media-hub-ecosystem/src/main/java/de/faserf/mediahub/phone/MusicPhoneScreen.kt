@@ -59,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -316,7 +317,8 @@ fun MusicPhoneScreen(
             MusicCastBar(bridge = controller.castBridge, onOpenPicker = { showCastPicker = true })
             val musicAvail = configStore?.let { de.faserf.common.FeatureAvailabilityResolver.forFeature(it.current, "music") }
             if (musicAvail != null && !musicAvail.available) {
-                val isDe = remember { java.util.Locale.getDefault().language.equals("de", ignoreCase = true) }
+                val activeLocale = LocalConfiguration.current.locales.get(0) ?: java.util.Locale.US
+                val isDe = remember(activeLocale) { activeLocale.language.equals("de", ignoreCase = true) }
                 androidx.compose.material3.Surface(
                     color = Color(0x331E293B),
                     shape = RoundedCornerShape(14.dp),

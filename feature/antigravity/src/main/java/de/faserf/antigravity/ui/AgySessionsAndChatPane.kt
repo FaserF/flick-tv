@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +59,7 @@ import com.google.zxing.qrcode.QRCodeWriter
 import de.faserf.agy.client.HaAgyServiceClient
 import de.faserf.agy.model.AgyChatMessage
 import de.faserf.agy.model.AgyChatSession
+import de.faserf.agy.model.AgyExecutionMode
 import de.faserf.agy.model.AgyPaseoWorker
 import de.faserf.agy.smart.AgySmartAction
 import de.faserf.antigravity.R
@@ -80,6 +82,7 @@ fun AgySessionsAndChatPane(
     projects: List<String>,
     selectedProject: String,
     autoRouteNewTasks: Boolean,
+    executionMode: AgyExecutionMode = AgyExecutionMode.STANDARD,
     activeSessionId: String?,
     activeNodeName: String,
     isNodeWorking: Boolean,
@@ -93,6 +96,7 @@ fun AgySessionsAndChatPane(
     onNewSession: () -> Unit,
     onSelectProject: (String) -> Unit,
     onToggleAutoRoute: () -> Unit,
+    onSelectExecutionMode: (AgyExecutionMode) -> Unit = {},
     onSmartAction: (AgySmartAction) -> Unit,
     onSendPrompt: (String) -> Unit,
     onStopPaseoWorker: (String) -> Unit = {},
@@ -134,6 +138,7 @@ fun AgySessionsAndChatPane(
             activeNodeName = activeNodeName,
             activeSessionId = activeSessionId,
             isNodeWorking = isNodeWorking,
+            executionMode = executionMode,
             smartActions = smartActions,
             messages = messages,
             entryId = entryId,
@@ -143,6 +148,7 @@ fun AgySessionsAndChatPane(
             lang = lang,
             showBackToList = !isTv,
             onBackToList = { phoneChatOpen = false },
+            onSelectExecutionMode = onSelectExecutionMode,
             onSmartAction = onSmartAction,
             onSendPrompt = onSendPrompt,
             onSessionAction = onSessionAction,
@@ -172,6 +178,7 @@ private fun AgyFocusedChatPane(
     activeNodeName: String,
     activeSessionId: String?,
     isNodeWorking: Boolean,
+    executionMode: AgyExecutionMode,
     smartActions: List<AgySmartAction>,
     messages: List<AgyChatMessage>,
     entryId: String?,
@@ -181,6 +188,7 @@ private fun AgyFocusedChatPane(
     lang: String,
     showBackToList: Boolean,
     onBackToList: () -> Unit,
+    onSelectExecutionMode: (AgyExecutionMode) -> Unit,
     onSmartAction: (AgySmartAction) -> Unit,
     onSendPrompt: (String) -> Unit,
     onSessionAction: (String, String) -> Unit,
@@ -249,6 +257,17 @@ private fun AgyFocusedChatPane(
         }
 
         AgyChatTranscript(messages = messages, activeNodeName = activeNodeName, isWorking = isNodeWorking, isTv = isTv, modifier = Modifier.weight(1f))
+
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            items(AgyExecutionMode.entries, key = { it.id }) { mode ->
+                FilterChip(
+                    selected = executionMode == mode,
+                    onClick = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelectExecutionMode(mode) },
+                    label = { Text(mode.label(lang), maxLines = 1, style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
+                )
+            }
+        }
 
         Row(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = {

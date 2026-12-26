@@ -27,6 +27,7 @@ internal class NexScoreRoomClient(
     private val okHttpClient: OkHttpClient,
     private val hubWsUrlProvider: () -> String,
     private val authTokenProvider: () -> String = { "" },
+    private val trustedAuthOriginProvider: () -> String = hubWsUrlProvider,
     private val syncEnabledProvider: () -> Boolean = { true },
     private val onRoomState: (NexScoreRoomState) -> Unit,
     private val onStatusMessage: (String) -> Unit,
@@ -44,9 +45,17 @@ internal class NexScoreRoomClient(
 
     fun isValidRoomCode(code: String): Boolean = ROOM_CODE_REGEX.matches(code.trim())
 
-    private fun Request.Builder.withAuth(): Request.Builder {
+    private fun shouldAttachAuth(targetUrl: String): Boolean {
+        val trustedRaw = trustedAuthOriginProvider().trim()
+        if (trustedRaw.isBlank()) return false
+        val targetOrigin = extractOrigin(toHttpBase(targetUrl)) ?: return false
+        val trustedOrigin = extractOrigin(toHttpBase(trustedRaw)) ?: return false
+        return targetOrigin == trustedOrigin
+    }
+
+    private fun Request.Builder.withAuth(targetUrl: String): Request.Builder {
         val tok = authTokenProvider().trim()
-        if (tok.isNotBlank()) header("Authorization", "Bearer $tok")
+        if (tok.isNotBlank() && shouldAttachAuth(targetUrl)) header("Authorization", "Bearer $tok")
         return this
     }
 
@@ -54,7 +63,7 @@ internal class NexScoreRoomClient(
         val qName = URLEncoder.encode(playerName, "UTF-8")
         val qId = URLEncoder.encode(playerId, "UTF-8")
         val tok = authTokenProvider().trim()
-        val tokSuffix = if (tok.isNotBlank()) "&token=${URLEncoder.encode(tok, "UTF-8")}" else ""
+        val tokSuffix = if (tok.isNotBlank() && shouldAttachAuth(wsBase)) "&token=${URLEncoder.encode(tok, "UTF-8")}" else ""
         return "$wsBase/api/v1/nexscore/rooms/$code/ws?player_name=$qName&player_id=$qId$tokSuffix"
     }
 
@@ -104,7 +113,7 @@ internal class NexScoreRoomClient(
             .put("initial_state", initialState)
         val req = Request.Builder()
             .url("$httpBase/api/v1/nexscore/rooms")
-            .withAuth()
+            .withAuth(httpBase)
             .post(bodyJson.toString().toRequestBody(JSON_MEDIA_TYPE))
             .build()
         okHttpClient.newCall(req).enqueue(object : Callback {
@@ -171,7 +180,7 @@ internal class NexScoreRoomClient(
             .put("player_id", playerId)
         val req = Request.Builder()
             .url("$httpBase/api/v1/nexscore/rooms/$clean/join")
-            .withAuth()
+            .withAuth(httpBase)
             .post(bodyJson.toString().toRequestBody(JSON_MEDIA_TYPE))
             .build()
         okHttpClient.newCall(req).enqueue(object : Callback {
@@ -199,9 +208,10 @@ internal class NexScoreRoomClient(
             onResult(emptyList())
             return
         }
+        val httpBase = toHttpBase(baseInput)
         val req = Request.Builder()
-            .url("${toHttpBase(baseInput)}/api/v1/nexscore/rooms")
-            .withAuth()
+            .url("$httpBase/api/v1/nexscore/rooms")
+            .withAuth(httpBase)
             .get()
             .build()
         okHttpClient.newCall(req).enqueue(object : Callback {
@@ -230,9 +240,10 @@ internal class NexScoreRoomClient(
         val code = currentRoom.roomCode
         val baseInput = hubWsUrlProvider().trim()
         if (code.isNotBlank() && currentRoom.isHost && syncEnabledProvider() && baseInput.isNotBlank()) {
+            val httpBase = toHttpBase(baseInput)
             val req = Request.Builder()
-                .url("${toHttpBase(baseInput)}/api/v1/nexscore/rooms/$code")
-                .withAuth()
+                .url("$httpBase/api/v1/nexscore/rooms/$code")
+                .withAuth(httpBase)
                 .delete()
                 .build()
             okHttpClient.newCall(req).enqueue(object : Callback {
@@ -251,7 +262,7 @@ internal class NexScoreRoomClient(
     private fun openWebSocket(code: String, isHost: Boolean, wsBase: String, playerName: String, playerId: String) {
         val endpoint = buildWsUrl(wsBase, code, playerName, playerId)
         update(currentRoom.copy(roomCode = code, hubWsUrl = endpoint, status = RoomConnectionStatus.CONNECTING))
-        val req = Request.Builder().url(endpoint).withAuth().build()
+        val req = Request.Builder().url(endpoint).withAuth(wsBase).build()
         webSocket = okHttpClient.newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 update(
@@ -410,6 +421,15 @@ internal class NexScoreRoomClient(
                 .trimEnd('/')
                 .replace(Regex("/api/v1/nexscore.*$"), "")
                 .replace(Regex("/ws/nexscore.*$"), "")
+
+        internal fun extractOrigin(raw: String): String? = runCatching {
+            val uri = java.net.URI(raw.trim())
+            val scheme = uri.scheme?.lowercase() ?: return@runCatching null
+            val host = uri.host?.lowercase() ?: return@runCatching null
+            val defaultPort = when (scheme) { "https", "wss" -> 443; "http", "ws" -> 80; else -> -1 }
+            val port = if (uri.port > 0) uri.port else defaultPort
+            if (port > 0 && port != defaultPort) "$scheme://$host:$port" else "$scheme://$host"
+        }.getOrNull()
 
         internal fun toHttpBase(raw: String): String {
             val base = normalizeBase(raw)

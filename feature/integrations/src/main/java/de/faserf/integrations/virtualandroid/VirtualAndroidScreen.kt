@@ -241,6 +241,8 @@ fun VirtualAndroidScreen(
                         cm.setAcceptThirdPartyCookies(this, true)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
                         settings.databaseEnabled = true
                         settings.useWideViewPort = true
                         settings.loadWithOverviewMode = true
@@ -269,6 +271,7 @@ fun VirtualAndroidScreen(
                         webViewRef = this
                     }
                 },
+                onRelease = { it.stopLoading(); it.destroy(); if (webViewRef === it) webViewRef = null },
             )
         }
 

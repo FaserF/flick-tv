@@ -52,6 +52,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -100,7 +101,8 @@ fun MediaDetailOverlay(
     onCastHandoff: (() -> Unit)? = null,
 ) {
     BackHandler(onBack = onDismiss)
-    val isDe = Locale.getDefault().language.equals("de", ignoreCase = true)
+    val activeLocale = LocalConfiguration.current.locales.get(0) ?: Locale.US
+    val isDe = activeLocale.language.equals("de", ignoreCase = true)
     val primaryFocus = remember { FocusRequester() }
     var enriched by remember(item.id) { mutableStateOf<MediaRatings?>(null) }
 

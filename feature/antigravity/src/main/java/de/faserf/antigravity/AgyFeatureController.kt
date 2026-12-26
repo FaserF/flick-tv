@@ -17,8 +17,10 @@ import de.faserf.agy.mascot.ZeroGWeather
 import de.faserf.agy.model.AgyAlertEvent
 import de.faserf.agy.model.AgyChatMessage
 import de.faserf.agy.model.AgyChatSession
+import de.faserf.agy.model.AgyExecutionMode
 import de.faserf.agy.model.AgyLocalAndroidStatus
 import de.faserf.agy.model.AgyPaseoWorker
+import de.faserf.agy.model.AgyRelayFallback
 import de.faserf.agy.model.AgySnapshot
 import de.faserf.agy.smart.AgySmartAction
 import de.faserf.agy.smart.AgySmartSuggestions
@@ -44,6 +46,8 @@ data class AgyUiState(
     val projects: List<String> = emptyList(),
     val selectedProject: String = "",
     val autoRouteNewTasks: Boolean = true,
+    val executionMode: AgyExecutionMode = AgyExecutionMode.STANDARD,
+    val relayFallback: AgyRelayFallback = AgyRelayFallback.OFF,
     val activeSessionId: String? = null,
     val selectedEntryId: String? = null,
     val messages: List<AgyChatMessage> = emptyList(),
@@ -124,15 +128,7 @@ class AgyFeatureController(
 
     fun updateMediaContext(musicPlaying: Boolean, cinemaPlaying: Boolean, weatherCondition: String? = null) {
         val nextWeather = if (weatherCondition != null) ZeroGWeather.fromCondition(weatherCondition) else _state.value.weather
-        _state.update {
-            it.copy(
-                musicPlaying = musicPlaying,
-                cinemaPlaying = cinemaPlaying,
-                weather = nextWeather,
-                season = ZeroGGreetings.currentSeason(),
-                timeOfDay = ZeroGGreetings.currentTimeOfDay(),
-            )
-        }
+        _state.update { it.copy(musicPlaying = musicPlaying, cinemaPlaying = cinemaPlaying, weather = nextWeather, season = ZeroGGreetings.currentSeason(), timeOfDay = ZeroGGreetings.currentTimeOfDay()) }
         refreshMood()
     }
 
@@ -142,6 +138,8 @@ class AgyFeatureController(
     fun setWardrobeOpen(open: Boolean) = _state.update { it.copy(wardrobeOpen = open) }
     fun selectProject(project: String) = _state.update { it.copy(selectedProject = project) }
     fun setAutoRouteNewTasks(enabled: Boolean) = _state.update { it.copy(autoRouteNewTasks = enabled) }
+    fun setExecutionMode(mode: AgyExecutionMode) = _state.update { it.copy(executionMode = mode) }
+    fun setRelayFallback(fallback: AgyRelayFallback) = _state.update { it.copy(relayFallback = fallback) }
     fun startNewSession() = _state.update { it.copy(activeSessionId = null, messages = emptyList()) }
 
     fun selectNode(entryId: String) {
@@ -163,27 +161,21 @@ class AgyFeatureController(
 
     suspend fun dispatchSmartTask(prompt: String, lang: String = "en"): Boolean {
         val cur = _state.value
-        val clean = prompt.trim()
-        if (clean.isEmpty()) return false
+        val rawClean = prompt.trim()
+        if (rawClean.isEmpty()) return false
+        val clean = cur.executionMode.formatPrompt(rawClean)
         val cfg = configProvider()
         if (cur.activeSessionId == null && cur.autoRouteNewTasks && haConfigured(cfg)) {
             _state.update { it.copy(isSending = true) }
             val routed = serviceClient.routeTask(cfg.haUrl, cfg.haToken, clean, cur.selectedProject.ifBlank { null }, true)
             if (routed.getOrDefault(false)) {
                 val msg = if (lang.startsWith("de")) "Smart geroutet & gestartet" else "Smart-routed & started"
-                _state.update {
-                    it.copy(
-                        isSending = false,
-                        toastMessage = msg,
-                        messages = it.messages + AgyChatMessage("local_${System.currentTimeMillis()}", "user", clean),
-                    )
-                }
+                _state.update { it.copy(isSending = false, toastMessage = msg, messages = it.messages + AgyChatMessage("local_${System.currentTimeMillis()}", "user", clean)) }
                 refreshSnapshot()
                 return true
             }
         }
-        if (haConfigured(cfg)) return sendPrompt(clean, cur.activeSessionId, cur.selectedEntryId)
-        return dispatchPaseoTask(clean)
+        return if (haConfigured(cfg)) sendPrompt(clean, cur.activeSessionId, cur.selectedEntryId) else dispatchPaseoTask(clean)
     }
 
     suspend fun dispatchPaseoTask(prompt: String): Boolean {
@@ -437,11 +429,7 @@ class AgyFeatureController(
 
     private fun refreshMood() {
         val cur = _state.value
-        val nextMood = TamagotchiSoulEngine.evaluateMood(
-            cur.soul, System.currentTimeMillis(), cur.snapshot.runningCount > 0,
-            cur.snapshot.attentionCount > 0 || cur.pendingAlert != null,
-            cur.snapshot.allAccountsExhausted, cur.musicPlaying, cur.cinemaPlaying,
-        )
+        val nextMood = TamagotchiSoulEngine.evaluateMood(cur.soul, System.currentTimeMillis(), cur.snapshot.runningCount > 0, cur.snapshot.attentionCount > 0 || cur.pendingAlert != null, cur.snapshot.allAccountsExhausted, cur.musicPlaying, cur.cinemaPlaying)
         if (nextMood != cur.soul.mood) _state.update { it.copy(soul = it.soul.copy(mood = nextMood)) }
     }
 

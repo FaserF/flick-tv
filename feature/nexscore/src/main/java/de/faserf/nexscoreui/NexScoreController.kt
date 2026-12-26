@@ -83,6 +83,7 @@ class NexScoreController(
         okHttpClient = okHttpClient,
         hubWsUrlProvider = effectiveWsUrlProvider,
         authTokenProvider = hubAuthTokenProvider,
+        trustedAuthOriginProvider = hubWsUrlProvider,
         syncEnabledProvider = { _state.value.pluginOptions.enableMultiplayerSync },
         onRoomState = { room -> _state.update { it.copy(room = room) } },
         onStatusMessage = { msg -> _state.update { it.copy(statusMessage = msg) } },

@@ -20,6 +20,7 @@ data class BundledOfficialPluginAsset(
     val docsMarkdown: String,
     val translationsEn: PluginTranslations?,
     val translationsDe: PluginTranslations?,
+    val pluginJs: String? = null,
 )
 
 /**
@@ -102,11 +103,13 @@ object BundledOfficialPluginsLoader {
             val de = readText("${slugDir}translations/de.yaml")?.let {
                 runCatching { PluginYamlParser.parseTranslations(it, "de") }.getOrNull()
             }
+            val pluginJs = readText("${slugDir}plugin.js")
             BundledOfficialPluginAsset(
                 manifest = normalizedManifest,
                 docsMarkdown = docs,
                 translationsEn = en,
                 translationsDe = de,
+                pluginJs = pluginJs,
             )
         }
 

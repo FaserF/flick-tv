@@ -63,6 +63,18 @@ internal object TvCompanionHttpHelpers {
     fun jsonStringList(arr: JSONArray?): List<String> =
         if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { arr.optString(it).takeIf(String::isNotBlank) }
 
+    const val MAX_UPLOAD_BYTES = 512L * 1024L * 1024L
+
+    fun isAllowedWsOrigin(headers: Map<String, String>, localLanIp: String): Boolean {
+        val origin = headers["origin"]?.trim().orEmpty()
+        if (origin.isEmpty()) return true
+        val originHost = runCatching { java.net.URI(origin).host?.lowercase() }.getOrNull() ?: return false
+        val reqHost = headers["host"]?.trim()?.substringBefore(':')?.lowercase().orEmpty()
+        if (reqHost.isNotEmpty() && originHost == reqHost) return true
+        val localIp = localLanIp.lowercase()
+        return originHost == "127.0.0.1" || originHost == "localhost" || (localIp.isNotEmpty() && originHost == localIp)
+    }
+
     class BoundedInputStream(private val src: InputStream, private var remaining: Long) : InputStream() {
         override fun read(): Int {
             if (remaining <= 0L) return -1

@@ -2,6 +2,9 @@
 package de.faserf.tvremote.pc
 
 import android.content.Context
+import android.content.SharedPreferences
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import de.faserf.common.FaserfLogger
 import de.faserf.remotecontrol.RemoteDeviceEndpoint
 import de.faserf.remotecontrol.RemoteDeviceInfo
@@ -191,9 +194,9 @@ interface PcEndpointStore {
     fun saveSelectedId(id: String?)
 }
 
-/** SharedPreferences-backed [PcEndpointStore] using app-private storage. */
+/** EncryptedSharedPreferences-backed [PcEndpointStore] using app-private storage. */
 class SharedPrefsPcEndpointStore(context: Context) : PcEndpointStore {
-    private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences = createEncryptedPrefs(context.applicationContext)
 
     override fun loadEndpoints(): List<PairedPcEndpoint> {
         val raw = prefs.getString(KEY_ENDPOINTS, "").orEmpty()
@@ -225,8 +228,35 @@ class SharedPrefsPcEndpointStore(context: Context) : PcEndpointStore {
 
     companion object {
         private const val TAG = "PcEndpointStore"
-        private const val PREFS_NAME = "faserf_pc_remote_store"
+        private const val PREFS_NAME = "faserf_pc_remote_store_enc"
+        private const val LEGACY_PREFS_NAME = "faserf_pc_remote_store"
         private const val KEY_ENDPOINTS = "endpoints_json"
         private const val KEY_SELECTED_ID = "selected_endpoint_id"
+
+        private fun createEncryptedPrefs(context: Context): SharedPreferences {
+            val enc = runCatching {
+                val masterKey = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+                EncryptedSharedPreferences.create(
+                    context,
+                    PREFS_NAME,
+                    masterKey,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+                )
+            }.onFailure { err ->
+                FaserfLogger.w(TAG, "EncryptedSharedPreferences unavailable; falling back to private prefs", err)
+            }.getOrElse {
+                return context.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE)
+            }
+            val legacy = context.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE)
+            if (legacy.all.isNotEmpty()) {
+                val editor = enc.edit()
+                legacy.getString(KEY_ENDPOINTS, null)?.let { editor.putString(KEY_ENDPOINTS, it) }
+                legacy.getString(KEY_SELECTED_ID, null)?.let { editor.putString(KEY_SELECTED_ID, it) }
+                editor.apply()
+                legacy.edit().clear().apply()
+            }
+            return enc
+        }
     }
 }

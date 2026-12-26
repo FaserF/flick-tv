@@ -10,6 +10,7 @@ category: media
 virtual_app_id: shorts
 builtin: true
 default_enabled: true
+availability: default_on
 core_protected: false
 removable: true
 engine: native:shorts-hub

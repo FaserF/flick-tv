@@ -1,10 +1,14 @@
 package de.faserf.launcherux
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Handler
 import android.os.Looper
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import de.faserf.common.FaserfLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,7 +39,7 @@ data class DiscoveredTv(
 class TvCompanionClient(
     private val context: Context,
 ) {
-    private val prefs = context.getSharedPreferences("faserf_companion_client", Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences = createEncryptedPrefs(context.applicationContext)
     private val http = de.faserf.ecosystem.http.FaserfHttpPool.client(connectTimeoutMs = 4_000, readTimeoutMs = 12_000)
 
     private val _tvs = MutableStateFlow<List<DiscoveredTv>>(emptyList())
@@ -194,6 +198,34 @@ class TvCompanionClient(
     }
 
     companion object {
+        private const val TAG = "TvCompanionClient"
+        private const val PREFS_NAME = "faserf_companion_client_enc"
+        private const val LEGACY_PREFS_NAME = "faserf_companion_client"
         const val DISCOVERY_TIMEOUT_MS = 15_000L
+
+        private fun createEncryptedPrefs(context: Context): SharedPreferences {
+            val enc = runCatching {
+                val masterKey = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+                EncryptedSharedPreferences.create(
+                    context,
+                    PREFS_NAME,
+                    masterKey,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+                )
+            }.onFailure { err ->
+                FaserfLogger.w(TAG, "EncryptedSharedPreferences unavailable; falling back to private prefs", err)
+            }.getOrElse {
+                return context.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE)
+            }
+            val legacy = context.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE)
+            if (legacy.all.isNotEmpty()) {
+                val editor = enc.edit()
+                legacy.all.forEach { (k, v) -> if (v is String) editor.putString(k, v) }
+                editor.apply()
+                legacy.edit().clear().apply()
+            }
+            return enc
+        }
     }
 }

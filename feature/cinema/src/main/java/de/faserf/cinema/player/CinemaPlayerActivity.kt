@@ -248,6 +248,11 @@ class CinemaPlayerActivity : ComponentActivity() {
 
     private fun applySnapshotsFromIntent(intent: Intent?, vaultManager: CinemaVaultManager, settingsStore: CinemaSettingsStore) {
         settingsStore.reloadFromPrefs()
+        val caller = callingPackage
+        if (caller != null && caller != packageName) {
+            FaserfLogger.w(TAG, "Ignored snapshot extras from external caller: $caller")
+            return
+        }
         intent?.getStringExtra(CinemaPlayerIntentBuilder.EXTRA_SETTINGS_JSON)
             ?.takeIf { it.isNotBlank() }?.let(settingsStore::applySnapshotJson)
         intent?.getStringExtra(CinemaPlayerIntentBuilder.EXTRA_SERVER_JSON)

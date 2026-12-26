@@ -8,9 +8,10 @@ import android.provider.Telephony
 import android.telephony.TelephonyManager
 
 /**
- * Full-Fleet BroadcastReceiver forwarding incoming calls and SMS messages
- * directly to [AutomationRuntimeBridge].
+ * Deprecated legacy receiver retained only for manifest compatibility;
+ * unified telephony/SMS handling lives in `FleetTelephonySmsReceiver` / `FleetPhoneStateReceiver`.
  */
+@Deprecated("Use FleetTelephonySmsReceiver and FleetPhoneStateReceiver in feature:hermes-jarvis")
 class AutomationTelephonyReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
