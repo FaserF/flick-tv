@@ -1,6 +1,7 @@
 # Multi-stage Dockerfile for Smart Home Launcher Super-App Hub
 # Builds unified React 19 EN+DE Web PWA + Python Media Hub (FastAPI) & Hermes Hub (aiohttp) gateway.
 
+ARG PYTHON_VERSION=3.15
 FROM node:24-alpine AS web-builder
 COPY app-identity.json /app-identity.json
 WORKDIR /web
@@ -11,7 +12,6 @@ RUN --mount=type=secret,id=NODE_AUTH_TOKEN \
 COPY web/ ./
 RUN npm run build
 
-ARG PYTHON_VERSION=3.15
 FROM python:${PYTHON_VERSION}-slim AS runtime
 COPY --from=node:24-slim /usr/local/bin/node /usr/local/bin/node
 ENV PYTHONDONTWRITEBYTECODE=1 \

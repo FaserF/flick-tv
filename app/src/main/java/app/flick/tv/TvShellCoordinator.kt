@@ -440,40 +440,24 @@ internal fun TvShellCoordinator(
                 onOpenAiAssistant = { DeviceModeHelper.launchAiAssistant(context, ecoCfg) { onSelectTab(LauncherTab.Hermes) } },
                 activeProfile = activeProfile, onOpenProfiles = { onSelectTab(LauncherTab.ForYou) },
                 isIdle = isSoftIdle, isScrolled = selectedTab == LauncherTab.ForYou && !heroMetaVisible,
-                showMoviesTab = ecoCfg.modularNav.moviesTabEnabled && tabAvailOk("tab_media") && pActive("jellyfin"),
-                showSeriesTab = ecoCfg.modularNav.seriesTabEnabled && tabAvailOk("tab_media") && pActive("jellyfin"),
-                showCollectionsTab = ecoCfg.modularNav.collectionsTabEnabled && tabAvailOk("tab_media") && pActive("jellyfin"),
-                showSeerrTab = ecoCfg.modularNav.seerrTabEnabled && tabAvailOk("streaming") && pActive("seerr"),
-                showLiveTvTab = ecoCfg.modularNav.liveTvTabEnabled && tabAvailOk("tab_media") && pActive("jellyfin"),
+                showMoviesTab = ecoCfg.modularNav.moviesTabEnabled && tabAvailOk("tab_media") && pActive("jellyfin"), showSeriesTab = ecoCfg.modularNav.seriesTabEnabled && tabAvailOk("tab_media") && pActive("jellyfin"),
+                showCollectionsTab = ecoCfg.modularNav.collectionsTabEnabled && tabAvailOk("tab_media") && pActive("jellyfin"), showSeerrTab = ecoCfg.modularNav.seerrTabEnabled && tabAvailOk("streaming") && pActive("seerr"), showLiveTvTab = ecoCfg.modularNav.liveTvTabEnabled && tabAvailOk("tab_media") && pActive("jellyfin"),
                 showMusicTab = musicEnabled && tabAvailOk("music") && pActive("media-hub"), showHomeTab = ecoCfg.tvHomeTabEnabled && tabAvailOk("tab_home") && pActive("homeassistant"),
                 showHermesTab = ecoCfg.tvHermesTabEnabled && tabAvailOk("tab_hermes") && pActive("hermes-ai"), showAgentsTab = ecoCfg.agyPluginEnabled && tabAvailOk("tab_agents") && pActive("antigravity"), showWidgetsTab = ecoCfg.tvWidgetsTabEnabled,
                 unavailableTabHints = tabAvailHints,
-                onUnavailableTabClick = { t ->
-                    app.flick.tv.home.featureIdForLauncherTab(t)?.let { fid ->
-                        configurePromptTarget = de.faserf.common.FeatureAvailabilityResolver.forFeature(ecoCfg, fid)
-                    }
-                },
+                onUnavailableTabClick = { t -> app.flick.tv.home.featureIdForLauncherTab(t)?.let { fid -> configurePromptTarget = de.faserf.common.FeatureAvailabilityResolver.forFeature(ecoCfg, fid) } },
                 showMiniPlayer = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubMiniPlayerEnabled,
                 nowPlayingTitle = miniPlayer.second, nowPlayingPlaying = miniPlayer.third,
                 onOpenNowPlaying = { onShowNowPlaying(true) },
                 notificationCount = smartFeed.count { it.id == "ha_alert" || it.id == "ha_calendar" || it.id.startsWith("hub_") },
                 onOpenNotifications = { onShowNotificationsDrawer(true) },
                 clock24 = state.settings.clock24, showWeather = state.settings.showWeather, weather = state.weather,
-                onMoveDown = {
-                    markUserActivity()
-                    focusTabAction?.invoke()
-                },
+                onMoveDown = { markUserActivity(); focusTabAction?.invoke() },
                 onOpenTvInputs = if (connectedTvInputs.isNotEmpty()) ({ showTvInputsDialog = true }) else null,
-                onOpenSearch = {
-                    markUserActivity()
-                    showGoogleTvSearch = true
-                },
-                playbackController = if (playbackReady) ecosystem.playbackController else null,
-                videoHubController = null,
-                smartGroupingEnabled = !ecoCfg.pinMediaTabsToTvHome,
-                onNowPlayingVisibleChanged = { nowPlayingBarVisible = it },
-                focusActiveTabTrigger = headerFocusTrigger,
-                modifier = Modifier.align(Alignment.TopCenter),
+                onOpenSearch = { markUserActivity(); showGoogleTvSearch = true },
+                playbackController = if (playbackReady) ecosystem.playbackController else null, videoHubController = null,
+                smartGroupingEnabled = !ecoCfg.pinMediaTabsToTvHome, onNowPlayingVisibleChanged = { nowPlayingBarVisible = it },
+                focusActiveTabTrigger = headerFocusTrigger, modifier = Modifier.align(Alignment.TopCenter),
             )
         }
         TvShellOverlays(
@@ -497,18 +481,13 @@ internal fun TvShellCoordinator(
             onCycleCameraPipCorner = { cameraPipCorner = cameraPipCorner.next() }, onDismissCameraPip = onDismissCameraPip,
             onRunCameraPipAction = onRunCameraPipAction,
             onConfigureSection = { sec -> ecosystem.openOverlay(EcosystemOverlay.LauncherSettings(initialSectionId = sec)) },
-            onHideUnavailable = {
-                ecosystem.configStore.update { it.copy(hideUnavailableFeatures = true) }
-                ecosystem.configStore.markLocalOverride("hide_unavailable_features")
-            },
+            onHideUnavailable = { ecosystem.configStore.update { it.copy(hideUnavailableFeatures = true) }; ecosystem.configStore.markLocalOverride("hide_unavailable_features") },
             onDismissPrompt = { configurePromptTarget = null }, modifier = Modifier.align(Alignment.TopEnd),
         )
         Box(modifier = Modifier.align(Alignment.TopEnd).padding(top = 88.dp, end = 44.dp)) {
             if (selectedTab == LauncherTab.ForYou) AgyConditionalAlertPill(ecosystem, ecoCfg) { onSelectTab(LauncherTab.Agents) }
         }
-        AgyCompanionHost(ecosystem, ecoCfg, isTv = true, cinemaPlaying = false, weatherCondition = state.weather?.condition?.label) {
-            onSelectTab(LauncherTab.Agents)
-        }
+        AgyCompanionHost(ecosystem, ecoCfg, isTv = true, cinemaPlaying = false, weatherCondition = state.weather?.condition?.label) { onSelectTab(LauncherTab.Agents) }
     }
     }
     }

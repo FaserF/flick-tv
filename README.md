@@ -11,7 +11,7 @@ One open-source (`GPL-3.0-only`) **Mini-OS Super-App** uniting **Android TV**, *
 [![CI](https://img.shields.io/github/actions/workflow/status/FaserF/smarthome-launcher/ci.yml?label=CI&style=flat-square)](https://github.com/FaserF/smarthome-launcher/actions/workflows/ci.yml)
 [![Build](https://img.shields.io/github/actions/workflow/status/FaserF/smarthome-launcher/build.yml?label=Android%20%26%20Desktop&style=flat-square)](https://github.com/FaserF/smarthome-launcher/actions/workflows/build.yml)
 [![GitHub Release](https://img.shields.io/github/v/release/FaserF/smarthome-launcher?style=flat-square)](https://github.com/FaserF/smarthome-launcher/releases)
-[![License](https://img.shields.io/badge/license-GPL--3.0--only-blue?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/license-GPL--3.0--only-blue?style=flat-square)](https://github.com/FaserF/smarthome-launcher/blob/main/LICENSE)
 
 [Website & Docs](https://faserf.github.io/smarthome-launcher/) · [Live Demo](https://faserf.github.io/smarthome-launcher/demo/) · [Showcase](#-showcase) · [Why It's More Than a Launcher](#-everything-in-one-hub) · [25 Virtual Apps](#-25-virtual-apps) · [Interfaces](#-interfaces--connectors) · [Native Android](#-native-android-capabilities) · [Quickstart](#-quickstart) · [Downloads](#-downloads)
 

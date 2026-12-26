@@ -473,23 +473,11 @@ internal fun SmartFeedCardTile(
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    card.badge,
-                    color = accent,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                )
+                Text(card.badge, color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 if (card.qrUrl.isNotBlank()) {
                     Text(
-                        "QR",
-                        color = accent,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(accent.copy(alpha = 0.16f))
-                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                        "QR", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(accent.copy(alpha = 0.16f)).padding(horizontal = 4.dp, vertical = 1.dp),
                     )
                 }
             }
