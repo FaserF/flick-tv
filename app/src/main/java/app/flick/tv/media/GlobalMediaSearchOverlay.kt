@@ -2,8 +2,8 @@
 package app.flick.tv.media
 
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,16 +23,15 @@ import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Subscriptions
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface as TvSurface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +41,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -52,7 +54,9 @@ import app.flick.tv.EcosystemDeepLinkRouter
 import app.flick.tv.EcosystemOverlay
 import app.flick.tv.FaserfEcosystemHost
 import app.flick.tv.apps.AppEntry
+import app.flick.tv.ui.components.TvSearchField
 import coil.compose.AsyncImage
+import de.faserf.common.M3ExpressiveTokens
 import de.faserf.designsystem.tokens.FaserfDarkColors
 import kotlinx.coroutines.delay
 
@@ -82,6 +86,12 @@ fun GlobalMediaSearchOverlay(
     var activeFilter by remember { mutableStateOf<GlobalMediaProvider?>(null) }
     var result by remember { mutableStateOf(GlobalMediaSearchResult()) }
     var isSearching by remember { mutableStateOf(false) }
+    val searchFocus = remember { FocusRequester() }
+    val firstChipFocus = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        runCatching { searchFocus.requestFocus() }
+    }
 
     LaunchedEffect(query, activeFilter) {
         val trimmed = query.trim()
@@ -108,30 +118,32 @@ fun GlobalMediaSearchOverlay(
         modifier = modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-            placeholder = { Text("Search Cinema, YouTube, Music, Streaming, Live TV & Apps…") },
-            singleLine = true,
+        TvSearchField(
+            query = query,
+            onQueryChange = { query = it },
+            placeholder = "Search Cinema, YouTube, Music, Streaming, Live TV & Apps…",
+            focusRequester = searchFocus,
+            onSubmit = { runCatching { firstChipFocus.requestFocus() } },
+            onMoveDown = { runCatching { firstChipFocus.requestFocus() } },
             modifier = Modifier.fillMaxWidth(),
         )
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilterChip(
+            GlobalFilterChip(
+                label = "All",
                 selected = activeFilter == null,
                 onClick = { activeFilter = null },
-                label = { Text("All") },
+                modifier = Modifier.focusRequester(firstChipFocus),
             )
             GlobalMediaProvider.entries.forEach { provider ->
                 val count = result.countsByProvider[provider] ?: 0
                 val label = if (count > 0) "${provider.label} ($count)" else provider.label
-                FilterChip(
+                GlobalFilterChip(
+                    label = label,
                     selected = activeFilter == provider,
                     onClick = { activeFilter = if (activeFilter == provider) null else provider },
-                    label = { Text(label) },
                 )
             }
         }
@@ -198,10 +210,22 @@ private fun GlobalSearchHitRow(hit: GlobalMediaSearchHit, onClick: () -> Unit) {
         GlobalMediaProvider.LIVE_TV -> Icons.Rounded.LiveTv
         GlobalMediaProvider.APP -> Icons.Rounded.Apps
     }
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = FaserfDarkColors.Surface2,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick),
+    val shape = RoundedCornerShape(14.dp)
+    TvSurface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = FaserfDarkColors.Surface2,
+            contentColor = FaserfDarkColors.Text,
+            focusedContainerColor = Color.White,
+            focusedContentColor = Color(0xFF070C18),
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)), shape = shape),
+            focusedBorder = Border(BorderStroke(2.dp, M3ExpressiveTokens.AccentPrimary), shape = shape),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier.padding(10.dp),
@@ -219,8 +243,8 @@ private fun GlobalSearchHitRow(hit: GlobalMediaSearchHit, onClick: () -> Unit) {
                 }
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(hit.title, color = FaserfDarkColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(hit.subtitle, color = FaserfDarkColors.TextMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(hit.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(hit.subtitle, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(
                 hit.provider.label,
@@ -229,5 +253,34 @@ private fun GlobalSearchHitRow(hit: GlobalMediaSearchHit, onClick: () -> Unit) {
                 fontWeight = FontWeight.Bold,
             )
         }
+    }
+}
+
+@Composable
+private fun GlobalFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(999.dp)
+    TvSurface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (selected) M3ExpressiveTokens.AccentPrimary else Color(0x26FFFFFF),
+            contentColor = if (selected) Color(0xFF070C18) else Color.White,
+            focusedContainerColor = Color.White,
+            focusedContentColor = Color(0xFF070C18),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+        )
     }
 }

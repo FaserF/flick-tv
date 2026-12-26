@@ -36,12 +36,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreInterceptKeyBeforeSoftKeyboard
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import de.faserf.common.ui.TvTextFieldKeyPolicy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -406,20 +416,89 @@ private fun TvPluginCard(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun TvInputRow(value: String, placeholder: String, buttonLabel: String, onValueChange: (String) -> Unit, onSubmit: () -> Unit) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val browseFocus = remember { FocusRequester() }
+    val editorFocus = remember { FocusRequester() }
+    var isEditing by remember { mutableStateOf(false) }
+
+    androidx.compose.runtime.LaunchedEffect(isEditing) {
+        if (isEditing) {
+            runCatching { editorFocus.requestFocus() }
+            keyboard?.show()
+        } else {
+            keyboard?.hide()
+        }
+    }
+
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        GlassSurface(tier = FaserfGlassTier.TV_TONAL_GLASS, shape = RoundedCornerShape(PluginStoreDesign.PillRadius), modifier = Modifier.weight(1f)) {
-            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                if (value.isEmpty()) Text(placeholder, color = Color.White.copy(alpha = 0.48f), fontSize = 13.sp)
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    singleLine = true,
-                    textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
-                    cursorBrush = SolidColor(PluginStoreDesign.AccentPrimary),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+        if (!isEditing) {
+            Surface(
+                onClick = { isEditing = true },
+                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(PluginStoreDesign.PillRadius)),
+                colors = ClickableSurfaceDefaults.colors(
+                    containerColor = PluginStoreDesign.PillFill,
+                    focusedContainerColor = Color(0xFF17223B),
+                    contentColor = Color.White,
+                    focusedContentColor = Color.White,
+                ),
+                border = ClickableSurfaceDefaults.border(
+                    border = Border(BorderStroke(1.dp, PluginStoreDesign.CardBorder)),
+                    focusedBorder = Border(BorderStroke(2.dp, Color.White)),
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(browseFocus)
+                    .onPreviewKeyEvent { ev ->
+                        if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (TvTextFieldKeyPolicy.resolveKeyDown(false, ev.nativeKeyEvent.keyCode, ev.nativeKeyEvent.unicodeChar, singleLine = true, repeatCount = ev.nativeKeyEvent.repeatCount)) {
+                            TvTextFieldKeyPolicy.KeyAction.ENTER_EDIT -> { isEditing = true; true }
+                            TvTextFieldKeyPolicy.KeyAction.ENTER_EDIT_AND_TYPE -> { onValueChange(value + ev.nativeKeyEvent.unicodeChar.toChar()); isEditing = true; true }
+                            else -> false
+                        }
+                    },
+            ) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Text(
+                        text = value.ifEmpty { placeholder },
+                        color = if (value.isEmpty()) Color.White.copy(alpha = 0.48f) else Color.White,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                    )
+                }
+            }
+        } else {
+            GlassSurface(tier = FaserfGlassTier.TV_TONAL_GLASS, shape = RoundedCornerShape(PluginStoreDesign.PillRadius), modifier = Modifier.weight(1f)) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    if (value.isEmpty()) Text(placeholder, color = Color.White.copy(alpha = 0.48f), fontSize = 13.sp)
+                    BasicTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        singleLine = true,
+                        textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
+                        cursorBrush = SolidColor(PluginStoreDesign.AccentPrimary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(editorFocus)
+                            .onPreInterceptKeyBeforeSoftKeyboard { ev ->
+                                if (ev.type == KeyEventType.KeyDown && TvTextFieldKeyPolicy.resolveKeyDown(true, ev.nativeKeyEvent.keyCode) == TvTextFieldKeyPolicy.KeyAction.EXIT_EDIT) {
+                                    isEditing = false
+                                    runCatching { browseFocus.requestFocus() }
+                                    true
+                                } else false
+                            }
+                            .onPreviewKeyEvent { ev ->
+                                if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                when (TvTextFieldKeyPolicy.resolveKeyDown(true, ev.nativeKeyEvent.keyCode)) {
+                                    TvTextFieldKeyPolicy.KeyAction.EXIT_EDIT -> { isEditing = false; runCatching { browseFocus.requestFocus() }; true }
+                                    TvTextFieldKeyPolicy.KeyAction.SUBMIT_AND_EXIT -> { isEditing = false; onSubmit(); runCatching { browseFocus.requestFocus() }; true }
+                                    else -> false
+                                }
+                            },
+                    )
+                }
             }
         }
         TvPillButton(buttonLabel, Icons.Default.AutoAwesome, true, onSubmit)

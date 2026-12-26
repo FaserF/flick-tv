@@ -31,6 +31,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import de.faserf.common.ui.TvTextFieldKeyPolicy
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -187,12 +194,25 @@ fun SeerrHubScreen(
                     )
                 }
             }
+            val keyboard = LocalSoftwareKeyboardController.current
+            val focusManager = LocalFocusManager.current
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = { Text(androidx.compose.ui.res.stringResource(de.faserf.cinema.R.string.cinema_seerr_search_hint), fontSize = 12.sp) },
                 singleLine = true,
-                modifier = Modifier.width(240.dp),
+                modifier = Modifier
+                    .width(240.dp)
+                    .onPreviewKeyEvent { ev ->
+                        if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (TvTextFieldKeyPolicy.resolveKeyDown(true, ev.nativeKeyEvent.keyCode, singleLine = true)) {
+                            TvTextFieldKeyPolicy.KeyAction.EXIT_EDIT,
+                            TvTextFieldKeyPolicy.KeyAction.SUBMIT_AND_EXIT -> { keyboard?.hide(); true }
+                            TvTextFieldKeyPolicy.KeyAction.EXIT_AND_MOVE_DOWN -> { keyboard?.hide(); focusManager.moveFocus(FocusDirection.Down); true }
+                            TvTextFieldKeyPolicy.KeyAction.EXIT_AND_MOVE_UP -> { keyboard?.hide(); focusManager.moveFocus(FocusDirection.Up); true }
+                            else -> false
+                        }
+                    },
             )
         }
 
