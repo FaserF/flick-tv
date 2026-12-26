@@ -173,6 +173,7 @@ internal fun handleFlickHomeKeyEvent(
     onUserActivity: () -> Unit,
     onOpenSettings: () -> Unit,
     onFocusUp: () -> Boolean,
+    onFocusDown: () -> Boolean = { false },
     onMoveToHeader: (() -> Unit)?,
     onMoveOrderChange: (List<String>) -> Unit,
     onCommitMove: () -> Unit,
@@ -191,6 +192,10 @@ internal fun handleFlickHomeKeyEvent(
             onMoveToHeader()
             return true
         }
+        return false
+    }
+    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && panel == null && moving == null && backgroundEnabled) {
+        if (onFocusDown()) return true
         return false
     }
     val pkg = moving ?: return false

@@ -172,6 +172,19 @@ internal fun resolveUpwardRowFocusTarget(
     return UpwardRowFocusTarget(rowKey = targetRow, focusKey = focusKey)
 }
 
+internal fun resolveDownwardRowFocusTarget(
+    activeRowKey: String,
+    visibleRowKeys: List<String>,
+    lastFocusedKeyByRow: Map<String, String>,
+    rowStartKey: (String) -> String?,
+): UpwardRowFocusTarget? {
+    val idx = visibleRowKeys.indexOf(activeRowKey)
+    if (idx < 0 || idx >= visibleRowKeys.lastIndex) return null
+    val targetRow = visibleRowKeys[idx + 1]
+    val focusKey = lastFocusedKeyByRow[targetRow] ?: rowStartKey(targetRow) ?: return null
+    return UpwardRowFocusTarget(rowKey = targetRow, focusKey = focusKey)
+}
+
 /**
  * Resolves the target row and item key when pressing D-Pad Down from the top header bar.
  * Always targets row 0 (`visibleRowKeys.firstOrNull()`) to prevent jumping back to a lower row.

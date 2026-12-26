@@ -43,4 +43,16 @@ class SmartFeedSelectionTest {
         assertEquals(0, resolveActiveSmartFeedIndex(ids, null))
         assertEquals(0, resolveActiveSmartFeedIndex(emptyList(), "deal"))
     }
+
+    @Test fun downwardFromSmartFeedTargetsYourAppsNeverHeroCarousel() {
+        val visible = listOf("hero_carousel", "smart_feed", "your_apps", "continue_watching")
+        val target = resolveDownwardRowFocusTarget(
+            activeRowKey = "smart_feed",
+            visibleRowKeys = visible,
+            lastFocusedKeyByRow = mapOf("your_apps" to "app:org.jellyfin.androidtv"),
+            rowStartKey = { key -> if (key == "your_apps") "app:first" else "$key:0" },
+        )
+        assertEquals("your_apps", target?.rowKey)
+        assertEquals("app:org.jellyfin.androidtv", target?.focusKey)
+    }
 }

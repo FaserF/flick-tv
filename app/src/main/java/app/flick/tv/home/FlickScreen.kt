@@ -356,6 +356,23 @@ fun FlickScreen(
                 // inter-row Up movement immediately on KeyDown without coroutine delay.
                 false
             },
+            onFocusDown = {
+                // Deterministic Down navigation from Smart Feed (prevents 2D search wrapping up to Hero Carousel).
+                if (focusState.activeRowKey == "smart_feed") {
+                    val target = resolveDownwardRowFocusTarget(
+                        activeRowKey = focusState.activeRowKey,
+                        visibleRowKeys = visibleRowKeys,
+                        lastFocusedKeyByRow = lastFocusedKeyByRow,
+                        rowStartKey = ::rowStartKey,
+                    )
+                    if (target != null) {
+                        shortcutScope.launch {
+                            scrollAndFocusRowTarget(target, visibleRowKeys, headerItemsCount, homeListState, requesters, ::rowStartKey)
+                        }
+                        true
+                    } else false
+                } else false
+            },
             onMoveToHeader = moveToHeaderWithTopScroll, onMoveOrderChange = { moveOrder = it },
             onCommitMove = { actions.reorderApps(profile.id, moveOrder.filter(byPackage::containsKey)); moving = null },
         )

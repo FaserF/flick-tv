@@ -223,7 +223,7 @@ internal fun LazyListScope.renderFlickHomeRows(
                                 activeIndex = hero.browse.index,
                                 direction = hero.browse.direction,
                                 enabled = ctx.backgroundEnabled,
-                                cardHeight = (186 * scale.coerceIn(0.85f, 1.18f)).dp,
+                                cardHeight = (248 * scale.coerceIn(0.88f, 1.15f)).dp,
                                 onStep = { hero.step(it) },
                                 onOpenDetail = ctx.onOpenHeroDetail,
                                 onHeroFocusChanged = { focused ->
