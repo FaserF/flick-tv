@@ -100,6 +100,7 @@ class DesktopAppController(
         baseUrlProvider = { _state.value.preferences.launcherAccountBaseUrl.ifBlank { _state.value.preferences.mediaHubBaseUrl } },
         tokenProvider = { getSecret("launcher_bearer_token") },
     )
+    val autoBackup = DesktopAutoBackupScheduler()
     val updateManager: de.faserf.desktop.updates.DesktopUpdateManager by lazy {
         de.faserf.desktop.updates.DesktopUpdateManager(
             scope = scope,
@@ -234,6 +235,28 @@ class DesktopAppController(
         if (!initialDeepLink.isNullOrBlank()) handleDeepLink(initialDeepLink)
         refreshActiveServer()
         updateManager.start()
+        autoBackup.start(
+            scope = scope,
+            prefsProvider = { _state.value.preferences },
+            tokenProvider = { getSecret("launcher_bearer_token") },
+        )
+    }
+
+    suspend fun backupNow(): String = autoBackup.runOnce(
+        prefs = _state.value.preferences,
+        token = getSecret("launcher_bearer_token"),
+        force = true,
+    )
+
+    suspend fun restoreLatestFromServer(): Result<de.faserf.configbackup.LauncherConfigDocument> {
+        val prefs = _state.value.preferences
+        val url = prefs.mediaHubBaseUrl.trimEnd('/')
+        if (url.isBlank()) return Result.failure(IllegalStateException("Media Hub URL not configured"))
+        return de.faserf.configbackup.RemoteBackupClient().downloadLatest(
+            baseUrl = url,
+            token = getSecret("launcher_bearer_token"),
+            deviceId = DesktopConfigBackupAdapter.deviceId(),
+        ).mapCatching { bytes -> DesktopConfigBackupAdapter.parseBytes(bytes) }
     }
 
     suspend fun reconnectRelay() {
@@ -475,6 +498,7 @@ class DesktopAppController(
     fun clearToast() = _state.update { it.copy(toast = null) }
 
     override fun close() {
+        autoBackup.stop()
         DesktopDeviceMeshFactory.closeAll(this, companionServer)
         scope.cancel()
     }

@@ -354,26 +354,7 @@ fun SettingsView(
                     }
                 }
 
-                GlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(tr("desk_backup_credits"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(onClick = {
-                                backupStatus = exportSettingsWithDialog(state.preferences.exportJson())
-                            }) { Text(tr("desk_export_json")) }
-                            OutlinedButton(onClick = {
-                                val imported = importSettingsWithDialog()
-                                if (imported != null) {
-                                    controller.updatePreferences { imported }
-                                    backupStatus = i18nBundle.get("desk_import_ok")
-                                } else {
-                                    backupStatus = i18nBundle.get("desk_import_cancelled")
-                                }
-                            }) { Text(tr("desk_import_json")) }
-                        }
-                        if (backupStatus.isNotBlank()) Text(backupStatus, color = DesktopColors.AccentSecondary, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
+                DesktopBackupRestoreCard(state = state, controller = controller)
             }
 
             DesktopSettingsPillarId.IN_APP_SETTINGS -> {

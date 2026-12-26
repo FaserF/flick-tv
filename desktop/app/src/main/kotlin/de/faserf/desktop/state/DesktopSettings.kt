@@ -140,6 +140,7 @@ data class DesktopPreferences(
     val respectFocusAssist: Boolean = true,
     val autoMuteOnCall: Boolean = true,
     val mutedNotificationApps: Set<String> = emptySet(),
+    val autoBackupEnabled: Boolean = true,
 ) {
     fun exportJson(): String = JSONObject().apply {
         put("schemaVersion", 1)
@@ -188,6 +189,7 @@ data class DesktopPreferences(
         put("respectFocusAssist", respectFocusAssist)
         put("autoMuteOnCall", autoMuteOnCall)
         put("mutedNotificationApps", org.json.JSONArray(mutedNotificationApps.sorted()))
+        put("autoBackupEnabled", autoBackupEnabled)
     }.toString(2)
 
     companion object {
@@ -247,6 +249,7 @@ data class DesktopPreferences(
                 respectFocusAssist = obj.optBoolean("respectFocusAssist", true),
                 autoMuteOnCall = obj.optBoolean("autoMuteOnCall", true),
                 mutedNotificationApps = mutedSet,
+                autoBackupEnabled = obj.optBoolean("autoBackupEnabled", true),
             )
         }
 

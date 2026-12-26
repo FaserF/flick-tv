@@ -87,6 +87,7 @@ dependencies {
     implementation("de.faserf:remote-control-core:11.1.0")
     implementation("de.faserf:remote-settings-core:11.3.0")
     implementation("de.faserf:device-mesh-core:11.3.0")
+    implementation("de.faserf:config-backup-core:11.3.0")
     implementation("de.faserf:notify-core:11.2.0")
 
     if (isIsolatedDesktopBuild) {
