@@ -77,7 +77,7 @@ internal object NexScoreDigitalActions {
                 if (firstLegal != null) c.arschlochDigital.playCards(st, st.currentPlayerId, firstLegal) else st
             }
         }
-        ArschlochPhase.ROUND_END -> c.arschlochDigital.dealRound(st.copy(roundNumber = st.roundNumber + 1), applyExchange = true)
+        ArschlochPhase.ROUND_END -> c.arschlochDigital.startNextRoundWithSwapPhase(st)
     }
 
     fun stepPhase10Bot(c: NexScoreController, st: Phase10State, diff: BotDifficulty): Phase10State = when (st.phase) {
@@ -120,6 +120,9 @@ internal object NexScoreDigitalActions {
 
     fun playHumanArschloch(c: NexScoreController, st: ArschlochState, cards: List<PlayingCard>): ArschlochState? =
         runCatching { c.arschlochDigital.playCards(st, st.currentPlayerId, cards) }.getOrNull()
+
+    fun submitArschlochSwap(c: NexScoreController, st: ArschlochState, fromPlayerId: String, cards: List<PlayingCard>): ArschlochState? =
+        runCatching { c.arschlochDigital.submitCardSwap(st, fromPlayerId, cards) }.getOrNull()
 
     fun playHumanPhase10Discard(c: NexScoreController, st: Phase10State, card: Phase10Card): Phase10State? =
         runCatching { c.phase10Digital.discardCard(st, st.currentPlayerId, card) }.getOrNull()

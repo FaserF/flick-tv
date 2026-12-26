@@ -25,15 +25,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.nexscore.scoreboards.JesterTrumpRule
 import de.faserf.nexscore.scoreboards.KniffelCategory
 import de.faserf.nexscore.scoreboards.KniffelPlayerSheet
 import de.faserf.nexscore.scoreboards.QwixxColor
 import de.faserf.nexscore.scoreboards.QwixxPlayerSheet
 import de.faserf.nexscore.scoreboards.QwixxScoreEngine
+import de.faserf.nexscore.scoreboards.QwixxVariant
 import de.faserf.nexscore.scoreboards.SchafkopfGameType
 import de.faserf.nexscore.scoreboards.SchafkopfRound
 import de.faserf.nexscore.scoreboards.WizardRound
@@ -50,6 +53,7 @@ internal fun NexScoreScoreboardScreen(
     isTv: Boolean,
     onBack: () -> Unit,
 ) {
+    val context = LocalContext.current
     val ids = controller.activePlayerIds().ifEmpty { listOf("p1", "p2") }
     var lastStatus by remember { mutableStateOf("") }
 
@@ -61,6 +65,11 @@ internal fun NexScoreScoreboardScreen(
             onBack = onBack,
             trailing = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NexScoreFocusButton("PNG", {
+                        val map = currentScoreMap(gameId, controller, ids)
+                        val lines = map.entries.map { (pid, sc) -> "${controller.playerName(pid)}: $sc" }
+                        lastStatus = exportAndShareScorecardPng(context, gameId.uppercase(), lines)
+                    }, isTv = isTv, outlined = true)
                     NexScoreFocusButton(stringResource(R.string.nexscore_undo), { controller.undoScoreboard(gameId) }, isTv = isTv, outlined = true)
                     NexScoreFocusButton(stringResource(R.string.nexscore_redo), { controller.redoScoreboard(gameId) }, isTv = isTv, outlined = true)
                     NexScoreFocusButton(stringResource(R.string.nexscore_save_session), {
@@ -81,9 +90,9 @@ internal fun NexScoreScoreboardScreen(
                 "qwixx" -> item { QwixxScoreboardBody(controller, ids, state.scoreboardVersion, isTv) }
                 "schafkopf" -> item { SchafkopfScoreboardBody(controller, ids, state.scoreboardVersion, isTv) }
                 "kniffel" -> item { KniffelScoreboardBody(controller, ids, state.scoreboardVersion, isTv) }
-                "arschloch" -> item { ArschlochScoreboardBody(controller, ids, state.scoreboardVersion, isTv) }
+                "arschloch" -> item { ArschlochScoreboardBody(controller, ids, state, isTv) }
                 "darts" -> item { DartsScoreboardBody(controller, ids, state, isTv) }
-                "phase10" -> item { Phase10ScoreboardBody(controller, ids, state.scoreboardVersion, isTv) }
+                "phase10" -> item { Phase10ScoreboardBody(controller, ids, state, isTv) }
                 "romme" -> item { RommeScoreboardBody(controller, ids, state.scoreboardVersion, isTv) }
                 else -> item { GenericScoreboardBody(controller, ids, state, isTv) }
             }
@@ -107,6 +116,29 @@ private fun WizardScoreboardBody(controller: NexScoreController, ids: List<Strin
                     controller.bumpScoreboard()
                 }, isTv = isTv, outlined = eng.state.scoringVariant != v)
             }
+            item {
+                val active = eng.state.isForbiddenBidActive
+                NexScoreFocusButton(if (active) "Stichregel ON" else "Stichregel", {
+                    eng.updateState(eng.state.copy(cannotEqualRoundIndex = !active, ruleSticheDuertenNichtAufgehen = !active))
+                    controller.bumpScoreboard()
+                }, isTv = isTv, outlined = !active, containerColor = NexScorePalette.Amber)
+            }
+            item {
+                val anniv = eng.state.anniversaryCards
+                NexScoreFocusButton(if (anniv) "Anniv Cards ON" else "Anniv Cards", {
+                    eng.updateState(eng.state.copy(anniversaryCards = !anniv))
+                    controller.bumpScoreboard()
+                }, isTv = isTv, outlined = !anniv)
+            }
+            items(JesterTrumpRule.entries) { jr ->
+                NexScoreFocusButton("J:${jr.name.substringBefore('_')}", {
+                    eng.updateState(eng.state.copy(jesterTrumpRules = jr))
+                    controller.bumpScoreboard()
+                }, isTv = isTv, outlined = eng.state.jesterTrumpRules != jr)
+            }
+        }
+        eng.forbiddenBid(bids.filterKeys { it != ids.last() }, nextRoundNum)?.let { fb ->
+            NexScoreBadge("Forbidden last bid: $fb (total ≠ $nextRoundNum)", NexScorePalette.Amber)
         }
         NexScorePanel(isTv = isTv, accentColor = NexScorePalette.Accent) {
             Text("Round $nextRoundNum — Bids & Tricks", color = NexScorePalette.TextPrimary, fontWeight = FontWeight.Bold)
@@ -158,6 +190,14 @@ private fun QwixxScoreboardBody(controller: NexScoreController, ids: List<String
     val sheet = remember(version, activePid) { eng.state.sheets[activePid] ?: QwixxPlayerSheet() }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(QwixxVariant.entries) { v ->
+                NexScoreFocusButton(v.name.replace('_', ' '), {
+                    eng.setVariant(v)
+                    controller.bumpScoreboard()
+                }, isTv = isTv, outlined = eng.state.variant != v)
+            }
+        }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(ids, key = { it }) { pid ->
                 val sc = eng.state.sheets[pid]?.totalScore ?: 0
@@ -229,6 +269,7 @@ private fun SchafkopfScoreboardBody(controller: NexScoreController, ids: List<St
     var schwarz by remember { mutableStateOf(false) }
     var runners by remember { mutableIntStateOf(0) }
     var tariffCents by remember { mutableIntStateOf(10) }
+    var isMussSpiel by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val balances = remember(version, four) { eng.balances() }
@@ -236,6 +277,14 @@ private fun SchafkopfScoreboardBody(controller: NexScoreController, ids: List<St
             items(four) { pid ->
                 NexScoreBadge("${controller.playerName(pid)}: ${"%.2f€".format(balances[pid] ?: 0.0)}", if ((balances[pid] ?: 0.0) >= 0) NexScorePalette.Emerald else NexScorePalette.Rose)
             }
+            item { NexScoreBadge("Stock: ${"%.2f€".format(eng.state.stock)}", NexScorePalette.Amber) }
+            item { NexScoreBadge("Bock: ${eng.state.bockRoundsRemaining}", NexScorePalette.Cyan) }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            item { NexScoreFocusButton("Stock +10ct", { eng.updateStock(0.10); controller.bumpScoreboard() }, outlined = true) }
+            item { NexScoreFocusButton("Stock -10ct", { eng.updateStock(-0.10); controller.bumpScoreboard() }, outlined = true) }
+            item { NexScoreFocusButton("Bock +4", { eng.setBockRounds(eng.state.bockRoundsRemaining + 4); controller.bumpScoreboard() }, outlined = true) }
+            item { NexScoreFocusButton(if (isMussSpiel) "Muss ON" else "Muss", { isMussSpiel = !isMussSpiel }, outlined = !isMussSpiel) }
         }
         NexScorePanel(isTv = isTv, accentColor = NexScorePalette.Amber) {
             Text("Tariff / Game Type", color = NexScorePalette.TextPrimary, fontWeight = FontWeight.Bold)
@@ -270,7 +319,7 @@ private fun SchafkopfScoreboardBody(controller: NexScoreController, ids: List<St
                 } else {
                     mapOf(activePid to if (activeWon) 75 else 45)
                 }
-                eng.addRound(SchafkopfRound(eng.state.rounds.size + 1, gameType, activePid, if (gameType == SchafkopfGameType.SAUSPIEL) partnerPid else null, pts, schneider, schwarz, runners, tariffCents))
+                eng.addRound(SchafkopfRound(eng.state.rounds.size + 1, gameType, activePid, if (gameType == SchafkopfGameType.SAUSPIEL) partnerPid else null, pts, schneider, schwarz, runners, tariffCents, isMussSpiel = isMussSpiel))
                 controller.bumpScoreboard()
             }, isTv = isTv, containerColor = NexScorePalette.Emerald)
         }
@@ -338,7 +387,7 @@ private fun KniffelScoreboardBody(controller: NexScoreController, ids: List<Stri
                     }, containerColor = NexScorePalette.Emerald)
                 }
             }
-            NexScoreFocusButton("Bonus Kniffel +50", { eng.addBonusKniffel(activePid); controller.bumpScoreboard() }, outlined = true, enabled = (sheet.scores[KniffelCategory.KNIFFEL] ?: 0) >= 50)
+            NexScoreFocusButton("Bonus Yahtzee/Kniffel +50 (${sheet.bonusKniffels})", { eng.addBonusKniffel(activePid); controller.bumpScoreboard() }, outlined = true, enabled = (sheet.scores[KniffelCategory.KNIFFEL] ?: 0) >= 50)
         }
     }
 }

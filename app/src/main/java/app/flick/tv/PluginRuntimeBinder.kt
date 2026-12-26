@@ -201,26 +201,91 @@ internal class PluginRuntimeBinder(
         )
     }
 
+    private fun nexScoreManifest(): PluginManifest = manifestOrDefault(
+        BuiltinPluginConfigMappings.SLUG_NEXSCORE,
+        PluginManifest(
+            slug = BuiltinPluginConfigMappings.SLUG_NEXSCORE,
+            name = "NexScore",
+            version = "1.0.0",
+            builtin = true,
+            removable = true,
+            defaultEnabled = false,
+            engine = "native:nexscore",
+        ),
+    )
+
+    private fun readNexScoreOptions(): de.faserf.nexscoreui.NexScorePluginOptions {
+        val opts = ecosystem.pluginStoreController.configStore.load(nexScoreManifest()).options
+        return de.faserf.nexscoreui.NexScorePluginOptions.fromMap(
+            opts = opts,
+            fallbackHubUrl = ecosystem.configStore.current.mediaHubUrl,
+        )
+    }
+
     val nexScoreController: de.faserf.nexscoreui.NexScoreController by lazy {
         de.faserf.nexscoreui.NexScoreController(
             storageFile = java.io.File(context.filesDir, "nexscore_backup.json"),
             isPluginEnabledProvider = { isPluginActive(BuiltinPluginConfigMappings.SLUG_NEXSCORE) },
-            hubWsUrlProvider = {
-                val manifest = manifestOrDefault(
-                    BuiltinPluginConfigMappings.SLUG_NEXSCORE,
-                    PluginManifest(
-                        slug = BuiltinPluginConfigMappings.SLUG_NEXSCORE,
-                        name = "NexScore",
-                        version = "1.0.0",
-                        builtin = true,
-                        removable = true,
-                        defaultEnabled = false,
-                        engine = "native:nexscore",
+            hubWsUrlProvider = { readNexScoreOptions().hubWsUrl },
+            optionsProvider = ::readNexScoreOptions,
+            hubAuthTokenProvider = { ecosystem.configStore.current.mediaHubToken },
+        )
+    }
+
+    private val nexScoreHomeShelfPlugin: de.faserf.plugin.LauncherPlugin by lazy {
+        object : de.faserf.plugin.LauncherPlugin {
+            override val manifest: PluginManifest get() = nexScoreManifest()
+            override suspend fun checkHealth(): de.faserf.plugin.PluginHealthReport {
+                val active = isPluginActive(manifest.slug)
+                return de.faserf.plugin.PluginHealthReport(
+                    slug = manifest.slug,
+                    status = if (active) de.faserf.plugin.PluginHealthStatus.HEALTHY else de.faserf.plugin.PluginHealthStatus.DISABLED,
+                    message = if (active) "NexScore ready" else "NexScore disabled",
+                )
+            }
+
+            override suspend fun homeShelves(): List<PluginShelf> {
+                if (!isPluginActive(manifest.slug)) return emptyList()
+                val st = nexScoreController.state.value
+                val resume = st.activeSave?.let { save ->
+                    de.faserf.plugin.PluginShelfItem(
+                        id = "nexscore_resume",
+                        title = "Resume ${save.title}",
+                        subtitle = save.summary.ifBlank { "Continue active game" },
+                        deepLink = "faserf-app://nexscore?game=${save.gameId}",
+                        badge = "ACTIVE",
+                        aspectRatio = 16.0 / 9.0,
+                    )
+                }
+                val primaryPlayer = st.players.firstOrNull { !it.isDeleted }
+                val profile = primaryPlayer?.let { st.gamificationProfiles[it.id] }
+                val rankSubtitle = if (st.pluginOptions.gamificationEnabled && profile != null) {
+                    "Lvl ${profile.level} · ${profile.totalXp} XP"
+                } else {
+                    "Scoreboards & AI tables"
+                }
+                val items = listOfNotNull(
+                    resume,
+                    de.faserf.plugin.PluginShelfItem(
+                        id = "nexscore_quick_play",
+                        title = "Quick Play NexScore",
+                        subtitle = "22 games, decks & Sudoku",
+                        deepLink = "faserf-app://nexscore",
+                        badge = "PLAY",
+                        aspectRatio = 16.0 / 9.0,
+                    ),
+                    de.faserf.plugin.PluginShelfItem(
+                        id = "nexscore_career",
+                        title = "Career Rank",
+                        subtitle = rankSubtitle,
+                        deepLink = "faserf-app://nexscore?game=career",
+                        badge = if (profile != null && st.pluginOptions.gamificationEnabled) "LVL ${profile.level}" else "RANK",
+                        aspectRatio = 16.0 / 9.0,
                     ),
                 )
-                ecosystem.pluginStoreController.configStore.load(manifest).options["hub_ws_url"] as? String ?: ""
-            },
-        )
+                return listOf(PluginShelf(id = "nexscore:home", title = "NexScore", items = items))
+            }
+        }
     }
 
     fun isPluginActive(slug: String): Boolean {
@@ -245,7 +310,7 @@ internal class PluginRuntimeBinder(
 
     fun onCatalogBootstrapped() {
         val store = ecosystem.pluginStoreController
-        listOf(streamingHubPlugin, messagingHubPlugin, appStorePlugin, googleHomePlugin).forEach { native ->
+        listOf(streamingHubPlugin, messagingHubPlugin, appStorePlugin, googleHomePlugin, nexScoreHomeShelfPlugin).forEach { native ->
             BuiltinPluginConfigBridge.migrateFromRuntimeConfig(native.manifest, store.configStore, ecosystem.configStore.current)
             store.registry.register(native)
         }
@@ -271,7 +336,7 @@ internal class PluginRuntimeBinder(
                     store.registry.register(plugin)
                 }
             }
-            listOf(streamingHubPlugin, messagingHubPlugin, appStorePlugin, googleHomePlugin).forEach { native ->
+            listOf(streamingHubPlugin, messagingHubPlugin, appStorePlugin, googleHomePlugin, nexScoreHomeShelfPlugin).forEach { native ->
                 BuiltinPluginConfigBridge.migrateFromRuntimeConfig(
                     BuiltinPluginConfigBridge.normalizeOfficialManifest(native.manifest),
                     store.configStore,

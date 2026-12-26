@@ -49,6 +49,10 @@ internal fun NexScoreDigitalScreen(
             trailing = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NexScoreFocusButton(stringResource(R.string.nexscore_bot_turn), { controller.playBotTurn(gameId) }, isTv = isTv, containerColor = NexScorePalette.Emerald)
+                    NexScoreFocusButton(stringResource(R.string.nexscore_save_session), {
+                        val sc = controller.digitalScores(gameId)
+                        if (sc.isNotEmpty()) controller.recordSession(gameId, sc)
+                    }, isTv = isTv, outlined = true)
                     NexScoreFocusButton("New Deal", { controller.startDigitalGame(gameId) }, isTv = isTv, outlined = true)
                 }
             },
@@ -61,6 +65,19 @@ internal fun NexScoreDigitalScreen(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(BotDifficulty.entries) { diff ->
                         NexScoreFocusButton(diff.name, { controller.setBotDifficulty(diff) }, isTv = isTv, outlined = state.botDifficulty != diff)
+                    }
+                    items(listOf(1, 2, 3, 4, 5)) { n ->
+                        NexScoreFocusButton("${n} Bots", { controller.setDigitalBotCount(n); controller.startDigitalGame(gameId) }, isTv = isTv, outlined = state.digitalBotCount != n)
+                    }
+                }
+            }
+            item {
+                val standings = controller.digitalScores(gameId)
+                if (standings.isNotEmpty()) {
+                    NexScorePanel(isTv = isTv, accentColor = NexScorePalette.Emerald) {
+                        Text("Live Standings", color = NexScorePalette.Emerald, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        val line = standings.entries.sortedByDescending { it.value }.joinToString("  ·  ") { (pid, sc) -> "${controller.playerName(pid)}: $sc" }
+                        Text(line, color = NexScorePalette.TextPrimary, fontSize = 13.sp)
                     }
                 }
             }
@@ -188,7 +205,22 @@ private fun ArschlochDigitalBody(c: NexScoreController, @Suppress("UNUSED_PARAME
         Text("Round ${st.roundNumber} · ${st.phase.name} · Active: ${c.playerName(st.currentPlayerId)}", color = NexScorePalette.Accent, fontWeight = FontWeight.Bold)
         Text("Pile: ${if (st.currentPileRank > 0) "${st.currentPileCount}× rank ${st.currentPileRank}" else "Empty (Lead)"}", color = NexScorePalette.TextPrimary)
         if (st.phase == ArschlochPhase.ROUND_END) {
-            NexScoreFocusButton("Next Round (with card exchange)", c::arschlochNextRound, containerColor = NexScorePalette.Emerald)
+            NexScoreFocusButton("Next Round (Card Swap)", c::arschlochNextRound, containerColor = NexScorePalette.Emerald)
+        } else if (st.phase == ArschlochPhase.CARD_SWAP) {
+            Text("CARD SWAP Phase (${st.pendingSwaps.size - st.submittedSwaps.size} pending)", color = NexScorePalette.Amber, fontWeight = FontWeight.Bold)
+            st.pendingSwaps.forEach { sw ->
+                val done = sw.fromPlayerId in st.submittedSwaps
+                val hand = st.playerStates[sw.fromPlayerId]?.hand.orEmpty()
+                val tag = if (sw.mustGiveBest) "best ${sw.count}" else "any ${sw.count}"
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${if (done) "✓ " else ""}${c.playerName(sw.fromPlayerId)} → ${c.playerName(sw.toPlayerId)} ($tag)", color = NexScorePalette.TextPrimary, fontSize = 12.sp)
+                    if (!done && hand.size >= sw.count) {
+                        val pick = if (sw.mustGiveBest) hand.takeLast(sw.count) else hand.take(sw.count)
+                        NexScoreFocusButton("Send", { c.arschlochSubmitSwap(sw.fromPlayerId, pick) }, isTv = false)
+                    }
+                }
+            }
+            NexScoreFocusButton("Auto-Complete All Swaps", c::arschlochAutoSwap, containerColor = NexScorePalette.Emerald)
         } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(legal.take(12)) { combo ->
@@ -267,7 +299,10 @@ private fun SchafkopfDigitalBody(c: NexScoreController, @Suppress("UNUSED_PARAME
                         item { NexScoreFocusButton("Sauspiel ${s.displayName}", { c.schafkopfHumanContract(SchafkopfContract.SAUSPIEL, s) }) }
                     }
                     item { NexScoreFocusButton("Wenz", { c.schafkopfHumanContract(SchafkopfContract.WENZ) }) }
+                    item { NexScoreFocusButton("Solo Eichel", { c.schafkopfHumanContract(SchafkopfContract.SOLO_EICHEL) }) }
+                    item { NexScoreFocusButton("Solo Gras", { c.schafkopfHumanContract(SchafkopfContract.SOLO_GRAS) }) }
                     item { NexScoreFocusButton("Solo Herz", { c.schafkopfHumanContract(SchafkopfContract.SOLO_HERZ) }) }
+                    item { NexScoreFocusButton("Solo Schellen", { c.schafkopfHumanContract(SchafkopfContract.SOLO_SCHELLEN) }) }
                 }
                 Text("Hand: ${hand.joinToString(" ") { it.shortLabel }}", color = NexScorePalette.TextSecondary, fontSize = 13.sp)
             }

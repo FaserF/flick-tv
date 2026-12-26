@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import de.faserf.nexscore.sudoku.SudokuDifficulty
 import de.faserf.nexscore.sudoku.SudokuGeneratorAndCampaign
 import de.faserf.nexscore.sudoku.SudokuMode
+import de.faserf.nexscore.sudoku.SudokuMultiplayerMode
 import de.faserf.nexscore.sudoku.SudokuSolverAndAnalyzer
 import de.faserf.nexscore.sudoku.SudokuTheme
 import de.faserf.nexscore.sudoku.SudokuVariant
@@ -125,8 +126,20 @@ internal fun NexScoreSudokuScreen(
                 NexScoreFocusButton(t.name, { controller.setSudokuTheme(t) }, isTv = isTv, outlined = board.theme != t)
             }
             item { NexScoreFocusButton("Stats", { showStats = true }, isTv = isTv, outlined = true) }
+            item { NexScoreFocusButton("Co-op", { controller.startSudokuMultiplayer(board.variant, board.difficulty, SudokuMultiplayerMode.COOP, vsBots = false) }, isTv = isTv, outlined = state.sudokuMultiplayer?.mode != SudokuMultiplayerMode.COOP) }
+            item { NexScoreFocusButton("Vs Bot", { controller.startSudokuMultiplayer(board.variant, board.difficulty, SudokuMultiplayerMode.COMPETITIVE, vsBots = true) }, isTv = isTv, outlined = state.sudokuMultiplayer?.isVsBots != true) }
             item { NexScoreFocusButton("Creator", { showCreator = true }, isTv = isTv, outlined = true) }
             item { NexScoreFocusButton("Tutorial", { showTutorial = true }, isTv = isTv, outlined = true) }
+        }
+        state.sudokuMultiplayer?.let { mp ->
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = if (isTv) 28.dp else 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                mp.players.forEach { slot ->
+                    NexScoreBadge("${slot.displayName}: ${slot.score}pts (${slot.mistakes}err)", NexScorePalette.Cyan)
+                }
+                if (mp.isVsBots && !mp.isFinished) {
+                    NexScoreFocusButton("Bot Move", controller::sudokuMultiplayerStepBot, isTv = false, containerColor = NexScorePalette.Emerald)
+                }
+            }
         }
         state.sudokuHint?.let { hint ->
             NexScorePanel(modifier = Modifier.fillMaxWidth().padding(horizontal = if (isTv) 28.dp else 12.dp), accentColor = NexScorePalette.Amber) {
@@ -150,9 +163,12 @@ internal fun NexScoreSudokuScreen(
                             val isDiag = board.variant.hasDiagonals && (r == c || r == size - 1 - c)
                             val isHyper = board.variant.hasHyperWindows && SudokuSolverAndAnalyzer.getHyperRegion(r, c) != null
                             var focused by remember { mutableStateOf(false) }
+                            val attrColorHex = state.sudokuMultiplayer?.filledByColor(r, c)
+                            val attrColor = attrColorHex?.let { hx -> runCatching { Color(android.graphics.Color.parseColor(hx)) }.getOrNull() }
                             val fill = when {
                                 isSelected -> accent.copy(alpha = 0.42f)
                                 isHint -> NexScorePalette.Amber.copy(alpha = 0.35f)
+                                attrColor != null -> attrColor.copy(alpha = 0.25f)
                                 isHyper -> accent.copy(alpha = 0.16f)
                                 isDiag -> NexScorePalette.Cyan.copy(alpha = 0.14f)
                                 else -> cellBg
@@ -222,8 +238,10 @@ internal fun NexScoreSudokuScreen(
             text = {
                 LazyColumn(modifier = Modifier.height(340.dp), contentPadding = PaddingValues(4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(SudokuGeneratorAndCampaign.CAMPAIGN_LEVELS, key = { it.levelId }) { lvl ->
-                        NexScoreFocusCard(onClick = { controller.startSudokuCampaignLevel(lvl.levelId); showCampaign = false }, accentColor = NexScorePalette.Emerald) {
-                            Text("Lvl ${lvl.levelId}: ${lvl.title}", color = NexScorePalette.TextPrimary, fontWeight = FontWeight.Bold)
+                        val prog = state.campaignProgress[lvl.levelId]
+                        val mark = if (prog?.completed == true) "✓ ${formatClock(prog.bestTimeSeconds)} · " else ""
+                        NexScoreFocusCard(onClick = { controller.startSudokuCampaignLevel(lvl.levelId); showCampaign = false }, accentColor = if (prog?.completed == true) NexScorePalette.Emerald else NexScorePalette.Accent) {
+                            Text("${mark}Lvl ${lvl.levelId}: ${lvl.title}", color = NexScorePalette.TextPrimary, fontWeight = FontWeight.Bold)
                             Text("${lvl.variant.name} · ${lvl.difficulty.name} · ${lvl.targetTimeSeconds}s", color = NexScorePalette.TextSecondary, fontSize = 12.sp)
                         }
                     }
@@ -286,13 +304,28 @@ internal fun NexScoreSudokuScreen(
         var seedText by remember { mutableStateOf("custom-${System.currentTimeMillis() % 10000}") }
         var pickedVariant by remember { mutableStateOf(board.variant) }
         var pickedDiff by remember { mutableStateOf(board.difficulty) }
+        var manualMode by remember { mutableStateOf(false) }
+        var rawCellsText by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showCreator = false },
             containerColor = NexScorePalette.SurfaceCard,
             title = { Text("Custom Puzzle Creator", color = NexScorePalette.TextPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = seedText, onValueChange = { seedText = it }, label = { Text("Seed") }, singleLine = true, colors = nexScoreTextFieldColors())
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        NexScoreFocusButton("Seed", { manualMode = false }, outlined = manualMode)
+                        NexScoreFocusButton("Manual Grid", { manualMode = true }, outlined = !manualMode)
+                    }
+                    if (!manualMode) {
+                        OutlinedTextField(value = seedText, onValueChange = { seedText = it }, label = { Text("Seed") }, singleLine = true, colors = nexScoreTextFieldColors())
+                    } else {
+                        OutlinedTextField(
+                            value = rawCellsText,
+                            onValueChange = { if (it.all { ch -> ch.isDigit() || ch == '.' }) rawCellsText = it.take(pickedVariant.totalCells) },
+                            label = { Text("Cells (${pickedVariant.totalCells} digits, 0/. = empty)") },
+                            colors = nexScoreTextFieldColors(),
+                        )
+                    }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(SudokuVariant.entries) { v -> NexScoreFocusButton(v.name.substringBefore('_'), { pickedVariant = v }, outlined = pickedVariant != v) }
                     }
@@ -303,7 +336,12 @@ internal fun NexScoreSudokuScreen(
             },
             confirmButton = {
                 NexScoreFocusButton("Create", {
-                    controller.startSudoku(pickedVariant, pickedDiff, board.mode, board.theme, seed = seedText.ifBlank { "custom" })
+                    if (manualMode) {
+                        val vals = rawCellsText.map { if (it.isDigit()) it.digitToInt() else 0 }
+                        controller.startManualCustomSudoku(pickedVariant, vals)
+                    } else {
+                        controller.startSudoku(pickedVariant, pickedDiff, board.mode, board.theme, seed = seedText.ifBlank { "custom" })
+                    }
                     showCreator = false
                 })
             },

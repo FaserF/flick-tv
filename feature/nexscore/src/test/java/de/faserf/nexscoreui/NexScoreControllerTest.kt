@@ -2,6 +2,7 @@
 package de.faserf.nexscoreui
 
 import de.faserf.nexscore.decks.DeckLanguage
+import de.faserf.nexscore.digital.ArschlochPhase
 import de.faserf.nexscore.digital.BotDifficulty
 import de.faserf.nexscore.scoreboards.DartRound
 import de.faserf.nexscore.scoreboards.DartsFinishType
@@ -9,9 +10,11 @@ import de.faserf.nexscore.scoreboards.SignaturePath
 import de.faserf.nexscore.scoreboards.SignaturePoint
 import de.faserf.nexscore.scoreboards.VolleyballRuleSet
 import de.faserf.nexscore.scoreboards.VolleyballScoreEngine
+import de.faserf.nexscore.sudoku.SudokuBotDifficulty
 import de.faserf.nexscore.sudoku.SudokuDifficulty
 import de.faserf.nexscore.sudoku.SudokuGeneratorAndCampaign
 import de.faserf.nexscore.sudoku.SudokuMode
+import de.faserf.nexscore.sudoku.SudokuMultiplayerMode
 import de.faserf.nexscore.sudoku.SudokuVariant
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -196,6 +199,135 @@ class NexScoreControllerTest {
         } finally {
             tmp.delete()
             File(tmp.parentFile, "${tmp.nameWithoutExtension}_sudoku_stats.json").delete()
+            File(tmp.parentFile, "${tmp.nameWithoutExtension}_extras.json").delete()
         }
+    }
+
+    @Test
+    fun `lowest wins leaderboard ranks smallest score first for romme darts and generic`() {
+        val controller = NexScoreController()
+        controller.recordSession("romme", mapOf("p1" to 85, "p2" to 12, "p3" to 40))
+        val rommeBoard = controller.state.value.leaderboards["romme"]!!
+        assertEquals("p2", rommeBoard.first().playerId)
+        assertEquals(1, rommeBoard.first().wins)
+        assertEquals(12, rommeBoard.first().bestScore)
+        assertEquals(0, rommeBoard.last().wins)
+
+        controller.setGenericConfig(100, lowestWins = true)
+        controller.recordSession("generic", mapOf("p1" to 50, "p2" to 5))
+        assertEquals("p2", controller.state.value.leaderboards["generic"]!!.first().playerId)
+    }
+
+    @Test
+    fun `sync merge honors tombstones and unions gamification monotonically`() {
+        val controller = NexScoreController()
+        controller.addPlayer("Zoe")
+        val zoeId = controller.state.value.players.last().id
+        val base = controller.state.value.copy(updatedAtMsById = mapOf("players:$zoeId" to 1000L))
+        val remote = JSONObject().put(
+            "players",
+            org.json.JSONArray().put(JSONObject().put("id", zoeId).put("deleted", true).put("updated_at_ms", 2000L)),
+        ).put(
+            "gamification",
+            org.json.JSONArray().put(
+                JSONObject()
+                    .put("id", "p1")
+                    .put("displayName", "Alice")
+                    .put("xp", 1200)
+                    .put("level", 3)
+                    .put("unlocked_achievements", org.json.JSONArray().put("first_win")),
+            ),
+        )
+        val merged = NexScoreSyncClient.mergeRemoteSnapshot(base, remote)
+        assertTrue(merged.players.none { it.id == zoeId })
+        assertEquals(2000L, merged.syncTombstones["players:$zoeId"])
+        assertEquals(1200, merged.gamificationProfiles["p1"]!!.totalXp)
+        assertTrue("first_win" in merged.gamificationProfiles["p1"]!!.unlockedAchievements)
+    }
+
+    @Test
+    fun `ws auth url framing and incoming events update state`() {
+        val events = mutableListOf<String>()
+        var awardsReceived = false
+        var claimedRow = -1
+        val client = NexScoreRoomClient(
+            okHttpClient = okhttp3.OkHttpClient(),
+            hubWsUrlProvider = { "https://hub.example.org" },
+            authTokenProvider = { "tok_test_123" },
+            onRoomState = { events.add(it.lastEvent) },
+            onStatusMessage = {},
+            onSudokuCellClaim = { r, _, _, _, _ -> claimedRow = r },
+            onGamificationAwards = { awardsReceived = true },
+        )
+        val wsUrl = client.buildWsUrl("wss://hub.example.org", "12345", "Alice", "p1")
+        assertTrue(wsUrl.contains("token=tok_test_123"))
+        client.handleIncomingMessage(
+            JSONObject().put("type", "sudoku_cell_claim").put("row", 2).put("col", 3).put("value", 5).put("player_id", "p2").toString(),
+        )
+        assertEquals(2, claimedRow)
+        client.handleIncomingMessage(
+            JSONObject().put("type", "gamification_awards").put("awards_by_player", JSONObject().put("p1", JSONObject().put("xp_gained", 120).put("total_xp", 120))).toString(),
+        )
+        assertTrue(awardsReceived)
+    }
+
+    @Test
+    fun `plugin options gamification arschloch card swap and sudoku multiplayer work`() {
+        val opts = NexScorePluginOptions.fromMap(
+            mapOf(
+                "adult_mode_enabled" to true,
+                "default_language" to "de",
+                "enable_tts" to false,
+                "enable_multiplayer_sync" to false,
+                "hub_ws_url" to "wss://hub.example.org",
+                "gamification_enabled" to true,
+            ),
+        )
+        val controller = NexScoreController(optionsProvider = { opts })
+        assertTrue(controller.state.value.adultModeEnabled)
+        assertEquals(DeckLanguage.DE, controller.state.value.deckLanguage)
+        assertFalse(controller.state.value.enableTts)
+        assertFalse(controller.state.value.pluginOptions.enableMultiplayerSync)
+
+        controller.recordSession("wizard", mapOf("p1" to 120, "p2" to 60))
+        assertNotNull(controller.state.value.pendingXpAward)
+        assertTrue(controller.state.value.gamificationProfiles["p1"]!!.totalXp > 0)
+        controller.setPureScoreboardMode(true)
+        controller.dismissXpAward()
+        controller.recordSession("wizard", mapOf("p1" to 150, "p2" to 80))
+        assertNull(controller.state.value.pendingXpAward)
+
+        controller.startDigitalGame("arschloch_digital")
+        var st = controller.arschlochDigitalState!!
+        var safety = 0
+        while (st.phase == ArschlochPhase.PLAYING && safety < 250) {
+            st = NexScoreDigitalActions.stepArschlochBot(controller, st, BotDifficulty.EASY)
+            safety++
+        }
+        if (st.phase == ArschlochPhase.ROUND_END) {
+            val swapState = controller.arschlochDigital.startNextRoundWithSwapPhase(st)
+            assertEquals(ArschlochPhase.CARD_SWAP, swapState.phase)
+            val after = controller.arschlochDigital.autoCompletePendingSwaps(swapState)
+            assertEquals(ArschlochPhase.PLAYING, after.phase)
+        }
+
+        controller.startSudokuMultiplayer(SudokuVariant.MINI_6X6, SudokuDifficulty.EASY, SudokuMultiplayerMode.COMPETITIVE, vsBots = true, botDiff = SudokuBotDifficulty.HARD)
+        controller.sudokuMultiplayerStepBot()
+        val mp = controller.state.value.sudokuMultiplayer!!
+        assertEquals(1, mp.players.first { it.isBot }.cellsFilled)
+    }
+
+    @Test
+    fun `group roster loader and active save resume work`() {
+        val controller = NexScoreController()
+        controller.addGroup("Duo", listOf("p1", "p2"))
+        val gid = controller.state.value.groups.first().id
+        controller.loadGroupIntoRoster(gid)
+        assertTrue(controller.state.value.statusMessage.contains("Duo"))
+        controller.openGame("kniffel")
+        assertEquals("kniffel", controller.state.value.activeSave?.gameId)
+        controller.openGame(null)
+        controller.resumeActiveGame()
+        assertEquals("kniffel", controller.state.value.activeGameId)
     }
 }

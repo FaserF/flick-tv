@@ -68,6 +68,7 @@ internal fun VolleyballScoreboardView(
     var showSignals by remember { mutableStateOf(false) }
     var showSignatures by remember { mutableStateOf(false) }
     var showRename by remember { mutableStateOf(false) }
+    var showMeta by remember { mutableStateOf(false) }
     var pdfMessage by remember { mutableStateOf("") }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -80,6 +81,12 @@ internal fun VolleyballScoreboardView(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NexScoreFocusButton(stringResource(R.string.nexscore_undo), controller::volleyballUndo, isTv = isTv, outlined = true)
                     NexScoreFocusButton(stringResource(R.string.nexscore_redo), controller::volleyballRedo, isTv = isTv, outlined = true)
+                    NexScoreFocusButton(stringResource(R.string.nexscore_save_session), {
+                        controller.recordSession(
+                            if (vb.ruleSet == VolleyballRuleSet.BEACH) "volleyball_beach" else "volleyball",
+                            mapOf(vb.teamAName to vb.setsWonA, vb.teamBName to vb.setsWonB),
+                        )
+                    }, isTv = isTv, containerColor = NexScorePalette.Emerald)
                 }
             },
         )
@@ -91,12 +98,22 @@ internal fun VolleyballScoreboardView(
                 NexScoreFocusButton(rs.name, { controller.setupVolleyball(rs, vb.teamAName, vb.teamBName) }, isTv = isTv, outlined = vb.ruleSet != rs)
             }
             item { NexScoreFocusButton("Rename Teams", { showRename = true }, isTv = isTv, outlined = true) }
+            item { NexScoreFocusButton("Match Info", { showMeta = true }, isTv = isTv, outlined = true) }
             item { NexScoreFocusButton(stringResource(R.string.nexscore_vb_signals), { showSignals = true }, isTv = isTv, outlined = true) }
             item { NexScoreFocusButton(stringResource(R.string.nexscore_vb_signatures), { showSignatures = true }, isTv = isTv, outlined = true) }
             item {
                 NexScoreFocusButton(stringResource(R.string.nexscore_vb_export_pdf), {
-                    val result = exportAndShareVolleyballPdf(context, controller.buildVolleyballReport())
+                    val report = controller.buildVolleyballReport()
+                    val result = exportAndShareVolleyballPdf(context, report)
                     pdfMessage = result
+                    if (state.volleyballMetadata.syncPdfToHub) {
+                        controller.syncClient.uploadVolleyballPdfReport(report, state.volleyballMetadata) { res ->
+                            pdfMessage = res.fold(
+                                { bytes -> "Hub PDF synced (${bytes.size} bytes)" },
+                                { err -> "Hub PDF failed: ${err.message}" },
+                            )
+                        }
+                    }
                 }, isTv = isTv, containerColor = NexScorePalette.Emerald)
             }
         }
@@ -161,6 +178,33 @@ internal fun VolleyballScoreboardView(
             },
             confirmButton = { NexScoreFocusButton("Save", { controller.renameVolleyballTeams(nameA, nameB); showRename = false }) },
             dismissButton = { NexScoreFocusButton("Cancel", { showRename = false }, outlined = true) },
+        )
+    }
+    if (showMeta) {
+        val m = state.volleyballMetadata
+        var comp by remember(m.competition) { mutableStateOf(m.competition) }
+        var venue by remember(m.venue) { mutableStateOf(m.venue) }
+        var referee by remember(m.referee) { mutableStateOf(m.referee) }
+        var syncHub by remember(m.syncPdfToHub) { mutableStateOf(m.syncPdfToHub) }
+        AlertDialog(
+            onDismissRequest = { showMeta = false },
+            containerColor = NexScorePalette.SurfaceCard,
+            title = { Text("Match Metadata", color = NexScorePalette.TextPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = comp, onValueChange = { comp = it }, label = { Text("Competition") }, singleLine = true, colors = nexScoreTextFieldColors())
+                    OutlinedTextField(value = venue, onValueChange = { venue = it }, label = { Text("Venue") }, singleLine = true, colors = nexScoreTextFieldColors())
+                    OutlinedTextField(value = referee, onValueChange = { referee = it }, label = { Text("Referee") }, singleLine = true, colors = nexScoreTextFieldColors())
+                    NexScoreFocusButton(if (syncHub) "Sync PDF to Hub ON" else "Sync PDF to Hub OFF", { syncHub = !syncHub }, outlined = !syncHub)
+                }
+            },
+            confirmButton = {
+                NexScoreFocusButton("Save", {
+                    controller.updateVolleyballMetadata(VolleyballMatchMetadata(comp, venue, referee, syncHub))
+                    showMeta = false
+                })
+            },
+            dismissButton = { NexScoreFocusButton("Cancel", { showMeta = false }, outlined = true) },
         )
     }
     if (showSignals) {

@@ -47,14 +47,15 @@ internal fun NexScoreDeckScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    val tts = remember(context) {
+    val tts = remember(context, state.enableTts) {
+        if (!state.enableTts) return@remember null
         var instance: TextToSpeech? = null
         instance = TextToSpeech(context) { status ->
             if (status == TextToSpeech.SUCCESS) instance?.language = Locale.ENGLISH
         }
         instance
     }
-    DisposableEffect(tts) { onDispose { runCatching { tts.shutdown() } } }
+    DisposableEffect(tts) { onDispose { runCatching { tts?.shutdown() } } }
 
     val canUndo = when (gameId) {
         "sipdeck" -> state.sipDeck.canUndo
@@ -96,17 +97,17 @@ internal fun NexScoreDeckScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (gameId) {
-                "sipdeck" -> item { SipDeckBody(controller, state, isTv) }
-                "buzztap" -> item { BuzzTapBody(controller, state, isTv) }
+                "sipdeck" -> item { SipDeckBody(controller, state, isTv, tts) }
+                "buzztap" -> item { BuzzTapBody(controller, state, isTv, tts) }
                 "wayquest" -> item { WayQuestBody(controller, state, isTv, tts) }
-                "factquest" -> item { FactQuestBody(controller, state, isTv, context) }
+                "factquest" -> item { FactQuestBody(controller, state, isTv, context, tts) }
             }
         }
     }
 }
 
 @Composable
-private fun SipDeckBody(controller: NexScoreController, state: NexScoreUiState, isTv: Boolean) {
+private fun SipDeckBody(controller: NexScoreController, state: NexScoreUiState, isTv: Boolean, tts: TextToSpeech?) {
     val f = state.sipDeck.filter
     val card = state.sipDeck.currentCard
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -151,6 +152,9 @@ private fun SipDeckBody(controller: NexScoreController, state: NexScoreUiState, 
             if (card != null) {
                 NexScoreFocusButton("Done (+sips)", { controller.completeSipCard(false); controller.drawSipCard() }, isTv = isTv, containerColor = NexScorePalette.Emerald)
                 NexScoreFocusButton("Skip", { controller.completeSipCard(true); controller.drawSipCard() }, isTv = isTv, outlined = true)
+                if (state.enableTts && tts != null) {
+                    NexScoreFocusButton(stringResource(R.string.nexscore_speak_card), { speakCard(tts, card.text(state.deckLanguage), state.deckLanguage, "sipdeck_card") }, isTv = isTv, outlined = true)
+                }
             }
         }
         if (state.sipDeck.activeViruses.isNotEmpty()) {
@@ -182,7 +186,7 @@ private fun SipDeckBody(controller: NexScoreController, state: NexScoreUiState, 
 }
 
 @Composable
-private fun BuzzTapBody(controller: NexScoreController, state: NexScoreUiState, isTv: Boolean) {
+private fun BuzzTapBody(controller: NexScoreController, state: NexScoreUiState, isTv: Boolean, tts: TextToSpeech?) {
     val bt = state.buzzTap
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -216,13 +220,22 @@ private fun BuzzTapBody(controller: NexScoreController, state: NexScoreUiState, 
             if (card != null) {
                 NexScoreFocusButton("Done", { controller.completeBuzzTapCard(false); controller.drawBuzzTapCard() }, containerColor = NexScorePalette.Emerald)
                 NexScoreFocusButton("Skip", { controller.completeBuzzTapCard(true); controller.drawBuzzTapCard() }, outlined = true)
+                if (state.enableTts && tts != null) {
+                    NexScoreFocusButton(stringResource(R.string.nexscore_speak_card), { speakCard(tts, card.text(state.deckLanguage), state.deckLanguage, "buzztap_card") }, isTv = isTv, outlined = true)
+                }
             }
         }
-        if (bt.playerSips.isNotEmpty()) {
-            NexScorePanel(isTv = isTv, accentColor = NexScorePalette.Amber) {
-                Text("BuzzTap Sips", color = NexScorePalette.Amber, fontWeight = FontWeight.Bold)
-                bt.playerSips.forEach { (pid, sips) ->
-                    Text("${controller.playerName(pid)}: $sips sips", color = NexScorePalette.TextPrimary, fontSize = 13.sp)
+        NexScorePanel(isTv = isTv, accentColor = NexScorePalette.Amber) {
+            Text("BuzzTap Sip Counters", color = NexScorePalette.Amber, fontWeight = FontWeight.Bold)
+            state.players.filterNot { it.isDeleted }.forEach { p ->
+                val count = bt.playerSips[p.id] ?: 0
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("${p.emoji ?: "🎮"} ${p.name}", color = NexScorePalette.TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        NexScoreFocusButton("-", { controller.adjustBuzzTapSip(p.id, -1) }, outlined = true, enabled = count > 0)
+                        Text("$count", color = NexScorePalette.Amber, fontWeight = FontWeight.ExtraBold)
+                        NexScoreFocusButton("+", { controller.adjustBuzzTapSip(p.id, 1) })
+                    }
                 }
             }
         }
@@ -230,7 +243,7 @@ private fun BuzzTapBody(controller: NexScoreController, state: NexScoreUiState, 
 }
 
 @Composable
-private fun WayQuestBody(controller: NexScoreController, state: NexScoreUiState, isTv: Boolean, tts: TextToSpeech) {
+private fun WayQuestBody(controller: NexScoreController, state: NexScoreUiState, isTv: Boolean, tts: TextToSpeech?) {
     val wq = state.wayQuest
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -248,13 +261,11 @@ private fun WayQuestBody(controller: NexScoreController, state: NexScoreUiState,
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             NexScoreFocusButton(stringResource(R.string.nexscore_draw_card), { controller.drawWayQuestCard() }, isTv = isTv)
-            NexScoreFocusButton(stringResource(R.string.nexscore_speak_card), {
-                val text = card?.text(state.deckLanguage).orEmpty()
-                if (text.isNotBlank()) {
-                    tts.language = if (state.deckLanguage == DeckLanguage.DE) Locale.GERMAN else Locale.ENGLISH
-                    tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "wayquest_card")
-                }
-            }, isTv = isTv, outlined = true)
+            if (state.enableTts && tts != null) {
+                NexScoreFocusButton(stringResource(R.string.nexscore_speak_card), {
+                    speakCard(tts, card?.text(state.deckLanguage).orEmpty(), state.deckLanguage, "wayquest_card")
+                }, isTv = isTv, outlined = true)
+            }
         }
         if (card != null) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -267,7 +278,7 @@ private fun WayQuestBody(controller: NexScoreController, state: NexScoreUiState,
 }
 
 @Composable
-private fun FactQuestBody(controller: NexScoreController, state: NexScoreUiState, isTv: Boolean, context: android.content.Context) {
+private fun FactQuestBody(controller: NexScoreController, state: NexScoreUiState, isTv: Boolean, context: android.content.Context, tts: TextToSpeech?) {
     val fq = state.factQuest
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -290,6 +301,11 @@ private fun FactQuestBody(controller: NexScoreController, state: NexScoreUiState
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             NexScoreFocusButton(stringResource(R.string.nexscore_draw_card), { controller.drawFactQuestCard() }, isTv = isTv)
+            if (state.enableTts && tts != null && card != null) {
+                NexScoreFocusButton(stringResource(R.string.nexscore_speak_card), {
+                    speakCard(tts, card.text(state.deckLanguage), state.deckLanguage, "factquest_card")
+                }, isTv = isTv, outlined = true)
+            }
             card?.sourceUrl?.takeIf { it.startsWith("http") }?.let { url ->
                 NexScoreFocusButton(stringResource(R.string.nexscore_open_source), {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -297,4 +313,10 @@ private fun FactQuestBody(controller: NexScoreController, state: NexScoreUiState
             }
         }
     }
+}
+
+private fun speakCard(tts: TextToSpeech, text: String, lang: DeckLanguage, utteranceId: String) {
+    if (text.isBlank()) return
+    tts.language = if (lang == DeckLanguage.DE) Locale.GERMAN else Locale.ENGLISH
+    tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
 }

@@ -420,6 +420,7 @@ internal fun FaserfOverlayHost(
                     val nsController = ecosystem.pluginRuntime.nexScoreController
                     LaunchedEffect(target.initialGameId, target.initialRoomCode) {
                         nsController.refreshPluginGate()
+                        nsController.applyPluginOptions()
                         target.initialRoomCode?.takeIf { it.isNotBlank() }?.let { nsController.joinRoom(it) }
                         target.initialGameId?.takeIf { it.isNotBlank() }?.let { nsController.openGame(it) }
                     }

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="108" android:endY="108">
+                <item android:color="#FF15192A" android:offset="0.0" />
+                <item android:color="#FF0E1324" android:offset="0.52" />
+                <item android:color="#FF080B14" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="32" android:centerY="26" android:gradientRadius="78">
+                <item android:color="#4D6366F1" android:offset="0.0" />
+                <item android:color="#00000000" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="80" android:centerY="82" android:gradientRadius="72">
+                <item android:color="#3334D399" android:offset="0.0" />
+                <item android:color="#00000000" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Rounded die body -->
+    <path android:fillColor="#FF6366F1" android:fillAlpha="0.28"
+        android:pathData="M34,28 L74,28 A10,10 0 0,1 84,38 L84,70 A10,10 0 0,1 74,80 L34,80 A10,10 0 0,1 24,70 L24,38 A10,10 0 0,1 34,28 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="3.0"
+        android:pathData="M34,28 L74,28 A10,10 0 0,1 84,38 L84,70 A10,10 0 0,1 74,80 L34,80 A10,10 0 0,1 24,70 L24,38 A10,10 0 0,1 34,28 Z" />
+    <!-- Five pips representing score + strategy -->
+    <path android:fillColor="#FF34D399" android:pathData="M40,42 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <path android:fillColor="#FF38BDF8" android:pathData="M68,42 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <path android:fillColor="#FFFBBF24" android:pathData="M54,54 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
+    <path android:fillColor="#FF38BDF8" android:pathData="M40,66 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <path android:fillColor="#FF34D399" android:pathData="M68,66 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+</vector>

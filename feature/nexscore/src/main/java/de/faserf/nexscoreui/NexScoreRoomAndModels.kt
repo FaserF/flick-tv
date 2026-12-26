@@ -1,24 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.nexscoreui
 
-import de.faserf.nexscore.core.GameSession
-import de.faserf.nexscore.core.LeaderboardEntry
-import de.faserf.nexscore.core.NexScoreBackup
-import de.faserf.nexscore.core.NexScoreJsonCodec
-import de.faserf.nexscore.core.Player
-import de.faserf.nexscore.core.PlayerGroup
-import de.faserf.nexscore.decks.BuzzTapState
-import de.faserf.nexscore.decks.DeckLanguage
-import de.faserf.nexscore.decks.FactQuestState
-import de.faserf.nexscore.decks.SipDeckFilter
-import de.faserf.nexscore.decks.SipDeckState
-import de.faserf.nexscore.decks.WayQuestState
-import de.faserf.nexscore.digital.BotDifficulty
-import de.faserf.nexscore.scoreboards.SignaturePath
-import de.faserf.nexscore.scoreboards.VolleyballGameState
-import de.faserf.nexscore.sudoku.SudokuBoardState
-import de.faserf.nexscore.sudoku.SudokuHintResult
-import de.faserf.nexscore.sudoku.SudokuStats
+import android.util.Log
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
@@ -30,72 +13,26 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 import java.io.IOException
 import java.net.URLEncoder
-import java.time.Instant
 import kotlin.random.Random
-
-enum class NexScoreHubTab { HUB, PLAYERS, HISTORY, LEADERBOARD, ROOM }
-
-enum class RoomConnectionStatus { DISCONNECTED, CONNECTING, CONNECTED, HOSTING, ERROR }
-
-data class NexScoreRoomState(
-    val roomCode: String = "",
-    val status: RoomConnectionStatus = RoomConnectionStatus.DISCONNECTED,
-    val isHost: Boolean = false,
-    val hubWsUrl: String = "",
-    val peers: List<String> = emptyList(),
-    val lastEvent: String = "",
-    val remoteStateJson: String = "",
-)
-
-data class NexScoreUiState(
-    val pluginEnabled: Boolean = true,
-    val activeTab: NexScoreHubTab = NexScoreHubTab.HUB,
-    val activeGameId: String? = null,
-    val players: List<Player> = emptyList(),
-    val groups: List<PlayerGroup> = emptyList(),
-    val sessions: List<GameSession> = emptyList(),
-    val leaderboards: Map<String, List<LeaderboardEntry>> = emptyMap(),
-    val deckLanguage: DeckLanguage = DeckLanguage.EN,
-    val adultModeEnabled: Boolean = false,
-    val enableTts: Boolean = true,
-    val statusMessage: String = "",
-    val room: NexScoreRoomState = NexScoreRoomState(),
-    val volleyball: VolleyballGameState = VolleyballGameState(),
-    val volleyballSignatures: List<SignaturePath> = emptyList(),
-    val sipDeck: SipDeckState = SipDeckState(filter = SipDeckFilter(adultModeEnabled = false)),
-    val buzzTap: BuzzTapState = BuzzTapState(adultModeEnabled = false),
-    val wayQuest: WayQuestState = WayQuestState(),
-    val factQuest: FactQuestState = FactQuestState(),
-    val sudoku: SudokuBoardState? = null,
-    val sudokuHint: SudokuHintResult? = null,
-    val sudokuStats: SudokuStats = SudokuStats(),
-    val sudokuCanUndo: Boolean = false,
-    val sudokuCanRedo: Boolean = false,
-    val sudokuTimeRemainingSec: Int = 600,
-    val sudokuVersion: Int = 0,
-    val scoreboardVersion: Int = 0,
-    val genericTargetScore: Int = 100,
-    val genericLowestWins: Boolean = false,
-    val dartsBustAlert: String? = null,
-    val digitalVersion: Int = 0,
-    val botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
-)
 
 /**
  * 5-digit Hub REST + WebSocket room client matching `/api/v1/nexscore/rooms`:
- * - POST `/api/v1/nexscore/rooms` to host
- * - POST `/api/v1/nexscore/rooms/{code}/join` to join
- * - WS `/api/v1/nexscore/rooms/{code}/ws` for `state_update` / `state_updated` sync
+ * - Bearer auth header on HTTP calls and Bearer + `?token=` on WebSocket upgrade
+ * - `GET /rooms`, `POST /rooms`, `DELETE /rooms/{code}`, `POST /rooms/{code}/join`
+ * - WS events: `room_snapshot`, `state_updated`, `sudoku_cell_claim`, `gamification_awards`
  */
 internal class NexScoreRoomClient(
     private val okHttpClient: OkHttpClient,
     private val hubWsUrlProvider: () -> String,
+    private val authTokenProvider: () -> String = { "" },
+    private val syncEnabledProvider: () -> Boolean = { true },
     private val onRoomState: (NexScoreRoomState) -> Unit,
     private val onStatusMessage: (String) -> Unit,
-    private val onRemoteState: (JSONObject) -> Unit = {},
+    private val onRemoteState: (JSONObject, String) -> Unit = { _, _ -> },
+    private val onSudokuCellClaim: (Int, Int, Int, String, Boolean) -> Unit = { _, _, _, _, _ -> },
+    private val onGamificationAwards: (JSONObject) -> Unit = {},
 ) {
     @Volatile private var webSocket: WebSocket? = null
     @Volatile private var currentRoom: NexScoreRoomState = NexScoreRoomState()
@@ -107,6 +44,20 @@ internal class NexScoreRoomClient(
 
     fun isValidRoomCode(code: String): Boolean = ROOM_CODE_REGEX.matches(code.trim())
 
+    private fun Request.Builder.withAuth(): Request.Builder {
+        val tok = authTokenProvider().trim()
+        if (tok.isNotBlank()) header("Authorization", "Bearer $tok")
+        return this
+    }
+
+    fun buildWsUrl(wsBase: String, code: String, playerName: String, playerId: String): String {
+        val qName = URLEncoder.encode(playerName, "UTF-8")
+        val qId = URLEncoder.encode(playerId, "UTF-8")
+        val tok = authTokenProvider().trim()
+        val tokSuffix = if (tok.isNotBlank()) "&token=${URLEncoder.encode(tok, "UTF-8")}" else ""
+        return "$wsBase/api/v1/nexscore/rooms/$code/ws?player_name=$qName&player_id=$qId$tokSuffix"
+    }
+
     fun hostRoom(
         wsUrlOverride: String = "",
         gameType: String = "generic",
@@ -116,15 +67,20 @@ internal class NexScoreRoomClient(
     ): String {
         val baseInput = wsUrlOverride.trim().ifBlank { hubWsUrlProvider().trim() }
         val localCode = generateRoomCode()
-        if (baseInput.isBlank()) {
+        if (!syncEnabledProvider() || baseInput.isBlank()) {
             leaveRoom()
+            val msg = if (!syncEnabledProvider()) {
+                "Multiplayer sync disabled in plugin options (local room)"
+            } else {
+                "Local room ready (configure Hub URL for remote sync)"
+            }
             update(
                 NexScoreRoomState(
                     roomCode = localCode,
                     status = RoomConnectionStatus.HOSTING,
                     isHost = true,
                     peers = listOf(hostName),
-                    lastEvent = "Local room ready (configure Hub URL for remote sync)",
+                    lastEvent = msg,
                 ),
             )
             return localCode
@@ -148,16 +104,13 @@ internal class NexScoreRoomClient(
             .put("initial_state", initialState)
         val req = Request.Builder()
             .url("$httpBase/api/v1/nexscore/rooms")
+            .withAuth()
             .post(bodyJson.toString().toRequestBody(JSON_MEDIA_TYPE))
             .build()
         okHttpClient.newCall(req).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
-                update(
-                    currentRoom.copy(
-                        status = RoomConnectionStatus.ERROR,
-                        lastEvent = "Host failed: ${e.message ?: "network error"}",
-                    ),
-                )
+                Log.w(TAG, "Host room failed: ${e.message}")
+                update(currentRoom.copy(status = RoomConnectionStatus.ERROR, lastEvent = "Host failed: ${e.message ?: "network error"}"))
             }
 
             override fun onResponse(call: Call, response: Response) {
@@ -169,12 +122,7 @@ internal class NexScoreRoomClient(
                     if (resp.isSuccessful && isValidRoomCode(code)) {
                         openWebSocket(code, isHost = true, wsBase = wsBase, playerName = hostName, playerId = hostId)
                     } else {
-                        update(
-                            currentRoom.copy(
-                                status = RoomConnectionStatus.ERROR,
-                                lastEvent = "Hub room create HTTP ${resp.code}",
-                            ),
-                        )
+                        update(currentRoom.copy(status = RoomConnectionStatus.ERROR, lastEvent = "Hub room create HTTP ${resp.code}"))
                     }
                 }
             }
@@ -195,7 +143,7 @@ internal class NexScoreRoomClient(
         }
         val baseInput = wsUrlOverride.trim().ifBlank { hubWsUrlProvider().trim() }
         leaveRoom()
-        if (baseInput.isBlank()) {
+        if (!syncEnabledProvider() || baseInput.isBlank()) {
             update(
                 NexScoreRoomState(
                     roomCode = clean,
@@ -223,16 +171,13 @@ internal class NexScoreRoomClient(
             .put("player_id", playerId)
         val req = Request.Builder()
             .url("$httpBase/api/v1/nexscore/rooms/$clean/join")
+            .withAuth()
             .post(bodyJson.toString().toRequestBody(JSON_MEDIA_TYPE))
             .build()
         okHttpClient.newCall(req).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
-                update(
-                    currentRoom.copy(
-                        status = RoomConnectionStatus.ERROR,
-                        lastEvent = "Join failed: ${e.message ?: "network error"}",
-                    ),
-                )
+                Log.w(TAG, "Join room failed: ${e.message}")
+                update(currentRoom.copy(status = RoomConnectionStatus.ERROR, lastEvent = "Join failed: ${e.message ?: "network error"}"))
             }
 
             override fun onResponse(call: Call, response: Response) {
@@ -240,12 +185,7 @@ internal class NexScoreRoomClient(
                     if (resp.isSuccessful) {
                         openWebSocket(clean, isHost = false, wsBase = wsBase, playerName = playerName, playerId = playerId)
                     } else {
-                        update(
-                            currentRoom.copy(
-                                status = RoomConnectionStatus.ERROR,
-                                lastEvent = "Hub join HTTP ${resp.code}",
-                            ),
-                        )
+                        update(currentRoom.copy(status = RoomConnectionStatus.ERROR, lastEvent = "Hub join HTTP ${resp.code}"))
                     }
                 }
             }
@@ -253,12 +193,65 @@ internal class NexScoreRoomClient(
         return true
     }
 
+    fun listRooms(onResult: (List<String>) -> Unit) {
+        val baseInput = hubWsUrlProvider().trim()
+        if (!syncEnabledProvider() || baseInput.isBlank()) {
+            onResult(emptyList())
+            return
+        }
+        val req = Request.Builder()
+            .url("${toHttpBase(baseInput)}/api/v1/nexscore/rooms")
+            .withAuth()
+            .get()
+            .build()
+        okHttpClient.newCall(req).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                Log.w(TAG, "List rooms failed: ${e.message}")
+                onResult(emptyList())
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                response.use { resp ->
+                    val arr = runCatching {
+                        JSONObject(resp.body?.string().orEmpty()).optJSONArray("rooms")
+                    }.getOrNull() ?: JSONArray()
+                    val codes = buildList {
+                        for (i in 0 until arr.length()) {
+                            arr.optJSONObject(i)?.optString("code")?.takeIf { it.isNotBlank() }?.let(::add)
+                        }
+                    }
+                    onResult(codes)
+                }
+            }
+        })
+    }
+
+    fun deleteActiveRoom() {
+        val code = currentRoom.roomCode
+        val baseInput = hubWsUrlProvider().trim()
+        if (code.isNotBlank() && currentRoom.isHost && syncEnabledProvider() && baseInput.isNotBlank()) {
+            val req = Request.Builder()
+                .url("${toHttpBase(baseInput)}/api/v1/nexscore/rooms/$code")
+                .withAuth()
+                .delete()
+                .build()
+            okHttpClient.newCall(req).enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    Log.w(TAG, "Delete room $code failed: ${e.message}")
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    response.close()
+                }
+            })
+        }
+        leaveRoom()
+    }
+
     private fun openWebSocket(code: String, isHost: Boolean, wsBase: String, playerName: String, playerId: String) {
-        val qName = URLEncoder.encode(playerName, "UTF-8")
-        val qId = URLEncoder.encode(playerId, "UTF-8")
-        val endpoint = "$wsBase/api/v1/nexscore/rooms/$code/ws?player_name=$qName&player_id=$qId"
+        val endpoint = buildWsUrl(wsBase, code, playerName, playerId)
         update(currentRoom.copy(roomCode = code, hubWsUrl = endpoint, status = RoomConnectionStatus.CONNECTING))
-        val req = Request.Builder().url(endpoint).build()
+        val req = Request.Builder().url(endpoint).withAuth().build()
         webSocket = okHttpClient.newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 update(
@@ -275,17 +268,13 @@ internal class NexScoreRoomClient(
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                update(
-                    currentRoom.copy(
-                        status = RoomConnectionStatus.ERROR,
-                        lastEvent = t.message ?: "WebSocket connection failed",
-                    ),
-                )
+                Log.w(TAG, "WebSocket failure in room $code: ${t.message}")
+                update(currentRoom.copy(status = RoomConnectionStatus.ERROR, lastEvent = t.message ?: "WebSocket connection failed"))
             }
         })
     }
 
-    private fun handleIncomingMessage(text: String) {
+    internal fun handleIncomingMessage(text: String) {
         val json = runCatching { JSONObject(text) }.getOrNull() ?: run {
             update(currentRoom.copy(lastEvent = text.take(120)))
             return
@@ -295,19 +284,22 @@ internal class NexScoreRoomClient(
                 val roomObj = json.optJSONObject("room")
                 val peers = parsePeers(roomObj?.optJSONArray("players"))
                 val remoteState = roomObj?.optJSONObject("state")
+                val gameId = roomObj?.optString("game_id").orEmpty()
+                val version = roomObj?.optInt("version", 0) ?: 0
                 update(
                     currentRoom.copy(
                         peers = peers,
+                        remoteGameId = gameId,
+                        remoteVersion = version,
                         lastEvent = "Synced snapshot (${peers.size} players)",
                         remoteStateJson = remoteState?.toString().orEmpty(),
                     ),
                 )
-                if (remoteState != null && remoteState.length() > 0) onRemoteState(remoteState)
+                if (remoteState != null && remoteState.length() > 0) onRemoteState(remoteState, gameId)
             }
             "player_joined" -> {
                 val name = json.optJSONObject("player")?.optString("name").orEmpty().ifBlank { "Player" }
-                val peers = (currentRoom.peers + name).distinct()
-                update(currentRoom.copy(peers = peers, lastEvent = "$name joined"))
+                update(currentRoom.copy(peers = (currentRoom.peers + name).distinct(), lastEvent = "$name joined"))
             }
             "player_left" -> {
                 val name = json.optJSONObject("player")?.optString("name").orEmpty()
@@ -316,16 +308,41 @@ internal class NexScoreRoomClient(
             }
             "state_updated", "state_update" -> {
                 val remoteState = json.optJSONObject("state") ?: json.optJSONObject("payload")
+                val gameId = json.optString("game_id", currentRoom.remoteGameId)
+                val version = json.optInt("version", currentRoom.remoteVersion + 1)
                 if (remoteState != null) {
                     update(
                         currentRoom.copy(
-                            lastEvent = "Remote state update received",
+                            remoteGameId = gameId,
+                            remoteVersion = version,
+                            lastEvent = "Remote update ($gameId v$version)",
                             remoteStateJson = remoteState.toString(),
                         ),
                     )
-                    onRemoteState(remoteState)
+                    onRemoteState(remoteState, gameId)
                 }
             }
+            "sudoku_cell_claim" -> {
+                val row = json.optInt("row", -1)
+                val col = json.optInt("col", -1)
+                val value = json.optInt("value", 0)
+                val pid = json.optString("player_id")
+                val release = json.optBoolean("release", false)
+                if (row >= 0 && col >= 0 && pid.isNotBlank()) {
+                    val key = row * 9 + col
+                    val claims = if (release) currentRoom.remoteCellClaims - key else currentRoom.remoteCellClaims + (key to pid)
+                    update(currentRoom.copy(remoteCellClaims = claims, lastEvent = "Cell ($row,$col) claimed by $pid"))
+                    onSudokuCellClaim(row, col, value, pid, release)
+                }
+            }
+            "gamification_awards" -> {
+                val awards = json.optJSONObject("awards_by_player")
+                if (awards != null) {
+                    update(currentRoom.copy(lastEvent = "XP & achievements synced"))
+                    onGamificationAwards(awards)
+                }
+            }
+            "pong" -> Unit
             else -> update(currentRoom.copy(lastEvent = text.take(120)))
         }
     }
@@ -346,17 +363,36 @@ internal class NexScoreRoomClient(
         update(NexScoreRoomState())
     }
 
-    fun broadcastState(statePayload: JSONObject, replace: Boolean = false) {
+    fun broadcastState(statePayload: JSONObject, gameId: String? = null, replace: Boolean = false) {
         if (currentRoom.roomCode.isBlank()) return
         val frame = JSONObject()
             .put("type", "state_update")
             .put("state", statePayload)
+            .put("version", currentRoom.remoteVersion + 1)
             .put("replace", replace)
+        if (!gameId.isNullOrBlank()) frame.put("game_id", gameId)
         webSocket?.send(frame.toString())
     }
 
-    fun broadcast(type: String, payload: JSONObject) {
-        broadcastState(JSONObject().put("event", type).put("data", payload))
+    fun sendSudokuCellClaim(row: Int, col: Int, value: Int, release: Boolean = false) {
+        if (currentRoom.roomCode.isBlank()) return
+        val frame = JSONObject()
+            .put("type", "sudoku_cell_claim")
+            .put("cell", row * 9 + col)
+            .put("row", row)
+            .put("col", col)
+            .put("value", value)
+            .put("release", release)
+        webSocket?.send(frame.toString())
+    }
+
+    fun sendSessionEndedEvent(payload: JSONObject) {
+        if (currentRoom.roomCode.isBlank()) return
+        val frame = JSONObject()
+            .put("type", "event")
+            .put("event", "session_ended")
+            .put("payload", payload)
+        webSocket?.send(frame.toString())
     }
 
     private fun update(next: NexScoreRoomState) {
@@ -365,6 +401,7 @@ internal class NexScoreRoomClient(
     }
 
     companion object {
+        private const val TAG = "NexScoreRoomClient"
         private val ROOM_CODE_REGEX = Regex("^\\d{5}$")
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
@@ -394,35 +431,4 @@ internal class NexScoreRoomClient(
             }
         }
     }
-}
-
-internal object NexScorePersistence {
-    fun save(file: File?, state: NexScoreUiState) {
-        if (file == null) return
-        runCatching {
-            file.parentFile?.mkdirs()
-            val backup = NexScoreBackup(
-                exportedAtIso = Instant.now().toString(),
-                players = state.players,
-                groups = state.groups,
-                sessions = state.sessions,
-                leaderboards = state.leaderboards,
-            )
-            file.writeText(NexScoreJsonCodec.encodeBackup(backup), Charsets.UTF_8)
-            statsFile(file)?.writeText(state.sudokuStats.toJson().toString(), Charsets.UTF_8)
-        }
-    }
-
-    fun load(file: File?): NexScoreBackup? {
-        if (file == null || !file.isFile) return null
-        return runCatching { NexScoreJsonCodec.decodeBackup(file.readText(Charsets.UTF_8)) }.getOrNull()
-    }
-
-    fun loadSudokuStats(file: File?): SudokuStats {
-        val sf = statsFile(file) ?: return SudokuStats()
-        if (!sf.isFile) return SudokuStats()
-        return runCatching { SudokuStats.fromJson(JSONObject(sf.readText(Charsets.UTF_8))) }.getOrDefault(SudokuStats())
-    }
-
-    private fun statsFile(file: File?): File? = file?.parentFile?.let { File(it, "${file.nameWithoutExtension}_sudoku_stats.json") }
 }

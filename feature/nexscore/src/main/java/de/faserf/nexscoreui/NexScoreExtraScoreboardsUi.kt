@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,20 +23,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.nexscore.digital.ArschlochRole
 import de.faserf.nexscore.scoreboards.DartRound
 import de.faserf.nexscore.scoreboards.DartThrow
 import de.faserf.nexscore.scoreboards.DartsFinishType
+import de.faserf.nexscore.scoreboards.DartsStartType
+import de.faserf.nexscore.scoreboards.Phase10Phase
 import de.faserf.nexscore.scoreboards.Phase10PlayerState
+import de.faserf.nexscore.scoreboards.Phase10Variant
 
 @Composable
-internal fun ArschlochScoreboardBody(controller: NexScoreController, ids: List<String>, version: Int, isTv: Boolean) {
+internal fun ArschlochScoreboardBody(controller: NexScoreController, ids: List<String>, state: NexScoreUiState, isTv: Boolean) {
     val eng = controller.arschlochEngine
     val ordered = remember(ids) { mutableStateListOf<String>().apply { addAll(ids) } }
-    val prompts = remember(version, ids) { eng.cardExchangePrompts(ids.associateWith(controller::playerName)) }
+    val prompts = remember(state.scoreboardVersion, ids) { eng.cardExchangePrompts(ids.associateWith(controller::playerName)) }
+    var showRankEditor by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         NexScorePanel(isTv = isTv, accentColor = NexScorePalette.Accent) {
-            Text("Finish Order (Top = #1 President)", color = NexScorePalette.TextPrimary, fontWeight = FontWeight.Bold)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Finish Order (Top = #1 ${state.arschlochRankLabels[ArschlochRole.PRESIDENT] ?: "President"})", color = NexScorePalette.TextPrimary, fontWeight = FontWeight.Bold)
+                NexScoreFocusButton("Rank Names", { showRankEditor = true }, isTv = false, outlined = true)
+            }
             ordered.forEachIndexed { idx, pid ->
                 val pState = eng.state.playerStates[pid]
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -69,6 +78,27 @@ internal fun ArschlochScoreboardBody(controller: NexScoreController, ids: List<S
             }
         }
     }
+    if (showRankEditor) {
+        AlertDialog(
+            onDismissRequest = { showRankEditor = false },
+            containerColor = NexScorePalette.SurfaceCard,
+            title = { Text("Custom Rank Labels", color = NexScorePalette.TextPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ArschlochRole.entries.forEach { role ->
+                        OutlinedTextField(
+                            value = state.arschlochRankLabels[role] ?: role.label,
+                            onValueChange = { controller.setArschlochRankLabel(role, it) },
+                            label = { Text(role.name) },
+                            singleLine = true,
+                            colors = nexScoreTextFieldColors(),
+                        )
+                    }
+                }
+            },
+            confirmButton = { NexScoreFocusButton("Done", { showRankEditor = false }) },
+        )
+    }
 }
 
 @Composable
@@ -82,12 +112,20 @@ internal fun DartsScoreboardBody(controller: NexScoreController, ids: List<Strin
     val remaining = remember(state.scoreboardVersion, ids) { eng.remainingScores() }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        var customTarget by remember { mutableStateOf(eng.state.targetScore.toString()) }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { NexScoreFocusButton("301", { controller.setupDarts(301, eng.state.finishType) }, outlined = eng.state.targetScore != 301) }
-            item { NexScoreFocusButton("501", { controller.setupDarts(501, eng.state.finishType) }, outlined = eng.state.targetScore != 501) }
+            item { NexScoreFocusButton("301", { controller.setupDarts(301, eng.state.finishType, eng.state.startType) }, outlined = eng.state.targetScore != 301) }
+            item { NexScoreFocusButton("501", { controller.setupDarts(501, eng.state.finishType, eng.state.startType) }, outlined = eng.state.targetScore != 501) }
             items(DartsFinishType.entries) { ft ->
-                NexScoreFocusButton("${ft.name} OUT", { controller.setupDarts(eng.state.targetScore, ft) }, outlined = eng.state.finishType != ft)
+                NexScoreFocusButton("${ft.name} OUT", { controller.setupDarts(eng.state.targetScore, ft, eng.state.startType) }, outlined = eng.state.finishType != ft)
             }
+            items(DartsStartType.entries) { st ->
+                NexScoreFocusButton("${st.name} IN", { controller.setupDarts(eng.state.targetScore, eng.state.finishType, st) }, outlined = eng.state.startType != st)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(value = customTarget, onValueChange = { if (it.all(Char::isDigit)) customTarget = it }, label = { Text("Custom start") }, singleLine = true, modifier = Modifier.weight(1f), colors = nexScoreTextFieldColors())
+            NexScoreFocusButton("Set", { controller.setupDarts(customTarget.toIntOrNull() ?: 501, eng.state.finishType, eng.state.startType) }, outlined = true)
         }
         state.dartsBustAlert?.let { NexScoreBadge(it, NexScorePalette.Rose) }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -143,15 +181,30 @@ internal fun DartsScoreboardBody(controller: NexScoreController, ids: List<Strin
 }
 
 @Composable
-internal fun Phase10ScoreboardBody(controller: NexScoreController, ids: List<String>, version: Int, isTv: Boolean) {
+internal fun Phase10ScoreboardBody(controller: NexScoreController, ids: List<String>, state: NexScoreUiState, isTv: Boolean) {
     val eng = controller.phase10Engine
     val penInputs = remember(ids) { mutableStateMapOf<String, String>() }
     val completedFlags = remember(ids) { mutableStateMapOf<String, Boolean>() }
+    var showCustomEditor by remember { mutableStateOf(false) }
+    val activePhases = if (eng.state.variant == Phase10Variant.CUSTOM && state.phase10CustomPhases.isNotEmpty()) {
+        state.phase10CustomPhases
+    } else {
+        eng.state.activePhases
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(Phase10Variant.entries) { v ->
+                NexScoreFocusButton(v.name, {
+                    eng.initPlayers(ids, v)
+                    controller.bumpScoreboard()
+                }, outlined = eng.state.variant != v)
+            }
+            item { NexScoreFocusButton("Edit Custom", { showCustomEditor = true }, outlined = true) }
+        }
         ids.forEach { pid ->
-            val pState = remember(version, pid) { eng.state.playerStates[pid] ?: Phase10PlayerState() }
-            val phaseDef = eng.state.activePhases.firstOrNull { it.number == pState.currentPhase }
+            val pState = remember(state.scoreboardVersion, pid) { eng.state.playerStates[pid] ?: Phase10PlayerState() }
+            val phaseDef = activePhases.firstOrNull { it.number == pState.currentPhase }
             val done = completedFlags[pid] ?: false
             val penText = penInputs[pid].orEmpty()
             NexScorePanel(isTv = isTv, accentColor = NexScorePalette.Accent) {
@@ -181,6 +234,26 @@ internal fun Phase10ScoreboardBody(controller: NexScoreController, ids: List<Str
                 }
             }
         }
+    }
+    if (showCustomEditor) {
+        var lineInput by remember { mutableStateOf(state.phase10CustomPhases.joinToString("\n") { it.description }) }
+        AlertDialog(
+            onDismissRequest = { showCustomEditor = false },
+            containerColor = NexScorePalette.SurfaceCard,
+            title = { Text("Custom Phase 10 Rules (1 per line)", color = NexScorePalette.TextPrimary) },
+            text = {
+                OutlinedTextField(value = lineInput, onValueChange = { lineInput = it }, modifier = Modifier.fillMaxWidth(), colors = nexScoreTextFieldColors())
+            },
+            confirmButton = {
+                NexScoreFocusButton("Apply", {
+                    val parsed = lineInput.lines().map { it.trim() }.filter { it.isNotEmpty() }.take(10)
+                        .mapIndexed { idx, desc -> Phase10Phase(idx + 1, desc) }
+                    if (parsed.isNotEmpty()) controller.setPhase10CustomPhases(parsed)
+                    showCustomEditor = false
+                })
+            },
+            dismissButton = { NexScoreFocusButton("Cancel", { showCustomEditor = false }, outlined = true) },
+        )
     }
 }
 

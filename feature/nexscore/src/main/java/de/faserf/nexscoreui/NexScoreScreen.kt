@@ -49,11 +49,12 @@ fun NexScoreScreen(
     onOpenPluginSettings: (() -> Unit)? = null,
 ) {
     val state by controller.state.collectAsState()
+    var showRules by remember { mutableStateOf(false) }
+    var showBackup by remember { mutableStateOf(false) }
 
+    Box(modifier = Modifier.fillMaxSize().background(NexScorePalette.Background)) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(NexScorePalette.Background),
+        modifier = Modifier.fillMaxSize(),
     ) {
         if (!state.pluginEnabled) {
             NexScoreTopBar(title = stringResource(R.string.nexscore_title), isTv = isTv, onBack = onBack)
@@ -78,17 +79,35 @@ fun NexScoreScreen(
                     isTv = isTv,
                     onBack = onBack,
                     trailing = {
-                        if (state.statusMessage.isNotBlank()) {
-                            NexScoreBadge(state.statusMessage, NexScorePalette.Emerald)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (state.statusMessage.isNotBlank()) NexScoreBadge(state.statusMessage, NexScorePalette.Emerald)
+                            NexScoreFocusButton(if (state.sfxEnabled) "SFX ON" else "SFX", { controller.setSfxEnabled(!state.sfxEnabled) }, isTv = false, outlined = !state.sfxEnabled)
+                            NexScoreFocusButton(if (state.hapticsEnabled) "Hapt" else "Hapt Off", { controller.setHapticsEnabled(!state.hapticsEnabled) }, isTv = false, outlined = !state.hapticsEnabled)
+                            NexScoreFocusButton("Rules", { showRules = true }, isTv = false, outlined = true)
+                            NexScoreFocusButton("Backup", { showBackup = true }, isTv = false, outlined = true)
                         }
                     },
                 )
+                state.activeSave?.let { save ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = if (isTv) 28.dp else 12.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        NexScoreBadge("Resume: ${save.title} · ${save.summary}", NexScorePalette.Amber)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            NexScoreFocusButton("Resume", controller::resumeActiveGame, isTv = false, containerColor = NexScorePalette.Emerald)
+                            NexScoreFocusButton("Dismiss", controller::clearActiveSave, isTv = false, outlined = true)
+                        }
+                    }
+                }
                 HubTabBar(active = state.activeTab, isTv = isTv, onSelect = controller::selectTab)
                 when (state.activeTab) {
-                    NexScoreHubTab.HUB -> HubCatalogGrid(controller.catalogEntries, isTv, onOpenGame = controller::openGame)
+                    NexScoreHubTab.HUB -> HubCatalogGrid(controller, state, isTv)
                     NexScoreHubTab.PLAYERS -> PlayersPanel(controller, state, isTv)
                     NexScoreHubTab.HISTORY -> HistoryPanel(controller, state, isTv)
                     NexScoreHubTab.LEADERBOARD -> LeaderboardPanel(state, isTv)
+                    NexScoreHubTab.CAREER -> CareerPanel(controller, state, isTv)
                     NexScoreHubTab.ROOM -> MultiplayerRoomPanel(controller, state, isTv)
                 }
             }
@@ -101,6 +120,23 @@ fun NexScoreScreen(
             else -> NexScoreScoreboardScreen(gameId = gameId, controller = controller, state = state, isTv = isTv, onBack = { controller.openGame(null) })
         }
     }
+    if (state.activeGameId != null && state.room.roomCode.isNotBlank()) {
+        Box(modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp)) {
+            MultiplayerClientOverlay(
+                room = state.room,
+                isTv = isTv,
+                onPush = { controller.broadcastStateSummary(state.activeGameId ?: "generic", controller.digitalScores(state.activeGameId ?: "")) },
+                onLeave = controller::leaveRoom,
+            )
+        }
+    }
+    WinnerConfettiOverlay(trigger = state.confettiTrigger)
+    state.pendingXpAward?.let { award ->
+        GameEndXpOverlay(award = award, isTv = isTv, onDismiss = controller::dismissXpAward)
+    }
+    if (showRules) InAppRulesDialog(gameId = state.activeGameId, onDismiss = { showRules = false })
+    if (showBackup) BackupExportImportDialog(controller = controller, onDismiss = { showBackup = false })
+    }
 }
 
 @Composable
@@ -110,6 +146,7 @@ private fun HubTabBar(active: NexScoreHubTab, isTv: Boolean, onSelect: (NexScore
         NexScoreHubTab.PLAYERS to stringResource(R.string.nexscore_tab_players),
         NexScoreHubTab.HISTORY to stringResource(R.string.nexscore_tab_history),
         NexScoreHubTab.LEADERBOARD to stringResource(R.string.nexscore_tab_leaderboard),
+        NexScoreHubTab.CAREER to "Career",
         NexScoreHubTab.ROOM to stringResource(R.string.nexscore_tab_room),
     )
     LazyRow(
@@ -129,12 +166,30 @@ private fun HubTabBar(active: NexScoreHubTab, isTv: Boolean, onSelect: (NexScore
 }
 
 @Composable
-private fun HubCatalogGrid(entries: List<GameCatalogEntry>, isTv: Boolean, onOpenGame: (String) -> Unit) {
+private fun HubCatalogGrid(controller: NexScoreController, state: NexScoreUiState, isTv: Boolean) {
+    val entries = controller.catalogEntries
     var selectedCategory by remember { mutableStateOf<GameCategory?>(null) }
-    val filtered = remember(entries, selectedCategory) {
-        if (selectedCategory == null) entries else entries.filter { it.category == selectedCategory }
+    var favoritesOnly by remember { mutableStateOf(false) }
+    val filtered = remember(entries, selectedCategory, favoritesOnly, state.favorites, state.searchQuery) {
+        val q = state.searchQuery.trim().lowercase()
+        entries.filter { e ->
+            (selectedCategory == null || e.category == selectedCategory) &&
+                (!favoritesOnly || e.id in state.favorites) &&
+                (q.isEmpty() || e.displayName.lowercase().contains(q) || e.description.lowercase().contains(q))
+        }.sortedByDescending { it.id in state.favorites }
     }
     Column(modifier = Modifier.fillMaxSize()) {
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = if (isTv) 28.dp else 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = state.searchQuery,
+                onValueChange = controller::setSearchQuery,
+                label = { Text("Search games…") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                colors = nexScoreTextFieldColors(),
+            )
+            NexScoreFocusButton(if (favoritesOnly) "★ Favs" else "☆ Favs", { favoritesOnly = !favoritesOnly }, isTv = isTv, outlined = !favoritesOnly)
+        }
         LazyRow(
             modifier = Modifier.fillMaxWidth().padding(horizontal = if (isTv) 28.dp else 12.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -159,11 +214,15 @@ private fun HubCatalogGrid(entries: List<GameCatalogEntry>, isTv: Boolean, onOpe
                     GameCategory.PARTY_DECK -> NexScorePalette.Rose
                     GameCategory.SUDOKU -> NexScorePalette.Emerald
                 }
-                NexScoreFocusCard(onClick = { onOpenGame(entry.id) }, isTv = isTv, accentColor = accent) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(entry.emoji, fontSize = if (isTv) 28.sp else 22.sp)
-                        NexScoreBadge(entry.category.name.replace('_', ' '), accent)
-                        if (entry.isAdult) NexScoreBadge("18+", NexScorePalette.Amber)
+                val isFav = entry.id in state.favorites
+                NexScoreFocusCard(onClick = { controller.openGame(entry.id) }, isTv = isTv, accentColor = accent) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(entry.emoji, fontSize = if (isTv) 26.sp else 20.sp)
+                            NexScoreBadge(entry.category.name.replace('_', ' '), accent)
+                            if (entry.isAdult) NexScoreBadge("18+", NexScorePalette.Amber)
+                        }
+                        NexScoreFocusButton(if (isFav) "★" else "☆", { controller.toggleFavorite(entry.id) }, isTv = false, outlined = !isFav)
                     }
                     Text(entry.displayName, color = NexScorePalette.TextPrimary, fontSize = if (isTv) 18.sp else 15.sp, fontWeight = FontWeight.Bold)
                     Text(entry.description, color = NexScorePalette.TextSecondary, fontSize = if (isTv) 13.sp else 11.sp, maxLines = 2)
@@ -249,7 +308,10 @@ private fun PlayersPanel(controller: NexScoreController, state: NexScoreUiState,
                         Text("${grp.name} · ${grp.playerIds.size} members", color = NexScorePalette.TextPrimary, fontWeight = FontWeight.SemiBold)
                         Text(names, color = NexScorePalette.TextSecondary, fontSize = 12.sp)
                     }
-                    NexScoreFocusButton("Delete", { controller.deleteGroup(grp.id) }, isTv = isTv, outlined = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NexScoreFocusButton("Load Roster", { controller.loadGroupIntoRoster(grp.id) }, isTv = isTv, containerColor = NexScorePalette.Cyan)
+                        NexScoreFocusButton("Delete", { controller.deleteGroup(grp.id) }, isTv = isTv, outlined = true)
+                    }
                 }
             }
         }
@@ -360,12 +422,16 @@ private fun MultiplayerRoomPanel(controller: NexScoreController, state: NexScore
                 colors = nexScoreTextFieldColors(),
             )
             NexScoreFocusButton(stringResource(R.string.nexscore_room_join), { controller.joinRoom(codeInput, wsInput) }, isTv = isTv)
+            NexScoreFocusButton("Hub Sync", controller::syncWithHub, isTv = isTv, outlined = true)
             if (state.room.roomCode.isNotBlank()) {
                 NexScoreFocusButton("Push State", {
                     controller.broadcastStateSummary("volleyball", mapOf("teamA" to state.volleyball.currentSet.scoreA, "teamB" to state.volleyball.currentSet.scoreB))
                 }, isTv = isTv, outlined = true)
                 NexScoreFocusButton(stringResource(R.string.nexscore_room_leave), controller::leaveRoom, isTv = isTv, outlined = true)
             }
+        }
+        if (state.hubSyncStatus.isNotBlank()) {
+            NexScoreBadge("Sync: ${state.hubSyncStatus}", NexScorePalette.Cyan)
         }
     }
 }

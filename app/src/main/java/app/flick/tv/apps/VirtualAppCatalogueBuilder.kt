@@ -68,7 +68,7 @@ object VirtualAppCatalogueBuilder {
                 VirtualAppAdaptiveDrawableFactory.createForId(context, manifest.id)
             }.getOrNull() ?: androidx.core.content.ContextCompat.getDrawable(
                 context,
-                app.flick.tv.R.drawable.ic_virtual_integrations,
+                app.flick.tv.R.drawable.ic_virtual_nexscore,
             )
             val bannerDrawable = if (isTv) {
                 runCatching { VirtualAppTvBannerFactory.createBanner(context, manifest, title) }.getOrNull()
