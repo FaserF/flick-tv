@@ -33,6 +33,7 @@ export function CinemaFileInfoModal({
   const audioStreams = playback?.audio_streams ?? [];
   const subtitleStreams = playback?.subtitle_streams ?? [];
   return (
+    // @allow-inline-overlay — lightweight player sub-modal overlay
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
       <div className="w-full max-w-md space-y-3 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 text-xs text-[var(--faserf-text)] shadow-2xl">
         <div className="flex items-center justify-between">
@@ -90,6 +91,7 @@ export function CinemaShowLinkQrModal({
   });
 
   return (
+    // @allow-inline-overlay — lightweight player sub-modal overlay
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
       <div className="w-full max-w-sm space-y-3 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 text-center text-xs text-[var(--faserf-text)] shadow-2xl">
         <div className="flex items-center justify-between">

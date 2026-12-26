@@ -96,6 +96,7 @@ export function TogetherRoomModal({
   };
 
   return (
+    // @allow-inline-overlay — room modal overlay scoped inside media player shell
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-md">
       <div className="w-full max-w-md space-y-4 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-surface)] p-6 shadow-2xl">
         <div className="flex items-center justify-between">

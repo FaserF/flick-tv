@@ -36,6 +36,8 @@ ACTIVE_APPLIANCE_STATES = frozenset(
         "running",
         "cooking",
         "washing",
+        "spinning",
+        "rinsing",
         "drying",
         "preheating",
         "air_frying",

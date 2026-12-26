@@ -264,8 +264,6 @@ pub fn current_solar_schedule(base_standby_bri: u8) -> SolarScheduleStatus {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-
 mod adalight;
 mod capture;
 mod viewport;

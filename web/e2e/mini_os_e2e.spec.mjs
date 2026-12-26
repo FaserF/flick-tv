@@ -156,6 +156,16 @@ async function verifyHubUi(browser) {
 
   await page.goto(HUB_URL, { waitUntil: "domcontentloaded", timeout: 20000 });
   await page.waitForTimeout(800);
+  const wizard = page.locator('[role="dialog"][aria-labelledby="setup-wizard-title"]');
+  if (await wizard.isVisible().catch(() => false)) {
+    const closeBtn = wizard.locator('button[aria-label]').first();
+    if (await closeBtn.isVisible().catch(() => false)) {
+      await closeBtn.click();
+    } else {
+      await page.keyboard.press("Escape");
+    }
+    await wizard.waitFor({ state: "hidden", timeout: 5000 }).catch(() => undefined);
+  }
   const bodyText = await page.evaluate(() => document.body.innerText);
   assert.ok(bodyText.trim().length > 20, "Hub Web UI rendered empty body");
 

@@ -5,7 +5,10 @@ import android.content.Context
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import de.faserf.mediacore.cache.BackgroundBudget
 import de.faserf.mediacore.cache.PredictiveCachePlanner
+import de.faserf.mediacore.cache.PrefetchRequest
+import de.faserf.mediacore.cache.PrefetchTier
 import de.faserf.mediacore.podcast.PodcastEngine
 import de.faserf.mediacore.radio.DynamicRadioTuner
 import de.faserf.mediacore.radio.RadioMood
@@ -274,6 +277,19 @@ fun FaserfPlaybackController.appendExtensionLog(entry: String) {
 
 fun FaserfPlaybackController.planUpcomingCacheTracks(): List<PlaybackTrack> {
     val ui = _uiState.value
+    if (ui.queue.isEmpty()) return emptyList()
     val curIdx = ui.queue.indexOfFirst { it.id == ui.track?.id }.coerceAtLeast(0)
-    return PredictiveCachePlanner.plan(queue = ui.queue, currentIndex = curIdx)
+    val upcoming = ui.queue.drop(curIdx + 1)
+    if (upcoming.isEmpty()) return emptyList()
+    val byId = upcoming.associateBy { it.id }
+    val candidates = upcoming.mapIndexed { idx, track ->
+        val tier = if (idx == 0) PrefetchTier.NEXT else PrefetchTier.QUEUE_HEAD
+        PrefetchRequest(trackId = track.id, tier = tier, estimatedBytes = 8L * 1024L * 1024L)
+    }
+    return PredictiveCachePlanner().plan(
+        candidates = candidates,
+        budget = BackgroundBudget(),
+        thermalStatus = 0,
+        nowMs = System.currentTimeMillis(),
+    ).mapNotNull { byId[it.trackId] }
 }

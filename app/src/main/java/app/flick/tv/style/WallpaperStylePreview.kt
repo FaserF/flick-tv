@@ -74,8 +74,9 @@ fun PhoneLockScreenStylePreview(
     modifier: Modifier = Modifier,
 ) {
     val previewCtx = androidx.compose.ui.platform.LocalContext.current
-    val hourText = remember(previewCtx) { SimpleDateFormat("HH", Locale.getDefault()).format(Date()) }
-    val minText = remember(previewCtx) { SimpleDateFormat("mm", Locale.getDefault()).format(Date()) }
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0) ?: Locale.US
+    val hourText = remember(previewCtx, locale) { SimpleDateFormat("HH", locale).format(Date()) }
+    val minText = remember(previewCtx, locale) { SimpleDateFormat("mm", locale).format(Date()) }
     val dateText = remember(previewCtx) { de.faserf.common.OsDateTimeFormat.formatShortDate(previewCtx, Date()) }
     val scheme = MaterialTheme.colorScheme
     val blurMod = if (blurAmount > 0.01f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

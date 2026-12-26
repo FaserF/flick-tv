@@ -50,6 +50,7 @@ export function FloatingRemoteDrawer({
 
   return (
     <div
+      // @allow-inline-overlay — floating remote drawer backdrop overlay
       className="fixed inset-0 z-50 flex items-end justify-end bg-black/45 p-4 backdrop-blur-sm sm:items-center"
       role="dialog"
       aria-modal="true"
