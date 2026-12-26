@@ -32,4 +32,11 @@ class TclTvLocalControllerTest {
         assertEquals("com.tcl.tv", live.second)
         assertTrue(live.third.endsWith("TVActivity"))
     }
+
+    @Test
+    fun optimizerExposesAllSupportedOutputLabels() {
+        val ids = TclTvProtocol.audioOutputOptions.map { it.id }.toSet()
+        assertTrue("auto" in ids && "speaker" in ids && "hdmi_arc" in ids && "spdif" in ids)
+        assertEquals(8, ids.size)
+    }
 }

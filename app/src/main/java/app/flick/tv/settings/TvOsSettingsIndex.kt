@@ -220,6 +220,26 @@ object TvOsSettingsIndex {
                     },
                 ),
             )
+            add(
+                SettingsEntry.OsSystemEntry(
+                    id = "os_tcl_optimize", title = "TCL Optimizer", iconKey = "bolt", iconTint = SettingsTone.SUCCESS,
+                    osAction = SettingsOsAction.CUSTOM, keywords = listOf("tcl", "optimize", "audit", "privacy", "dns", "animation", "location"),
+                    onOpen = {
+                        val opt = de.faserf.hamqtt.companion.TclTvOptimizer(
+                            context = context.applicationContext,
+                            adb = de.faserf.hamqtt.LoopbackAdbClient(context.applicationContext),
+                            adbHost = { "127.0.0.1" },
+                            adbPort = { 5555 },
+                        )
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                            val res = opt.applyOptimization("all")
+                            val optimal = res.optInt("optimal_count", 0)
+                            val total = res.optInt("total", 0)
+                            onMessage("TCL Optimizer fertig: $optimal/$total optimal")
+                        }
+                    },
+                ),
+            )
         }
     }
 

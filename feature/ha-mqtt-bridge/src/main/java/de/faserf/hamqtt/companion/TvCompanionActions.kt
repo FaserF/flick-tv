@@ -34,6 +34,7 @@ class TvCompanionActions(
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val vitals = TvCompanionVitals(context, configStore, adb, auth, audio)
     val tclTv = TclTvLocalController(context, adb, ::adbHost, ::adbPort)
+    val tclOptimizer = TclTvOptimizer(context, adb, ::adbHost, ::adbPort)
 
     fun resolveDeviceId(): String = vitals.resolveDeviceId()
     fun resolveDeviceName(): String = vitals.resolveDeviceName()
@@ -358,6 +359,10 @@ class TvCompanionActions(
     suspend fun setTclAudioOutput(output: String): JSONObject = tclTv.setAudioOutput(output)
 
     fun openTclTvSettings(section: String = "main"): JSONObject = tclTv.openSettings(section)
+
+    suspend fun getTclTvAuditJson(): JSONObject = tclOptimizer.runAuditJson()
+
+    suspend fun applyTclOptimization(id: String = "all"): JSONObject = tclOptimizer.applyOptimization(id)
 
     suspend fun applyTweak(key: String, value: String): JSONObject {
         when (key.lowercase()) {

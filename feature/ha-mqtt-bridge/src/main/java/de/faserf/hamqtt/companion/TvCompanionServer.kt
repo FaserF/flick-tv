@@ -273,23 +273,17 @@ class TvCompanionServer(
                 }
                 actions.applyTweak(k, v)
             }
-            req.method == "GET" && path == "/api/v1/tv/tcl/state" -> actions.getTclTvStateJson()
-            req.method == "POST" && path == "/api/v1/tv/tcl/audio_only" -> {
-                val b = readJsonBody(input, req.contentLength)
-                val enabled = if (b.has("enabled") && !b.isNull("enabled")) b.optBoolean("enabled") else null
-                val result = actions.setTclAudioOnly(enabled)
-                if (result.optBoolean("ok", false)) broadcastEvent("tcl_state", result)
-                result
-            }
-            req.method == "POST" && path == "/api/v1/tv/tcl/audio_output" -> {
-                val b = readJsonBody(input, req.contentLength)
-                val result = actions.setTclAudioOutput(b.optString("output"))
-                if (result.optBoolean("ok", false)) broadcastEvent("tcl_state", result)
-                result
-            }
-            req.method == "POST" && path == "/api/v1/tv/tcl/settings" -> {
-                val b = readJsonBody(input, req.contentLength)
-                actions.openTclTvSettings(b.optString("section", "main"))
+            path.startsWith("/api/v1/tv/tcl/") -> {
+                TvCompanionTclRoutes.handle(
+                    method = req.method,
+                    path = path,
+                    readBody = { readJsonBody(input, req.contentLength) },
+                    actions = actions,
+                    broadcast = ::broadcastEvent,
+                ) ?: run {
+                    writeJson(output, 404, JSONObject().put("ok", false).put("error", "Not found: $path").toString())
+                    return
+                }
             }
             req.method == "POST" && path == "/api/v1/shell" -> actions.runShell(readJsonBody(input, req.contentLength).optString("command"))
             req.method == "GET" && path == "/api/v1/access" ->
@@ -479,34 +473,19 @@ class TvCompanionServer(
     }
 
     private fun parseQuery(q: String): Map<String, String> = q.split('&').mapNotNull { part ->
-        val idx = part.indexOf('=')
-        if (idx <= 0) null else URLDecoder.decode(part.substring(0, idx), "UTF-8") to URLDecoder.decode(part.substring(idx + 1), "UTF-8")
+        val idx = part.indexOf('='); if (idx <= 0) null else URLDecoder.decode(part.substring(0, idx), "UTF-8") to URLDecoder.decode(part.substring(idx + 1), "UTF-8")
     }.toMap()
-
-    private fun extractBearer(headers: Map<String, String>): String? =
-        headers["authorization"]?.takeIf { it.startsWith("Bearer ", true) }?.substring(7)?.trim()
-
-    private fun jsonStringList(arr: JSONArray?): List<String> =
-        if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { arr.optString(it).takeIf(String::isNotBlank) }
-
+    private fun extractBearer(headers: Map<String, String>): String? = headers["authorization"]?.takeIf { it.startsWith("Bearer ", true) }?.substring(7)?.trim()
+    private fun jsonStringList(arr: JSONArray?): List<String> = if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { arr.optString(it).takeIf(String::isNotBlank) }
     private class BoundedInputStream(private val src: InputStream, private var remaining: Long) : InputStream() {
-        override fun read(): Int {
-            if (remaining <= 0L) return -1
-            val v = src.read(); if (v >= 0) remaining--; return v
-        }
+        override fun read(): Int { if (remaining <= 0L) return -1; val v = src.read(); if (v >= 0) remaining--; return v }
         override fun read(b: ByteArray, off: Int, len: Int): Int {
-            if (remaining <= 0L) return -1
-            val n = src.read(b, off, minOf(len.toLong(), remaining).toInt())
-            if (n > 0) remaining -= n
-            return n
+            if (remaining <= 0L) return -1; val n = src.read(b, off, minOf(len.toLong(), remaining).toInt()); if (n > 0) remaining -= n; return n
         }
     }
-
     companion object {
         const val DEFAULT_PORT = 8765
         const val SERVICE_TYPE = "_faserf-tv._tcp."
-
-        fun computeWebSocketAccept(clientKey: String): String =
-            TvCompanionWsHandler.computeAccept(clientKey)
+        fun computeWebSocketAccept(clientKey: String): String = TvCompanionWsHandler.computeAccept(clientKey)
     }
 }

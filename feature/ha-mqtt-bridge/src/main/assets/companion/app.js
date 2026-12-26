@@ -140,6 +140,18 @@
     }
   }).catch(() => {});
 
+  const loadTclAudit = () => api('/api/v1/tv/tcl/audit').then((d) => {
+    const list = $('#tcl-audit-list'); if (!list) return;
+    list.innerHTML = (d.items || []).map((i) =>
+      `<div class="item"><div class="item-meta"><div class="item-title">${i.title}</div><div class="item-sub">${i.current} → ${i.recommended}</div></div>` +
+      (i.is_optimal ? '<span>OK</span>' : (i.can_auto_apply ? `<button class="chip-btn" data-tcl-fix="${i.id}">Fix</button>` : '<span>Manual</span>')) +
+      '</div>').join('');
+    $$('[data-tcl-fix]').forEach((b) => b.onclick = async () => {
+      await api('/api/v1/tv/tcl/optimize', { method: 'POST', json: { id: b.dataset.tclFix } });
+      loadTclAudit();
+    });
+  }).catch(() => {});
+
   const loadAccess = () => api('/api/v1/access').then((d) => {
     $('#access-list').innerHTML = (d.devices || []).map((dev) =>
       `<div class="item"><div class="item-meta"><div class="item-title">${dev.name}</div><div class="item-sub">${dev.ip}</div></div>` +
@@ -183,6 +195,8 @@
   const tclAoBtn = $('#tcl-audio-only-btn'); if (tclAoBtn) tclAoBtn.onclick = async () => { await api('/api/v1/tv/tcl/audio_only', { method: 'POST', json: {} }); loadTclTv(); };
   const tclOutSel = $('#tcl-audio-output-sel'); if (tclOutSel) tclOutSel.onchange = async () => { await api('/api/v1/tv/tcl/audio_output', { method: 'POST', json: { output: tclOutSel.value } }); loadTclTv(); };
   const tclSetBtn = $('#tcl-settings-btn'); if (tclSetBtn) tclSetBtn.onclick = () => api('/api/v1/tv/tcl/settings', { method: 'POST', json: { section: 'main' } });
+  const tclAuditBtn = $('#tcl-audit-btn'); if (tclAuditBtn) tclAuditBtn.onclick = loadTclAudit;
+  const tclOptAllBtn = $('#tcl-optimize-all-btn'); if (tclOptAllBtn) tclOptAllBtn.onclick = async () => { await api('/api/v1/tv/tcl/optimize', { method: 'POST', json: { id: 'all' } }); loadTclAudit(); };
   $$('[data-anim]').forEach((b) => b.onclick = async () => { await api('/api/v1/tweaks', { method: 'POST', json: { key: 'animation_scale', value: b.dataset.anim } }); loadTweaks(); });
   $('#clear-cache-btn').onclick = () => api('/api/v1/tweaks', { method: 'POST', json: { key: 'clear_caches', value: '' } });
   $('#shell-run').onclick = async () => {
