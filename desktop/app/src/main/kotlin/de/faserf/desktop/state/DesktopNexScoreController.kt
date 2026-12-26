@@ -233,10 +233,10 @@ class DesktopNexScoreController(
     }
     fun exportVolleyballPdfToHub(): Result<Path> {
         val req = buildAuthorizedPost("/api/v1/nexscore/volleyball/pdf", buildVolleyballPdfPayload())
-            ?: return Result.failure(IllegalStateException("Configure Hub URL in Settings")).also { _state.update { s -> s.copy(statusMessage = "Configure Hub URL in Settings") } }
+            ?: return Result.failure<Path>(IllegalStateException("Configure Hub URL in Settings")).also { _state.update { s -> s.copy(statusMessage = "Configure Hub URL in Settings") } }
         return try {
             http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return Result.failure(IOException("PDF export failed: HTTP ${resp.code}")).also { _state.update { s -> s.copy(statusMessage = "PDF export failed: HTTP ${resp.code}") } }
+                if (!resp.isSuccessful) return Result.failure<Path>(IOException("PDF export failed: HTTP ${resp.code}")).also { _state.update { s -> s.copy(statusMessage = "PDF export failed: HTTP ${resp.code}") } }
                 val bytes = resp.body?.bytes() ?: return Result.failure(IOException("Empty PDF response"))
                 val outFile = dataDir.resolve("exports").also { Files.createDirectories(it) }.resolve("volleyball-${System.currentTimeMillis()}.pdf")
                 Files.write(outFile, bytes)

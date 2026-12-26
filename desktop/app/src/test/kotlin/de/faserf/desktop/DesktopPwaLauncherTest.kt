@@ -18,11 +18,12 @@ class DesktopPwaLauncherTest {
         assertTrue(DesktopPwaLauncher.validateUrl("javascript:alert(1)").isFailure)
         assertTrue(DesktopPwaLauncher.validateUrl("").isFailure)
 
+        val browser = Path.of("/usr/bin/chromium")
         val cmd = DesktopPwaLauncher.buildLaunchCommand(
             "https://jf.example.invalid",
-            Path.of("/usr/bin/chromium"),
+            browser,
         )
-        assertEquals(listOf("/usr/bin/chromium", "--app=https://jf.example.invalid"), cmd)
+        assertEquals(listOf(browser.toString(), "--app=https://jf.example.invalid"), cmd)
     }
 
     @Test

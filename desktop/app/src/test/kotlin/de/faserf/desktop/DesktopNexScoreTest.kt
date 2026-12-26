@@ -119,7 +119,7 @@ class DesktopNexScoreTest {
                 assertEquals(-4, c.state.value.activeScoreboardScores[p1.id])
 
                 c.selectScoreboard("schafkopf")
-                c.addSchafkopfRound(SchafkopfGameType.SAUSPIEL, p1.id, p2.id, 95, schneider = true, schwarz = false, runners = 3, baseTariffCents = 10, isBockRound = false)
+                c.addSchafkopfRound(SchafkopfGameType.SAUSPIEL, p1.id, p2.id, 95, schneider = true, schwarz = false, runners = 3, tariffCents = 10, bock = false)
                 assertTrue((c.state.value.activeScoreboardScores[p1.id] ?: 0) > 0)
 
                 c.selectScoreboard("kniffel")
@@ -133,9 +133,10 @@ class DesktopNexScoreTest {
 
                 c.selectScoreboard("darts")
                 c.initDarts(301, DartsFinishType.DOUBLE)
-                assertTrue(c.addDartsDirect(p1.id, 100))
-                assertEquals(201, c.state.value.activeScoreboardScores[p1.id])
-                assertFalse(c.addDartsDirect(p1.id, 200)) // leaves 1 -> bust!
+                assertTrue(c.addDartsDirect(p1.id, 180))
+                assertEquals(121, c.state.value.activeScoreboardScores[p1.id])
+                assertFalse(c.addDartsDirect(p1.id, 120)) // leaves 1 with double out -> bust!
+                assertEquals(121, c.state.value.activeScoreboardScores[p1.id])
 
                 c.selectScoreboard("phase10")
                 assertTrue(c.recordPhase10Round(p1.id, 0, true))
