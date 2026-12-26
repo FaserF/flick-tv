@@ -12,6 +12,7 @@ import de.faserf.cinemaproto.api.MediaSegment
 import de.faserf.cinemaproto.api.MediaSegmentType
 import de.faserf.cinemaproto.api.RemoteSubtitleResult
 import de.faserf.cinemaproto.api.TrickplayManifest
+import de.faserf.cinemaproto.continuity.EpisodeContinuityInfo
 import de.faserf.cinemaproto.settings.DeepLinkPlayMode
 import de.faserf.cinemaproto.settings.FaserfDeepLink
 import de.faserf.cinemaproto.settings.FaserfDeepLinks
@@ -55,10 +56,11 @@ data class SkipPromptState(
         }
 }
 
-/** Next-episode prompt state displayed near the end of an episode. */
+/** Next-episode prompt state displayed near the end of an episode (or finale info when none follows). */
 data class NextEpisodePrompt(
-    val episode: MediaItem,
-    val countdownSeconds: Int,
+    val episode: MediaItem? = null,
+    val countdownSeconds: Int = 0,
+    val continuity: EpisodeContinuityInfo? = null,
 )
 
 /** Live UI snapshot rendered by [TvPlayerOsdOverlay] and [PhonePlayerGestureOverlay]. */
@@ -91,6 +93,7 @@ data class CinemaPlayerUiState(
     val chapters: List<MediaChapter> = emptyList(),
     val segments: List<MediaSegment> = emptyList(),
     val activeSkip: SkipPromptState? = null,
+    val episodeContinuity: EpisodeContinuityInfo? = null,
     val nextEpisodePrompt: NextEpisodePrompt? = null,
     val trickplayUrl: String? = null,
     val trickplayCrop: TrickplayTileCrop? = null,

@@ -207,7 +207,7 @@ internal fun ContinueCard(
                             r?.rottenTomatoes?.takeIf { it.isNotBlank() }?.let { "🍅 $it" },
                             r?.qualityTag?.takeIf { it.isNotBlank() },
                         ),
-                        overview = item.subtitle,
+                        overview = listOf(item.subtitle, item.continuityHint).filter { it.isNotBlank() }.joinToString(" · "),
                         backdropUrl = displayUrl,
                         recommendedFor = "YOU",
                         mediaType = "cw",
@@ -401,6 +401,13 @@ internal fun ContinueCard(
             modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            if (item.continuityBadge.isNotBlank()) {
+                de.faserf.designsystem.media.EpisodeContinuityBadge(
+                    milestoneName = item.continuityMilestone,
+                    label = item.continuityBadge,
+                    modifier = Modifier.padding(bottom = 2.dp),
+                )
+            }
             Text(
                 item.title,
                 maxLines = 1,

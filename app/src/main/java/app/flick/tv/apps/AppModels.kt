@@ -30,6 +30,9 @@ data class ContinueItem(
     val fallbackArtwork: String? = null,
     val libraryName: String = "",
     val sourceKind: String = "",
+    val continuityMilestone: String = "",
+    val continuityBadge: String = "",
+    val continuityHint: String = "",
 )
 
 data class PreviewChannel(

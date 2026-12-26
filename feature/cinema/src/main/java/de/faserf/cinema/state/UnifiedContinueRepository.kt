@@ -3,6 +3,7 @@ package de.faserf.cinema.state
 
 import android.content.Context
 import de.faserf.cinemaproto.api.MediaItem
+import de.faserf.cinemaproto.continuity.EpisodeContinuityEngine
 import de.faserf.common.FaserfLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +31,10 @@ data class UnifiedContinueEntry(
     val badgeLabel: String = "",
     val year: Int? = null,
     val libraryName: String = "",
+    val seriesId: String = "",
+    val continuityMilestone: String = "",
+    val continuityBadge: String = "",
+    val continuityHint: String = "",
 ) {
     val dedupKey: String
         get() = "${title.trim().lowercase()}|${subtitle.trim().lowercase()}"
@@ -52,11 +57,36 @@ class UnifiedContinueRepository(
             coordinator.vaultManager.ensureAllUserIdsResolved()
             val cw = coordinator.loadContinueWatchingMerged(limit)
             val nextUp = coordinator.loadNextUpMerged(limit)
-            val merged = buildList {
-                cw.forEach { d -> add(d.primary.toContinueEntry(isNextUp = false, copies = d.allCopies.size)) }
-                nextUp.forEach { d -> add(d.primary.toContinueEntry(isNextUp = true, copies = d.allCopies.size)) }
+            val rawMerged = buildList {
+                cw.forEach { d -> add(d.primary to d.primary.toContinueEntry(isNextUp = false, copies = d.allCopies.size)) }
+                nextUp.forEach { d -> add(d.primary to d.primary.toContinueEntry(isNextUp = true, copies = d.allCopies.size)) }
             }
-            val deduped = deduplicate(merged)
+            val episodesCache = mutableMapOf<String, List<MediaItem>>()
+            var continuityLookups = 0
+            val enriched = rawMerged.map { (media, entry) ->
+                val sid = media.seriesId?.takeIf { it.isNotBlank() }
+                if (sid == null || media.type != "Episode") return@map entry
+                val cached = episodesCache[sid]
+                val seriesEpisodes = if (cached != null) {
+                    cached
+                } else if (continuityLookups < 8) {
+                    continuityLookups++
+                    val client = coordinator.vaultManager.clientForServerId(media.serverId)
+                    val eps = runCatching { client?.browse?.getEpisodes(sid).orEmpty() }.getOrDefault(emptyList())
+                    episodesCache[sid] = eps
+                    eps
+                } else {
+                    emptyList()
+                }
+                val info = EpisodeContinuityEngine.analyze(media, seriesEpisodes) ?: return@map entry
+                entry.copy(
+                    seriesId = sid,
+                    continuityMilestone = info.milestone.name,
+                    continuityBadge = info.badgeLabel,
+                    continuityHint = info.playerBannerHint,
+                )
+            }
+            val deduped = deduplicate(enriched)
             if (deduped.isNotEmpty()) {
                 _entries.value = deduped
                 saveDiskCache(deduped)
@@ -107,7 +137,11 @@ class UnifiedContinueRepository(
                         .put("uri", e.deepLinkUri)
                         .put("b", e.badgeLabel)
                         .put("y", e.year ?: 0)
-                        .put("lib", e.libraryName),
+                        .put("lib", e.libraryName)
+                        .put("sid", e.seriesId)
+                        .put("cm", e.continuityMilestone)
+                        .put("cb", e.continuityBadge)
+                        .put("ch", e.continuityHint),
                 )
             }
             cacheFile.writeText(arr.toString(), Charsets.UTF_8)
@@ -137,6 +171,10 @@ class UnifiedContinueRepository(
                         badgeLabel = o.optString("b"),
                         year = o.optInt("y", 0).takeIf { it > 0 },
                         libraryName = o.optString("lib"),
+                        seriesId = o.optString("sid"),
+                        continuityMilestone = o.optString("cm"),
+                        continuityBadge = o.optString("cb"),
+                        continuityHint = o.optString("ch"),
                     ),
                 )
             }
@@ -197,6 +235,7 @@ class UnifiedContinueRepository(
                 badgeLabel = badge,
                 year = productionYear,
                 libraryName = lib,
+                seriesId = seriesId.orEmpty(),
             )
         }
     }

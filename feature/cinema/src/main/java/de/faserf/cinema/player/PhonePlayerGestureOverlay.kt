@@ -261,7 +261,15 @@ fun PhonePlayerGestureOverlay(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = callbacks.onClose) { Icon(Icons.Rounded.Close, "Close", tint = Color.White) }
-                Text(state.title, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(state.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    state.episodeContinuity?.takeIf { it.badgeLabel.isNotBlank() }?.let { c ->
+                        de.faserf.designsystem.media.EpisodeContinuityBadge(
+                            milestoneName = c.milestone.name,
+                            label = c.badgeLabel,
+                        )
+                    }
+                }
                 IconButton(onClick = { callbacks.onToggleScreenLock(true) }) { Icon(Icons.Rounded.Lock, stringResource(R.string.cinema_lock_screen), tint = Color.White) }
                 IconButton(onClick = callbacks.onStartTogether) { Icon(Icons.Rounded.Groups, "Together Mode", tint = Color(0xFF7DD3FC)) }
                 IconButton(onClick = callbacks.onCastCurrent) { Icon(Icons.Rounded.Cast, "Cast / Handoff", tint = Color.White) }

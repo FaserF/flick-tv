@@ -126,7 +126,7 @@ internal class CinemaPlayerController(
         activeRequest = req; dismissedSkipIds.clear(); activeBifArchive = null
         tracksAppliedForItemId = null; nextEpisodeFetchedForItemId = null; nextEpisodeCancelled = false
         nextEpisodeCountdownJob?.cancel()
-        uiState.update { it.copy(title = req.title.orEmpty(), isLive = req.isLive, isLoading = true, error = null, nextEpisodePrompt = null, bifFrame = null) }
+        uiState.update { it.copy(title = req.title.orEmpty(), isLive = req.isLive, isLoading = true, error = null, episodeContinuity = null, nextEpisodePrompt = null, bifFrame = null) }
         scope.launch {
             try { if (!req.localFilePath.isNullOrBlank()) playLocalFile(req) else playRemote(req) }
             catch (ex: CancellationException) { throw ex }
@@ -171,6 +171,14 @@ internal class CinemaPlayerController(
                     )
                 }
                 if (outcome.trickplayManifest == null) scope.launch { activeBifArchive = CinemaSubtitleAndQualityOps.fetchEmbyBifArchive(outcome.client, outcome.resolvedItemId, outcome.mediaSourceId) }
+                outcome.seriesId?.takeIf { it.isNotBlank() }?.let { sid ->
+                    scope.launch {
+                        val (_, continuity) = CinemaPlayerRemoteOps.resolveEpisodeContinuity(outcome.client, sid, outcome.resolvedItemId)
+                        if (activeResolvedItemId == outcome.resolvedItemId && continuity != null) {
+                            uiState.update { it.copy(episodeContinuity = continuity) }
+                        }
+                    }
+                }
                 fetchAndAttachExternalSubtitles(outcome.loadRequest.url, outcome.authHeaders, outcome.externalSubtitles)
                 outcome.client.playback.reportPlaying(outcome.resolvedItemId, outcome.mediaSourceId, outcome.playSessionId, req.startMs, isPaused = false)
                 startProgressLoop()
@@ -227,11 +235,27 @@ internal class CinemaPlayerController(
         if (nextEpisodeFetchedForItemId == itemId) return
         nextEpisodeFetchedForItemId = itemId
         scope.launch {
-            val nextEp = CinemaPlayerRemoteOps.resolveNextEpisode(client, seriesId, itemId) ?: return@launch
-            if (!settingsStore.current.autoPlayNextEpisode) { uiState.update { it.copy(nextEpisodePrompt = NextEpisodePrompt(nextEp, 0)) }; return@launch }
+            val (continuityNext, continuity) = CinemaPlayerRemoteOps.resolveEpisodeContinuity(client, seriesId, itemId)
+            val nextEp = continuityNext ?: CinemaPlayerRemoteOps.resolveNextEpisode(client, seriesId, itemId)
+            if (continuity != null) {
+                uiState.update { it.copy(episodeContinuity = continuity) }
+            }
+            if (nextEp == null) {
+                if (continuity?.isLastAvailableInSeries == true || continuity?.milestone?.name == "SEASON_FINALE") {
+                    uiState.update { it.copy(nextEpisodePrompt = NextEpisodePrompt(episode = null, countdownSeconds = 0, continuity = continuity)) }
+                }
+                return@launch
+            }
+            if (!settingsStore.current.autoPlayNextEpisode) {
+                uiState.update { it.copy(nextEpisodePrompt = NextEpisodePrompt(nextEp, 0, continuity)) }
+                return@launch
+            }
             nextEpisodeCountdownJob?.cancel()
             nextEpisodeCountdownJob = launch {
-                for (sec in 10 downTo 1) { uiState.update { it.copy(nextEpisodePrompt = NextEpisodePrompt(nextEp, sec)) }; delay(1_000L) }
+                for (sec in 10 downTo 1) {
+                    uiState.update { it.copy(nextEpisodePrompt = NextEpisodePrompt(nextEp, sec, continuity)) }
+                    delay(1_000L)
+                }
                 if (!nextEpisodeCancelled) launchEpisode(nextEp)
             }
         }

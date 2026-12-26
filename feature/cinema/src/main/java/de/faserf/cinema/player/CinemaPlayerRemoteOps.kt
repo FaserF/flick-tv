@@ -4,6 +4,8 @@ import de.faserf.cinemaproto.api.MediaItem
 import de.faserf.cinemaproto.api.MediaServerApiClient
 import de.faserf.cinemaproto.api.RemoteSubtitleResult
 import de.faserf.cinemaproto.api.TrickplayManifest
+import de.faserf.cinemaproto.continuity.EpisodeContinuityEngine
+import de.faserf.cinemaproto.continuity.EpisodeContinuityInfo
 import de.faserf.common.FaserfLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +75,21 @@ internal object CinemaPlayerRemoteOps {
             FaserfLogger.w(TAG, "Failed resolving next episode for series $seriesId", ex)
             null
         }
+    }
+
+    suspend fun resolveEpisodeContinuity(
+        client: MediaServerApiClient,
+        seriesId: String,
+        currentItemId: String,
+    ): Pair<MediaItem?, EpisodeContinuityInfo?> = try {
+        val episodes = client.browse.getEpisodes(seriesId)
+        val current = episodes.firstOrNull { it.id == currentItemId } ?: return null to null
+        EpisodeContinuityEngine.resolveNextEpisodeWithContinuity(current, episodes)
+    } catch (ex: CancellationException) {
+        throw ex
+    } catch (ex: Exception) {
+        FaserfLogger.w(TAG, "Failed resolving continuity for series $seriesId", ex)
+        null to null
     }
 
     suspend fun resolvePlayableItemForSeries(

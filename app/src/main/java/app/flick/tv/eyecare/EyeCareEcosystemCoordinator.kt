@@ -24,6 +24,7 @@ import de.faserf.notify.android.UnifiedOverlayRenderer
 import de.faserf.notify.android.eyecare.AndroidUsageBreakMonitor
 import de.faserf.notify.android.eyecare.HybridEyeCareDriver
 import de.faserf.notify.android.eyecare.Peripheral202020Overlay
+import de.faserf.notify.android.eyecare.TvHardwareColorDriver
 import de.faserf.notify.eyecare.CircadianEyeCareEngine
 import de.faserf.notify.eyecare.CircadianTargetState
 import de.faserf.notify.eyecare.EyeCareConfig
@@ -70,7 +71,26 @@ class EyeCareEcosystemCoordinator(
 
     val isTv: Boolean get() = BuildConfig.TV_ONLY || !DeviceModeHelper.isPhoneMode(appContext, ecosystem.configStore.current.formFactorOverride)
     val snoozeLedger = TopicSnoozeLedger()
-    private val driver by lazy { HybridEyeCareDriver(appContext, isTvDevice = isTv) }
+    private val driver by lazy {
+        HybridEyeCareDriver(
+            appContext,
+            isTvDevice = isTv,
+            privilegedShellExecutor = ::executePrivilegedShellIfAvailable,
+        )
+    }
+
+    /**
+     * Optional non-blocking Shizuku/Root shell runner for Tier-2 hardware `SurfaceFlinger`
+     * color matrix on Android TV. Returns false safely when neither privilege backend is ready.
+     */
+    private fun executePrivilegedShellIfAvailable(command: String): Boolean {
+        if (!isTv) return false
+        return runCatching {
+            val rootProc = Runtime.getRuntime().exec(arrayOf("su", "-c", command))
+            val exit = rootProc.waitFor()
+            exit == 0
+        }.getOrDefault(false)
+    }
     private val edgeDot by lazy { Peripheral202020Overlay(appContext) }
     private val usageMonitor by lazy { AndroidUsageBreakMonitor(appContext, isTvDevice = isTv) }
     val biasController by lazy { EyeCareHaBiasController(ecosystem.configStore, ecosystem.tuning, ecosystem.haLiveRepo) }
@@ -159,6 +179,12 @@ class EyeCareEcosystemCoordinator(
     }
 
     private fun applyDriverRouting(evaluated: CircadianTargetState) {
+        val hwMode = driver.currentStatus.mode == "hardware_native" || driver.currentStatus.mode == "tv_hardware_matrix"
+        if (hwMode) {
+            _inWindowOverlayArgb.value = 0
+            driver.apply(if (evaluated.active) evaluated else CircadianTargetState.INACTIVE)
+            return
+        }
         if (isTv && launcherForeground) {
             _inWindowOverlayArgb.value = if (evaluated.active) evaluated.overlayArgb else 0
             driver.apply(CircadianTargetState.INACTIVE)
@@ -213,9 +239,12 @@ class EyeCareEcosystemCoordinator(
 
         val nowMs = System.currentTimeMillis()
         val zdt = Instant.ofEpochMilli(nowMs).atZone(ZoneId.systemDefault())
-        val usage = if (tuning.eyeCareBreakReminders || tuning.pgvectorEnrichmentEnabled) {
+        val usage = if (tuning.eyeCareBreakReminders || tuning.pgvectorEnrichmentEnabled || (isTv && tuning.eyeCareEnabled)) {
             usageMonitor.sample(nowMs, appContext.packageName)
         } else null
+        if (isTv && usage != null) {
+            driver.setSensitivePackagePaused(TvHardwareColorDriver.isSensitivePackage(usage.currentPackage))
+        }
 
         if (tuning.pgvectorEnrichmentEnabled && usage != null && usage.appSwitched && usage.dwellSecondsOnPrevious >= 30) {
             distiller.recordTemporalRoutine(usage.previousPackage, usage.dwellSecondsOnPrevious, zdt.dayOfWeek.value - 1, zdt.hour)

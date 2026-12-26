@@ -175,7 +175,9 @@ fun TvPlayerOsdOverlay(
                 }
                 ProOsdTopHeader(
                     title = state.title,
-                    subtitle = state.fileInfoSummary,
+                    subtitle = listOf(state.fileInfoSummary, state.episodeContinuity?.badgeLabel.orEmpty())
+                        .filter { it.isNotBlank() }
+                        .joinToString(" · "),
                     endsAtLabel = if (!state.isLive && state.durationMs > 0L) liveEndsAt else null,
                     clockLabel = liveClock,
                     sleepTimerLabel = sleepBadge,

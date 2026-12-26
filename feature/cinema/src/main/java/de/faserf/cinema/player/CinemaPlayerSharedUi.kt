@@ -181,7 +181,8 @@ internal fun TrickplayPreviewCard(
 }
 
 /**
- * Interactive Next-Episode countdown card shown during outro / on EOF.
+ * Interactive Next-Episode countdown card shown during outro / on EOF,
+ * including centralized season-finale / next-season / last-episode callouts.
  */
 @Composable
 internal fun NextEpisodeBanner(
@@ -191,36 +192,55 @@ internal fun NextEpisodeBanner(
     modifier: Modifier = Modifier,
 ) {
     val tvTier = rememberTvGraphicsCapabilityTier()
+    val episode = prompt.episode
+    val continuity = prompt.continuity
     Surface(
-        modifier = modifier.width(300.dp).tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(16.dp), baseFill = Color(0xEE141824)),
+        modifier = modifier.width(316.dp).tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(16.dp), baseFill = Color(0xEE141824)),
         shape = RoundedCornerShape(16.dp),
         color = Color.Transparent,
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val epLabel = if (prompt.episode.parentIndexNumber != null && prompt.episode.indexNumber != null) {
-                "S%02dE%02d".format(prompt.episode.parentIndexNumber, prompt.episode.indexNumber)
-            } else {
-                "Next Episode"
+            if (continuity != null && continuity.badgeLabel.isNotBlank()) {
+                de.faserf.designsystem.media.EpisodeContinuityCallout(
+                    milestoneName = continuity.milestone.name,
+                    hint = continuity.playerBannerHint.ifBlank { continuity.badgeLabel },
+                )
             }
-            Text(
-                "Up Next ($epLabel) · ${prompt.countdownSeconds}s",
-                color = Color(0xFF90CAF9),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                prompt.episode.name,
-                color = Color.White,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = onPlayNow,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                ) { Text(stringResource(R.string.cinema_play_now), fontWeight = FontWeight.SemiBold) }
+            if (episode != null) {
+                val epLabel = if (episode.parentIndexNumber != null && episode.indexNumber != null) {
+                    "S%02dE%02d".format(episode.parentIndexNumber, episode.indexNumber)
+                } else {
+                    "Next Episode"
+                }
+                val countdown = if (prompt.countdownSeconds > 0) " · ${prompt.countdownSeconds}s" else ""
+                Text(
+                    "Up Next ($epLabel)$countdown",
+                    color = Color(0xFF90CAF9),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    episode.name,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onPlayNow,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                    ) { Text(stringResource(R.string.cinema_play_now), fontWeight = FontWeight.SemiBold) }
+                    OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.cinema_stay), color = Color.White) }
+                }
+            } else {
+                Text(
+                    continuity?.badgeLabel?.ifBlank { "End of Series" } ?: "End of Series",
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                )
                 OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.cinema_stay), color = Color.White) }
             }
         }

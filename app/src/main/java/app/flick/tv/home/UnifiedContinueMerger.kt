@@ -61,6 +61,9 @@ object UnifiedContinueMerger {
                     remainingMinutes = rem,
                     libraryName = entry.libraryName,
                     sourceKind = "cinema",
+                    continuityMilestone = entry.continuityMilestone,
+                    continuityBadge = entry.continuityBadge,
+                    continuityHint = entry.continuityHint,
                 ),
             )
         }
