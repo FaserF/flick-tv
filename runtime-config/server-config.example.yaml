@@ -58,3 +58,11 @@ client_defaults:
     lighting_room_profile: "living_room"
   web:
     hide_unavailable_features: false
+
+# Optional: Serve every Virtual App as its own standalone Subdomain PWA.
+# See docs/virtual-subapps-pwa.md for Cloudflare, Traefik, Caddy & Nginx recipes.
+subapps:
+  base_domain: "" # e.g. "example.com" -> music.example.com, hermes.example.com, ...
+  sso_cookie_domain: "" # optional, e.g. ".example.com" for shared hub_session login
+  launcher_origin: "" # optional back-link URL for the Sub-App switcher menu
+  domains: {} # optional per-app overrides, e.g. { hermes: "ai.example.com" }

@@ -122,6 +122,7 @@ The router intercepts supported public media and messaging links directly on And
 
 ## Related Documentation
 
+- [Virtual Sub-Apps & Subdomain PWA Guide](virtual-subapps-pwa.md) — Subdomain PWAs, wildcard DNS/proxy configs, SSO cookies, Android 18 Beta 1 Recents, Live Updates & Bubbles
 - [Integrations & Interfaces](integrations-and-interfaces.md) — All 9 connectors, Home Assistant, Cast, Phone Link, APIs
 - [Native Android Capabilities](native-android-capabilities.md) — QS Tiles, Glance Widgets, DreamServices, Assistant, Shizuku
 - [Cinema, Music, Video & Cast](cinema-music-video-cast.md) — Playback engines, shaders, HDR/DV, Audio & Video Bridge
