@@ -46,6 +46,8 @@ export function proxiedStreamUrl(rawUrl: string): string {
 
 export async function fetchUserLikes(): Promise<{ items: MediaTrack[] }> {
   if (await isPreviewMode()) return { items: [] };
+  const { hasSessionAuth } = await import("../lib/sessionAuth");
+  if (!(await hasSessionAuth())) return { items: [] };
   return apiJson("/api/v1/user/likes");
 }
 

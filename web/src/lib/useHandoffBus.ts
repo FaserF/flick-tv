@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiUrl, isPreviewMode } from "./api";
+import { hasSessionAuth } from "./sessionAuth";
 import {
   approveHandoff,
   controlHandoff,
@@ -121,6 +122,7 @@ export function useHandoffBus(options: UseHandoffBusOptions) {
 
   const refreshContext = useCallback(async () => {
     if (await isPreviewMode()) return;
+    if (!(await hasSessionAuth())) return;
     const [tRes, proxRes, actRes] = await Promise.all([
       fetchHandoffTargets(),
       fetchProximityState(),
@@ -312,9 +314,9 @@ export function useHandoffBus(options: UseHandoffBusOptions) {
 
     window.addEventListener("online", triggerReconnect);
     window.addEventListener("focus", triggerReconnect);
-    void isPreviewMode().then((preview) => {
-      previewMode = preview;
-      if (!preview && !closed) connect();
+    void Promise.all([isPreviewMode(), hasSessionAuth()]).then(([preview, authed]) => {
+      previewMode = preview || !authed;
+      if (!previewMode && !closed) connect();
     });
     return () => {
       closed = true;

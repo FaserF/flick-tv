@@ -467,7 +467,7 @@ internal fun FaserfOverlayHost(
             onUpdatePip = { TvRemoteSessionCoordinator.updateDockedPip(it) },
             onDismissPip = { TvRemoteSessionCoordinator.dismissDockedPip() },
             modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
-        ) } } } } } }
+        ) } } }
 
     pendingPairing?.let { req ->
         AlertDialog(

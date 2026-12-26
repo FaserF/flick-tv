@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { apiUrl, isPreviewMode } from "../lib/api";
+import { hasSessionAuth } from "../lib/sessionAuth";
 
 export type SocketPhase = "idle" | "connecting" | "connected" | "reconnecting" | "offline";
 
@@ -34,9 +35,9 @@ export function usePlaybackSocketSync({
 
     const connect = () => {
       if (cancelled) return;
-      void isPreviewMode().then((preview) => {
+      void Promise.all([isPreviewMode(), hasSessionAuth()]).then(([preview, authed]) => {
         if (cancelled) return;
-        if (preview) {
+        if (preview || !authed) {
           setPhase("offline");
           return;
         }

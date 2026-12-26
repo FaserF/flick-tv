@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { deleteClipboardEntry, fetchClipboardHistory, pushClipboardEntry } from "./handoffApi";
+import { hasSessionAuth } from "./sessionAuth";
 import type { ClipboardEntry } from "./handoffTypes";
 
 export const MAX_CLIPBOARD_HISTORY = 20;
@@ -67,6 +68,7 @@ export function useClipboardSync(params: {
   }, []);
 
   const refresh = useCallback(async () => {
+    if (!(await hasSessionAuth())) return;
     const remote = await fetchClipboardHistory();
     if (remote.length > 0) mergeEntries(remote);
   }, [mergeEntries]);

@@ -16,6 +16,8 @@
 
 html[data-faserf-theme="light"] {
   color-scheme: light;
+  --faserf-accent: oklch(0.49 0.18 265);
+  --faserf-on-accent: oklch(0.99 0.005 265);
   --faserf-settings-canvas: var(--faserf-bg);
   --faserf-settings-card: var(--faserf-surface);
   --faserf-settings-card-high: var(--faserf-surface-2);

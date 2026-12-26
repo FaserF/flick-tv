@@ -8,6 +8,7 @@ import {
   type ManagedUpdateItem,
 } from "../lib/ecosystemApi";
 import { UpdateChangelogSheet } from "./UpdateChangelogSheet";
+import { hasSessionAuth } from "../lib/sessionAuth";
 
 interface UpdateNotificationBannerProps {
   currentVersion?: string;
@@ -52,29 +53,37 @@ export function UpdateNotificationBanner({
       __FASERF_DEMO_RUNTIME_LOADED__?: boolean;
     };
     if (win.FaserfDemo || win.__FASERF_DEMO_CONFIG__ || win.__FASERF_DEMO_RUNTIME_LOADED__) return;
-    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(`${proto}//${window.location.host}/api/ws/updates`);
-    ws.onmessage = (ev) => {
-      try {
-        const msg = JSON.parse(String(ev.data)) as {
-          type?: string;
-          item?: ManagedUpdateItem;
-          items?: ManagedUpdateItem[];
-          channel?: string;
-        };
-        if (msg.channel) setChannel(msg.channel);
-        if (msg.type === "update_available" && msg.item?.has_update) {
-          setAvailable(msg.item);
-          setDismissed(false);
-        } else if (msg.type === "snapshot" && Array.isArray(msg.items)) {
-          const hit = msg.items.find((i) => i.has_update && i.provider_id === "update-source-launcher-ota");
-          if (hit) setAvailable(hit);
+    let ws: WebSocket | null = null;
+    let cancelled = false;
+    void hasSessionAuth().then((authed) => {
+      if (cancelled || !authed) return;
+      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      ws = new WebSocket(`${proto}//${window.location.host}/api/ws/updates`);
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(String(ev.data)) as {
+            type?: string;
+            item?: ManagedUpdateItem;
+            items?: ManagedUpdateItem[];
+            channel?: string;
+          };
+          if (msg.channel) setChannel(msg.channel);
+          if (msg.type === "update_available" && msg.item?.has_update) {
+            setAvailable(msg.item);
+            setDismissed(false);
+          } else if (msg.type === "snapshot" && Array.isArray(msg.items)) {
+            const hit = msg.items.find((i) => i.has_update && i.provider_id === "update-source-launcher-ota");
+            if (hit) setAvailable(hit);
+          }
+        } catch {
+          // Ignore malformed WS payloads.
         }
-      } catch {
-        // Ignore malformed WS payloads.
-      }
+      };
+    });
+    return () => {
+      cancelled = true;
+      ws?.close();
     };
-    return () => ws.close();
   }, []);
 
   const handleSnooze = async () => {
