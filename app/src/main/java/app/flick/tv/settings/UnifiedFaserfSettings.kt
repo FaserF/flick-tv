@@ -137,7 +137,62 @@ fun UnifiedFaserfSettingsHost(
     }
     val liveOsStatus = remember(context, osStatusTick) { PixelOsLiveStatusProvider.read(context) }
     val eco = remember(context) { (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem }
-    val schema = remember(context, cfg, phoneCfg, tuning, ambilightStatusText, isTv, cinemaSettings, castBoundPort, pairedCastPeers, updateState, liveOsStatus, newsletterPrefs, newsletterStatus, activeSoundscape) {
+    val remoteProvider = remember(context, configStore, tuningStore, isTv) {
+        AndroidRemoteSettingsProvider(context, configStore, tuningStore, isTv = isTv)
+    }
+    val haRemoteWsClient = remember(remoteProvider) {
+        de.faserf.hamqtt.HaRemoteSettingsWsClient(
+            localSchemaProvider = { remoteProvider.buildSchema() },
+            localMutator = { req -> remoteProvider.applyMutation(req) },
+        )
+    }
+    val remoteSession = remember(cfg.deviceId, cfg.deviceName, isTv, haRemoteWsClient, videoSettingsScope) {
+        val localId = cfg.deviceId.ifBlank { android.os.Build.MODEL.orEmpty().ifBlank { "android" } }
+        val localName = if (!isTv && cfg.deviceName.equals("Android TV", ignoreCase = true)) {
+            android.os.Build.MODEL.orEmpty().ifBlank { "Android Phone" }
+        } else {
+            cfg.deviceName.ifBlank { "Android Device" }
+        }
+        val hybrid = de.faserf.remotesettings.HybridRemoteSettingsTransport(haTransport = haRemoteWsClient)
+        de.faserf.remotesettings.RemoteSettingsSessionManager(
+            localDeviceId = localId,
+            localDeviceName = localName,
+            localPlatform = if (isTv) de.faserf.remotesettings.RemoteDevicePlatform.ANDROID_TV else de.faserf.remotesettings.RemoteDevicePlatform.ANDROID_PHONE,
+            transport = hybrid,
+            scope = videoSettingsScope,
+            onToast = onMessage,
+        )
+    }
+    val remoteState by remoteSession.state.collectAsState()
+    androidx.compose.runtime.DisposableEffect(remoteSession, haRemoteWsClient, cfg.haUrl, cfg.haToken, cfg.deviceId) {
+        val secret = cfg.mqttPassword.ifBlank { cfg.haToken }
+        if (cfg.haUrl.isNotBlank() && cfg.haToken.isNotBlank() && cfg.deviceId.isNotBlank()) {
+            haRemoteWsClient.connect(cfg.haUrl, cfg.haToken, cfg.deviceId, secret)
+        }
+        remoteSession.start()
+        onDispose {
+            remoteSession.stop()
+            haRemoteWsClient.disconnect()
+        }
+    }
+    val deviceSwitcher = remember(remoteState.devices, remoteState.selectedDeviceId, remoteState.syncStatusLabel, remoteSession) {
+        de.faserf.settingsui.SettingsDeviceSwitcher(
+            devices = remoteState.devices.map { d ->
+                de.faserf.settingsui.SettingsDeviceTarget(
+                    id = d.deviceId,
+                    name = d.name,
+                    platform = d.platform.wireId,
+                    online = d.online,
+                    isLocal = d.isLocal,
+                    lastSeenLabel = d.lastSeenIso,
+                )
+            },
+            selectedDeviceId = remoteState.selectedDeviceId,
+            onSelectDevice = { id -> remoteSession.selectDevice(id) },
+            statusLabel = remoteState.syncStatusLabel.takeIf { it.isNotBlank() },
+        )
+    }
+    val schema = remember(context, cfg, phoneCfg, tuning, ambilightStatusText, isTv, cinemaSettings, castBoundPort, pairedCastPeers, updateState, liveOsStatus, newsletterPrefs, newsletterStatus, activeSoundscape, deviceSwitcher) {
         val osAndLauncher = buildOsAndLauncherSections(
             context = context, configStore = configStore, tuningStore = tuningStore,
             phoneCfg = phoneCfg,
@@ -372,6 +427,7 @@ fun UnifiedFaserfSettingsHost(
         SettingsSchema(
             sections = sections,
             tvTopLevelOrder = tvOrder,
+            deviceSwitcher = deviceSwitcher,
             accountHeader = SettingsAccountHeader(
                 displayName = displayDevice,
                 subtitle = if (cfg.hermesConfigured) "Connected to Hermes Hub" else "Offline / Local Mode",
@@ -383,7 +439,20 @@ fun UnifiedFaserfSettingsHost(
         )
     }
 
-    val deepLinkedSection = resolveDeepLinkedSettingsSection(activeDeepLinkId, schema.sections, isTv)
+    val activeSchema = remember(schema, remoteState.isViewingRemote, remoteState.activeRemoteSchema, deviceSwitcher, remoteSession) {
+        val remote = remoteState.activeRemoteSchema
+        if (remoteState.isViewingRemote && remote != null) {
+            de.faserf.settingsui.RemoteSettingsSchemaAdapter.toSettingsSchema(
+                remote = remote,
+                deviceSwitcher = deviceSwitcher,
+                onMutate = { req -> remoteSession.requestMutation(req) },
+            )
+        } else {
+            schema
+        }
+    }
+
+    val deepLinkedSection = resolveDeepLinkedSettingsSection(activeDeepLinkId, activeSchema.sections, isTv)
     if (deepLinkedSection != null && initialEntryId.isNullOrBlank()) {
         DeepLinkedSettingsSectionHost(
             section = deepLinkedSection,
@@ -395,12 +464,12 @@ fun UnifiedFaserfSettingsHost(
         )
     } else if (isTv) {
         de.faserf.settingsui.GoogleTvStreamerSettingsShell(
-            schema = schema, title = "Settings", soundscapeEngine = activeSoundscape,
+            schema = activeSchema, title = "Settings", soundscapeEngine = activeSoundscape,
             onDismissOverlay = onExit, modifier = modifier,
         )
     } else {
         AdaptiveFaserfSettingsHost(
-            schema = schema,
+            schema = activeSchema,
             title = "Settings",
             isTv = false,
             isDark = isSystemInDarkTheme(),
@@ -409,6 +478,14 @@ fun UnifiedFaserfSettingsHost(
             initialEntryId = initialEntryId,
             onExit = onExit,
             modifier = modifier,
+        )
+    }
+
+    remoteState.pendingConfirmation?.let { pending ->
+        de.faserf.settingsui.RemoteConfirmationDialog(
+            pending = pending,
+            onConfirm = { remoteSession.confirmPendingMutation() },
+            onDismiss = { remoteSession.dismissPendingConfirmation() },
         )
     }
 

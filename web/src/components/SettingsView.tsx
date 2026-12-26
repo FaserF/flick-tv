@@ -25,6 +25,19 @@ import {
 } from "../lib/faserfCoreBridge";
 import { fetchPluginSyncState, pushPluginSync } from "../lib/pluginsApi";
 import { applySpatialDepth, applyTheme, readStoredSpatialDepth, readStoredTheme, type SpatialDepthMode, type ThemeMode } from "../lib/theme";
+import {
+  applyOptimisticEntryMutation,
+  fetchFleetDevices,
+  fetchRemoteSettingsSchema,
+  mutateRemoteSetting,
+} from "../lib/remoteSettingsApi";
+import type {
+  RemoteDeviceDescriptor,
+  RemoteSettingsMutationRequest,
+  RemoteSettingsSchema,
+} from "../lib/remoteSettingsTypes";
+import { FleetDeviceSwitcherBar, RemoteDeviceSettingsPanel } from "./RemoteDeviceSettingsPanel";
+import { HaExclusionsCard } from "./HaExclusionsCard";
 import { MediaHubSettingsSection } from "./media/MediaHubSettingsSection";
 import { PermissionsCapabilitiesPanel } from "./pwa/PermissionsCapabilitiesPanel";
 
@@ -73,6 +86,83 @@ export function SettingsView({
   });
   const [syncing, setSyncing] = useState(false);
   const [activePillar, setActivePillar] = useState<SettingsTopPillarId>("launcher_settings");
+  const localWebDevice: RemoteDeviceDescriptor = {
+    deviceId: "web_local",
+    name: APP_IDENTITY.name || "Web App",
+    platform: "web_pwa",
+    online: true,
+    isLocal: true,
+  };
+  const [fleetDevices, setFleetDevices] = useState<RemoteDeviceDescriptor[]>([localWebDevice]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string>("web_local");
+  const [remoteSchema, setRemoteSchema] = useState<RemoteSettingsSchema | null>(null);
+  const [remoteLoading, setRemoteLoading] = useState(false);
+  const [remoteError, setRemoteError] = useState<string | null>(null);
+  const [remoteStatus, setRemoteStatus] = useState<string>("");
+
+  useEffect(() => {
+    fetchFleetDevices().then((list) => {
+      if (list.length > 0) {
+        setFleetDevices([localWebDevice, ...list.filter((d) => d.deviceId !== "web_local")]);
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSelectDevice = async (deviceId: string) => {
+    setSelectedDeviceId(deviceId);
+    setRemoteError(null);
+    if (deviceId === "web_local") {
+      setRemoteSchema(null);
+      setRemoteStatus("Local");
+      return;
+    }
+    const target = fleetDevices.find((d) => d.deviceId === deviceId);
+    if (target && !target.online) {
+      setRemoteSchema(null);
+      setRemoteError(`${target.name} is offline`);
+      setRemoteStatus("Offline");
+      return;
+    }
+    setRemoteLoading(true);
+    setRemoteStatus("Connecting…");
+    try {
+      const schema = await fetchRemoteSettingsSchema(deviceId);
+      setRemoteSchema(schema);
+      setRemoteStatus(`Live · ${schema.transport ?? "ha_ws"}`);
+    } catch (err) {
+      setRemoteSchema(null);
+      setRemoteError(err instanceof Error ? err.message : "Unable to load remote settings");
+      setRemoteStatus("Unavailable");
+    } finally {
+      setRemoteLoading(false);
+    }
+  };
+
+  const handleRemoteMutate = async (req: RemoteSettingsMutationRequest) => {
+    if (!remoteSchema) return;
+    const prev = remoteSchema;
+    setRemoteSchema(applyOptimisticEntryMutation(prev, req));
+    setRemoteStatus("Syncing…");
+    setRemoteError(null);
+    try {
+      const res = await mutateRemoteSetting(req);
+      if (!res.ok) {
+        setRemoteSchema(prev);
+        setRemoteError(res.error ?? "Mutation rejected");
+        setRemoteStatus("Rollback");
+        return;
+      }
+      if (res.updatedSchema) {
+        setRemoteSchema(res.updatedSchema);
+      }
+      setRemoteStatus(`Live · r${res.revision}`);
+    } catch (err) {
+      setRemoteSchema(prev);
+      setRemoteError(err instanceof Error ? err.message : "Network error");
+      setRemoteStatus("Rollback");
+    }
+  };
 
   const repoUrl = FaserfGithubLinks.repoUrl(APP_IDENTITY.repoSlug);
   const docsUrl = FaserfGithubLinks.docsUrl(APP_IDENTITY.repoSlug, "docs");
@@ -147,6 +237,23 @@ export function SettingsView({
 
   return (
     <div className="space-y-6">
+      {fleetDevices.length > 1 && (
+        <FleetDeviceSwitcherBar
+          devices={fleetDevices}
+          selectedDeviceId={selectedDeviceId}
+          syncStatusLabel={remoteStatus || undefined}
+          onSelectDevice={handleSelectDevice}
+        />
+      )}
+      {selectedDeviceId !== "web_local" ? (
+        <RemoteDeviceSettingsPanel
+          schema={remoteSchema}
+          loading={remoteLoading}
+          error={remoteError}
+          onMutate={handleRemoteMutate}
+        />
+      ) : (
+        <>
       <div>
         <h1 className="text-3xl font-bold tracking-tight text-[var(--faserf-text)] sm:text-4xl">{t("settings.title")}</h1>
         <p className="mt-0.5 text-sm text-[var(--faserf-text-muted)]">{t("settings.subtitle")}</p>
@@ -329,6 +436,8 @@ export function SettingsView({
           In-App Settings
         </h2>
 
+      <HaExclusionsCard />
+
       <section className="space-y-3 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-text">
@@ -483,6 +592,8 @@ export function SettingsView({
           </a>
         </div>
       </section>
+        </>
+      )}
     </div>
   );
 }

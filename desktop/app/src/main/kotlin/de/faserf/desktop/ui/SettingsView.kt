@@ -75,6 +75,45 @@ fun SettingsView(
     val pairedPeers by controller.cast.pairedPeers.collectAsState()
     val i18nBundle = LocalDesktopI18n.current
     val scope = rememberCoroutineScope()
+    val localDeviceId = remember {
+        runCatching { java.net.InetAddress.getLocalHost().hostName.ifBlank { "windows-desktop" } }.getOrDefault("windows-desktop")
+    }
+    val localRemoteProvider = remember(localDeviceId, controller) {
+        de.faserf.desktop.state.DesktopRemoteSettingsProvider(
+            deviceId = localDeviceId,
+            deviceName = localDeviceId,
+            preferencesProvider = { controller.state.value.preferences },
+            onUpdatePreferences = { block -> controller.updatePreferences(block) },
+        )
+    }
+    val desktopHaWs = remember(localRemoteProvider) {
+        de.faserf.desktop.companion.DesktopHaSyncClient(
+            localSchemaProvider = { localRemoteProvider.buildSchema() },
+            localMutator = { req -> localRemoteProvider.applyMutation(req) },
+        )
+    }
+    val remoteSession = remember(localDeviceId, desktopHaWs, scope) {
+        de.faserf.remotesettings.RemoteSettingsSessionManager(
+            localDeviceId = localDeviceId,
+            localDeviceName = localDeviceId,
+            localPlatform = de.faserf.remotesettings.RemoteDevicePlatform.WINDOWS_DESKTOP,
+            transport = de.faserf.remotesettings.HybridRemoteSettingsTransport(haTransport = desktopHaWs),
+            scope = scope,
+        )
+    }
+    val remoteState by remoteSession.state.collectAsState()
+    androidx.compose.runtime.DisposableEffect(remoteSession, desktopHaWs, state.preferences.haUrl) {
+        val haTok = controller.getSecret("ha_access_token")
+        val haSec = controller.getSecret("ha_device_secret").ifBlank { haTok }
+        if (state.preferences.haUrl.isNotBlank() && haTok.isNotBlank()) {
+            desktopHaWs.connect(state.preferences.haUrl, haTok, localDeviceId, haSec)
+        }
+        remoteSession.start()
+        onDispose {
+            remoteSession.stop()
+            desktopHaWs.disconnect()
+        }
+    }
     var activePillar by remember { mutableStateOf(DesktopSettingsPillarId.OS_SETTINGS) }
     var mediaHubUrl by remember(state.preferences.mediaHubBaseUrl) { mutableStateOf(state.preferences.mediaHubBaseUrl) }
     var accountUrl by remember(state.preferences.launcherAccountBaseUrl) { mutableStateOf(state.preferences.launcherAccountBaseUrl) }
@@ -116,6 +155,38 @@ fun SettingsView(
             badge = "WINDOWS 11 · DCOMP",
             leadingIcon = Icons.Default.Settings,
         )
+
+        if (remoteState.devices.size > 1) {
+            de.faserf.desktop.shell.DesktopDeviceSwitcherBar(
+                devices = remoteState.devices,
+                selectedDeviceId = remoteState.selectedDeviceId,
+                syncStatusLabel = remoteState.syncStatusLabel,
+                onSelectDevice = { remoteSession.selectDevice(it) },
+            )
+        }
+
+        if (remoteState.isViewingRemote) {
+            val remoteSchema = remoteState.activeRemoteSchema
+            if (remoteState.loading) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                Text("Loading remote device settings…", color = DesktopColors.TextMuted)
+            } else if (remoteSchema != null) {
+                de.faserf.desktop.shell.DesktopRemoteSettingsRenderer(
+                    schema = remoteSchema,
+                    onMutate = { req -> remoteSession.requestMutation(req) },
+                )
+            } else if (!remoteState.lastError.isNullOrBlank()) {
+                Text(remoteState.lastError.orEmpty(), color = MaterialTheme.colorScheme.error)
+            }
+            remoteState.pendingConfirmation?.let { pending ->
+                de.faserf.desktop.shell.DesktopRemoteConfirmationDialog(
+                    pending = pending,
+                    onConfirm = { remoteSession.confirmPendingMutation() },
+                    onDismiss = { remoteSession.dismissPendingConfirmation() },
+                )
+            }
+            return@FaserfScrollableColumn
+        }
 
         // Canonical 5-pillar top navigation from SettingsTopPillarSpec.
         FlowRow(

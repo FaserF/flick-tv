@@ -37,6 +37,8 @@ class DesktopCompanionServer(
     },
     private val onSettingsSnapshot: () -> JSONObject = { JSONObject() },
     private val onSettingsPatch: (JSONObject) -> JSONObject = { JSONObject().put("ok", true) },
+    private val onRemoteSettingsSchema: (() -> JSONObject)? = null,
+    private val onRemoteSettingsMutate: ((JSONObject) -> JSONObject)? = null,
     private val onOmniDeskStatus: () -> JSONObject = { JSONObject().put("ok", true) },
     private val onOmniDeskCommand: (String, JSONObject) -> JSONObject = { action, _ ->
         JSONObject().put("ok", false).put("action", action)
@@ -301,6 +303,16 @@ class DesktopCompanionServer(
                 sendJson(ex, 200, JSONObject().put("ok", true).put("settings", onSettingsSnapshot()))
             method == "POST" && path == "/api/v1/settings/patch" ->
                 sendJson(ex, 200, onSettingsPatch(readJson(ex).optJSONObject("patch") ?: JSONObject()))
+            method == "GET" && path == "/api/v1/settings/schema" -> {
+                val schema = onRemoteSettingsSchema?.invoke()
+                if (schema != null) sendJson(ex, 200, JSONObject().put("ok", true).put("schema", schema))
+                else sendJson(ex, 503, JSONObject().put("ok", false).put("error", "Remote settings schema unavailable"))
+            }
+            method == "POST" && path == "/api/v1/settings/mutate" -> {
+                val res = onRemoteSettingsMutate?.invoke(readJson(ex))
+                    ?: JSONObject().put("ok", false).put("error", "Remote settings mutator unavailable")
+                sendJson(ex, if (res.optBoolean("ok", false)) 200 else 400, res)
+            }
             method == "GET" && path == "/api/v1/omnidesk/status" ->
                 sendJson(ex, 200, onOmniDeskStatus())
             method == "POST" && path == "/api/v1/omnidesk/command" -> {

@@ -59,6 +59,8 @@ class TvCompanionServer(
     var onUpdateInstall: ((String, String?) -> JSONObject)? = null
     var onSettingsSnapshot: (() -> JSONObject)? = null
     var onSettingsPatch: ((JSONObject) -> JSONObject)? = null
+    var onRemoteSettingsSchema: (() -> JSONObject)? = null
+    var onRemoteSettingsMutate: ((JSONObject) -> JSONObject)? = null
     var onBackupExport: (() -> JSONObject)? = null
     var onBackupRestore: ((JSONObject) -> JSONObject)? = null
 
@@ -326,6 +328,16 @@ class TvCompanionServer(
             }
             req.method == "GET" && path == "/api/v1/settings/snapshot" -> JSONObject().put("ok", true).put("settings", onSettingsSnapshot?.invoke() ?: JSONObject())
             req.method == "POST" && path == "/api/v1/settings/patch" -> onSettingsPatch?.invoke(readJsonBody(input, req.contentLength).optJSONObject("patch") ?: JSONObject()) ?: JSONObject().put("ok", true)
+            req.method == "GET" && path == "/api/v1/settings/schema" -> {
+                val schema = onRemoteSettingsSchema?.invoke()
+                if (schema != null) JSONObject().put("ok", true).put("schema", schema)
+                else JSONObject().put("ok", false).put("error", "Remote settings schema provider unavailable")
+            }
+            req.method == "POST" && path == "/api/v1/settings/mutate" -> {
+                val body = readJsonBody(input, req.contentLength)
+                onRemoteSettingsMutate?.invoke(body)
+                    ?: JSONObject().put("ok", false).put("error", "Remote settings mutator unavailable")
+            }
             req.method == "POST" && path == "/api/v1/backup/export" -> onBackupExport?.invoke() ?: JSONObject().put("ok", false).put("error", "Backup handler unavailable")
             req.method == "POST" && path == "/api/v1/backup/restore" -> onBackupRestore?.invoke(readJsonBody(input, req.contentLength)) ?: JSONObject().put("ok", false).put("error", "Restore handler unavailable")
             else -> {
