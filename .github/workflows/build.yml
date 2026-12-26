@@ -69,9 +69,19 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
         with:
-          cache-read-only: false
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Cache Android SDK 37.1
+        id: cache-sdk
+        uses: actions/cache@v5
+        with:
+          path: |
+            ${{ env.ANDROID_SDK_ROOT }}/platforms/android-37.1
+            ${{ env.ANDROID_SDK_ROOT }}/build-tools/37.0.0
+          key: android-sdk-37.1-bt-37.0.0-${{ runner.os }}
 
       - name: Install Android SDK 37.1
+        if: steps.cache-sdk.outputs.cache-hit != 'true'
         run: sdkmanager 'platforms;android-37.1' 'build-tools;37.0.0'
 
       - name: Ensure Gitleaks CLI on PATH
@@ -165,9 +175,19 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
         with:
-          cache-read-only: false
+          cache-read-only: true
+
+      - name: Cache Android SDK 37.1
+        id: cache-sdk
+        uses: actions/cache@v5
+        with:
+          path: |
+            ${{ env.ANDROID_SDK_ROOT }}/platforms/android-37.1
+            ${{ env.ANDROID_SDK_ROOT }}/build-tools/37.0.0
+          key: android-sdk-37.1-bt-37.0.0-${{ runner.os }}
 
       - name: Install Android SDK 37.1
+        if: steps.cache-sdk.outputs.cache-hit != 'true'
         run: sdkmanager 'platforms;android-37.1' 'build-tools;37.0.0'
 
       - name: Decode Release Keystore (if configured)
@@ -357,7 +377,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
         with:
-          cache-read-only: false
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
@@ -416,6 +436,7 @@ jobs:
             smarthome-launcher/desktop/app/build/dist/*.exe
             smarthome-launcher/desktop/app/build/dist/*.msi
           if-no-files-found: warn
+          retention-days: 5
 
   virtual-android-e2e:
     needs: build-apk

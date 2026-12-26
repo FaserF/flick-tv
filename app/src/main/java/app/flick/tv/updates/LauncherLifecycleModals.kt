@@ -57,7 +57,8 @@ internal fun LauncherStartupLifecycleEffect(
 ) {
     val prefs = remember(activity) { UpdatePreferencesStore(activity) }
     val skipForE2e = remember(activity) {
-        ActivityManager.isRunningInUserTestHarness() ||
+        (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q &&
+            ActivityManager.isRunningInUserTestHarness()) ||
             activity.intent?.getBooleanExtra("faserf_e2e_skip_setup", false) == true
     }
     var lifecycleHandled by remember { mutableStateOf(false) }
