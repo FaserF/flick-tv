@@ -9,7 +9,7 @@ class HeaderNavigationModelTest {
     private val allTabs = LauncherTab.entries.toList()
 
     @Test
-    fun `smart grouping compresses all 11 tabs into 6 focused slots and 4 resting slots`() {
+    fun `smart grouping compresses all 11 tabs into 6 focused slots and 5 resting slots keeping More visible`() {
         val focusedSlots = computeHeaderSlots(allTabs, selected = LauncherTab.ForYou, groupingEnabled = true, headerFocused = true)
         assertEquals(6, focusedSlots.size)
         assertEquals(
@@ -18,7 +18,7 @@ class HeaderNavigationModelTest {
         )
         val restingSlots = computeHeaderSlots(allTabs, selected = LauncherTab.ForYou, groupingEnabled = true, headerFocused = false)
         assertEquals(
-            listOf("Start", "Media", "Music", "Home"),
+            listOf("Start", "Media", "Music", "Home", "More"),
             restingSlots.map { it.label },
         )
         val hermesSelectedResting = computeHeaderSlots(allTabs, selected = LauncherTab.Hermes, groupingEnabled = true, headerFocused = false)

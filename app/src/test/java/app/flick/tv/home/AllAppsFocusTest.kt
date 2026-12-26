@@ -60,4 +60,14 @@ class AllAppsFocusTest {
         assertEquals(listOf("com.netflix.ninja"), sections.first { it.id == "favorites" }.apps.map { it.packageName })
         assertEquals(listOf("de.faserf.virtual.hermes"), sections.first { it.id == "integrated" }.apps.map { it.packageName })
     }
+
+    @Test fun categorizedInitialFocusTargetsFirstSectionInsteadOfAlphabeticalHead() {
+        val sections = listOf(
+            TvAppCategorySection("favorites", "Favorites", listOf(AppEntry("com.netflix.ninja", "Netflix", null))),
+            TvAppCategorySection("system", "System", listOf(AppEntry("com.android.settings", "Settings", null))),
+        )
+        assertEquals("com.netflix.ninja", categorizedDrawerInitialFocusTarget(sections, "com.android.settings"))
+        assertEquals("com.netflix.ninja", categorizedDrawerInitialFocusTarget(sections, null))
+        assertNull(categorizedDrawerInitialFocusTarget(emptyList(), "com.netflix.ninja"))
+    }
 }

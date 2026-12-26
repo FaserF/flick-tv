@@ -107,7 +107,7 @@ internal fun computeHeaderSlots(
             }
         }
     }
-    if (overflowTabs.isNotEmpty() && (headerFocused || selected in OVERFLOW_GROUP_TABS)) {
+    if (overflowTabs.isNotEmpty()) {
         slots.add(
             HeaderSlot(
                 id = "hub_more",

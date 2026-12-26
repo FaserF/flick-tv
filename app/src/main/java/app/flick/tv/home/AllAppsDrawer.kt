@@ -20,10 +20,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
@@ -107,6 +110,7 @@ private fun isMediaOrStreamingApp(app: AppEntry): Boolean {
  * - Exact same 142.dp x 16:9 [AppCard] tiles across categorized rows and filtered grids
  * - Unified Google Sans Flex typography from [MaterialTheme.typography]
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun AllAppsDrawer(
     state: HomeState,
@@ -140,6 +144,10 @@ internal fun AllAppsDrawer(
     val focusTarget = remember(packages, focusedApp, lastFocusedIndex) {
         drawerFocusTarget(packages, focusedApp, lastFocusedIndex)
     }
+    val firstSectionTarget = remember(sections, focusedApp) {
+        categorizedDrawerInitialFocusTarget(sections, focusedApp)
+    }
+    val fallbackChipRequester = remember { FocusRequester() }
     var focusPending by remember { mutableStateOf(true) }
     var chipFocused by remember { mutableStateOf(false) }
 
@@ -147,18 +155,31 @@ internal fun AllAppsDrawer(
     LaunchedEffect(interactive) {
         if (interactive && !chipFocused) focusPending = true
     }
+    LaunchedEffect(interactive, filteredApps.isEmpty(), windowFocused) {
+        if (interactive && windowFocused && filteredApps.isEmpty()) {
+            runCatching { fallbackChipRequester.requestFocus() }
+        }
+    }
 
     val tileWidth = 142.dp
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0xD8040814))
+            .background(Color(0xFF060A14))
+            .background(
+                Brush.verticalGradient(
+                    0.0f to Color(0xFF0D1729),
+                    0.35f to Color(0xFF060A14),
+                    1.0f to Color(0xFF04070F),
+                ),
+            )
             .pointerInput(Unit) { detectTapGestures(onTap = {}) },
     ) {
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(start = 44.dp, end = 44.dp, top = 92.dp, bottom = 20.dp)
+                .padding(start = 44.dp, end = 44.dp, top = 40.dp, bottom = 20.dp)
+                .focusProperties { exit = { FocusRequester.Cancel } }
                 .focusGroup(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -204,7 +225,9 @@ internal fun AllAppsDrawer(
                             filter = f
                             focusPending = false
                         },
-                        modifier = Modifier.onFocusChanged { chipFocused = it.isFocused },
+                        modifier = Modifier
+                            .let { m -> if (f == AllAppsFilter.All) m.focusRequester(fallbackChipRequester) else m }
+                            .onFocusChanged { chipFocused = it.isFocused },
                         shape = ClickableSurfaceDefaults.shape(CircleShape),
                         colors = ClickableSurfaceDefaults.colors(
                             containerColor = if (active) Color(0x33FFFFFF) else Color(0x18FFFFFF),
@@ -274,7 +297,7 @@ internal fun AllAppsDrawer(
                                         app = app,
                                         tileWidth = tileWidth,
                                         isPinned = app.packageName in pinnedPackages,
-                                        shouldRequestInitialFocus = focusPending && sIdx == 0 && focusTarget == app.packageName,
+                                        shouldRequestInitialFocus = focusPending && sIdx == 0 && firstSectionTarget == app.packageName,
                                         interactive = interactive,
                                         windowFocused = windowFocused,
                                         canManage = HomePolicy.canManage(state.settings),
@@ -418,6 +441,15 @@ private fun TvAllAppsTile(
             modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
         )
     }
+}
+
+internal fun categorizedDrawerInitialFocusTarget(
+    sections: List<TvAppCategorySection>,
+    focusedPackage: String?,
+): String? {
+    val firstSectionPackages = sections.firstOrNull()?.apps?.map { it.packageName }.orEmpty()
+    if (firstSectionPackages.isEmpty()) return null
+    return focusedPackage?.takeIf { it in firstSectionPackages } ?: firstSectionPackages.first()
 }
 
 /** Package identity survives reorder; removal selects the nearest remaining position. */

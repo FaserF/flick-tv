@@ -106,6 +106,7 @@ fun FlickScreen(
     onOpenVideoHub: () -> Unit = {},
     onOpenUnifiedSettings: (() -> Unit)? = null,
     onMoveToHeader: (() -> Unit)? = null,
+    onPanelOpenChanged: (Boolean) -> Unit = {},
     channels: List<TvHomeChannelConfig> = emptyList(),
     heroBrowse: HeroWallpaperController? = null,
     onOpenHeroDetail: (SeerrWallpaperItem) -> Unit = {},
@@ -309,7 +310,17 @@ fun FlickScreen(
         onLastHomeShortcutAtMs = { lastHomeShortcutAtMs = it },
     )
 
-    LaunchedEffect(panel) { if (panel != null) { if (panel?.isOverlay() == false) retainedPanel = panel; hadPanel = true }; panelVisibility.targetState = panel != null && panel?.isOverlay() == false }
+    val moveToHeaderWithTopScroll: (() -> Unit)? = onMoveToHeader?.let { move ->
+        {
+            shortcutScope.launch { runCatching { homeListState.animateScrollToItem(0) } }
+            move()
+        }
+    }
+    LaunchedEffect(panel) {
+        onPanelOpenChanged(panel != null)
+        if (panel != null) { if (panel?.isOverlay() == false) retainedPanel = panel; hadPanel = true }
+        panelVisibility.targetState = panel != null && panel?.isOverlay() == false
+    }
     BackHandler {
         onUserActivity()
         if (panel != null) { closePanel(); moving = null; lastBackPressMs = 0L; return@BackHandler }
@@ -345,7 +356,7 @@ fun FlickScreen(
                 // inter-row Up movement immediately on KeyDown without coroutine delay.
                 false
             },
-            onMoveToHeader = onMoveToHeader, onMoveOrderChange = { moveOrder = it },
+            onMoveToHeader = moveToHeaderWithTopScroll, onMoveOrderChange = { moveOrder = it },
             onCommitMove = { actions.reorderApps(profile.id, moveOrder.filter(byPackage::containsKey)); moving = null },
         )
     }) {
