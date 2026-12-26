@@ -18,7 +18,7 @@ Team event and comment translator for HA KaderManager with read_only and full_ac
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `enabled` | `bool` | `false` | Translate team events and comments from Home Assistant KaderManager. |
-| `access_mode` | `list(read_only|full_access)` | `read_only` | Select read_only or full_access depending on probed write capability. |
+| `access_mode` | `list(read_only\|full_access)` | `read_only` | Select read_only or full_access depending on probed write capability. |
 | `include_events` | `bool` | `true` | Emit notifications for trainings, matches, and schedule updates. |
 | `include_comments` | `bool` | `true` | Emit notifications for new team comments and replies. |
 | `remind_unanswered` | `bool` | `true` | Elevate unanswered RSVP reminder alerts to priority 4. |
