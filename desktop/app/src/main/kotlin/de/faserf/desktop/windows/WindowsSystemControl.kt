@@ -137,7 +137,8 @@ object WindowsSystemControl {
             }
             "lock" -> runProcess("rundll32.exe", "user32.dll,LockWorkStation", action = norm)
             "sleep" -> runProcess("rundll32.exe", "powrprof.dll,SetSuspendState", "0,1,0", action = norm)
-            "monitor_off" -> {
+            "mute" -> executeAction("mute_toggle", params)
+            "display_off", "monitor_off" -> {
                 val ok = if (isWindows()) {
                     runCatching {
                         User32SysApi.INSTANCE.SendMessageW(
@@ -154,7 +155,7 @@ object WindowsSystemControl {
                 JSONObject().put("ok", ok).put("action", norm)
             }
             "audio_outputs" -> listAudioOutputs()
-            "set_audio_output" -> setAudioOutput(params.optString("name"))
+            "set_audio_output", "audio_output" -> setAudioOutput(params.optString("name", params.optString("value")))
             else -> JSONObject().put("ok", false).put("error", "Unknown system action: $norm")
         }
     }

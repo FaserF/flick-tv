@@ -21,13 +21,18 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -46,10 +51,13 @@ import de.faserf.desktop.ui.handoff.DesktopHandoffModal
 import de.faserf.desktop.ui.handoff.DesktopWanApprovalDialog
 
 /** Root adaptive Windows 11 Desktop / 10-ft TV Mode shell powered by [FaserfNavigationScaffold]. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun DesktopShell(
     controller: DesktopAppController,
     onToggleFullscreen: () -> Unit = {},
+    remoteAgentState: RemoteAgentPanelState = RemoteAgentPanelState(),
+    remoteAgentCallbacks: RemoteAgentPanelCallbacks = RemoteAgentPanelCallbacks(),
 ) {
     val state by controller.state.collectAsState()
     val senderState by controller.cast.senderState.collectAsState()
@@ -68,8 +76,41 @@ fun DesktopShell(
             var sidebarExpanded by remember { mutableStateOf(true) }
             var showSetupWizard by remember { mutableStateOf(false) }
             var setupDismissed by remember { mutableStateOf(false) }
+            val backStack = remember { mutableStateListOf<DesktopRoute>() }
+            val forwardStack = remember { mutableStateListOf<DesktopRoute>() }
+            var lastRoute by remember { mutableStateOf(state.route) }
+            var navigatingHistory by remember { mutableStateOf(false) }
             val musicCtl = controller.musicController
             val musicState by musicCtl.state.collectAsState()
+
+            LaunchedEffect(state.route) {
+                val current = state.route
+                if (navigatingHistory) {
+                    navigatingHistory = false
+                    lastRoute = current
+                } else if (current != lastRoute) {
+                    backStack.add(lastRoute)
+                    if (backStack.size > 32) backStack.removeAt(0)
+                    forwardStack.clear()
+                    lastRoute = current
+                }
+            }
+
+            fun navigateBack() {
+                if (backStack.isEmpty()) return
+                val prev = backStack.removeAt(backStack.lastIndex)
+                forwardStack.add(state.route)
+                navigatingHistory = true
+                controller.navigate(prev)
+            }
+
+            fun navigateForward() {
+                if (forwardStack.isEmpty()) return
+                val next = forwardStack.removeAt(forwardStack.lastIndex)
+                backStack.add(state.route)
+                navigatingHistory = true
+                controller.navigate(next)
+            }
 
             val sections = desktopNavSections(
                 prefs = state.preferences,
@@ -82,10 +123,32 @@ fun DesktopShell(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(palette.background)
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                if (event.type == PointerEventType.Press) {
+                                    when (event.button) {
+                                        PointerButton.Back -> {
+                                            navigateBack()
+                                            event.changes.forEach { it.consume() }
+                                        }
+                                        PointerButton.Forward -> {
+                                            navigateForward()
+                                            event.changes.forEach { it.consume() }
+                                        }
+                                        else -> Unit
+                                    }
+                                }
+                            }
+                        }
+                    }
                     .onPreviewKeyEvent { event ->
                         val combo = formatKeyCombo(event) ?: return@onPreviewKeyEvent false
                         val action = resolveHotkeyAction(combo, state.preferences.hotkeys) ?: return@onPreviewKeyEvent false
                         when (action) {
+                            "navBack" -> navigateBack()
+                            "navForward" -> navigateForward()
                             "playPause" -> controller.togglePause()
                             "toggleFullscreen" -> onToggleFullscreen()
                             "seekBackward" -> controller.seekBy(-10.0)
@@ -95,6 +158,11 @@ fun DesktopShell(
                             "toggleMute" -> controller.toggleMute()
                             "back" -> when {
                                 state.showQuickSearch -> controller.toggleQuickSearch(false)
+                                showSetupWizard -> showSetupWizard = false
+                                handoffOpen || state.showCastSheet -> {
+                                    controller.universalHandoff.closeModal()
+                                    controller.toggleCastSheet(false)
+                                }
                                 state.playback != null -> controller.stopPlayback()
                                 else -> controller.toggleCastSheet(false)
                             }
@@ -183,6 +251,8 @@ fun DesktopShell(
                             controller = controller,
                             scope = scope,
                             onOpenSetupWizard = { showSetupWizard = true },
+                            remoteAgentState = remoteAgentState,
+                            remoteAgentCallbacks = remoteAgentCallbacks,
                         )
                     }
                 }
@@ -238,6 +308,14 @@ fun DesktopShell(
                         onDecision = { approved, remember ->
                             controller.universalHandoff.resolveWanApproval(approved, remember)
                         },
+                    )
+                }
+
+                remoteAgentState.pendingApprovals.firstOrNull()?.let { req ->
+                    RemoteApprovalDialog(
+                        request = req,
+                        onApprove = { remoteAgentCallbacks.onApprovePending(req.id) },
+                        onDeny = { remoteAgentCallbacks.onDenyPending(req.id) },
                     )
                 }
 

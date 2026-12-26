@@ -5,12 +5,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -33,6 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.DesktopCache
 import de.faserf.desktop.i18n.tr
+import de.faserf.desktop.shell.FaserfContextMenuArea
+import de.faserf.desktop.shell.FaserfScrollableColumn
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopSwitchCraftController
 import de.faserf.desktop.state.SwitchCraftUiState
@@ -71,8 +73,9 @@ fun SwitchCraftView(controller: DesktopAppController) {
         "library" to "Library & Stacks",
     )
 
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+    FaserfScrollableColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -109,14 +112,18 @@ fun SwitchCraftView(controller: DesktopAppController) {
         }
 
         if (ui.lastOutput.isNotBlank()) {
-            GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(tr("desk_sc_output"), color = DesktopColors.TextMuted, style = MaterialTheme.typography.labelSmall)
-                    Text(
-                        ui.lastOutput.take(6000),
-                        color = DesktopColors.TextPrimary,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                    )
+            FaserfContextMenuArea(
+                items = { desktopContextMenuItems(copyLabel = "Copy Output", copyText = ui.lastOutput) },
+            ) {
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(tr("desk_sc_output"), color = DesktopColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            ui.lastOutput.take(6000),
+                            color = DesktopColors.TextPrimary,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        )
+                    }
                 }
             }
         }

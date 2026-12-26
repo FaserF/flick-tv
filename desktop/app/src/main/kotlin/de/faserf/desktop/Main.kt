@@ -6,16 +6,20 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import de.faserf.control.ControlDispatcher
 import de.faserf.desktop.control.DesktopControlCli
 import de.faserf.desktop.control.DesktopControlServer
 import de.faserf.desktop.control.DesktopControlTarget
 import de.faserf.desktop.control.DesktopLogBuffer
 import de.faserf.desktop.state.DesktopAppController
+import de.faserf.desktop.state.DesktopRemoteAgentController
 import de.faserf.desktop.state.DesktopRoute
 import de.faserf.desktop.style.DesktopWallpaperStyleStore
 import de.faserf.desktop.ui.DesktopShell
 import de.faserf.desktop.ui.LocalDirectCompositionHost
+import de.faserf.desktop.ui.toPanelCallbacks
+import de.faserf.desktop.ui.toPanelState
 import de.faserf.desktop.windows.DesktopSystemTray
 import de.faserf.desktop.windows.LauncherWindowsSupport
 import de.faserf.desktop.windows.WindowsToastBridge
@@ -85,6 +89,17 @@ fun main(args: Array<String>) {
     }
 
     val controller = DesktopAppController()
+    val remoteAgent = DesktopRemoteAgentController(
+        dataDir = DesktopCache.dataDirectory(),
+        initialPreset = controller.state.value.preferences.activePreset,
+        companionPort = controller.state.value.preferences.companionPort,
+        onLocalPromptShown = { prompt ->
+            controller.onTrayNotification?.invoke(
+                "Remote Approval Required",
+                "${prompt.caller} requested ${prompt.action} (${prompt.tier.name}). Open Settings to approve or deny.",
+            )
+        },
+    ).also { DesktopRemoteAgentController.activeInstance = it }
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val spotifyConnect = de.faserf.desktop.audio.DesktopSpotifyConnectReceiver(
         dataDir = DesktopCache.dataDirectory().toFile(),
@@ -129,6 +144,16 @@ fun main(args: Array<String>) {
                 controller.clipboardSync.pasteFromHistory(it)
             }
         },
+        onHideWindow = { appWindow.hide() },
+        onToggleRemoteAgent = { remoteAgent.toggleEnabled() },
+        onOpenSwitchCraft = {
+            controller.navigate(DesktopRoute.SWITCHCRAFT)
+            appWindow.show()
+        },
+        onOpenSettings = {
+            controller.navigate(DesktopRoute.SETTINGS)
+            appWindow.show()
+        },
     )
 
     var exitCode = 0
@@ -152,6 +177,7 @@ fun main(args: Array<String>) {
 
             LaunchedEffect(cli.link) {
                 controlServer?.start()
+                remoteAgent.start()
                 val installed = tray.install()
                 controller.onTrayNotification = { title, body ->
                     val prefs = controller.state.value.preferences
@@ -178,20 +204,30 @@ fun main(args: Array<String>) {
                         tray.updateClipboardHistoryItems(entries.map { it.text })
                     }
                 }
+                launch {
+                    remoteAgent.state.collect { snap ->
+                        tray.setRemoteAgentStatus(snap.toPanelState().statusLabel)
+                    }
+                }
             }
             DisposableEffect(Unit) {
                 onDispose {
                     spotifyConnect.stop()
                     controlServer?.close()
+                    remoteAgent.close()
                     tray.close()
                     controller.close()
                 }
             }
 
+            val remoteSnap by remoteAgent.state.collectAsState()
+            val remoteCallbacks = remember(remoteAgent) { remoteAgent.toPanelCallbacks() }
             CompositionLocalProvider(LocalDirectCompositionHost provides true) {
                 DesktopShell(
                     controller = controller,
                     onToggleFullscreen = { appWindow.toggleFullscreen() },
+                    remoteAgentState = remoteSnap.toPanelState(),
+                    remoteAgentCallbacks = remoteCallbacks,
                 )
             }
         }
@@ -199,6 +235,7 @@ fun main(args: Array<String>) {
         runCatching { appScope.cancel() }
         runCatching { spotifyConnect.stop() }
         runCatching { controlServer?.close() }
+        runCatching { remoteAgent.close() }
         runCatching { tray.close() }
         runCatching { controller.close() }
     }

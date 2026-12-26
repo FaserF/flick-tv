@@ -4,12 +4,12 @@ package de.faserf.desktop.ui
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -29,6 +29,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.i18n.tr
+import de.faserf.desktop.shell.FaserfContextMenuArea
+import de.faserf.desktop.shell.FaserfScrollableColumn
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopNexScoreController
 import de.faserf.desktop.state.DesktopNexScoreState
@@ -67,8 +69,9 @@ fun NexScoreDesktopView(controller: DesktopAppController) {
         NexScoreSection.HUB_SYNC to tr("desk_ns_tab_hub"),
     )
 
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+    FaserfScrollableColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -97,7 +100,11 @@ fun NexScoreDesktopView(controller: DesktopAppController) {
             }
         }
         if (ui.statusMessage.isNotBlank()) {
-            Text(ui.statusMessage, style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
+            FaserfContextMenuArea(
+                items = { desktopContextMenuItems(copyLabel = "Copy Status", copyText = ui.statusMessage) },
+            ) {
+                Text(ui.statusMessage, style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
+            }
         }
     }
 }

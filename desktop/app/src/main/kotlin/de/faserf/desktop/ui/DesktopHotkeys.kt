@@ -4,6 +4,7 @@ package de.faserf.desktop.ui
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
@@ -19,6 +20,7 @@ fun formatKeyCombo(event: KeyEvent): String? {
     val keyName = keyToName(event.key) ?: return null
     return buildString {
         if (event.isCtrlPressed) append("CTRL+")
+        if (event.isAltPressed) append("ALT+")
         if (event.isShiftPressed) append("SHIFT+")
         append(keyName)
     }
@@ -52,6 +54,7 @@ internal fun keyToName(key: Key): String? = when (key) {
     Key.X -> "X"
     Key.Z -> "Z"
     Key.Tab -> "TAB"
+    Key.F11 -> "F11"
     else -> null
 }
 
@@ -61,6 +64,9 @@ internal fun keyToName(key: Key): String? = when (key) {
 fun resolveHotkeyAction(combo: String, config: DesktopHotkeyConfig): String? {
     val norm = combo.trim().uppercase()
     return when (norm) {
+        "F11" -> "toggleFullscreen"
+        "ALT+LEFT" -> "navBack"
+        "ALT+RIGHT" -> "navForward"
         config.playPause.uppercase() -> "playPause"
         config.toggleFullscreen.uppercase() -> "toggleFullscreen"
         config.seekBackward.uppercase() -> "seekBackward"

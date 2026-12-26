@@ -26,6 +26,7 @@ sealed interface EcosystemOverlay {
     data class AppUpdated(val previousVersion: String) : EcosystemOverlay
     data object UpdateAvailable : EcosystemOverlay
     data object TvRemote : EcosystemOverlay
+    data class PcRemote(val host: String? = null) : EcosystemOverlay
     data object Updates : EcosystemOverlay
     data object PrivateDns : EcosystemOverlay
     data object IntegrationsHub : EcosystemOverlay

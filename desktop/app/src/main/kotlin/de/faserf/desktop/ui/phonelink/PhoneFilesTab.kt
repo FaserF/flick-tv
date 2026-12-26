@@ -5,10 +5,11 @@ import de.faserf.desktop.i18n.tr
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -27,9 +28,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.phonelink.DesktopPhoneLinkClient
 import de.faserf.desktop.phonelink.PhoneLinkState
+import de.faserf.desktop.shell.FaserfContextMenuArea
+import de.faserf.desktop.shell.FaserfScrollableLazyColumn
+import de.faserf.desktop.shell.faserfPointerHand
 import de.faserf.desktop.ui.DesktopColors
 import de.faserf.desktop.ui.GlassCard
 import de.faserf.desktop.ui.ProviderPill
+import de.faserf.desktop.ui.desktopContextMenuItems
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
@@ -40,6 +45,7 @@ import javax.swing.JFileChooser
 private val Folders = listOf("download", "dcim", "pictures", "documents")
 
 /** Remote phone/TV file browser with upload picker, drag-drop path box, download, delete & cache cleanup. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PhoneFilesTab(state: PhoneLinkState, client: DesktopPhoneLinkClient) {
     val scope = rememberCoroutineScope()
@@ -47,7 +53,7 @@ fun PhoneFilesTab(state: PhoneLinkState, client: DesktopPhoneLinkClient) {
     var feedback by remember { mutableStateOf("") }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (f in Folders) {
                 ProviderPill(
                     label = f.replaceFirstChar { it.uppercase() },
@@ -102,39 +108,50 @@ fun PhoneFilesTab(state: PhoneLinkState, client: DesktopPhoneLinkClient) {
 
         if (feedback.isNotBlank()) Text(feedback, color = DesktopColors.AccentSecondary)
 
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FaserfScrollableLazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(state.files, key = { "${it.folder}:${it.name}" }) { f ->
-                GlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(f.name, color = DesktopColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                            Text("${f.sizeBytes / 1024} KB", color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = {
-                                scope.launch {
-                                    val bytes = client.downloadFile(f.folder, f.name)
-                                    if (bytes != null) {
-                                        val dir = Paths.get(System.getProperty("user.home"), "Downloads", "SmartHomeLauncher")
-                                        Files.createDirectories(dir)
-                                        val dest = dir.resolve(f.name)
-                                        Files.write(dest, bytes)
-                                        feedback = "Saved $dest"
-                                    } else {
-                                        feedback = "Download failed"
+                FaserfContextMenuArea(
+                    items = {
+                        desktopContextMenuItems(
+                            copyLabel = "Copy File Name",
+                            copyText = f.name,
+                            refreshLabel = "Refresh Folder",
+                            onRefresh = { scope.launch { client.sendRpc("file_list", JSONObject().put("folder", f.folder)); client.refreshAll() } },
+                        )
+                    },
+                ) {
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(f.name, color = DesktopColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                                Text("${f.sizeBytes / 1024} KB", color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(modifier = Modifier.faserfPointerHand(), onClick = {
+                                    scope.launch {
+                                        val bytes = client.downloadFile(f.folder, f.name)
+                                        if (bytes != null) {
+                                            val dir = Paths.get(System.getProperty("user.home"), "Downloads", "SmartHomeLauncher")
+                                            Files.createDirectories(dir)
+                                            val dest = dir.resolve(f.name)
+                                            Files.write(dest, bytes)
+                                            feedback = "Saved $dest"
+                                        } else {
+                                            feedback = "Download failed"
+                                        }
                                     }
-                                }
-                            }) { Text(tr("desk_pl_download")) }
-                            OutlinedButton(onClick = {
-                                scope.launch {
-                                    client.sendRpc("file_delete", JSONObject().put("folder", f.folder).put("filename", f.name))
-                                    client.refreshAll()
-                                }
-                            }) { Text(tr("desk_pl_delete")) }
+                                }) { Text(tr("desk_pl_download")) }
+                                OutlinedButton(modifier = Modifier.faserfPointerHand(), onClick = {
+                                    scope.launch {
+                                        client.sendRpc("file_delete", JSONObject().put("folder", f.folder).put("filename", f.name))
+                                        client.refreshAll()
+                                    }
+                                }) { Text(tr("desk_pl_delete")) }
+                            }
                         }
                     }
                 }

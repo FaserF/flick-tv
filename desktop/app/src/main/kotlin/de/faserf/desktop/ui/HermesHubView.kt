@@ -7,13 +7,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -25,6 +24,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import de.faserf.desktop.shell.FaserfContextMenuArea
+import de.faserf.desktop.shell.FaserfScrollableColumn
+import de.faserf.desktop.shell.faserfPointerHand
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopRoute
 import de.faserf.desktop.ui.miniapps.MiniAppAutomationsPanel
@@ -74,7 +76,7 @@ fun HermesHubView(controller: DesktopAppController) {
         Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 SectionHeader(current?.title ?: activeMiniApp!!, current?.subtitle.orEmpty())
-                OutlinedButton(onClick = { activeMiniApp = null }) { Text(tr("desk_pl_back_to_hub")) }
+                OutlinedButton(modifier = Modifier.faserfPointerHand(), onClick = { activeMiniApp = null }) { Text(tr("desk_pl_back_to_hub")) }
             }
             when (activeMiniApp) {
                 "monitor" -> MiniAppMonitorPanel(controller.hubApi)
@@ -92,23 +94,40 @@ fun HermesHubView(controller: DesktopAppController) {
         return
     }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
+    FaserfScrollableColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(24.dp),
+    ) {
         SectionHeader("Super-App Hub", "Unified mini-apps, Phone Link & OmniDesk")
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             for (tile in AllMiniApps) {
-                GlassCard(
-                    modifier = Modifier.width(250.dp),
-                    onClick = {
-                        if (tile.directRoute != null) controller.navigate(tile.directRoute)
-                        else activeMiniApp = tile.id
+                FaserfContextMenuArea(
+                    items = {
+                        desktopContextMenuItems(
+                            copyLabel = "Copy Name",
+                            copyText = tile.title,
+                            openLabel = "Open",
+                            onOpen = {
+                                if (tile.directRoute != null) controller.navigate(tile.directRoute)
+                                else activeMiniApp = tile.id
+                            },
+                        )
                     },
                 ) {
-                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(tile.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
-                        Text(tile.subtitle, style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
+                    GlassCard(
+                        modifier = Modifier.width(250.dp),
+                        onClick = {
+                            if (tile.directRoute != null) controller.navigate(tile.directRoute)
+                            else activeMiniApp = tile.id
+                        },
+                    ) {
+                        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(tile.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
+                            Text(tile.subtitle, style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
+                        }
                     }
                 }
             }

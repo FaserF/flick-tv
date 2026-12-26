@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -19,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.i18n.tr
+import de.faserf.desktop.shell.FaserfScrollableColumn
 import de.faserf.desktop.state.DesktopAppController
 
 /** Unified Store Hub hosting desktop Apps (WinGet + Fleet Push) and Plugins & Extensions. */
@@ -52,7 +51,7 @@ fun DesktopStoreHubView(controller: DesktopAppController) {
                         )
                     },
                 )
-                "plugins" -> Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                "plugins" -> FaserfScrollableColumn(modifier = Modifier.fillMaxSize()) {
                     PluginStoreView(controller = controller)
                 }
             }

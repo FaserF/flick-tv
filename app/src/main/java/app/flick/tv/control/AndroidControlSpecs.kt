@@ -138,6 +138,7 @@ internal object AndroidControlSpecs {
         "app_updated" -> EcosystemOverlay.AppUpdated(previousVersion = sub?.takeIf { it.isNotBlank() } ?: "0.5.11")
         "update_available" -> EcosystemOverlay.UpdateAvailable
         "tv_remote" -> EcosystemOverlay.TvRemote
+        "pc_remote", "pc-remote" -> EcosystemOverlay.PcRemote(host = sub?.takeIf { it.isNotBlank() })
         "updates" -> EcosystemOverlay.Updates
         "private_dns", "dns" -> EcosystemOverlay.PrivateDns
         "integrations" -> EcosystemOverlay.IntegrationsHub

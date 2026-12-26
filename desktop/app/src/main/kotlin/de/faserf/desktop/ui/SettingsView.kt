@@ -5,12 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
@@ -41,7 +40,9 @@ import de.faserf.desktop.i18n.LocalDesktopI18n
 import de.faserf.desktop.i18n.tr
 import de.faserf.desktop.shell.DesktopSettingsPillarId
 import de.faserf.desktop.shell.FaserfHeroBanner
+import de.faserf.desktop.shell.FaserfScrollableColumn
 import de.faserf.desktop.shell.SettingsTopPillarSpec
+import de.faserf.desktop.shell.faserfPointerHand
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopHotkeyConfig
 import de.faserf.desktop.state.DesktopPreferences
@@ -67,6 +68,8 @@ fun SettingsView(
     state: DesktopUiState,
     controller: DesktopAppController,
     onOpenSetupWizard: () -> Unit = {},
+    remoteAgentState: RemoteAgentPanelState = RemoteAgentPanelState(),
+    remoteAgentCallbacks: RemoteAgentPanelCallbacks = RemoteAgentPanelCallbacks(),
 ) {
     val cinema = state.preferences.cinema
     val pairedPeers by controller.cast.pairedPeers.collectAsState()
@@ -89,12 +92,10 @@ fun SettingsView(
     var availableUpdate by remember { mutableStateOf<AppcastItem?>(null) }
     var updateProgress by remember { mutableStateOf<Float?>(null) }
 
-    Column(
+    FaserfScrollableColumn(
         modifier = Modifier
             .fillMaxSize()
             .testTag("route/settings")
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp)
             .onPreviewKeyEvent { event ->
                 val target = capturingAction ?: return@onPreviewKeyEvent false
                 val combo = formatKeyCombo(event) ?: return@onPreviewKeyEvent false
@@ -106,6 +107,7 @@ fun SettingsView(
                 }
                 true
             },
+        contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         FaserfHeroBanner(
@@ -304,6 +306,11 @@ fun SettingsView(
             }
 
             DesktopSettingsPillarId.IN_APP_SETTINGS -> {
+                RemoteAgentSettingsPanel(
+                    state = remoteAgentState,
+                    callbacks = remoteAgentCallbacks,
+                )
+
                 InAppModulesSummaryCard()
 
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -418,7 +425,7 @@ private fun ToggleRow(label: String, checked: Boolean, tag: String? = null, onCh
     val rowMod = if (tag != null) Modifier.fillMaxWidth().testTag(tag) else Modifier.fillMaxWidth()
     Row(modifier = rowMod, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = DesktopColors.TextPrimary)
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = Modifier.faserfPointerHand())
     }
 }
 

@@ -70,6 +70,7 @@ See [Cinema, Music, Video & Cast](cinema-music-video-cast.md) for pipeline detai
 | :--- | :--- | :--- | :--- |
 | **FaserF Cast (`cast-core`)** | DNS-SD `_faserf-cast._tcp.` · TCP `48640` (fallback) | ECDH (`secp256r1` / `X25519`) + 6-digit SAS + **AES-256-GCM** | Phone ↔ TV ↔ Desktop video, Live TV & Music Queue casting; bidirectional queue & track control |
 | **TV Companion Server** | LAN WebSocket `:8765` | Paired session token | Low-latency D-Pad, touchpad, pointer, gamepad, keyboard, app launcher, screenshot, screen-off audio |
+| **Windows Remote Agent** | Streamable-HTTP MCP `:8000/mcp` (2025-03-26) + Companion v2 `:8765` / `/ws/remote` + Hub proxy `/api/v1/remote/windows/{host_id}/...` | Paired Bearer token + 3-tier policy (`TIER_0_READ`, `TIER_1_INTERACTIVE`, `TIER_2_PRIVILEGED`: `DISABLED`, `LOCAL_PROMPT`, `PAIRED_TOKEN`, `TELEGRAM_APPROVAL`) + SSRF host allowlist | SSH-less 23-tool `windows-mcp` replacement: vitals, screenshot, input, windows, processes, files, guarded shell, clipboard, Windows Toasts, system lock/mute/power, and audit trail |
 | **Wireless ADB** | TCP `:5555` / loopback `127.0.0.1:5555` | ADB pairing / `DUMP` permission | Protected-package debloat (undo/restore), APK/split-APK sideload, file browser, animation scale, guarded shell |
 | **Universal Handoff & Clipboard Sync** | Hub WebSocket + NFC (`faserf-handoff://tap`) | Authenticated session + WAN approval prompt | Resume media or virtual apps across Phone, TV, Desktop & Web; proximity handoff suggestions |
 | **Phone Link** | `PhoneLinkService` + `MediaProjection` | Explicit consent + paired hub | Screen streaming, notifications, photos, files, SMS & call bridge to Desktop/Web |
@@ -101,6 +102,7 @@ See [Cinema, Music, Video & Cast](cinema-music-video-cast.md) for pipeline detai
 ## Related Documentation
 
 - [Plugins Standard & Catalog](plugins.md) — All 38 official plugins (`1` core OS, `33` default-on, `4` opt-in) & sandbox runtimes
+- [Windows Desktop & Remote Agent](windows-desktop.md) — `:8000/mcp`, Companion v2 `:8765`, 3-tier policy & 23-tool matrix
 - [Web PWA & Server Hub](web-and-server-hub.md) — Gateway routing, Docker image & feature flags
 - [Home Assistant Protocol](home-assistant-protocol.md) — WebSocket Protocol 1 reference
 - [ADB Settings Reference](adb-settings.md) — `FaserfConfigReceiver` commands & tuning keys

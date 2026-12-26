@@ -81,6 +81,7 @@ if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
             substitute(module("de.faserf:network-core")).using(project(":network-core"))
             substitute(module("de.faserf:ai-transport-core")).using(project(":ai-transport-core"))
             substitute(module("de.faserf:nexscore-core")).using(project(":nexscore-core"))
+            substitute(module("de.faserf:remote-control-core")).using(project(":remote-control-core"))
         }
     }
 }
@@ -95,6 +96,7 @@ if (localDesktopPackagesDir.resolve("settings.gradle.kts").exists()) {
         dependencySubstitution {
             substitute(module("de.faserf:desktop-shell-core")).using(project(":desktop-shell-core"))
             substitute(module("de.faserf:desktop-windows-core")).using(project(":desktop-windows-core"))
+            substitute(module("de.faserf:desktop-remote-agent")).using(project(":desktop-remote-agent"))
         }
     }
 }

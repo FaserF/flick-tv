@@ -31,6 +31,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.DesktopCache
 import de.faserf.desktop.i18n.tr
+import de.faserf.desktop.shell.FaserfContextMenuArea
+import de.faserf.desktop.shell.FaserfTooltipBox
+import de.faserf.desktop.shell.faserfPointerHand
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopPluginFilter
 import de.faserf.desktop.state.DesktopPluginV2Support
@@ -88,15 +91,20 @@ fun PluginStoreView(controller: DesktopAppController) {
                             )
                         },
                     )
-                    OutlinedButton(onClick = {
-                        val baseUrl = state.preferences.launcherAccountBaseUrl.ifBlank { state.preferences.mediaHubBaseUrl }
-                        val token = controller.getSecret("launcher_bearer_token")
-                        if (baseUrl.isNotBlank() && token.isNotBlank()) {
-                            scope.launch { host.syncFleetPlugins(baseUrl, token) }
-                        } else {
-                            host.selectTab("official")
-                        }
-                    }) { Text(tr("desk_plugin_sync_now")) }
+                    FaserfTooltipBox(text = "Sync plugin configs across connected fleet devices") {
+                        OutlinedButton(
+                            modifier = Modifier.faserfPointerHand(),
+                            onClick = {
+                                val baseUrl = state.preferences.launcherAccountBaseUrl.ifBlank { state.preferences.mediaHubBaseUrl }
+                                val token = controller.getSecret("launcher_bearer_token")
+                                if (baseUrl.isNotBlank() && token.isNotBlank()) {
+                                    scope.launch { host.syncFleetPlugins(baseUrl, token) }
+                                } else {
+                                    host.selectTab("official")
+                                }
+                            },
+                        ) { Text(tr("desk_plugin_sync_now")) }
+                    }
                 }
             }
             store.syncSummary?.let { summary ->
@@ -110,7 +118,11 @@ fun PluginStoreView(controller: DesktopAppController) {
             }
 
             store.statusMessage?.let { msg ->
-                Text(msg, color = DesktopColors.AccentSecondary, style = MaterialTheme.typography.bodySmall)
+                FaserfContextMenuArea(
+                    items = { desktopContextMenuItems(copyLabel = "Copy Status", copyText = msg) },
+                ) {
+                    Text(msg, color = DesktopColors.AccentSecondary, style = MaterialTheme.typography.bodySmall)
+                }
             }
 
             when (store.activeTab) {

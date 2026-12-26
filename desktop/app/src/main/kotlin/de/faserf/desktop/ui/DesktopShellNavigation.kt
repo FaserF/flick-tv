@@ -57,7 +57,9 @@ import androidx.compose.ui.unit.dp
 import de.faserf.desktop.i18n.tr
 import de.faserf.desktop.shell.FaserfNavItem
 import de.faserf.desktop.shell.FaserfNavSection
+import de.faserf.desktop.shell.FaserfTooltipBox
 import de.faserf.desktop.shell.LocalFaserfPalette
+import de.faserf.desktop.shell.faserfPointerHand
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopPreferences
 import de.faserf.desktop.state.DesktopRoute
@@ -133,6 +135,8 @@ internal fun DesktopRouteContent(
     controller: DesktopAppController,
     scope: CoroutineScope,
     onOpenSetupWizard: () -> Unit = {},
+    remoteAgentState: RemoteAgentPanelState = RemoteAgentPanelState(),
+    remoteAgentCallbacks: RemoteAgentPanelCallbacks = RemoteAgentPanelCallbacks(),
 ) {
     val pluginStore by controller.pluginHost.state.collectAsState()
     val relayThreads by controller.relayClient.messagingThreads.collectAsState()
@@ -283,7 +287,13 @@ internal fun DesktopRouteContent(
         DesktopRoute.NEXSCORE -> NexScoreDesktopView(controller)
         DesktopRoute.TV_REMOTE -> TvRemoteView(state, controller)
         DesktopRoute.HUB -> HermesHubView(controller)
-        DesktopRoute.SETTINGS -> SettingsView(state, controller, onOpenSetupWizard = onOpenSetupWizard)
+        DesktopRoute.SETTINGS -> SettingsView(
+            state = state,
+            controller = controller,
+            onOpenSetupWizard = onOpenSetupWizard,
+            remoteAgentState = remoteAgentState,
+            remoteAgentCallbacks = remoteAgentCallbacks,
+        )
     }
 }
 
@@ -334,34 +344,37 @@ internal fun FooterNavRow(
     val palette = LocalFaserfPalette.current
     val bg = if (selected) palette.selectedPill else Color.Transparent
     val fg = if (selected) palette.text else palette.textMuted
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(bg)
-            .testTag(tag)
-            .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = if (expanded) 10.dp else 0.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (expanded) Arrangement.Start else Arrangement.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (selected) palette.accent else fg,
-            modifier = Modifier.size(20.dp),
-        )
-        if (expanded) {
-            Spacer(Modifier.width(12.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = fg,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+    FaserfTooltipBox(text = if (expanded) "" else label) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(bg)
+                .faserfPointerHand()
+                .testTag(tag)
+                .clickable(role = Role.Tab, onClick = onClick)
+                .padding(horizontal = if (expanded) 10.dp else 0.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (expanded) Arrangement.Start else Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (selected) palette.accent else fg,
+                modifier = Modifier.size(20.dp),
             )
+            if (expanded) {
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = fg,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

@@ -44,11 +44,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.i18n.tr
 import de.faserf.desktop.media.FaserfDesktopGlassAmbientStage
+import de.faserf.desktop.shell.FaserfContextMenuArea
 import de.faserf.desktop.shell.FaserfDesktopDockOrb
 import de.faserf.desktop.shell.FaserfFloatingDesktopDock
 import de.faserf.desktop.shell.FaserfHeroBanner
 import de.faserf.desktop.shell.FaserfNavItem
+import de.faserf.desktop.shell.FaserfTooltipBox
 import de.faserf.desktop.shell.LocalFaserfPalette
+import de.faserf.desktop.shell.faserfPointerHand
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopMusicProvider
 import de.faserf.desktop.state.DesktopUiState
@@ -99,7 +102,18 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
         modifier = Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        FaserfHeroBanner(
+        FaserfContextMenuArea(
+            items = {
+                val track = musicState.currentTrack
+                desktopContextMenuItems(
+                    copyLabel = if (track != null) "Copy Track Info" else null,
+                    copyText = track?.let { "${it.title} — ${it.artist}" },
+                    refreshLabel = if (query.isNotBlank()) "Refresh Search" else null,
+                    onRefresh = if (query.isNotBlank()) ({ controller.searchMusic(query) }) else null,
+                )
+            },
+        ) {
+            FaserfHeroBanner(
             title = tr("desk_route_music"),
             subtitle = musicState.currentTrack?.let { "${it.title} — ${it.artist} · Deck ${musicState.activeDeck}" }
                 ?: tr("desk_music_subtitle"),
@@ -114,26 +128,32 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
                     )
                 }
                 if (musicState.currentTrack != null) {
-                    OutlinedButton(onClick = musicCtl::switchCurrentToVideo) {
-                        Icon(Icons.Default.Movie, contentDescription = null, modifier = Modifier.size(16.dp))
+                    FaserfTooltipBox(text = "Switch current track to video playback") {
+                        OutlinedButton(modifier = Modifier.faserfPointerHand(), onClick = musicCtl::switchCurrentToVideo) {
+                            Icon(Icons.Default.Movie, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Watch Video")
+                        }
+                    }
+                }
+                FaserfTooltipBox(text = "Open 30-day listening stats & replay") {
+                    OutlinedButton(modifier = Modifier.faserfPointerHand(), onClick = {
+                        musicCtl.setStatsModalOpen(true)
+                        scope.launch {
+                            musicCtl.refreshStats(state.preferences.mediaHubBaseUrl, "30d", controller.getSecret("launcher_bearer_token"))
+                        }
+                    }) {
+                        Icon(Icons.Default.BarChart, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Watch Video")
+                        Text("Stats")
                     }
                 }
-                OutlinedButton(onClick = {
-                    musicCtl.setStatsModalOpen(true)
-                    scope.launch {
-                        musicCtl.refreshStats(state.preferences.mediaHubBaseUrl, "30d", controller.getSecret("launcher_bearer_token"))
+                FaserfTooltipBox(text = "Toggle 10-band EQ & Audio Lab DSP") {
+                    OutlinedButton(modifier = Modifier.faserfPointerHand(), onClick = { musicCtl.setAudioLabOpen(!musicState.audioLabOpen) }) {
+                        Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Audio Lab")
                     }
-                }) {
-                    Icon(Icons.Default.BarChart, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Stats")
-                }
-                OutlinedButton(onClick = { musicCtl.setAudioLabOpen(!musicState.audioLabOpen) }) {
-                    Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Audio Lab")
                 }
                 if (musicState.pendingOutbox.isNotEmpty()) {
                     OutlinedButton(onClick = {
@@ -170,6 +190,7 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
                 )
             },
         )
+        }
 
         if (activeTab == MusicMainTab.DISCOVER) {
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

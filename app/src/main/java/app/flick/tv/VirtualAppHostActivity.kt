@@ -194,6 +194,7 @@ private data class VirtualAppMeta(
             VirtualAppRegistry.CORE_MEDIA, VirtualAppRegistry.CORE_CINEMA, "media_hub", "mediahub" -> VirtualAppMeta("Media", R.drawable.ic_virtual_cinema, 0xFF1E1B4B.toInt())
             VirtualAppRegistry.CORE_VIDEO, "video" -> VirtualAppMeta("Media", R.drawable.ic_virtual_cinema, 0xFF1E1B4B.toInt())
             VirtualAppRegistry.CORE_TV_REMOTE, "remote" -> VirtualAppMeta("Remote", R.drawable.ic_virtual_remote, 0xFF083344.toInt())
+            "pc-remote", "pc_remote", "pcremote", "windows-remote", "windows_remote" -> VirtualAppMeta("PC Remote", R.drawable.ic_virtual_remote, 0xFF0C4A6E.toInt())
             VirtualAppRegistry.CORE_HERMES -> VirtualAppMeta("Hermes", R.drawable.ic_virtual_hermes, 0xFF1E3A8A.toInt())
             "store", "plugin_store" -> VirtualAppMeta("Store", R.drawable.ic_virtual_store, 0xFF172554.toInt())
             "plugins", "integrations" -> VirtualAppMeta("Plugins", R.drawable.ic_virtual_integrations, 0xFF115E59.toInt())
@@ -222,6 +223,9 @@ private data class VirtualAppMeta(
             VirtualAppRegistry.CORE_CINEMA, "media_hub", "mediahub" -> EcosystemOverlay.Media(initialTab = "cinema")
             VirtualAppRegistry.CORE_VIDEO, "video" -> EcosystemOverlay.Media(initialTab = "videos")
             VirtualAppRegistry.CORE_TV_REMOTE, "remote" -> EcosystemOverlay.TvRemote
+            "pc-remote", "pc_remote", "pcremote", "windows-remote", "windows_remote" -> EcosystemOverlay.PcRemote(
+                host = intent?.getStringExtra("host"),
+            )
             VirtualAppRegistry.CORE_HERMES -> EcosystemOverlay.HermesAgent
             VirtualAppRegistry.CORE_SETTINGS, "central_settings", "launcher_settings" ->
                 EcosystemOverlay.LauncherSettings(intent?.getStringExtra(VirtualAppHostActivity.EXTRA_SECTION))

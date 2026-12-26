@@ -174,6 +174,7 @@ internal fun MainActivityRootContent(
             val locus = when (ecoOverlay) {
                 is EcosystemOverlay.Media, EcosystemOverlay.Music, is EcosystemOverlay.Cinema -> "locus:media"
                 EcosystemOverlay.TvRemote -> "locus:tv_remote"
+                is EcosystemOverlay.PcRemote -> "locus:pc_remote"
                 EcosystemOverlay.HermesAgent, is EcosystemOverlay.Agents -> "locus:hermes"
                 is EcosystemOverlay.AiNotificationHub -> "locus:ai_digest"
                 is EcosystemOverlay.GoogleHome -> "locus:smarthome"

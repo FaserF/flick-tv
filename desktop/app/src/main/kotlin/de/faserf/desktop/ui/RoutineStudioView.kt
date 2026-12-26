@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -46,7 +45,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import de.faserf.desktop.shell.FaserfContextMenuArea
+import de.faserf.desktop.shell.FaserfScrollableLazyColumn
+import de.faserf.desktop.shell.FaserfTooltipBox
 import de.faserf.desktop.shell.LocalFaserfPalette
+import de.faserf.desktop.shell.faserfPointerHand
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopHubApiClient
 import kotlinx.coroutines.launch
@@ -139,11 +142,13 @@ fun RoutineStudioView(hubApi: DesktopHubApiClient, deviceName: String = "pc") {
                 label = if (syncState.online) "Fleet r${syncState.revision}" else "Local",
                 active = syncState.online,
             )
-            OutlinedButton(onClick = { pullFromHub() }) {
-                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                Text("Sync", modifier = Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+            FaserfTooltipBox(text = "Pull latest routines from fleet") {
+                OutlinedButton(modifier = Modifier.faserfPointerHand(), onClick = { pullFromHub() }) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Text("Sync", modifier = Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
+                }
             }
-            Button(onClick = { showCreateDialog = true }) {
+            Button(modifier = Modifier.faserfPointerHand(), onClick = { showCreateDialog = true }) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Text("New Routine", modifier = Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
             }
@@ -173,6 +178,7 @@ fun RoutineStudioView(hubApi: DesktopHubApiClient, deviceName: String = "pc") {
                         .clip(CircleShape)
                         .background(bg)
                         .border(1.dp, if (selected) palette.accent.copy(alpha = 0.5f) else palette.hairline, CircleShape)
+                        .faserfPointerHand()
                         .clickable(role = Role.Tab) { activeTab = tab }
                         .padding(horizontal = 16.dp, vertical = 9.dp),
                 ) {
@@ -261,7 +267,7 @@ private fun DesktopRoutinesListTab(
                 )
             }
         }
-        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        FaserfScrollableLazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(filtered, key = { it.id }) { rule ->
                 val summary = remember(rule) { DesktopRoutineFormatter.formatRuleSummary(rule) }
                 GlassCard(modifier = Modifier.fillMaxWidth()) {

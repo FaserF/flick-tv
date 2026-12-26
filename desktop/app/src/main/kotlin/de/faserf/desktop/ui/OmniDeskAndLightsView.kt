@@ -2,8 +2,6 @@
 package de.faserf.desktop.ui
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -11,6 +9,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.i18n.tr
+import de.faserf.desktop.shell.FaserfContextMenuArea
+import de.faserf.desktop.shell.FaserfScrollableColumn
+import de.faserf.desktop.shell.faserfPointerHand
 import de.faserf.desktop.state.DesktopAppController
 
 /**
@@ -43,16 +44,32 @@ fun OmniDeskAndLightsView(controller: DesktopAppController) {
                     color = if (sidecarOnline || omni.daemonOnline) DesktopColors.Accent else DesktopColors.TextMuted,
                 )
             }
-            OutlinedButton(onClick = controller::refreshOmniDeskStatus) { Text(tr("desk_omni_refresh")) }
+            val refreshLabel = tr("desk_omni_refresh")
+            FaserfContextMenuArea(
+                items = { desktopContextMenuItems(refreshLabel = refreshLabel, onRefresh = controller::refreshOmniDeskStatus) },
+            ) {
+                OutlinedButton(
+                    modifier = Modifier.faserfPointerHand(),
+                    onClick = controller::refreshOmniDeskStatus,
+                ) { Text(refreshLabel) }
+            }
         }
 
         TabRow(selectedTabIndex = selectedTab) {
             tabs.forEachIndexed { idx, title ->
-                Tab(selected = selectedTab == idx, onClick = { selectedTab = idx }, text = { Text(title) })
+                Tab(
+                    selected = selectedTab == idx,
+                    onClick = { selectedTab = idx },
+                    modifier = Modifier.faserfPointerHand(),
+                    text = { Text(title) },
+                )
             }
         }
 
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        FaserfScrollableColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             when (selectedTab) {
                 0 -> DesktopSpatialLightsPanel(state, controller)
                 1 -> OmniDeskMonitorAndCasePanel(omni, controller)

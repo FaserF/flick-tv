@@ -46,6 +46,7 @@ include(
     ":feature:app-store",
     ":feature:google-home",
     ":feature:nexscore",
+    ":feature:tv-remote",
 )
 
 if (file("desktop/app/build.gradle.kts").exists()) {
@@ -100,6 +101,7 @@ if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
             substitute(module("de.faserf:wellbeing-core")).using(project(":wellbeing-core"))
             substitute(module("de.faserf:shorts-core")).using(project(":shorts-core"))
             substitute(module("de.faserf:nexscore-core")).using(project(":nexscore-core"))
+            substitute(module("de.faserf:remote-control-core")).using(project(":remote-control-core"))
         }
     }
 }

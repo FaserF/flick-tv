@@ -27,9 +27,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.i18n.tr
+import de.faserf.desktop.shell.FaserfContextMenuArea
 import de.faserf.desktop.shell.FaserfEmptyState
 import de.faserf.desktop.shell.FaserfGlassCard
+import de.faserf.desktop.shell.FaserfScrollableLazyColumn
 import de.faserf.desktop.shell.LocalFaserfPalette
+import de.faserf.desktop.shell.faserfPointerHand
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopMiniBarTrack
 import de.faserf.desktop.state.DesktopMusicController
@@ -37,6 +40,7 @@ import de.faserf.desktop.state.DesktopMusicUiState
 import de.faserf.desktop.state.DesktopUiState
 import de.faserf.desktop.ui.DesktopColors
 import de.faserf.desktop.ui.ProviderPill
+import de.faserf.desktop.ui.desktopContextMenuItems
 import java.nio.file.Path
 
 /** Home/Discover shelves + AI Mood chips. */
@@ -57,7 +61,8 @@ fun MusicDiscoverPanel(
                 }
             }
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val playLabel = tr("desk_play")
+        FaserfScrollableLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.musicTracks.isEmpty()) {
                 item {
                     FaserfEmptyState(
@@ -68,21 +73,35 @@ fun MusicDiscoverPanel(
                 }
             } else {
                 items(state.musicTracks, key = { "${it.provider.wire}:${it.id}" }) { track ->
-                    FaserfGlassCard(modifier = Modifier.fillMaxWidth(), onClick = { controller.playMusicTrack(track) }) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                    FaserfContextMenuArea(
+                        items = {
+                            desktopContextMenuItems(
+                                copyLabel = "Copy Track",
+                                copyText = "${track.title} — ${track.artist}",
+                                openLabel = playLabel,
+                                onOpen = { controller.playMusicTrack(track) },
+                            )
+                        },
+                    ) {
+                        FaserfGlassCard(
+                            modifier = Modifier.fillMaxWidth().faserfPointerHand(),
+                            onClick = { controller.playMusicTrack(track) },
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(track.title, color = palette.text, fontWeight = FontWeight.SemiBold)
-                                Text("${track.artist} • ${track.provider.label}", color = palette.textMuted, style = MaterialTheme.typography.bodySmall)
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                OutlinedButton(onClick = { musicCtl.toggleLike(track.id) }) {
-                                    Text(if (track.id in musicState.likedIds) "♥" else "♡")
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(track.title, color = palette.text, fontWeight = FontWeight.SemiBold)
+                                    Text("${track.artist} • ${track.provider.label}", color = palette.textMuted, style = MaterialTheme.typography.bodySmall)
                                 }
-                                Button(onClick = { controller.playMusicTrack(track) }) { Text(tr("desk_play")) }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    OutlinedButton(modifier = Modifier.faserfPointerHand(), onClick = { musicCtl.toggleLike(track.id) }) {
+                                        Text(if (track.id in musicState.likedIds) "♥" else "♡")
+                                    }
+                                    Button(modifier = Modifier.faserfPointerHand(), onClick = { controller.playMusicTrack(track) }) { Text(tr("desk_play")) }
+                                }
                             }
                         }
                     }

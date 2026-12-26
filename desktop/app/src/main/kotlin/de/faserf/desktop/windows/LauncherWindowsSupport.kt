@@ -36,6 +36,7 @@ object LauncherWindowsSupport {
     val FIREWALL_RULES: List<FirewallRuleSpec> = listOf(
         FirewallRuleSpec("SmartHomeLauncher Companion 8765", "TCP", 8765),
         FirewallRuleSpec("SmartHomeLauncher PhoneLink 8766", "TCP", 8766),
+        FirewallRuleSpec("SmartHomeLauncher MCP 8000", "TCP", 8000),
         FirewallRuleSpec("SmartHomeLauncher mDNS 5353", "UDP", 5353),
     )
 

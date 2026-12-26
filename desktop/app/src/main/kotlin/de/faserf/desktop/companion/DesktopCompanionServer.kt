@@ -1,8 +1,12 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.desktop.companion
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import de.faserf.desktop.DesktopLog
+import de.faserf.desktop.remote.RemoteCompanionBridge
+import de.faserf.desktop.remote.WindowsMcpServer
+import de.faserf.desktop.state.DesktopRemoteAgentController
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.InetAddress
@@ -46,13 +50,33 @@ class DesktopCompanionServer(
     private val onSystemAction: (String, JSONObject) -> JSONObject = { action, params ->
         de.faserf.desktop.windows.WindowsSystemControl.executeAction(action, params)
     },
+    private val remoteAgentProvider: () -> DesktopRemoteAgentController? = { DesktopRemoteAgentController.activeInstance },
+    private val mcpServerProvider: () -> WindowsMcpServer? = { remoteAgentProvider()?.mcpServer },
+    private val remoteBridgeProvider: () -> RemoteCompanionBridge? = { remoteAgentProvider()?.companionBridge },
+    private val extraBearerTokenVerifier: ((String) -> Boolean)? = { tok -> remoteAgentProvider()?.verifyBearerToken(tok) == true },
+    private val mcpTokenForDelegationProvider: () -> String? = { remoteAgentProvider()?.bearerTokenForDelegation() },
+    private val mcpPortProvider: () -> Int? = {
+        remoteAgentProvider()?.state?.value?.let { if (it.mcpBound) it.mcpBoundPort else it.mcpPort }
+    },
+    private val mcpUrlProvider: () -> String? = {
+        remoteAgentProvider()?.state?.value?.let { it.mcpUrl.ifBlank { it.companionMcpUrl }.ifBlank { null } }
+    },
+    private val policyTier2ModeProvider: () -> String? = {
+        remoteAgentProvider()?.state?.value?.policy?.tier2?.approvalMode?.name
+    },
+    private val framePushProvider: (() -> ByteArray?)? = {
+        de.faserf.desktop.windows.WindowsInputInjector.captureScreenJpeg()
+    },
 ) {
     private val random = SecureRandom()
     private val tokens = ConcurrentHashMap.newKeySet<String>()
     private var server: HttpServer? = null
+    private var wsRouter: CompanionWsRouter? = null
     private var jmdns: JmDNS? = null
     @Volatile private var activePin: String = rotatePin()
     @Volatile var nativeHaConnected: Boolean = false
+    @Volatile var boundPort: Int = port
+        private set
 
     fun rotatePin(): String {
         val code = (100000 + random.nextInt(900000)).toString()
@@ -62,18 +86,36 @@ class DesktopCompanionServer(
 
     fun start() {
         if (server != null) return
-        val srv = HttpServer.create(InetSocketAddress(port), 0)
+        val srv = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
         srv.executor = Executors.newCachedThreadPool()
         srv.createContext("/") { ex -> handle(ex) }
         srv.start()
+        val router = CompanionWsRouter(
+            listenPort = port,
+            upstreamPort = srv.address.port,
+            authorizeToken = ::isTokenAuthorized,
+            bridgeProvider = remoteBridgeProvider,
+            framePushProvider = framePushProvider,
+        )
+        try {
+            router.start()
+        } catch (err: Exception) {
+            srv.stop(0)
+            router.close()
+            throw err
+        }
         server = srv
+        wsRouter = router
+        boundPort = router.boundPort
         registerMdns()
-        DesktopLog.i(TAG) { "Desktop Companion server listening on :$port (device=$deviceId)" }
+        DesktopLog.i(TAG) { "Desktop Companion server listening on :$boundPort (device=$deviceId)" }
     }
 
     fun stop() {
         runCatching { jmdns?.unregisterAllServices(); jmdns?.close() }
         jmdns = null
+        wsRouter?.close()
+        wsRouter = null
         server?.stop(0)
         server = null
     }
@@ -88,18 +130,34 @@ class DesktopCompanionServer(
                 "name" to deviceName,
                 "version" to launcherVersion,
             )
-            dns.registerService(ServiceInfo.create("_faserf-tv._tcp.local.", deviceName, port, 0, 0, props))
-            dns.registerService(ServiceInfo.create("_faserf-launcher._tcp.local.", deviceName, port, 0, 0, props))
+            dns.registerService(ServiceInfo.create("_faserf-tv._tcp.local.", deviceName, boundPort, 0, 0, props))
+            dns.registerService(ServiceInfo.create("_faserf-launcher._tcp.local.", deviceName, boundPort, 0, 0, props))
         }.onFailure { err ->
             DesktopLog.w(TAG, err) { "mDNS advertisement skipped" }
         }
     }
 
-    private fun isAuthorized(ex: HttpExchange): Boolean {
-        val auth = ex.requestHeaders.getFirst("Authorization").orEmpty()
-        val token = if (auth.startsWith("Bearer ", ignoreCase = true)) auth.substring(7).trim() else ""
-        return token.isNotEmpty() && tokens.contains(token)
+    private fun isPairingTokenValid(candidate: String): Boolean {
+        if (candidate.isEmpty()) return false
+        var matched = false
+        for (tok in tokens) {
+            if (CompanionWsRouter.constantTimeEquals(tok, candidate)) matched = true
+        }
+        return matched
     }
+
+    private fun isTokenAuthorized(candidate: String): Boolean {
+        if (candidate.isEmpty()) return false
+        if (isPairingTokenValid(candidate)) return true
+        return extraBearerTokenVerifier?.invoke(candidate) == true
+    }
+
+    private fun extractBearer(ex: HttpExchange): String {
+        val auth = ex.requestHeaders.getFirst("Authorization").orEmpty()
+        return if (auth.startsWith("Bearer ", ignoreCase = true)) auth.substring(7).trim() else ""
+    }
+
+    private fun isAuthorized(ex: HttpExchange): Boolean = isTokenAuthorized(extractBearer(ex))
 
     private fun readJson(ex: HttpExchange): JSONObject {
         val raw = ex.requestBody.bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -116,22 +174,43 @@ class DesktopCompanionServer(
     private fun handle(ex: HttpExchange) {
         val method = ex.requestMethod.uppercase()
         val path = ex.requestURI.path
+        if (path == "/mcp" || path.startsWith("/mcp/")) {
+            val mcp = mcpServerProvider()
+            if (mcp == null) {
+                sendJson(ex, 503, JSONObject().put("ok", false).put("error", "MCP server unavailable"))
+                return
+            }
+            val token = extractBearer(ex)
+            val delegationToken = mcpTokenForDelegationProvider()
+            val targetExchange = if (isPairingTokenValid(token) && !delegationToken.isNullOrBlank()) {
+                AuthorizedMcpExchange(ex, delegationToken)
+            } else {
+                ex
+            }
+            mcp.handleHttpExchange(targetExchange)
+            return
+        }
         if (method == "GET" && path == "/api/v1/info") {
-            sendJson(
-                ex,
-                200,
-                JSONObject()
-                    .put("ok", true)
-                    .put("device_id", deviceId)
-                    .put("device_name", deviceName)
-                    .put("name", deviceName)
-                    .put("device_class", DEVICE_CLASS)
-                    .put("launcher_version", launcherVersion)
-                    .put("protocol_version", 2)
-                    .put("native_ha_connected", nativeHaConnected)
-                    .put("port", port)
-                    .put("capabilities", JSONArray(listOf("remote", "updates", "settings_sync", "ha_provision", "omnidesk", "ambilight"))),
-            )
+            val capabilities = mutableListOf("remote", "updates", "settings_sync", "ha_provision", "omnidesk", "ambilight")
+            val hasRemoteAgent = mcpServerProvider() != null || remoteBridgeProvider() != null
+            if (hasRemoteAgent) {
+                capabilities.addAll(listOf("mcp", "remote_agent", "remote_shell", "remote_files", "remote_windows"))
+            }
+            val info = JSONObject()
+                .put("ok", true)
+                .put("device_id", deviceId)
+                .put("device_name", deviceName)
+                .put("name", deviceName)
+                .put("device_class", DEVICE_CLASS)
+                .put("launcher_version", launcherVersion)
+                .put("protocol_version", 2)
+                .put("native_ha_connected", nativeHaConnected)
+                .put("port", boundPort)
+                .put("capabilities", JSONArray(capabilities))
+            mcpPortProvider()?.let { info.put("mcp_port", it) }
+            mcpUrlProvider()?.let { info.put("mcp_url", it) }
+            policyTier2ModeProvider()?.let { info.put("policy_tier2_mode", it) }
+            sendJson(ex, 200, info)
             return
         }
         if (method == "POST" && path == "/api/v1/pair") {
@@ -182,6 +261,10 @@ class DesktopCompanionServer(
             method == "GET" && path == "/api/v1/permissions" ->
                 sendJson(ex, 200, onPermissionsQuery())
             method == "POST" && path.startsWith("/api/v1/system/") -> {
+                val bridge = remoteBridgeProvider()
+                if (bridge != null && bridge.handleHttpExchange(ex)) {
+                    return
+                }
                 val action = path.removePrefix("/api/v1/system/").trim('/')
                 val body = readJson(ex)
                 if (telegramApprovalRequiredProvider() && !body.optBoolean("telegram_approved", false)) {
@@ -228,7 +311,14 @@ class DesktopCompanionServer(
                 sendJson(ex, if (res.optBoolean("ok", false)) 200 else 400, res)
             }
             method == "POST" && path == "/api/v1/remote/input" -> {
-                val body = readJson(ex)
+                val rawBytes = ex.requestBody.use { it.readBytes() }
+                val raw = rawBytes.toString(Charsets.UTF_8)
+                val body = if (raw.isBlank()) JSONObject() else runCatching { JSONObject(raw) }.getOrDefault(JSONObject())
+                val bridge = remoteBridgeProvider()
+                if (bridge != null && body.has("kind")) {
+                    bridge.handleHttpExchange(BufferedBodyHttpExchange(ex, rawBytes))
+                    return
+                }
                 val approved = body.optBoolean("telegram_approved", false)
                 if (!approved) {
                     sendJson(ex, 403, JSONObject().put("ok", false).put("blocked", true).put("status", "TELEGRAM_APPROVAL_REQUIRED"))
@@ -259,6 +349,26 @@ class DesktopCompanionServer(
                 sendJson(ex, 200, onAmbilightStatus())
             method == "POST" && path == "/api/v1/ambilight/config" ->
                 sendJson(ex, 200, onAmbilightConfig(readJson(ex)))
+            path.startsWith("/api/v1/remote/") -> {
+                val bridge = remoteBridgeProvider()
+                val normalized = path.trimEnd('/')
+                if (bridge != null && normalized == "/api/v1/remote/policy" && (method == "PUT" || method == "POST")) {
+                    val body = readJson(ex)
+                    val updated = de.faserf.desktop.remote.RemotePolicyConfig.fromJson(body, bridge.policyEngine.config)
+                    bridge.policyEngine.updateConfig(updated)
+                    remoteAgentProvider()?.persistAndRefreshFromBridge()
+                    sendJson(
+                        ex,
+                        200,
+                        JSONObject().put("channel", "policy").put("ok", true).put("payload", updated.toJson()),
+                    )
+                    return
+                }
+                if (bridge != null && bridge.handleHttpExchange(ex)) {
+                    return
+                }
+                sendJson(ex, 404, JSONObject().put("ok", false).put("error", "Not found: $path"))
+            }
             else -> sendJson(ex, 404, JSONObject().put("ok", false).put("error", "Not found: $path"))
         }
     }

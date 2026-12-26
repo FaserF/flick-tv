@@ -51,8 +51,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.i18n.tr
+import de.faserf.desktop.shell.FaserfContextMenuArea
 import de.faserf.desktop.shell.FaserfEmptyState
 import de.faserf.desktop.shell.FaserfHeroBanner
+import de.faserf.desktop.shell.FaserfScrollableLazyColumn
+import de.faserf.desktop.shell.faserfPointerHand
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopVideoBookmark
 import de.faserf.desktop.state.DesktopVideoItem
@@ -92,8 +95,8 @@ fun DesktopVideoView(controller: DesktopAppController) {
                 )
                 ProviderPill(tr("desk_video_dearrow"), ui.settings.deArrowEnabled) { videoController.toggleDeArrow() }
                 ProviderPill(tr("desk_video_ryd"), ui.settings.rydEnabled) { videoController.toggleRyd() }
-                IconButton(onClick = { videoController.refreshAll() }) { Icon(Icons.Default.Refresh, contentDescription = "Refresh") }
-                IconButton(onClick = { videoController.setSettingsDialogOpen(true) }) { Icon(Icons.Default.Settings, contentDescription = tr("desk_video_settings")) }
+                TooltipIconButton(Icons.Default.Refresh, "Refresh", { videoController.refreshAll() })
+                TooltipIconButton(Icons.Default.Settings, tr("desk_video_settings"), { videoController.setSettingsDialogOpen(true) })
             },
         )
 
@@ -232,9 +235,21 @@ fun DesktopVideoView(controller: DesktopAppController) {
                     onAction = { videoController.refreshAll() },
                 )
             } else {
-                LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FaserfScrollableLazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(visibleItems, key = { "${ui.activeTab.name}_${it.videoId}" }) { item ->
-                        VideoRowCard(
+                        FaserfContextMenuArea(
+                            items = {
+                                desktopContextMenuItems(
+                                    copyLabel = "Copy Video Title",
+                                    copyText = item.displayTitle(ui.settings.deArrowEnabled),
+                                    openLabel = "Play",
+                                    onOpen = { videoController.playItem(item) },
+                                    refreshLabel = "Refresh Feed",
+                                    onRefresh = { videoController.refreshAll() },
+                                )
+                            },
+                        ) {
+                            VideoRowCard(
                             item = item,
                             useDeArrow = ui.settings.deArrowEnabled,
                             showRyd = ui.settings.rydEnabled,
@@ -248,6 +263,7 @@ fun DesktopVideoView(controller: DesktopAppController) {
                             },
                             onBookmark = { videoController.addBookmark(item.videoId, item.displayTitle(ui.settings.deArrowEnabled), 0.0) },
                         )
+                        }
                     }
                 }
             }

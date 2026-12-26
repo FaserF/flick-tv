@@ -5,10 +5,11 @@ import de.faserf.desktop.i18n.tr
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -28,12 +29,17 @@ import androidx.compose.ui.unit.dp
 import de.faserf.desktop.phonelink.CommsChannel
 import de.faserf.desktop.phonelink.DesktopPhoneLinkClient
 import de.faserf.desktop.phonelink.PhoneLinkState
+import de.faserf.desktop.shell.FaserfContextMenuArea
+import de.faserf.desktop.shell.FaserfScrollableLazyColumn
+import de.faserf.desktop.shell.faserfPointerHand
 import de.faserf.desktop.ui.DesktopColors
 import de.faserf.desktop.ui.GlassCard
 import de.faserf.desktop.ui.ProviderPill
+import de.faserf.desktop.ui.desktopContextMenuItems
 import kotlinx.coroutines.launch
 
 /** Unified Comms Inbox: All, SMS (read/send), WhatsApp/Telegram/Signal relay, Call Log & Dialer. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PhoneCommsInboxTab(state: PhoneLinkState, client: DesktopPhoneLinkClient) {
     val scope = rememberCoroutineScope()
@@ -45,7 +51,7 @@ fun PhoneCommsInboxTab(state: PhoneLinkState, client: DesktopPhoneLinkClient) {
     var replyBody by remember { mutableStateOf("") }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (ch in CommsChannel.entries) {
                 ProviderPill(label = ch.label, selected = channel == ch, onClick = { channel = ch })
             }
@@ -71,19 +77,23 @@ fun PhoneCommsInboxTab(state: PhoneLinkState, client: DesktopPhoneLinkClient) {
                     ) { Text(tr("desk_pl_call")) }
                 }
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FaserfScrollableLazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(state.calls) { call ->
-                    GlassCard(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column {
-                                Text(call.name.ifBlank { call.number }, color = DesktopColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                                Text("${call.type} · ${call.durationSec}s", color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+                    FaserfContextMenuArea(
+                        items = { desktopContextMenuItems(copyLabel = "Copy Number", copyText = call.number) },
+                    ) {
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column {
+                                    Text(call.name.ifBlank { call.number }, color = DesktopColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                                    Text("${call.type} · ${call.durationSec}s", color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+                                }
+                                OutlinedButton(modifier = Modifier.faserfPointerHand(), onClick = { scope.launch { client.dialNumber(call.number) } }) { Text(tr("desk_pl_redial")) }
                             }
-                            OutlinedButton(onClick = { scope.launch { client.dialNumber(call.number) } }) { Text(tr("desk_pl_redial")) }
                         }
                     }
                 }
@@ -128,9 +138,12 @@ fun PhoneCommsInboxTab(state: PhoneLinkState, client: DesktopPhoneLinkClient) {
             if (channel == CommsChannel.ALL) state.threads
             else state.threads.filter { it.channel == channel }
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FaserfScrollableLazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(visibleThreads, key = { it.threadId }) { th ->
-                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                FaserfContextMenuArea(
+                    items = { desktopContextMenuItems(copyLabel = "Copy Message", copyText = "${th.title}: ${th.preview}") },
+                ) {
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(modifier = Modifier.weight(1f)) {
@@ -165,6 +178,7 @@ fun PhoneCommsInboxTab(state: PhoneLinkState, client: DesktopPhoneLinkClient) {
                             }
                         }
                     }
+                }
                 }
             }
         }

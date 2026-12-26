@@ -22,6 +22,7 @@ import de.faserf.desktop.shell.FaserfDesktopPalette
 import de.faserf.desktop.shell.FaserfDesktopTheme
 import de.faserf.desktop.shell.FaserfGlassCard
 import de.faserf.desktop.shell.LocalFaserfPalette
+import de.faserf.desktop.shell.faserfPointerHand
 import de.faserf.desktop.style.DesktopWallpaperStyleStore
 import de.faserf.tokens.FaserfDarkColors
 import de.faserf.tokens.FaserfEcoAccents
@@ -170,7 +171,7 @@ fun GlassCard(
     content: @Composable () -> Unit,
 ) {
     FaserfGlassCard(
-        modifier = modifier,
+        modifier = if (onClick != null) modifier.faserfPointerHand() else modifier,
         onClick = onClick,
         contentPadding = PaddingValues(0.dp),
     ) {
@@ -204,6 +205,7 @@ fun ProviderPill(label: String, selected: Boolean, onClick: () -> Unit) {
     FilterChip(
         selected = selected,
         onClick = onClick,
+        modifier = Modifier.faserfPointerHand(),
         label = { Text(label) },
         colors = FilterChipDefaults.filterChipColors(
             containerColor = palette.surfaceElevated,

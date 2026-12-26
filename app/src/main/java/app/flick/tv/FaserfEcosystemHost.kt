@@ -394,6 +394,7 @@ class FaserfEcosystemHost(private val context: Context) {
         val target = when (id) {
             VirtualAppRegistry.CORE_SETTINGS, "central_settings", "launcher_settings" -> EcosystemOverlay.LauncherSettings()
             VirtualAppRegistry.CORE_TV_REMOTE, "remote" -> EcosystemOverlay.TvRemote
+            "pc-remote", "pc_remote", "pcremote", "windows-remote", "windows_remote" -> EcosystemOverlay.PcRemote()
             VirtualAppRegistry.CORE_MEDIA -> EcosystemOverlay.Media()
             VirtualAppRegistry.CORE_CINEMA, "media_hub", "mediahub" -> EcosystemOverlay.Media(initialTab = "cinema")
             VirtualAppRegistry.CORE_MUSIC -> EcosystemOverlay.Music

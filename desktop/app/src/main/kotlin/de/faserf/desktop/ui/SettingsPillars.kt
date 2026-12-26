@@ -24,7 +24,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.i18n.tr
 import de.faserf.desktop.shell.DesktopAboutInfo
+import de.faserf.desktop.shell.FaserfContextMenuArea
+import de.faserf.desktop.shell.FaserfTooltipBox
 import de.faserf.desktop.shell.SettingsTopPillarSpec
+import de.faserf.desktop.shell.faserfPointerHand
 import de.faserf.desktop.updates.FaserfGithubLinks
 import de.faserf.desktop.windows.LauncherWindowsSupport
 import java.awt.Desktop
@@ -122,11 +125,24 @@ internal fun WindowsSettingsDeepLinksCard() {
                         Text(link.label, color = DesktopColors.TextPrimary, style = MaterialTheme.typography.bodyMedium)
                         Text(link.description, color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
                     }
-                    OutlinedButton(
-                        modifier = Modifier.testTag("deeplink/${link.id}"),
-                        onClick = { status = openSettingsUri(link.uri) },
+                    FaserfContextMenuArea(
+                        items = {
+                            desktopContextMenuItems(
+                                copyLabel = "Copy URI",
+                                copyText = link.uri,
+                                openLabel = "Open",
+                                onOpen = { status = openSettingsUri(link.uri) },
+                            )
+                        },
                     ) {
-                        Text("Open")
+                        FaserfTooltipBox(text = "Open ${link.uri}") {
+                            OutlinedButton(
+                                modifier = Modifier.testTag("deeplink/${link.id}").faserfPointerHand(),
+                                onClick = { status = openSettingsUri(link.uri) },
+                            ) {
+                                Text("Open")
+                            }
+                        }
                     }
                 }
             }
@@ -179,21 +195,34 @@ internal fun AboutPillarCard() {
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 info.repoUrl?.let { url ->
-                    Button(
-                        modifier = Modifier.testTag("about/repo"),
-                        onClick = { linkStatus = openSettingsUri(url) },
-                    ) { Text("GitHub Repo") }
+                    FaserfContextMenuArea(
+                        items = { desktopContextMenuItems(copyLabel = "Copy Repo URL", copyText = url, openLabel = "Open", onOpen = { linkStatus = openSettingsUri(url) }) },
+                    ) {
+                        Button(
+                            modifier = Modifier.testTag("about/repo").faserfPointerHand(),
+                            onClick = { linkStatus = openSettingsUri(url) },
+                        ) { Text("GitHub Repo") }
+                    }
                 }
                 info.docsUrl?.let { url ->
-                    OutlinedButton(
-                        modifier = Modifier.testTag("about/docs"),
-                        onClick = { linkStatus = openSettingsUri(url) },
-                    ) { Text("Documentation") }
+                    FaserfContextMenuArea(
+                        items = { desktopContextMenuItems(copyLabel = "Copy Docs URL", copyText = url, openLabel = "Open", onOpen = { linkStatus = openSettingsUri(url) }) },
+                    ) {
+                        OutlinedButton(
+                            modifier = Modifier.testTag("about/docs").faserfPointerHand(),
+                            onClick = { linkStatus = openSettingsUri(url) },
+                        ) { Text("Documentation") }
+                    }
                 }
-                OutlinedButton(
-                    modifier = Modifier.testTag("about/releases"),
-                    onClick = { linkStatus = openSettingsUri(DesktopAboutMetadata.releasesUrl()) },
-                ) { Text("Releases") }
+                val relUrl = DesktopAboutMetadata.releasesUrl()
+                FaserfContextMenuArea(
+                    items = { desktopContextMenuItems(copyLabel = "Copy Releases URL", copyText = relUrl, openLabel = "Open", onOpen = { linkStatus = openSettingsUri(relUrl) }) },
+                ) {
+                    OutlinedButton(
+                        modifier = Modifier.testTag("about/releases").faserfPointerHand(),
+                        onClick = { linkStatus = openSettingsUri(relUrl) },
+                    ) { Text("Releases") }
+                }
             }
             if (linkStatus.isNotBlank()) {
                 Text(linkStatus, color = DesktopColors.AccentSecondary, style = MaterialTheme.typography.bodySmall)

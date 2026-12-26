@@ -410,6 +410,11 @@ internal fun FaserfOverlayHost(
                     onSendMedia = { payload -> de.faserf.hamqtt.HaMqttBridgeService.publishToPairedTv("media_player/command", payload.toString()) },
                     onBack = dismissOverlay,
                 )
+                is EcosystemOverlay.PcRemote -> de.faserf.tvremote.pc.WindowsPcRemoteScreen(
+                    isTv = isTv,
+                    initialHost = target.host,
+                    onBack = dismissOverlay,
+                )
                 is EcosystemOverlay.NexScore -> {
                     val nsController = ecosystem.pluginRuntime.nexScoreController
                     LaunchedEffect(target.initialGameId, target.initialRoomCode) {

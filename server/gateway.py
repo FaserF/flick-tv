@@ -98,6 +98,7 @@ MEDIA_HUB_PREFIXES: tuple[str, ...] = (
     "/api/settings/media",
     "/api/handoff/",
     "/api/v1/handoff/",
+    "/api/v1/remote/",
     "/api/pass/",
     "/api/v1/launcher/plugins/sync",
     "/api/v1/switchcraft/",

@@ -171,6 +171,12 @@ internal object EcosystemDeepLinkRouter {
                 ecosystem.openOverlay(EcosystemOverlay.NexScore(initialGameId = gameId, initialRoomCode = roomCode), standalone)
                 true
             }
+            "pc-remote", "pc_remote", "pcremote", "windows-remote", "windows_remote" -> {
+                val targetHost = uri.getQueryParameter("host")?.takeIf { it.isNotBlank() }
+                    ?: firstSeg.takeIf { it.isNotBlank() }
+                ecosystem.openOverlay(EcosystemOverlay.PcRemote(host = targetHost), standalone)
+                true
+            }
             "updates", "fleet_updates" -> {
                 app.flick.tv.updates.UpdatesDeepLinkState.set(
                     tabParam = uri.getQueryParameter("tab"),

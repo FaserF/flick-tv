@@ -9,6 +9,8 @@ import androidx.compose.runtime.snapshotFlow
 import de.faserf.desktop.shell.Win32BackdropType
 import de.faserf.desktop.shell.Win32DesktopChrome
 import de.faserf.desktop.shell.Win32WindowCorner
+import de.faserf.desktop.windows.PlacementRect
+import de.faserf.desktop.windows.clampBoundsToMonitors
 import dev.composedcomp.DirectCompositionCloseReason
 import dev.composedcomp.DirectCompositionConfig
 import dev.composedcomp.DirectCompositionWindowScope
@@ -68,19 +70,38 @@ internal class AppWindow(
         widthDp: Int = 1280,
         heightDp: Int = 780,
         startHidden: Boolean = false,
+        restoredBounds: PlacementRect? = null,
         content: @Composable () -> Unit,
     ) {
         slot.value = content
         val fit = if (isWindowsOs) runCatching { Win32WorkArea.fit(widthDp, heightDp) }.getOrNull() else null
+        val rawX = restoredBounds?.left ?: fit?.x ?: Int.MIN_VALUE
+        val rawY = restoredBounds?.top ?: fit?.y ?: Int.MIN_VALUE
+        val rawW = restoredBounds?.width ?: fit?.widthDp ?: widthDp
+        val rawH = restoredBounds?.height ?: fit?.heightDp ?: heightDp
+        val clamped = if (rawX != Int.MIN_VALUE && rawY != Int.MIN_VALUE) {
+            runCatching {
+                clampBoundsToMonitors(
+                    x = rawX,
+                    y = rawY,
+                    width = rawW,
+                    height = rawH,
+                    minWidth = minOf(900, rawW),
+                    minHeight = minOf(600, rawH),
+                )
+            }.getOrNull()
+        } else {
+            null
+        }
         val dcompNative = System.getProperty("compose.application.resources.dir")?.let { resources ->
             val candidate = Path.of(resources, "dcomp", if (isWindowsOs) "dcomp_host.dll" else "libdcomp_host.so")
             candidate.takeIf { Files.isRegularFile(it) }
         }
         val config = DirectCompositionConfig(
-            widthDp = fit?.widthDp ?: widthDp,
-            heightDp = fit?.heightDp ?: heightDp,
-            x = fit?.x ?: Int.MIN_VALUE,
-            y = fit?.y ?: Int.MIN_VALUE,
+            widthDp = clamped?.width ?: rawW,
+            heightDp = clamped?.height ?: rawH,
+            x = clamped?.left ?: rawX,
+            y = clamped?.top ?: rawY,
             appId = appId,
             nativeLibraryPath = dcompNative,
         )

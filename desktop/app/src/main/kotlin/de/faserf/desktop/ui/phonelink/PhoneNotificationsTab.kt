@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -28,8 +27,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.faserf.desktop.phonelink.DesktopPhoneLinkClient
 import de.faserf.desktop.phonelink.PhoneLinkState
+import de.faserf.desktop.shell.FaserfContextMenuArea
+import de.faserf.desktop.shell.FaserfScrollableLazyColumn
+import de.faserf.desktop.shell.faserfPointerHand
 import de.faserf.desktop.ui.DesktopColors
 import de.faserf.desktop.ui.GlassCard
+import de.faserf.desktop.ui.desktopContextMenuItems
 import kotlinx.coroutines.launch
 
 /** Live phone notifications panel with app filter, inline RemoteInput reply, and dismiss. */
@@ -61,41 +64,53 @@ fun PhoneNotificationsTab(state: PhoneLinkState, client: DesktopPhoneLinkClient)
             }
             return@Column
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FaserfScrollableLazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(filtered, key = { it.key }) { n ->
-                GlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("${n.app} · ${n.title}", color = DesktopColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                                Text(n.text, color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+                FaserfContextMenuArea(
+                    items = {
+                        desktopContextMenuItems(
+                            copyLabel = "Copy Notification",
+                            copyText = "${n.app}: ${n.title} — ${n.text}",
+                            refreshLabel = "Dismiss",
+                            onRefresh = { scope.launch { client.dismissNotification(n.key) } },
+                        )
+                    },
+                ) {
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("${n.app} · ${n.title}", color = DesktopColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                                    Text(n.text, color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+                                }
+                                OutlinedButton(modifier = Modifier.faserfPointerHand(), onClick = { scope.launch { client.dismissNotification(n.key) } }) {
+                                    Text(tr("desk_pl_dismiss"))
+                                }
                             }
-                            OutlinedButton(onClick = { scope.launch { client.dismissNotification(n.key) } }) {
-                                Text(tr("desk_pl_dismiss"))
-                            }
-                        }
-                        if (n.hasInlineReply) {
-                            val draft = drafts[n.key].orEmpty()
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedTextField(
-                                    value = draft,
-                                    onValueChange = { drafts[n.key] = it },
-                                    placeholder = { Text(tr("desk_pl_reply_inline")) },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Button(
-                                    enabled = draft.isNotBlank(),
-                                    onClick = {
-                                        val msg = draft.trim()
-                                        drafts.remove(n.key)
-                                        scope.launch { client.replyNotification(n.key, msg) }
-                                    },
-                                ) { Text(tr("desk_pl_reply")) }
+                            if (n.hasInlineReply) {
+                                val draft = drafts[n.key].orEmpty()
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedTextField(
+                                        value = draft,
+                                        onValueChange = { drafts[n.key] = it },
+                                        placeholder = { Text(tr("desk_pl_reply_inline")) },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Button(
+                                        enabled = draft.isNotBlank(),
+                                        modifier = Modifier.faserfPointerHand(),
+                                        onClick = {
+                                            val msg = draft.trim()
+                                            drafts.remove(n.key)
+                                            scope.launch { client.replyNotification(n.key, msg) }
+                                        },
+                                    ) { Text(tr("desk_pl_reply")) }
+                                }
                             }
                         }
                     }

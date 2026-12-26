@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -38,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import de.faserf.desktop.shell.FaserfScrollableLazyColumn
 import de.faserf.desktop.shell.LocalFaserfPalette
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -54,7 +54,7 @@ internal fun DesktopTemplatesAndAiTab(
     var busy by remember { mutableStateOf(false) }
     val presets = remember { DesktopRoutinePresets.all() }
 
-    LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    FaserfScrollableLazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -134,7 +134,7 @@ internal fun DesktopHealthAndLogsTab(
         if (logs.isEmpty()) {
             Text("No test runs yet. Click Test Run on any routine to verify against the hub API.", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
         } else {
-            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FaserfScrollableLazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(logs, key = { it.id }) { log ->
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Row(

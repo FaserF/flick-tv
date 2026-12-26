@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.desktop.ui.phonelink
 
-import de.faserf.desktop.i18n.tr
-
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,23 +29,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import de.faserf.desktop.i18n.tr
 import de.faserf.desktop.phonelink.DesktopPhoneLinkClient
+import de.faserf.desktop.shell.faserfPointerHand
 import de.faserf.desktop.ui.DesktopColors
 import de.faserf.desktop.ui.GlassCard
 import de.faserf.desktop.ui.ProviderPill
 import de.faserf.desktop.ui.SectionHeader
+import de.faserf.desktop.ui.remote.TvAppsPanel
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 private enum class PhoneLinkTab(val label: String) {
+    SCREEN("Screen Stream"),
+    APPS("Apps & Install"),
+    FILES("Files"),
     NOTIFICATIONS("Notifications"),
     INBOX("SMS & Chats"),
     PHOTOS("Photos"),
-    FILES("Files"),
-    SCREEN("Screen Stream"),
+    MEDIA("Volume & Media"),
+    SHELL("Shell Runner"),
 }
 
-/** Full Windows Link (Phone Link) workspace connecting Android Phone/TV via LAN P2P + Hub fallback. */
+/**
+ * Full Windows Link (Phone Link) workspace connecting Android Phone/TV via LAN P2P + Hub fallback.
+ * Responsive `FlowRow` tabs and scrollable inner panels keep everything usable at 1366x768+.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PhoneLinkView(
     client: DesktopPhoneLinkClient,
@@ -69,8 +80,12 @@ fun PhoneLinkView(
 
     val selected = state.devices.firstOrNull { it.deviceId == state.selectedDeviceId }
 
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier = Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             SectionHeader(
                 title = "Phone Link",
                 subtitle = selected?.let {
@@ -78,7 +93,7 @@ fun PhoneLinkView(
                     "${it.name} · $mode" + (it.batteryPct?.let { b -> " · $b%" } ?: "")
                 } ?: "Pair an Android phone or TV via LAN PIN or Hub URL",
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 de.faserf.desktop.ui.handoff.HandoffActionButton(
                     onClick = {
                         onHandoff(
@@ -88,13 +103,17 @@ fun PhoneLinkView(
                         )
                     },
                 )
-                OutlinedButton(onClick = { showPairDialog = true }) { Text(tr("desk_pl_pair_lan")) }
-                Button(onClick = { scope.launch { client.refreshAll() } }) { Text(tr("desk_pl_refresh")) }
+                OutlinedButton(modifier = Modifier.faserfPointerHand(), onClick = { showPairDialog = true }) {
+                    Text(tr("desk_pl_pair_lan"))
+                }
+                Button(modifier = Modifier.faserfPointerHand(), onClick = { scope.launch { client.refreshAll() } }) {
+                    Text(tr("desk_pl_refresh"))
+                }
             }
         }
 
         if (state.devices.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (dev in state.devices) {
                     ProviderPill(
                         label = if (dev.directLan) "${dev.name} (LAN)" else dev.name,
@@ -105,27 +124,27 @@ fun PhoneLinkView(
             }
         }
 
-        // Quick hardware & clipboard bar
+        // Quick hardware & clipboard bar (wraps cleanly on 1366x768)
         GlassCard(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                OutlinedButton(onClick = { scope.launch { client.sendRpc("set_ringer", JSONObject().put("mode", "normal")) } }) { Text(tr("desk_pl_ring")) }
-                OutlinedButton(onClick = { scope.launch { client.sendRpc("set_ringer", JSONObject().put("mode", "vibrate")) } }) { Text(tr("desk_pl_vibrate")) }
-                OutlinedButton(onClick = { scope.launch { client.sendRpc("set_ringer", JSONObject().put("mode", "silent")) } }) { Text(tr("desk_pl_silent")) }
-                OutlinedButton(onClick = { scope.launch { client.sendRpc("set_torch", JSONObject().put("enabled", true)) } }) { Text(tr("desk_pl_torch_on")) }
-                OutlinedButton(onClick = { scope.launch { client.pullClipboard() } }) { Text(tr("desk_pl_pull_clip")) }
-                OutlinedButton(onClick = { scope.launch { client.pushClipboard(state.clipboardText) } }) { Text(tr("desk_pl_push_clip")) }
+                OutlinedButton(modifier = Modifier.faserfPointerHand(), onClick = { scope.launch { client.sendRpc("set_ringer", JSONObject().put("mode", "normal")) } }) { Text(tr("desk_pl_ring")) }
+                OutlinedButton(modifier = Modifier.faserfPointerHand(), onClick = { scope.launch { client.sendRpc("set_ringer", JSONObject().put("mode", "vibrate")) } }) { Text(tr("desk_pl_vibrate")) }
+                OutlinedButton(modifier = Modifier.faserfPointerHand(), onClick = { scope.launch { client.sendRpc("set_ringer", JSONObject().put("mode", "silent")) } }) { Text(tr("desk_pl_silent")) }
+                OutlinedButton(modifier = Modifier.faserfPointerHand(), onClick = { scope.launch { client.sendRpc("set_torch", JSONObject().put("enabled", true)) } }) { Text(tr("desk_pl_torch_on")) }
+                OutlinedButton(modifier = Modifier.faserfPointerHand(), onClick = { scope.launch { client.pullClipboard() } }) { Text(tr("desk_pl_pull_clip")) }
+                OutlinedButton(modifier = Modifier.faserfPointerHand(), onClick = { scope.launch { client.pushClipboard(state.clipboardText) } }) { Text(tr("desk_pl_push_clip")) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = state.autoClipboardSync, onCheckedChange = { client.setAutoClipboard(it) })
+                    Checkbox(checked = state.autoClipboardSync, onCheckedChange = { client.setAutoClipboard(it) }, modifier = Modifier.faserfPointerHand())
                     Text(tr("desk_pl_auto_clip"), color = DesktopColors.TextMuted)
                 }
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (tab in PhoneLinkTab.entries) {
                 ProviderPill(label = tab.label, selected = activeTab == tab, onClick = { activeTab = tab })
             }
@@ -135,22 +154,27 @@ fun PhoneLinkView(
             Text(state.statusNote, color = DesktopColors.AccentSecondary)
         }
 
-        when (activeTab) {
-            PhoneLinkTab.NOTIFICATIONS -> PhoneNotificationsTab(state, client)
-            PhoneLinkTab.INBOX -> PhoneCommsInboxTab(state, client)
-            PhoneLinkTab.PHOTOS -> PhonePhotosTab(state, client)
-            PhoneLinkTab.FILES -> PhoneFilesTab(state, client)
-            PhoneLinkTab.SCREEN -> PhoneScreenStreamTab(
-                state = state,
-                client = client,
-                onHandoff = {
-                    onHandoff(
-                        de.faserf.cast.handoff.HandoffContentKind.SCREEN_MIRROR,
-                        selected?.name?.let { "$it Screen" } ?: "Screen Stream",
-                        "",
-                    )
-                },
-            )
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            when (activeTab) {
+                PhoneLinkTab.NOTIFICATIONS -> PhoneNotificationsTab(state, client)
+                PhoneLinkTab.INBOX -> PhoneCommsInboxTab(state, client)
+                PhoneLinkTab.PHOTOS -> PhonePhotosTab(state, client)
+                PhoneLinkTab.FILES -> PhoneFilesTab(state, client)
+                PhoneLinkTab.APPS -> TvAppsPanel(client)
+                PhoneLinkTab.MEDIA -> PhoneMediaControlsTab(client)
+                PhoneLinkTab.SHELL -> PhoneShellRunnerTab(client)
+                PhoneLinkTab.SCREEN -> PhoneScreenStreamTab(
+                    state = state,
+                    client = client,
+                    onHandoff = {
+                        onHandoff(
+                            de.faserf.cast.handoff.HandoffContentKind.SCREEN_MIRROR,
+                            selected?.name?.let { "$it Screen" } ?: "Screen Stream",
+                            "",
+                        )
+                    },
+                )
+            }
         }
     }
 
@@ -166,7 +190,7 @@ fun PhoneLinkView(
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                Button(modifier = Modifier.faserfPointerHand(), onClick = {
                     val port = pairPort.toIntOrNull() ?: 8766
                     scope.launch {
                         if (client.pairLanPeer(pairHost.trim(), port, pairPin.trim())) {
@@ -176,7 +200,7 @@ fun PhoneLinkView(
                     }
                 }) { Text(tr("desk_pl_pair")) }
             },
-            dismissButton = { TextButton(onClick = { showPairDialog = false }) { Text(tr("desk_pl_cancel")) } },
+            dismissButton = { TextButton(modifier = Modifier.faserfPointerHand(), onClick = { showPairDialog = false }) { Text(tr("desk_pl_cancel")) } },
         )
     }
 
@@ -188,7 +212,7 @@ fun PhoneLinkView(
                 title = { Text(tr("desk_pl_incoming_call"), fontWeight = FontWeight.Bold) },
                 text = { Text("${call.number} (${call.state})") },
                 confirmButton = {
-                    TextButton(onClick = { dismissedCallKey = callKey }) { Text("OK") }
+                    TextButton(modifier = Modifier.faserfPointerHand(), onClick = { dismissedCallKey = callKey }) { Text("OK") }
                 },
             )
         }
