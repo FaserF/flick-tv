@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import app.flick.tv.phone.PhoneClockStyle
 import app.flick.tv.phone.PhoneDoubleTapAction
+import app.flick.tv.phone.PhoneGestureSensitivity
 import app.flick.tv.phone.PhoneLauncherConfig
 import app.flick.tv.phone.PhoneLauncherPrefsStore
 import app.flick.tv.phone.PhoneSwipeDownAction

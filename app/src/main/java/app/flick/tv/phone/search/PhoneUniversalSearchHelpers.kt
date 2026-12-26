@@ -84,12 +84,12 @@ internal fun isSafeTopHitForSubmit(
     if (syntheticId) return false
     return when (topItem.kind) {
         SearchResultKind.APP,
-        SearchResultKind.MATH,
+        SearchResultKind.CALCULATOR_CONVERTER,
         SearchResultKind.HA_DEVICE,
         SearchResultKind.LAUNCHER_SETTING,
         SearchResultKind.CONTACT,
         SearchResultKind.APP_SHORTCUT,
-        SearchResultKind.PLUGIN_ITEM,
+        SearchResultKind.PLUGIN_HIT,
         -> true
         else -> false
     }
