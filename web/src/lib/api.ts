@@ -74,9 +74,26 @@ export async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
   const initData = getTelegramInitData();
   if (initData) headers.set("X-Telegram-Init-Data", initData);
   if (init?.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  const resp = await fetch(apiUrl(path), { ...init, headers, credentials: "same-origin" });
-  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-  return (await resp.json()) as T;
+  const method = (init?.method ?? "GET").toUpperCase();
+  const url = apiUrl(path);
+  try {
+    const resp = await fetch(url, { ...init, headers, credentials: "same-origin" });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    return (await resp.json()) as T;
+  } catch (err) {
+    const isMutation = ["POST", "PUT", "PATCH", "DELETE"].includes(method);
+    const isOfflineErr = err instanceof TypeError || (typeof navigator !== "undefined" && !navigator.onLine);
+    if (isMutation && isOfflineErr && !path.includes("/auth/") && !path.includes("/health") && !path.includes("/logs")) {
+      try {
+        const { getSharedOfflineQueue } = await import("./usePwaRuntime");
+        const parsed = typeof init?.body === "string" ? JSON.parse(init.body) : init?.body;
+        getSharedOfflineQueue().enqueue({ url, method, data: parsed });
+      } catch {
+        // Ignore queue serialization errors so original error still propagates.
+      }
+    }
+    throw err;
+  }
 }
 
 let previewModePromise: Promise<boolean> | null = null;

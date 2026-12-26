@@ -26,6 +26,7 @@ import {
 import { fetchPluginSyncState, pushPluginSync } from "../lib/pluginsApi";
 import { applySpatialDepth, applyTheme, readStoredSpatialDepth, readStoredTheme, type SpatialDepthMode, type ThemeMode } from "../lib/theme";
 import { MediaHubSettingsSection } from "./media/MediaHubSettingsSection";
+import { PermissionsCapabilitiesPanel } from "./pwa/PermissionsCapabilitiesPanel";
 
 const APP_VERSION = "1.0.0";
 const APP_RELEASE_DATE = "2026-12-25";
@@ -404,6 +405,8 @@ export function SettingsView({
           })}
         </div>
       </section>
+
+        <PermissionsCapabilitiesPanel />
 
         <MediaHubSettingsSection />
       </section>

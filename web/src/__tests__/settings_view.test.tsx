@@ -31,8 +31,12 @@ describe("SettingsView", () => {
     const onPresetChange = vi.fn();
     const onHideUnavailableChange = vi.fn();
     const onOpenSetupWizard = vi.fn();
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ synced: true, last_synced_at: "2026-12-24T08:00:00Z", tombstones: [], plugins: [] }), { status: 200 }),
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({ synced: true, last_synced_at: "2026-12-24T08:00:00Z", tombstones: [], plugins: [] }),
+          { status: 200 },
+        ),
     );
 
     render(

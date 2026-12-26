@@ -11,7 +11,8 @@
   },
   "dependencies": {
     "@faserf/addon-ui": "^11.0.0",
-    "@faserf/pwa-core": "^11.0.0",
+    "@faserf/notifications": "^11.3.0",
+    "@faserf/pwa-core": "^11.3.0",
     "@faserf/tokens": "^11.0.0",
     "@faserf/ui-core": "^11.0.0",
     "@faserf/update-client": "^11.0.0",
@@ -32,6 +33,7 @@
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.2",
     "vite": "^6.0.6",
+    "vite-plugin-pwa": "^1.0.0",
     "vitest": "^2.1.8"
   }
 }

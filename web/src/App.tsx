@@ -1,15 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Bot,
-  Compass,
-  Disc3,
-  Home,
-  Library,
-  MoreHorizontal,
-  Radio,
-  Search,
-  Share2,
-  Tv,
+  Bot, Compass, Disc3, Home, Library, MoreHorizontal, Radio, Search, Share2, Tv,
 } from "lucide-react";
 import {
   LiquidMeshBackdrop,
@@ -48,6 +39,10 @@ import { ContinuityDockBar } from "./components/handoff/ContinuityDockBar";
 import { ProximityHandoffBanner } from "./components/handoff/ProximityHandoffBanner";
 import { WanApprovalDialog } from "./components/handoff/WanApprovalDialog";
 import { PwaInstallBanner } from "./components/PwaInstallBanner";
+import { PwaStatusBanners } from "./components/pwa/PwaStatusBanners";
+import { GlobalShortcutsModal } from "./components/pwa/GlobalShortcutsModal";
+import { usePwaRuntime } from "./lib/usePwaRuntime";
+import { isEditableTarget, matchesShortcutEvent } from "@faserf/pwa-core";
 import { NotificationCenterHost } from "./components/NotificationCenterHost";
 import { APP_IDENTITY } from "./config/appIdentity";
 import { MediaPlayerProvider, useMediaPlayer } from "./media/MediaPlayerContext";
@@ -89,6 +84,8 @@ function AppShellInner() {
   const [pickerPayload, setPickerPayload] = useState<UniversalHandoffPayload | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [globalShortcutsOpen, setGlobalShortcutsOpen] = useState(false);
+  const pwaRuntime = usePwaRuntime({ keepAwakeReason: route === "media" ? "media-hub" : null });
 
   useEffect(() => {
     applyTheme(readStoredTheme());
@@ -104,6 +101,9 @@ function AppShellInner() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen((v) => !v);
+      } else if (!isEditableTarget(e.target) && matchesShortcutEvent(e, "?")) {
+        e.preventDefault();
+        setGlobalShortcutsOpen((v) => !v);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -353,6 +353,7 @@ function AppShellInner() {
         bottomBar={hasTrack ? <MediaPlayerBar variant="bar" /> : undefined}
       >
         <div className="mx-auto w-full max-w-6xl space-y-6">
+          <PwaStatusBanners runtime={pwaRuntime} />
           {activeRequirement && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-text">
               <span>{t("nav.unavailable_banner", { requirement: activeRequirement })}</span>
@@ -473,6 +474,7 @@ function AppShellInner() {
       <MediaRightDrawer />
       <MediaCastModal />
       <ShortcutsModal open={mp.shortcutsOpen} onClose={() => mp.setShortcutsOpen(false)} />
+      <GlobalShortcutsModal open={globalShortcutsOpen} onClose={() => setGlobalShortcutsOpen(false)} />
       <SetupWizardModal
         open={showWizard}
         initialConfig={setupStatus ?? { preset: activePreset }}
