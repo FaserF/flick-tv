@@ -219,4 +219,62 @@ describe("PluginsSyncView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove app" }));
     expect(apps[0]?.deleted).toBe(true);
   });
+
+  it("renders v2 opt-in and platform capability badges with companion requirement hint", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/api/v1/launcher/plugins/sync") && (!init?.method || init.method === "GET")) {
+        return new Response(
+          JSON.stringify({
+            synced: true,
+            last_synced_at: "2026-12-26T00:00:00Z",
+            tombstones: [],
+            plugins: [
+              {
+                id: "switchcraft",
+                name: "SwitchCraft",
+                version: "2.0.0",
+                enabled: false,
+                installed: true,
+                kind: "virtual_app",
+                category: "builtin",
+                availability: "opt_in",
+                platforms: ["windows", "web"],
+                platform_capabilities: { windows: "native", web: "remote_relay" },
+              },
+              {
+                id: "local-usb",
+                name: "Local USB Tool",
+                version: "1.0.0",
+                enabled: true,
+                installed: true,
+                category: "builtin",
+                platforms: ["windows", "web"],
+                platform_capabilities: { windows: "native", web: "unsupported" },
+                companion_requirements: ["Windows Desktop app"],
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ extensions: [] }), { status: 200 });
+    });
+
+    const onOpenSwitchCraft = vi.fn();
+    render(
+      <I18nProvider>
+        <PluginsSyncView onOpenSwitchCraft={onOpenSwitchCraft} />
+      </I18nProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByText("SwitchCraft")).toBeTruthy());
+    expect(screen.getByText("Opt-in")).toBeTruthy();
+    expect(screen.getByText("Remote Relay")).toBeTruthy();
+    expect(screen.getByText("Unsupported")).toBeTruthy();
+    expect(screen.getByText("Requires: Windows Desktop app")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open SwitchCraft" }));
+    expect(onOpenSwitchCraft).toHaveBeenCalledTimes(1);
+  });
 });

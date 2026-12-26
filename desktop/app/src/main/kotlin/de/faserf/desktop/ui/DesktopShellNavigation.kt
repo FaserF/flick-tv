@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Home
@@ -70,12 +71,14 @@ private fun routeRequirementHint(
     route: DesktopRoute,
     prefs: DesktopPreferences,
     omniDeskPluginActive: Boolean = true,
+    switchCraftPluginActive: Boolean = false,
 ): String? {
     val isMinimal = prefs.activePreset.equals("minimal_standalone", ignoreCase = true)
     val hasHub = prefs.launcherAccountBaseUrl.isNotBlank() || prefs.mediaHubBaseUrl.isNotBlank()
     val hasHa = prefs.haUrl.isNotBlank()
     return when (route) {
         DesktopRoute.OMNIDESK -> if (!omniDeskPluginActive || !prefs.omnideskEnabled) "Off" else null
+        DesktopRoute.SWITCHCRAFT -> if (!switchCraftPluginActive) "Opt-in" else null
         DesktopRoute.GOOGLE_HOME, DesktopRoute.ROUTINES, DesktopRoute.TV_REMOTE ->
             if (!hasHa && isMinimal) "HA" else null
         DesktopRoute.HERMES_CHAT, DesktopRoute.AGENTS ->
@@ -88,10 +91,11 @@ private fun routeRequirementHint(
 internal fun desktopNavSections(
     prefs: DesktopPreferences = DesktopPreferences(),
     omniDeskPluginActive: Boolean = true,
+    switchCraftPluginActive: Boolean = false,
 ): List<FaserfNavSection> {
     @Composable
     fun buildItems(routes: List<DesktopRoute>): List<FaserfNavItem> = routes.mapNotNull { route ->
-        val req = routeRequirementHint(route, prefs, omniDeskPluginActive)
+        val req = routeRequirementHint(route, prefs, omniDeskPluginActive, switchCraftPluginActive)
         if (req != null && prefs.hideUnavailableFeatures) null else navItemFor(route, req)
     }
 
@@ -109,7 +113,7 @@ internal fun desktopNavSections(
         FaserfNavSection(
             id = "connectivity",
             title = "Connectivity",
-            items = buildItems(listOf(DesktopRoute.PHONE_LINK, DesktopRoute.MESSAGING, DesktopRoute.STORE)),
+            items = buildItems(listOf(DesktopRoute.PHONE_LINK, DesktopRoute.MESSAGING, DesktopRoute.STORE, DesktopRoute.SWITCHCRAFT)),
         ),
         FaserfNavSection(
             id = "ai_hub",
@@ -252,6 +256,26 @@ internal fun DesktopRouteContent(
                 }
             }
         }
+        DesktopRoute.SWITCHCRAFT -> {
+            if (controller.pluginHost.isPluginActive("switchcraft")) {
+                SwitchCraftView(controller)
+            } else {
+                GlassCard(modifier = androidx.compose.ui.Modifier.padding(24.dp)) {
+                    androidx.compose.foundation.layout.Column(
+                        modifier = androidx.compose.ui.Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        androidx.compose.material3.Text(
+                            tr("desk_plugin_switchcraft_disabled"),
+                            color = de.faserf.desktop.ui.DesktopColors.TextMuted,
+                        )
+                        androidx.compose.material3.OutlinedButton(onClick = { controller.navigate(DesktopRoute.STORE) }) {
+                            androidx.compose.material3.Text(tr("desk_store_tab_plugins"))
+                        }
+                    }
+                }
+            }
+        }
         DesktopRoute.TV_REMOTE -> TvRemoteView(state, controller)
         DesktopRoute.HUB -> HermesHubView(controller)
         DesktopRoute.SETTINGS -> SettingsView(state, controller, onOpenSetupWizard = onOpenSetupWizard)
@@ -352,6 +376,7 @@ private fun navItemFor(route: DesktopRoute, requirementHint: String? = null): Fa
         DesktopRoute.AGENTS -> Icons.Default.SmartToy
         DesktopRoute.HERMES_CHAT -> Icons.Default.Forum
         DesktopRoute.OMNIDESK -> Icons.Default.Lightbulb
+        DesktopRoute.SWITCHCRAFT -> Icons.Default.Build
         DesktopRoute.TV_REMOTE -> Icons.Default.Tv
         DesktopRoute.HUB -> Icons.Default.Home
         DesktopRoute.SETTINGS -> Icons.Default.Settings
@@ -380,6 +405,7 @@ private fun routeLabelFor(route: DesktopRoute): String = when (route) {
     DesktopRoute.AGENTS -> tr("desk_route_agents")
     DesktopRoute.HERMES_CHAT -> tr("desk_route_hermes_chat")
     DesktopRoute.OMNIDESK -> tr("desk_route_omnidesk")
+    DesktopRoute.SWITCHCRAFT -> tr("desk_route_switchcraft")
     DesktopRoute.TV_REMOTE -> tr("desk_route_remote")
     DesktopRoute.HUB -> tr("desk_route_hub")
     DesktopRoute.SETTINGS -> tr("desk_route_settings")

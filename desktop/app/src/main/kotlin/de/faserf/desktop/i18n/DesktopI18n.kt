@@ -23,6 +23,8 @@ object DesktopI18n {
 
     private const val EN_PATH = "i18n/values/strings.xml"
     private const val DE_PATH = "i18n/values-de/strings.xml"
+    private const val EN_PLUGINS_PATH = "i18n/values/strings_plugins.xml"
+    private const val DE_PLUGINS_PATH = "i18n/values-de/strings_plugins.xml"
 
     fun normalizeMode(raw: String?): String = when (raw?.trim()?.lowercase(Locale.ROOT)) {
         MODE_EN -> MODE_EN
@@ -78,8 +80,8 @@ object DesktopI18n {
         return stream.use(::parseXml)
     }
 
-    val enStrings: Map<String, String> by lazy { loadResource(EN_PATH) }
-    val deStrings: Map<String, String> by lazy { loadResource(DE_PATH) }
+    val enStrings: Map<String, String> by lazy { loadResource(EN_PATH) + loadResource(EN_PLUGINS_PATH) }
+    val deStrings: Map<String, String> by lazy { loadResource(DE_PATH) + loadResource(DE_PLUGINS_PATH) }
 
     fun bundleFor(mode: String?, systemLocale: Locale = Locale.getDefault()): DesktopStringBundle {
         val locale = resolveLocale(mode, systemLocale)

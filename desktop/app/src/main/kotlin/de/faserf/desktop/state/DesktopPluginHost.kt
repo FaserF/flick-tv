@@ -18,6 +18,7 @@ import de.faserf.plugin.PluginHealthStatus
 import de.faserf.plugin.PluginHook
 import de.faserf.plugin.PluginManifest
 import de.faserf.plugin.PluginPlatform
+import de.faserf.plugin.PluginPlatformMode
 import de.faserf.plugin.PluginRegistry
 import de.faserf.plugin.PluginRepositoryEntry
 import de.faserf.plugin.PluginRepositoryIndex
@@ -227,11 +228,21 @@ class DesktopPluginHost(
 
     fun isPluginActive(slug: String): Boolean {
         val manifest = registry.get(slug)?.manifest ?: return false
-        return configStore.isEffectivelyActive(manifest, PluginPlatform.WINDOWS)
+        return platformModeOnWindows(manifest) != PluginPlatformMode.UNSUPPORTED &&
+            configStore.isEffectivelyActive(manifest, PluginPlatform.WINDOWS)
     }
 
+    fun platformModeOnWindows(manifest: PluginManifest): PluginPlatformMode =
+        manifest.platformModeFor(PluginPlatform.WINDOWS)
+
     fun supportsWindows(manifest: PluginManifest): Boolean =
-        manifest.supportsPlatform(PluginPlatform.WINDOWS)
+        platformModeOnWindows(manifest) != PluginPlatformMode.UNSUPPORTED
+
+    fun applyPresetDefaults(presetId: String, overwriteExisting: Boolean = false): Int {
+        val updated = miniOsKernel.applyPresetDefaults(presetId, overwriteExisting)
+        if (updated > 0) refreshState()
+        return updated
+    }
 
     fun softUninstallPlugin(slug: String): Result<StoredPluginConfig> {
         val result = miniOsKernel.softUninstall(slug)

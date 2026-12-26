@@ -13,6 +13,7 @@ import {
   Search,
   Settings,
   Tv,
+  Wrench,
 } from "lucide-react";
 import type { SidebarNavGroup } from "@faserf/addon-ui";
 import type { AppRouteId, MediaSuiteTab } from "./routeResolver";
@@ -25,6 +26,7 @@ export interface BuildNavGroupsInput {
   hermesEnabled: boolean;
   appsEnabled: boolean;
   commsEnabled: boolean;
+  switchcraftEnabled?: boolean;
   hideUnavailableFeatures: boolean;
   setRoute: (route: AppRouteId) => void;
   goMedia: (tab: MediaSuiteTab) => void;
@@ -39,6 +41,7 @@ export function buildSidebarNavGroups(input: BuildNavGroupsInput): SidebarNavGro
     hermesEnabled,
     appsEnabled,
     commsEnabled,
+    switchcraftEnabled = false,
     hideUnavailableFeatures,
     setRoute,
     goMedia,
@@ -125,6 +128,16 @@ export function buildSidebarNavGroups(input: BuildNavGroupsInput): SidebarNavGro
             }]
           : []),
         { id: "plugins", label: t("nav.plugins"), icon: <Puzzle className="h-4 w-4" />, active: route === "plugins", onClick: () => setRoute("plugins") },
+        ...(switchcraftEnabled || !hideUnavailableFeatures
+          ? [{
+              id: "switchcraft",
+              label: t("nav.switchcraft"),
+              badge: switchcraftEnabled ? undefined : t("plugins.opt_in_badge"),
+              icon: <Wrench className={`h-4 w-4 ${switchcraftEnabled ? "" : "opacity-60"}`} />,
+              active: route === "switchcraft",
+              onClick: () => setRoute("switchcraft"),
+            }]
+          : []),
         { id: "settings", label: t("nav.settings"), icon: <Settings className="h-4 w-4" />, active: route === "settings", onClick: () => setRoute("settings") },
       ],
     },

@@ -68,7 +68,15 @@ class DesktopAppController(
     val trackMemory = settingsStore.loadTrackMemory()
     val pluginHost = DesktopPluginHost()
     val pwaLauncher = DesktopPwaLauncher()
-    val relayClient = DesktopRelayClient(http = http)
+    val switchCraft = DesktopSwitchCraftController(
+        http = http,
+        hubBaseUrlProvider = { _state.value.preferences.launcherAccountBaseUrl.ifBlank { _state.value.preferences.mediaHubBaseUrl } },
+        hubTokenProvider = { getSecret("launcher_bearer_token") },
+    )
+    val relayClient = DesktopRelayClient(
+        http = http,
+        onSwitchCraftRelay = { action, payload -> switchCraft.handleRelayAction(action, payload) },
+    )
     internal val secretStore = launcherSecretStore()
     val okHttpClient: OkHttpClient get() = http
     @Volatile var onTrayNotification: ((String, String) -> Unit)? = null

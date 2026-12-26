@@ -37,6 +37,7 @@ import de.faserf.desktop.state.DesktopPluginV2Support
 import de.faserf.plugin.AudioExtensionCatalogEntry
 import de.faserf.plugin.PluginHook
 import de.faserf.plugin.PluginPlatform
+import de.faserf.plugin.PluginPlatformMode
 import kotlinx.coroutines.launch
 
 /**
@@ -152,10 +153,35 @@ fun PluginStoreView(controller: DesktopAppController) {
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         for (plat in PluginPlatform.entries) {
-                                            val supported = plat in plugin.platforms
+                                            val mode = plugin.platformModeFor(plat)
+                                            val badgeColor = when (mode) {
+                                                PluginPlatformMode.NATIVE -> DesktopColors.AccentSecondary
+                                                PluginPlatformMode.REMOTE_RELAY -> DesktopColors.Accent
+                                                PluginPlatformMode.UNSUPPORTED -> DesktopColors.TextMuted
+                                            }
                                             Text(
                                                 text = DesktopPluginV2Support.platformBadgeLabel(plat),
-                                                color = if (supported) DesktopColors.AccentSecondary else DesktopColors.TextMuted,
+                                                color = badgeColor,
+                                                style = MaterialTheme.typography.labelSmall,
+                                            )
+                                        }
+                                        val winMode = host.platformModeOnWindows(plugin)
+                                        Text(
+                                            text = tr(DesktopPluginV2Support.platformModeLabelKey(winMode)),
+                                            color = when (winMode) {
+                                                PluginPlatformMode.NATIVE -> DesktopColors.AccentSecondary
+                                                PluginPlatformMode.REMOTE_RELAY -> DesktopColors.Accent
+                                                PluginPlatformMode.UNSUPPORTED -> DesktopColors.TextMuted
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                        )
+                                        DesktopPluginV2Support.availabilityBadgeKey(plugin.availability)?.let { optKey ->
+                                            Text(tr(optKey), color = DesktopColors.Accent, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        if (plugin.companionRequirements.isNotEmpty()) {
+                                            Text(
+                                                tr("desk_plugin_requires_companion", plugin.companionRequirements.joinToString(", ")),
+                                                color = DesktopColors.TextMuted,
                                                 style = MaterialTheme.typography.labelSmall,
                                             )
                                         }

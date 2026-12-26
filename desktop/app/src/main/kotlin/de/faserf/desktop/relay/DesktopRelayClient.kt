@@ -47,6 +47,7 @@ class DesktopRelayClient(
     private val http: OkHttpClient = OkHttpClient(),
     private val deviceId: String = "windows-desktop",
     private val privacyPolicyProvider: () -> MessagingPrivacyPolicy = { MessagingPrivacyPolicy(isTvDevice = false) },
+    private val onSwitchCraftRelay: ((String, JSONObject) -> JSONObject)? = null,
 ) : Closeable {
     private val mqtt = DesktopMqttWireClient(
         onMessage = { topic, payload -> handleIncoming(topic, payload) },
@@ -83,7 +84,12 @@ class DesktopRelayClient(
         hubBaseUrl = hubUrl.trim().trimEnd('/')
         hubBearerToken = hubToken.trim()
 
-        val subs = listOf("$topicPrefix/synergy/messaging/#", "$topicPrefix/synergy/googlehome/#", "$topicPrefix/synergy/appstore/#")
+        val subs = listOf(
+            "$topicPrefix/synergy/messaging/#",
+            "$topicPrefix/synergy/googlehome/#",
+            "$topicPrefix/synergy/appstore/#",
+            "$topicPrefix/synergy/switchcraft_relay/#",
+        )
         if (mqttConfig.isConfigured && mqtt.connect(mqttConfig, subs)) {
             disconnectHubWs()
             _transportStatus.value = RelayTransportStatus.MQTT
@@ -171,6 +177,17 @@ class DesktopRelayClient(
                     _googleHomeSnapshot.value = snap
                 }.onFailure { err ->
                     DesktopLog.w(TAG, err) { "Malformed googlehome state_sync payload" }
+                }
+            }
+            topic.contains("/synergy/switchcraft_relay") -> {
+                val handler = onSwitchCraftRelay ?: return
+                val req = runCatching { JSONObject(payload) }.getOrNull() ?: return
+                val action = req.optString("action").ifBlank { topic.substringAfterLast('/') }
+                val args = req.optJSONObject("payload") ?: req
+                val res = handler(action, args)
+                req.optString("request_id").takeIf { it.isNotBlank() }?.let { res.put("request_id", it) }
+                if (mqtt.isConnected) {
+                    mqtt.publish("$topicPrefix/synergy/switchcraft_relay/response", res.toString())
                 }
             }
         }

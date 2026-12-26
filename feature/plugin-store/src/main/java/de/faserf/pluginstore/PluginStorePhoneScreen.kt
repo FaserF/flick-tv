@@ -459,6 +459,13 @@ private fun PhonePluginCard(
                 }
             }
             Text(item.manifest.description, color = M3ExpressiveTokens.OnSurfaceMuted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (item.isRemoteRelay && item.companionRequirements.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.plugin_store_requires_companion, item.companionRequirements.joinToString(", ")),
+                    color = M3ExpressiveTokens.AccentPrimary,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
             PluginMetaBadgesRow(item = item)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!item.installed && onReinstall != null) {

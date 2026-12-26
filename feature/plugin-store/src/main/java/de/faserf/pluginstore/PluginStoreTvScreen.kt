@@ -378,6 +378,13 @@ private fun TvPluginCard(
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(item.displayTitle, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(item.manifest.description, color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (item.isRemoteRelay && item.companionRequirements.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.plugin_store_requires_companion, item.companionRequirements.joinToString(", ")),
+                        color = PluginStoreDesign.AccentPrimary,
+                        fontSize = 11.sp,
+                    )
+                }
                 PluginMetaBadgesRow(item = item)
             }
             Spacer(modifier = Modifier.size(10.dp))

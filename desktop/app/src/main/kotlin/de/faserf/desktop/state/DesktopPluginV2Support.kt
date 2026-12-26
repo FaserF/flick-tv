@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.desktop.state
 
+import de.faserf.plugin.PluginAvailability
 import de.faserf.plugin.PluginKind
 import de.faserf.plugin.PluginManifest
 import de.faserf.plugin.PluginPlatform
+import de.faserf.plugin.PluginPlatformMode
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -30,7 +32,24 @@ internal object DesktopPluginV2Support {
         "google-home",
         "pwa-apps",
         "omnidesk-peripherals",
+        "switchcraft",
+        "morphe",
     )
+
+    fun platformModeForDesktop(manifest: PluginManifest): PluginPlatformMode =
+        manifest.platformModeFor(PluginPlatform.WINDOWS)
+
+    fun platformModeLabelKey(mode: PluginPlatformMode): String = when (mode) {
+        PluginPlatformMode.NATIVE -> "desk_plugin_mode_native"
+        PluginPlatformMode.REMOTE_RELAY -> "desk_plugin_mode_remote_relay"
+        PluginPlatformMode.UNSUPPORTED -> "desk_plugin_mode_unsupported"
+    }
+
+    fun availabilityBadgeKey(availability: PluginAvailability): String? =
+        if (availability == PluginAvailability.OPT_IN) "desk_plugin_availability_opt_in" else null
+
+    fun isEnabledForPreset(manifest: PluginManifest, presetId: String): Boolean =
+        manifest.isEnabledForPreset(presetId)
 
     fun normalizeManifestForV2(manifest: PluginManifest): PluginManifest {
         val coreProtected = manifest.slug == "app-store" || manifest.coreProtected

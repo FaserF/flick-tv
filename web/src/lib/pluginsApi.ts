@@ -22,6 +22,8 @@ export {
 
 export type PluginCategory = "builtin" | "github" | "ai" | "audio";
 export type PluginPlatformId = "android_tv" | "android_phone" | "windows" | "web";
+export type PluginAvailability = "default_on" | "opt_in";
+export type PluginPlatformCapability = "native" | "remote_relay" | "unsupported";
 export type PluginStoreFilter =
   | "all"
   | "virtual_apps"
@@ -51,6 +53,10 @@ export interface SyncedPluginItem {
   schema_version?: string;
   platforms?: PluginPlatformId[];
   platform_overrides?: Record<string, boolean>;
+  availability?: PluginAvailability;
+  preset_defaults?: Record<string, boolean>;
+  platform_capabilities?: Record<string, PluginPlatformCapability>;
+  companion_requirements?: string[];
   facets?: string[];
   core_protected?: boolean;
   removable?: boolean;
@@ -96,7 +102,18 @@ export function isPluginCoreProtected(plugin: SyncedPluginItem): boolean {
   return Boolean(plugin.core_protected || plugin.removable === false || plugin.id === "app-store");
 }
 
+export function getWebCapability(plugin: SyncedPluginItem): PluginPlatformCapability {
+  const explicit = plugin.platform_capabilities?.web;
+  if (explicit === "native" || explicit === "remote_relay" || explicit === "unsupported") return explicit;
+  return supportsWebPlatform(plugin) ? "native" : "unsupported";
+}
+
+export function isOptInPlugin(plugin: SyncedPluginItem): boolean {
+  return plugin.availability === "opt_in";
+}
+
 export function supportsWebPlatform(plugin: SyncedPluginItem): boolean {
+  if (plugin.platform_capabilities?.web === "unsupported") return false;
   if (!plugin.platforms || plugin.platforms.length === 0) return true;
   return plugin.platforms.includes("web");
 }
@@ -150,11 +167,24 @@ function parsePlatforms(raw: unknown): PluginPlatformId[] | undefined {
   return out.length > 0 ? out : undefined;
 }
 
+function parseCapabilities(raw: unknown): Record<string, PluginPlatformCapability> | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const out: Record<string, PluginPlatformCapability> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const norm = String(v).trim().toLowerCase();
+    if (norm === "native" || norm === "remote_relay" || norm === "unsupported") {
+      out[k.toLowerCase()] = norm;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 function normalizePlugin(raw: Record<string, unknown>): SyncedPluginItem {
   const id = String(raw.id ?? raw.slug ?? "");
   const pending = raw.pending_update as { version?: string } | null | undefined;
   const coreProtected = Boolean(raw.core_protected ?? id === "app-store");
   const removable = raw.removable !== undefined ? Boolean(raw.removable) : !coreProtected;
+  const avail = raw.availability === "opt_in" || raw.availability === "default_on" ? raw.availability : undefined;
   return {
     id,
     name: String(raw.name ?? (id || "Plugin")),
@@ -169,6 +199,15 @@ function normalizePlugin(raw: Record<string, unknown>): SyncedPluginItem {
       raw.platform_overrides && typeof raw.platform_overrides === "object"
         ? (raw.platform_overrides as Record<string, boolean>)
         : undefined,
+    availability: avail,
+    preset_defaults:
+      raw.preset_defaults && typeof raw.preset_defaults === "object"
+        ? (raw.preset_defaults as Record<string, boolean>)
+        : undefined,
+    platform_capabilities: parseCapabilities(raw.platform_capabilities),
+    companion_requirements: Array.isArray(raw.companion_requirements)
+      ? raw.companion_requirements.map(String).filter(Boolean)
+      : undefined,
     facets: Array.isArray(raw.facets) ? raw.facets.map(String) : undefined,
     core_protected: coreProtected,
     removable,

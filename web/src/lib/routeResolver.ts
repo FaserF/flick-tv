@@ -10,6 +10,7 @@ export type AppRouteId =
   | "notifications"
   | "hermes"
   | "comms"
+  | "switchcraft"
   | "settings";
 export type MediaSuiteTab =
   | "discover"

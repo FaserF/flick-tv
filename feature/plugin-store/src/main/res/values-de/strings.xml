@@ -34,6 +34,11 @@
     <string name="plugin_store_reinstall">Neu installieren</string>
     <string name="plugin_store_uninstalled">Deinstalliert</string>
     <string name="plugin_store_core_os">Core-OS</string>
+    <string name="plugin_store_opt_in">Opt-in</string>
+    <string name="plugin_store_mode_native">Nativ</string>
+    <string name="plugin_store_mode_remote_relay">Remote-Relay</string>
+    <string name="plugin_store_mode_unsupported">Nicht unterstützt</string>
+    <string name="plugin_store_requires_companion">Benötigt: %1$s</string>
     <string name="plugin_store_cat_all">Alle</string>
     <string name="plugin_store_cat_virtual_apps">Virtuelle Apps</string>
     <string name="plugin_store_cat_interfaces">Schnittstellen</string>

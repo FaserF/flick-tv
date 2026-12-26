@@ -3,10 +3,13 @@ package de.faserf.pluginstore
 import de.faserf.plugin.AudioExtensionCatalogEntry
 import de.faserf.plugin.GeneratedPluginBundle
 import de.faserf.plugin.PermissionEscalationDiff
+import de.faserf.plugin.PluginAvailability
 import de.faserf.plugin.PluginHealthReport
+import de.faserf.plugin.PluginHealthStatus
 import de.faserf.plugin.PluginManifest
 import de.faserf.plugin.PluginPersonalizationOverride
 import de.faserf.plugin.PluginPlatform
+import de.faserf.plugin.PluginPlatformMode
 import de.faserf.plugin.PluginTranslations
 import de.faserf.plugin.PluginUiDocument
 import de.faserf.plugin.PluginValidationError
@@ -69,6 +72,9 @@ data class PluginCardItem(
     val translations: PluginTranslations? = null,
     val installed: Boolean = config.installed,
     val isSupportedOnCurrentPlatform: Boolean = true,
+    val platformMode: PluginPlatformMode = if (isSupportedOnCurrentPlatform) PluginPlatformMode.NATIVE else PluginPlatformMode.UNSUPPORTED,
+    val availability: PluginAvailability = manifest.availability,
+    val companionRequirements: List<String> = manifest.companionRequirements,
 ) {
     val slug: String get() = manifest.slug
     val isBuiltin: Boolean get() = manifest.builtin
@@ -76,19 +82,21 @@ data class PluginCardItem(
     val removable: Boolean get() = manifest.removable
     val isProtected: Boolean get() = manifest.isProtected
     val isEnabled: Boolean get() = config.enabled
+    val isOptIn: Boolean get() = availability == PluginAvailability.OPT_IN
+    val isRemoteRelay: Boolean get() = platformMode == PluginPlatformMode.REMOTE_RELAY
     val isEffectivelyActive: Boolean get() = installed && config.enabled && isSupportedOnCurrentPlatform
     val displayTitle: String
         get() = config.personalization?.titleOverride?.takeIf { it.isNotBlank() } ?: manifest.name
 
     fun unsupportedPlatformHint(): String {
-        val supported = manifest.platforms
+        val nativeOrRelay = PluginPlatform.entries.filter { manifest.platformModeFor(it) != PluginPlatformMode.UNSUPPORTED }
         return when {
-            supported == listOf(PluginPlatform.WINDOWS) -> "Windows Desktop only"
-            supported == listOf(PluginPlatform.ANDROID_PHONE) -> "Android Phone only"
-            supported == listOf(PluginPlatform.ANDROID_TV) -> "Android TV only"
-            supported == listOf(PluginPlatform.WEB) -> "Web only"
-            supported.isEmpty() -> "Unsupported on this device"
-            else -> "Available on: ${supported.joinToString(", ") { it.shortLabel() }}"
+            nativeOrRelay == listOf(PluginPlatform.WINDOWS) -> "Windows Desktop only"
+            nativeOrRelay == listOf(PluginPlatform.ANDROID_PHONE) -> "Android Phone only"
+            nativeOrRelay == listOf(PluginPlatform.ANDROID_TV) -> "Android TV only"
+            nativeOrRelay == listOf(PluginPlatform.WEB) -> "Web only"
+            nativeOrRelay.isEmpty() -> "Unsupported on this device"
+            else -> "Available on: ${nativeOrRelay.joinToString(", ") { it.shortLabel() }}"
         }
     }
 }

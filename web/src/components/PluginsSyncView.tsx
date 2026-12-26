@@ -1,37 +1,32 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  ArrowUpCircle,
   CheckCircle2,
   CloudOff,
   Download,
-  Lock,
   RefreshCw,
-  RotateCcw,
-  SlidersHorizontal,
-  Trash2,
 } from "lucide-react";
 import { useI18n } from "../i18n";
 import { AgyShowcaseCard } from "./AgyShowcaseCard";
+import { MorpheAppsPanel } from "./MorpheAppsPanel";
+import { PluginSyncCard } from "./PluginSyncCard";
 import { PwaAppsPanel } from "./PwaAppsPanel";
 import { HandoffActionButton } from "./handoff/HandoffActionButton";
 import type { UniversalHandoffPayload } from "../lib/handoffTypes";
 import {
-  ALL_PLATFORMS,
   checkExtensionUpdates,
   fetchPluginSyncState,
   installExtensionFromUrl,
+  isOptInPlugin,
   isPluginCoreProtected,
   matchesStoreFilter,
   pushPluginSync,
   reinstallPlugin,
   saveExtensionOptions,
   softUninstallPlugin,
-  supportsWebPlatform,
   toggleExtensionState,
   uninstallExtensionWithTombstone,
   updateAllExtensions,
   upgradeExtension,
-  type PluginPlatformId,
   type PluginStoreFilter,
   type PwaAppEntry,
   type SyncedPluginItem,
@@ -46,14 +41,13 @@ const FILTERS: Array<{ id: PluginStoreFilter; key: string }> = [
   { id: "community_ai", key: "plugins.filter_community_ai" },
 ];
 
-const PLATFORM_LABELS: Record<PluginPlatformId, string> = {
-  android_tv: "TV",
-  android_phone: "Phone",
-  windows: "Win",
-  web: "Web",
-};
-
-export function PluginsSyncView({ onHandoff }: { onHandoff?: (payload: UniversalHandoffPayload) => void } = {}) {
+export function PluginsSyncView({
+  onHandoff,
+  onOpenSwitchCraft,
+}: {
+  onHandoff?: (payload: UniversalHandoffPayload) => void;
+  onOpenSwitchCraft?: () => void;
+} = {}) {
   const { t } = useI18n();
   const [plugins, setPlugins] = useState<SyncedPluginItem[]>([]);
   const [pwaApps, setPwaApps] = useState<PwaAppEntry[]>([]);
@@ -222,6 +216,9 @@ export function PluginsSyncView({ onHandoff }: { onHandoff?: (payload: Universal
   const pwaPlugin = plugins.find((p) => p.id === "pwa-apps");
   const pwaInstalled = pwaPlugin ? pwaPlugin.installed : true;
   const pwaActive = pwaPlugin ? pwaPlugin.installed && pwaPlugin.enabled : true;
+  const morphePlugin = plugins.find((p) => p.id === "morphe");
+  const morpheInstalled = morphePlugin ? morphePlugin.installed : false;
+  const morpheActive = morphePlugin ? morphePlugin.installed && morphePlugin.enabled : false;
 
   return (
     <div className="space-y-6">
@@ -324,98 +321,34 @@ export function PluginsSyncView({ onHandoff }: { onHandoff?: (payload: Universal
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {visible.map((p) => {
-            const coreProtected = isPluginCoreProtected(p);
-            const webSupported = supportsWebPlatform(p);
-            const platforms = p.platforms && p.platforms.length > 0 ? p.platforms : ALL_PLATFORMS;
-            return (
-              <div
-                key={p.id}
-                data-plugin-id={p.id}
-                data-web-supported={webSupported ? "true" : "false"}
-                className={`rounded-2xl border border-border bg-surface/50 p-4 space-y-3 ${
-                  webSupported ? "" : "opacity-60"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate text-sm font-semibold text-text">{p.name}</span>
-                      <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-text-muted">v{p.version}</span>
-                      <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] uppercase text-accent-text">
-                        {p.kind ?? p.category}
-                      </span>
-                      {coreProtected && (
-                        <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-warn ring-1 ring-amber-400/30">
-                          <Lock className="h-3 w-3" aria-hidden="true" />
-                          {t("plugins.core_os_badge")}
-                        </span>
-                      )}
-                    </div>
-                    {p.description && <p className="mt-1 text-xs text-text-muted">{p.description}</p>}
-                    <div className="mt-2 flex flex-wrap items-center gap-1">
-                      {ALL_PLATFORMS.map((plat) => {
-                        const supported = platforms.includes(plat);
-                        return (
-                          <span
-                            key={plat}
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                              supported
-                                ? "bg-emerald-500/10 text-ok ring-1 ring-emerald-400/20"
-                                : "bg-surface-2 text-text-subtle line-through"
-                            }`}
-                          >
-                            {PLATFORM_LABELS[plat]}
-                          </span>
-                        );
-                      })}
-                      {!webSupported && (
-                        <span className="ml-1 text-[10px] text-text-subtle">{t("plugins.platform_unavailable_web")}</span>
-                      )}
-                    </div>
-                  </div>
-                  {p.installed && (
-                    <button
-                      type="button"
-                      disabled={coreProtected && p.enabled}
-                      onClick={() => void handleToggle(p)}
-                      aria-pressed={p.enabled}
-                      className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
-                        p.enabled ? "bg-emerald-500/20 text-ok ring-1 ring-emerald-400/30" : "bg-surface-2 text-text-muted"
-                      }`}
-                    >
-                      {p.enabled ? t("common.enabled") : t("common.disabled")}
-                    </button>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {p.pending_update?.version && (
-                    <button type="button" onClick={() => void handleUpgrade(p)} className="inline-flex items-center gap-1 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-amber-400">
-                      <ArrowUpCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                      {t("plugins.upgrade", { version: p.pending_update.version })}
-                    </button>
-                  )}
-                  <button type="button" onClick={() => openOptions(p)} className="inline-flex items-center gap-1 rounded-xl border border-border bg-bg/70 px-3 py-1.5 text-xs text-text hover:bg-surface-2">
-                    <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t("plugins.options")}
-                  </button>
-                  {!coreProtected && p.installed && (
-                    <button type="button" onClick={() => void handleUninstall(p)} className="inline-flex items-center gap-1 rounded-xl border border-rose-500/25 bg-rose-950/40 px-3 py-1.5 text-xs text-err hover:bg-rose-900/50">
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      {t("plugins.uninstall")}
-                    </button>
-                  )}
-                  {!coreProtected && !p.installed && (
-                    <button type="button" onClick={() => void handleReinstall(p.id)} className="inline-flex items-center gap-1 rounded-xl bg-sky-500/20 px-3 py-1.5 text-xs font-semibold text-accent-text ring-1 ring-sky-400/30 hover:bg-sky-500/30">
-                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                      {t("plugins.reinstall")}
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+          {visible.map((p) => (
+            <PluginSyncCard
+              key={p.id}
+              plugin={p}
+              onToggle={(item) => void handleToggle(item)}
+              onUpgrade={(item) => void handleUpgrade(item)}
+              onOpenOptions={openOptions}
+              onUninstall={(item) => void handleUninstall(item)}
+              onReinstall={(id) => void handleReinstall(id)}
+              onOpenSwitchCraft={p.id === "switchcraft" ? onOpenSwitchCraft : undefined}
+            />
+          ))}
         </div>
+      )}
+
+      {morphePlugin && (
+        <MorpheAppsPanel
+          active={morpheActive}
+          installed={morpheInstalled}
+          optIn={isOptInPlugin(morphePlugin)}
+          onEnableOrReinstall={() => {
+            if (!morphePlugin.installed) {
+              void handleReinstall(morphePlugin.id);
+            } else {
+              void handleToggle(morphePlugin);
+            }
+          }}
+        />
       )}
 
       <PwaAppsPanel

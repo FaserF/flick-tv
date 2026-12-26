@@ -10,6 +10,17 @@
     <string name="app_store_tab_categories">Categories</string>
     <string name="app_store_tab_updates">Updates</string>
     <string name="app_store_tab_search">Search</string>
+    <string name="app_store_tab_morphe">Morphe</string>
+    <string name="app_store_morphe_title">Patched Apps (Morphe)</string>
+    <string name="app_store_morphe_unconfigured">Morphe portal URL is not configured yet.</string>
+    <string name="app_store_morphe_offline">Morphe catalog is currently offline.</string>
+    <string name="app_store_morphe_empty">No patched apps found in the Morphe catalog.</string>
+    <string name="app_store_morphe_trigger_rebuild">Trigger Rebuild</string>
+    <string name="app_store_morphe_rebuild_short">Rebuild</string>
+    <string name="app_store_morphe_rebuild_triggered">Morphe rebuild triggered.</string>
+    <string name="app_store_morphe_rebuild_failed">Failed to trigger rebuild</string>
+    <string name="app_store_morphe_patch_version">Patch: %1$s</string>
+    <string name="app_store_morphe_latest_run">Latest CI run #%1$d · %2$s</string>
     <string name="app_store_all">All</string>
     <string name="app_store_spotlight">Spotlight</string>
     <string name="app_store_all_available">All Available Apps</string>

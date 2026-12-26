@@ -31,6 +31,7 @@ import type { ProximitySuggestion, UniversalHandoffPayload } from "./lib/handoff
 import { OverviewView } from "./components/OverviewView";
 import { MediaView } from "./components/MediaView";
 import { PluginsSyncView } from "./components/PluginsSyncView";
+import { SwitchCraftView } from "./components/switchcraft/SwitchCraftView";
 import { SmartHomeView } from "./components/SmartHomeView";
 import { RoutineStudioView } from "./components/RoutineStudioView";
 import { HermesView } from "./components/HermesView";
@@ -173,6 +174,7 @@ function AppShellInner() {
   const hermesEnabled = features?.hermes !== false;
   const commsEnabled = !(features?.calls === false && features?.webhooks === false);
   const appsEnabled = !(features?.finance === false && features?.ocr === false && features?.shop === false);
+  const switchcraftEnabled = features?.switchcraft === true;
 
   const routeRequirement = useMemo<Record<string, string | null>>(
     () => ({
@@ -195,6 +197,7 @@ function AppShellInner() {
         hermesEnabled,
         appsEnabled,
         commsEnabled,
+        switchcraftEnabled,
         hideUnavailableFeatures,
         setRoute,
         goMedia,
@@ -255,6 +258,7 @@ function AppShellInner() {
       ...(appsEnabled ? [{ id: "cmd-apps", title: t("nav.apps"), group: "Navigate", onSelect: () => setRoute("apps") }] : []),
       ...(commsEnabled ? [{ id: "cmd-comms", title: t("nav.comms"), group: "Navigate", onSelect: () => setRoute("comms") }] : []),
       { id: "cmd-plugins", title: t("nav.plugins"), group: "Navigate", onSelect: () => setRoute("plugins") },
+      { id: "cmd-switchcraft", title: t("nav.switchcraft"), group: "Navigate", onSelect: () => setRoute("switchcraft") },
       { id: "cmd-settings", title: t("nav.settings"), group: "Navigate", onSelect: () => setRoute("settings") },
       { id: "cmd-handoff", title: t("handoff.button"), group: "Actions", onSelect: () => openHandoffPicker() },
     ],
@@ -269,6 +273,7 @@ function AppShellInner() {
     const enabled =
       route === "home" ||
       route === "plugins" ||
+      route === "switchcraft" ||
       route === "smarthome" ||
       route === "settings" ||
       route === "routines" ||
@@ -374,7 +379,14 @@ function AppShellInner() {
           )}
           {route === "apps" && <SuiteAppsView onNavigate={setRoute} onHandoff={openHandoffPicker} />}
           {route === "antigravity" && <AntigravityView onHandoff={openHandoffPicker} />}
-          {route === "plugins" && <PluginsSyncView onHandoff={openHandoffPicker} />}
+          {route === "plugins" && <PluginsSyncView onHandoff={openHandoffPicker} onOpenSwitchCraft={() => setRoute("switchcraft")} />}
+          {route === "switchcraft" && (
+            <SwitchCraftView
+              optInDisabled={!switchcraftEnabled}
+              onEnablePlugin={() => setFeatureOverrides((prev) => ({ ...prev, switchcraft: true }))}
+              onHandoff={openHandoffPicker}
+            />
+          )}
           {route === "smarthome" && (
             <SmartHomeView
               onHandoff={openHandoffPicker}

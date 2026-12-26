@@ -3,8 +3,15 @@ package de.faserf.pluginstore
 
 import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.plugin.InMemoryPluginSecretVault
+import de.faserf.plugin.LauncherPlugin
+import de.faserf.plugin.PluginAvailability
 import de.faserf.plugin.PluginConfigStore
+import de.faserf.plugin.PluginHealthReport
+import de.faserf.plugin.PluginHealthStatus
+import de.faserf.plugin.PluginKind
+import de.faserf.plugin.PluginManifest
 import de.faserf.plugin.PluginPlatform
+import de.faserf.plugin.PluginPlatformMode
 import de.faserf.plugin.PluginRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,13 +51,20 @@ class MiniOsKernelStoreTest {
     @Test
     fun loadsAll36V2PluginsAndReportsPlatformSupport() {
         val tv = createBootstrappedController(PluginPlatform.ANDROID_TV)
-        assertEquals(36, tv.uiState.value.officialPlugins.size)
+        assertEquals(37, tv.uiState.value.officialPlugins.size)
         assertTrue(tv.uiState.value.officialPlugins.all { it.manifest.schemaVersion == "2.0" })
 
         val omnideskTv = tv.uiState.value.officialPlugins.first { it.slug == "omnidesk-peripherals" }
         assertFalse(omnideskTv.isSupportedOnCurrentPlatform)
-        assertEquals("Windows Desktop only", omnideskTv.unsupportedPlatformHint())
+        assertEquals("Available on: Win, Web", omnideskTv.unsupportedPlatformHint())
+        assertTrue(omnideskTv.isOptIn)
         assertFalse(tv.isPluginActive("omnidesk-peripherals"))
+
+        val scTv = tv.uiState.value.officialPlugins.first { it.slug == "switchcraft" }
+        assertFalse(scTv.isSupportedOnCurrentPlatform)
+        assertTrue(scTv.isOptIn)
+        assertEquals(listOf("local_windows_agent"), scTv.companionRequirements)
+        assertFalse(tv.isPluginActive("switchcraft"))
 
         val phone = createBootstrappedController(PluginPlatform.ANDROID_PHONE)
         val omnideskPhone = phone.uiState.value.officialPlugins.first { it.slug == "omnidesk-peripherals" }
@@ -113,5 +127,54 @@ class MiniOsKernelStoreTest {
 
         controller.selectCategory(PluginStoreCategoryFilter.COMMUNITY_AI)
         assertTrue(controller.uiState.value.filteredOfficialPlugins.any { it.slug == "hermes-ai" })
+    }
+
+    @Test
+    fun declarativeOptInAndPlatformModesPropagateToCards() {
+        val tv = createBootstrappedController(PluginPlatform.ANDROID_TV)
+        val manifest = PluginManifest(
+            slug = "relay-demo",
+            name = "Relay Demo",
+            version = "1.0.0",
+            schemaVersion = "2.0",
+            builtin = true,
+            defaultEnabled = false,
+            availability = PluginAvailability.OPT_IN,
+            kind = PluginKind.VIRTUAL_APP,
+            platforms = listOf(PluginPlatform.WINDOWS, PluginPlatform.ANDROID_TV),
+            platformCapabilities = mapOf(
+                PluginPlatform.WINDOWS to PluginPlatformMode.NATIVE,
+                PluginPlatform.ANDROID_TV to PluginPlatformMode.REMOTE_RELAY,
+                PluginPlatform.ANDROID_PHONE to PluginPlatformMode.UNSUPPORTED,
+            ),
+            companionRequirements = listOf("windows_desktop"),
+        )
+        tv.registry.register(object : LauncherPlugin {
+            override val manifest: PluginManifest = manifest
+            override suspend fun checkHealth(): PluginHealthReport =
+                PluginHealthReport(manifest.slug, PluginHealthStatus.HEALTHY, "test")
+        })
+        tv.refreshPluginCards()
+
+        val tvCard = tv.uiState.value.officialPlugins.first { it.slug == "relay-demo" }
+        assertTrue(tvCard.isOptIn)
+        assertEquals(PluginAvailability.OPT_IN, tvCard.availability)
+        assertEquals(PluginPlatformMode.REMOTE_RELAY, tvCard.platformMode)
+        assertTrue(tvCard.isRemoteRelay)
+        assertTrue(tvCard.isSupportedOnCurrentPlatform)
+        assertEquals(listOf("windows_desktop"), tvCard.companionRequirements)
+
+        val phone = createBootstrappedController(PluginPlatform.ANDROID_PHONE)
+        phone.registry.register(object : LauncherPlugin {
+            override val manifest: PluginManifest = manifest
+            override suspend fun checkHealth(): PluginHealthReport =
+                PluginHealthReport(manifest.slug, PluginHealthStatus.HEALTHY, "test")
+        })
+        phone.refreshPluginCards()
+
+        val phoneCard = phone.uiState.value.officialPlugins.first { it.slug == "relay-demo" }
+        assertEquals(PluginPlatformMode.UNSUPPORTED, phoneCard.platformMode)
+        assertFalse(phoneCard.isSupportedOnCurrentPlatform)
+        assertEquals("Available on: TV, Win", phoneCard.unsupportedPlatformHint())
     }
 }

@@ -7,6 +7,7 @@ import de.faserf.plugin.PluginHealthReport
 import de.faserf.plugin.PluginHealthStatus
 import de.faserf.plugin.PluginKind
 import de.faserf.plugin.PluginPlatform
+import de.faserf.plugin.PluginPlatformMode
 import de.faserf.plugin.PluginRegistry
 import de.faserf.plugin.PluginTranslations
 import de.faserf.plugin.StoredPluginConfig
@@ -59,12 +60,23 @@ internal object PluginStoreLifecycleHelper {
     ): List<PluginCardItem> = registry.list().map { plugin ->
         val m = plugin.manifest
         val cfg = configStore.load(m)
-        val supported = m.supportsPlatform(currentPlatform)
+        val platformMode = m.platformModeFor(currentPlatform)
+        val supported = platformMode != PluginPlatformMode.UNSUPPORTED
         val deps = if (cfg.installed && supported) unmetDependencies(m.slug) else emptyList()
         val health = when {
             !supported -> PluginHealthReport(m.slug, PluginHealthStatus.UNAVAILABLE, "Unsupported on ${currentPlatform.shortLabel()}")
             !cfg.installed -> PluginHealthReport(m.slug, PluginHealthStatus.UNAVAILABLE, "Uninstalled — tap Reinstall to restore")
             deps.isNotEmpty() -> PluginHealthReport(m.slug, PluginHealthStatus.DEGRADED, deps.first())
+            platformMode == PluginPlatformMode.REMOTE_RELAY && healthBySlug[m.slug] == null ->
+                PluginHealthReport(
+                    m.slug,
+                    PluginHealthStatus.HEALTHY,
+                    if (m.companionRequirements.isNotEmpty()) {
+                        "Remote relay (${m.companionRequirements.joinToString(", ")})"
+                    } else {
+                        "Remote relay"
+                    },
+                )
             else -> healthBySlug[m.slug]
         }
         PluginCardItem(
@@ -75,6 +87,9 @@ internal object PluginStoreLifecycleHelper {
             translations = translationsBySlug[m.slug],
             installed = cfg.installed,
             isSupportedOnCurrentPlatform = supported,
+            platformMode = platformMode,
+            availability = m.availability,
+            companionRequirements = m.companionRequirements,
         )
     }
 

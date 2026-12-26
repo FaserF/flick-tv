@@ -120,6 +120,7 @@ internal fun resolveDesktopRouteForVirtualApp(appId: String, route: String?): De
         hint.contains("cinema") -> DesktopRoute.CINEMA
         hint.contains("remote") || hint.contains("tv") -> DesktopRoute.TV_REMOTE
         hint.contains("omni") || hint.contains("light") -> DesktopRoute.OMNIDESK
+        hint.contains("switchcraft") || hint.contains("packaging") -> DesktopRoute.SWITCHCRAFT
         hint.contains("setting") -> DesktopRoute.SETTINGS
         else -> DesktopRoute.HUB
     }

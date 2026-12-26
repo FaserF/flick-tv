@@ -49,6 +49,7 @@ object BuiltinPluginConfigMappings {
     const val SLUG_NOTIFICATION_BLOCKER = "notification-blocker"
     const val SLUG_KIDS_PROFILES = "kids-profiles"
     const val SLUG_OMNIDESK_PERIPHERALS = "omnidesk-peripherals"
+    const val SLUG_SWITCHCRAFT = "switchcraft"
 
     /** Fallback metadata used when binding runtime before bundled YAML assets finish parsing. */
     data class OfficialPluginFallback(
@@ -61,6 +62,7 @@ object BuiltinPluginConfigMappings {
         val virtualAppId: String? = null,
     )
 
+    private val WIN_WEB = listOf(PluginPlatform.WINDOWS, PluginPlatform.WEB)
     private val TV_PHONE = listOf(PluginPlatform.ANDROID_TV, PluginPlatform.ANDROID_PHONE)
     private val TV_PHONE_WIN = listOf(PluginPlatform.ANDROID_TV, PluginPlatform.ANDROID_PHONE, PluginPlatform.WINDOWS)
     private val PHONE_WIN_WEB = listOf(PluginPlatform.ANDROID_PHONE, PluginPlatform.WINDOWS, PluginPlatform.WEB)
@@ -102,7 +104,8 @@ object BuiltinPluginConfigMappings {
         OfficialPluginFallback(SLUG_CAST_HANDOFF, "Cast & Handoff", PluginKind.SYSTEM_FEATURE, "connectivity"),
         OfficialPluginFallback(SLUG_NOTIFICATION_BLOCKER, "Notification Blocker", PluginKind.SYSTEM_FEATURE, "wellbeing", listOf(PluginPlatform.ANDROID_PHONE)),
         OfficialPluginFallback(SLUG_KIDS_PROFILES, "Kids Profiles", PluginKind.SYSTEM_FEATURE, "system", TV_PHONE),
-        OfficialPluginFallback(SLUG_OMNIDESK_PERIPHERALS, "OmniDesk & Peripherals", PluginKind.SYSTEM_FEATURE, "peripherals", listOf(PluginPlatform.WINDOWS), virtualAppId = "omnidesk"),
+        OfficialPluginFallback(SLUG_OMNIDESK_PERIPHERALS, "OmniDesk & Peripherals", PluginKind.SYSTEM_FEATURE, "peripherals", WIN_WEB, virtualAppId = "omnidesk"),
+        OfficialPluginFallback(SLUG_SWITCHCRAFT, "SwitchCraft", PluginKind.VIRTUAL_APP, "packaging", WIN_WEB, virtualAppId = "switchcraft"),
     )
 
     val ALL_OFFICIAL_SLUGS: Set<String> = ALL_OFFICIAL_PLUGINS.map { it.slug }.toSet()

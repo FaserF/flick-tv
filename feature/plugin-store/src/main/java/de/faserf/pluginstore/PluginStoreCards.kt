@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.faserf.plugin.PluginKind
+import de.faserf.plugin.PluginPlatformMode
 
 /**
  * Shared badge, platform-chip, and action-classification helpers for TV and Phone Store screens.
@@ -63,11 +64,31 @@ internal fun PluginMetaBadgesRow(
                 }
             }
         }
+        if (item.isOptIn) {
+            MiniBadge(stringResource(R.string.plugin_store_opt_in), PluginStoreDesign.AccentWarning)
+        }
+        when (item.platformMode) {
+            PluginPlatformMode.NATIVE -> MiniBadge(stringResource(R.string.plugin_store_mode_native), PluginStoreDesign.AccentPositive)
+            PluginPlatformMode.REMOTE_RELAY -> MiniBadge(stringResource(R.string.plugin_store_mode_remote_relay), PluginStoreDesign.AccentPrimary)
+            PluginPlatformMode.UNSUPPORTED -> MiniBadge(stringResource(R.string.plugin_store_mode_unsupported), PluginStoreDesign.AccentDanger)
+        }
+        if (item.companionRequirements.isNotEmpty()) {
+            MiniBadge(
+                stringResource(R.string.plugin_store_requires_companion, item.companionRequirements.joinToString(", ")),
+                PluginStoreDesign.AccentSecondary,
+            )
+        }
         if (!item.installed) {
             MiniBadge(stringResource(R.string.plugin_store_uninstalled), PluginStoreDesign.AccentWarning)
         }
         item.manifest.platforms.forEach { platform ->
-            MiniBadge(platform.shortLabel(), Color.White.copy(alpha = 0.72f))
+            val mode = item.manifest.platformModeFor(platform)
+            val tint = when (mode) {
+                PluginPlatformMode.REMOTE_RELAY -> PluginStoreDesign.AccentPrimary
+                PluginPlatformMode.UNSUPPORTED -> PluginStoreDesign.AccentDanger.copy(alpha = 0.7f)
+                PluginPlatformMode.NATIVE -> Color.White.copy(alpha = 0.72f)
+            }
+            MiniBadge(platform.shortLabel(), tint)
         }
         if (!item.isSupportedOnCurrentPlatform) {
             MiniBadge(item.unsupportedPlatformHint(), PluginStoreDesign.AccentDanger)

@@ -74,6 +74,7 @@ fun DesktopShell(
             val sections = desktopNavSections(
                 prefs = state.preferences,
                 omniDeskPluginActive = controller.pluginHost.isPluginActive("omnidesk-peripherals"),
+                switchCraftPluginActive = controller.pluginHost.isPluginActive("switchcraft"),
             )
 
             Box(

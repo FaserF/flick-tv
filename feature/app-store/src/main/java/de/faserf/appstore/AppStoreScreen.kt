@@ -70,6 +70,7 @@ import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.designsystem.components.FaserfEmptyStateCard
 import de.faserf.designsystem.components.FaserfGlassChip
 import de.faserf.designsystem.components.FaserfGlassSearchBar
+import de.faserf.updater.MorphePortalSource
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -78,6 +79,7 @@ private enum class StoreTab(val labelRes: Int) {
     CATEGORIES(R.string.app_store_tab_categories),
     UPDATES(R.string.app_store_tab_updates),
     SEARCH(R.string.app_store_tab_search),
+    MORPHE(R.string.app_store_tab_morphe),
 }
 
 /**
@@ -90,6 +92,11 @@ fun AppStoreScreen(
     plugin: AppStorePlugin,
     onAcceptGplayTos: () -> Unit = {},
     initialAppId: String? = null,
+    morphePortalUrl: String = "",
+    morpheFeedToken: String = "",
+    morpheClient: MorphePortalSource = remember { MorphePortalSource() },
+    isMorpheActive: Boolean = MorpheAppStoreClient.isMorphePluginActive(),
+    onInstallMorpheApp: ((MorpheAppEntry) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -181,8 +188,9 @@ fun AppStoreScreen(
 
         Spacer(Modifier.height(14.dp))
 
+        val visibleTabs = remember(isMorpheActive) { StoreTab.entries.filter { it != StoreTab.MORPHE || isMorpheActive } }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(StoreTab.entries) { tab ->
+            items(visibleTabs) { tab ->
                 val tabLabel = stringResource(tab.labelRes)
                 FaserfGlassChip(label = if (tab == StoreTab.UPDATES && updates.isNotEmpty()) "$tabLabel (${updates.size})" else tabLabel, selected = activeTab == tab, onClick = { activeTab = tab }, accentColor = Color(0xFF38BDF8))
             }
@@ -225,6 +233,11 @@ fun AppStoreScreen(
                 Spacer(Modifier.height(12.dp))
                 AppListColumn(searchResults, onSelect = { selectedApp = it })
             }
+            StoreTab.MORPHE -> MorpheAppStoreTab(
+                portalBaseUrl = morphePortalUrl, feedToken = morpheFeedToken, portalSource = morpheClient,
+                onStatusMessage = { statusMessage = it },
+                onInstallApp = onInstallMorpheApp ?: { entry -> scope.launch { statusMessage = "${entry.appName}: ${plugin.install(InstallRequest(entry.packageName.ifBlank { entry.appName }, StoreBackend.GITHUB_RELEASES, entry.appName, versionName = entry.versionName, downloadUrl = entry.downloadUrl)).message}" }; Unit },
+            )
         }
     }
 

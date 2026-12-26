@@ -34,6 +34,7 @@ enum class DesktopRoute(val label: String) {
     AGENTS("Agents"),
     HERMES_CHAT("Hermes Chat"),
     OMNIDESK("Lights & PC"),
+    SWITCHCRAFT("SwitchCraft"),
     TV_REMOTE("TV Remote"),
     HUB("Hub"),
     SETTINGS("Settings"),

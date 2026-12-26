@@ -23,6 +23,8 @@ from fastapi.responses import Response
 
 from .auth import AuthPrincipal, require_principal
 from .lyrics_meaning import build_lyrics_meaning_router
+from server.morphe import build_morphe_router
+from server.switchcraft import build_switchcraft_router
 from .playback_ws import build_playback_ws_router
 from .routes_accounts import build_accounts_router
 from .routes_backups import build_backups_router
@@ -83,6 +85,8 @@ def build_router(state: Any) -> APIRouter:
     router.include_router(build_lyrics_router(state, _get_user))
     router.include_router(build_music_pro_router(state, _get_user))
     router.include_router(build_accounts_router(state, _get_user))
+    router.include_router(build_switchcraft_router(state, _get_user))
+    router.include_router(build_morphe_router(state, _get_user))
 
     @router.get("/api/v1/status", dependencies=user_auth)
     async def get_status(principal: AuthPrincipal = Depends(_get_user)) -> dict[str, Any]:

@@ -64,9 +64,11 @@ class DesktopPluginStoreTest {
             assertTrue(host.reinstallPlugin("pwa-apps").isSuccess)
             assertTrue(host.isPluginActive("pwa-apps"))
 
-            // Platform gating: OmniDesk is Windows-supported, Android-only plugins are filtered out.
+            // Platform gating: OmniDesk is Windows-supported (opt-in by default), Android-only plugins are filtered out.
             val omni = host.registry.get("omnidesk-peripherals")!!.manifest
             assertTrue(host.supportsWindows(omni))
+            assertFalse(host.isPluginActive("omnidesk-peripherals"))
+            host.setPluginEnabled("omnidesk-peripherals", true)
             assertTrue(host.isPluginActive("omnidesk-peripherals"))
             val kids = host.registry.get("kids-profiles")!!.manifest
             assertFalse(host.supportsWindows(kids))

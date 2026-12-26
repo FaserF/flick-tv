@@ -105,6 +105,13 @@ object DesktopControlRegistry {
             platform = PLATFORM,
         ),
         RouteSpec(
+            id = DesktopRoute.SWITCHCRAFT.name,
+            label = DesktopRoute.SWITCHCRAFT.label,
+            subRoutes = listOf("detection", "winget", "sandbox", "sign", "sap", "hub"),
+            description = "SwitchCraft Windows installer packaging virtual app",
+            platform = PLATFORM,
+        ),
+        RouteSpec(
             id = DesktopRoute.TV_REMOTE.name,
             label = DesktopRoute.TV_REMOTE.label,
             subRoutes = listOf("dpad", "keyboard", "apps"),
