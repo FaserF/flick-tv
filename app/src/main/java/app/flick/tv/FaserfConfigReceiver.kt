@@ -1,5 +1,8 @@
 package app.flick.tv
 
+import app.flick.tv.backup.AutoBackupScheduler
+import app.flick.tv.backup.AutoBackupWorker
+import app.flick.tv.backup.UnifiedLauncherConfigAdapter
 import app.flick.tv.control.AndroidControlBridge
 import app.flick.tv.home.SetupStep
 import app.flick.tv.home.parseSetupStep
@@ -287,7 +290,7 @@ class FaserfConfigReceiver : BroadcastReceiver() {
                 val asZip = format == "zip"
                 val ext = if (asZip) "zip" else "json"
                 val defaultFile = java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, "launcher-export.$ext")
-                val outPath = intent.getStringExtra("path")?.takeIf { it.isNotBlank() }?.let(::java.io.File) ?: defaultFile
+                val outPath = intent.getStringExtra("path")?.takeIf { it.isNotBlank() }?.let { java.io.File(it) } ?: defaultFile
                 val includeSecrets = intent.getStringExtra("include_secrets").equals("true", ignoreCase = true)
                 val passphrase = intent.getStringExtra("passphrase")
                 val sections = de.faserf.configbackup.ConfigSection.parseCsv(intent.getStringExtra("sections"))
@@ -327,14 +330,14 @@ class FaserfConfigReceiver : BroadcastReceiver() {
                 val bundle = de.faserf.configbackup.LauncherConfigBundle.read(rawBytes)
                 adapter.importDocument(bundle.document, sections, mode, passphrase)
             }
-            "backup_now" -> app.flick.tv.backup.AutoBackupWorker.runBackupNow(context, auto = false, force = true)
+            "backup_now" -> AutoBackupWorker.runBackupNow(context, auto = false, force = true)
             "backup_status" -> {
                 val eco = app.ecosystem.configStore.current
                 JSONObject()
                     .put("ok", true)
                     .put("auto_backup_enabled", eco.autoBackupEnabled)
-                    .put("last_uploaded_at", app.flick.tv.backup.AutoBackupScheduler.lastUploadedAt(context))
-                    .put("last_uploaded_sha256", app.flick.tv.backup.AutoBackupScheduler.lastUploadedSha256(context))
+                    .put("last_uploaded_at", AutoBackupScheduler.lastUploadedAt(context))
+                    .put("last_uploaded_sha256", AutoBackupScheduler.lastUploadedSha256(context))
                     .put("platform", adapter.detectPlatform().wire)
                     .put("device_id", eco.deviceId)
             }
@@ -342,7 +345,7 @@ class FaserfConfigReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun FlickApplication.flickConfigAdapter() = app.flick.tv.backup.UnifiedLauncherConfigAdapter(this)
+    private fun FlickApplication.flickConfigAdapter() = UnifiedLauncherConfigAdapter(this)
 
     companion object {
         const val ACTION_CONFIG_CMD = "de.fabiseitz.launcher.CONFIG_CMD"

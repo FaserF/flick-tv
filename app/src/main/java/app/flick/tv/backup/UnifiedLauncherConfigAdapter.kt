@@ -120,12 +120,6 @@ class UnifiedLauncherConfigAdapter(private val context: Context) {
             .put("phone", phone)
             .put("plugins", plugins)
 
-        val rawSections = JSONObject()
-            .put("common", common)
-            .put("tv", tv)
-            .put("phone", phone)
-            .put("plugins", plugins)
-
         val filtered = LauncherConfigCodec.filterSections(
             LauncherConfigCodec.create(
                 platform = platform,
