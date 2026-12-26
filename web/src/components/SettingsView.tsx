@@ -31,6 +31,7 @@ import type {
   RemoteSettingsSchema,
 } from "../lib/remoteSettingsTypes";
 import { FleetDeviceSwitcherBar, RemoteDeviceSettingsPanel } from "./RemoteDeviceSettingsPanel";
+import { BackupRestoreCard } from "./BackupRestoreCard";
 import { HaExclusionsCard } from "./HaExclusionsCard";
 import { MediaHubSettingsSection } from "./media/MediaHubSettingsSection";
 import { PermissionsCapabilitiesPanel } from "./pwa/PermissionsCapabilitiesPanel";
@@ -383,6 +384,19 @@ export function SettingsView({
                 {hideUnavailableFeatures ? t("common.enabled") : t("common.disabled")}
               </button>
             </div>
+          </div>
+
+          <div className="lg:col-span-2">
+            <BackupRestoreCard
+              language={mode}
+              activePreset={activePreset}
+              hideUnavailableFeatures={hideUnavailableFeatures}
+              featureOverrides={featureOverrides}
+              onLanguageChange={setMode}
+              onPresetChange={onPresetChange}
+              onHideUnavailableChange={onHideUnavailableChange}
+              onFeatureChange={onFeatureChange}
+            />
           </div>
 
           <div className="space-y-2 border-t border-[var(--faserf-glass-border)] pt-4">

@@ -172,6 +172,60 @@ export async function deleteLauncherBackup(backupId: string, deviceId = "default
   );
 }
 
+export interface FleetBackupDeviceMeta {
+  backup_id: string;
+  device_id: string;
+  platform: string;
+  created_at: number;
+  last_checked_at?: number;
+  size_bytes: number;
+  sha256: string;
+  content_sha256?: string;
+  format?: string;
+  app_version?: string;
+  note?: string;
+  auto?: boolean;
+}
+
+export async function uploadLauncherConfigBackup(
+  doc: { meta: { deviceId: string; platform: string; appVersion: string; contentSha256: string } },
+  opts?: { auto?: boolean; note?: string },
+): Promise<{ ok: boolean; unchanged?: boolean; backup?: FleetBackupDeviceMeta }> {
+  const form = new FormData();
+  form.append("device_id", doc.meta.deviceId);
+  form.append("platform", doc.meta.platform);
+  form.append("app_version", doc.meta.appVersion || "web");
+  form.append("content_sha256", doc.meta.contentSha256 || "");
+  form.append("note", opts?.note ?? "Web PWA");
+  form.append("auto", String(Boolean(opts?.auto)));
+  const blob = new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" });
+  form.append("archive", blob, "latest.json");
+  const resp = await fetch(apiUrl("/api/v1/launcher/backups"), {
+    method: "POST",
+    credentials: "same-origin",
+    body: form,
+  });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  return (await resp.json()) as { ok: boolean; unchanged?: boolean; backup?: FleetBackupDeviceMeta };
+}
+
+export async function downloadLatestLauncherBackup(deviceId: string): Promise<string> {
+  const resp = await fetch(apiUrl(`/api/v1/launcher/backups/latest?device_id=${encodeURIComponent(deviceId)}`), {
+    credentials: "same-origin",
+  });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  return resp.text();
+}
+
+export async function listFleetBackupDevices(): Promise<FleetBackupDeviceMeta[]> {
+  try {
+    const res = await apiJson<{ devices?: FleetBackupDeviceMeta[] }>("/api/v1/launcher/backups/devices");
+    return res.devices ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchFleetUpdateStatus(): Promise<UpdateStatus> {
   try {
     return await apiJson<UpdateStatus>("/api/v1/updates/check?platform=web&channel=beta");
