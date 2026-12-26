@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flick.tv.home.LauncherTab
 import app.flick.tv.home.featureIdForLauncherTab
 import app.flick.tv.home.unavailableTabHintsFor
@@ -17,6 +19,15 @@ import de.faserf.common.FeatureAvailabilityResolver
 import de.faserf.designsystem.tv.TvGraphicsCapabilityTier
 import de.faserf.designsystem.tv.TvInAppPipHost
 import de.faserf.designsystem.tv.TvInAppPipState
+
+@Composable
+internal fun rememberHandoffModalOpen(ecosystem: FaserfEcosystemHost): Boolean {
+    val req by ecosystem.universalHandoff.activeRequest.collectAsStateWithLifecycle()
+    val pairing by ecosystem.universalHandoff.pairingPrompt.collectAsStateWithLifecycle()
+    val wan by ecosystem.universalHandoff.pendingWanApproval.collectAsStateWithLifecycle()
+    val nfc by ecosystem.universalHandoff.nfcWriterTarget.collectAsStateWithLifecycle()
+    return req != null || pairing != null || wan != null || nfc != null
+}
 
 internal fun isTvHomeFocusBlocked(
     searchOpen: Boolean,

@@ -5,8 +5,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.documentfile.provider.DocumentFile
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.Data
@@ -106,8 +108,16 @@ class CinemaDownloadWorker(
         val container = if (useTranscode) "ts" else {
             source?.container?.trim()?.lowercase()?.takeIf { it.isNotBlank() && it != "hls" } ?: "mkv"
         }
-        val targetFile = File(store.downloadsDir, "${serverId}_$itemId.$container")
-        val existingBytes = if (targetFile.exists()) targetFile.length() else 0L
+        val fileName = "${serverId}_$itemId.$container"
+        val safUri = store.downloadFolderUri.value?.let { raw ->
+            runCatching { DocumentFile.fromTreeUri(applicationContext, Uri.parse(raw)) }.getOrNull()
+        }
+        val targetDoc = safUri?.takeIf { it.canWrite() }?.let { tree ->
+            tree.findFile(fileName) ?: tree.createFile("application/octet-stream", fileName)
+        }
+        val targetFile = File(store.downloadsDir, fileName)
+        val resolvedLocalPath = targetDoc?.uri?.toString() ?: targetFile.absolutePath
+        val existingBytes = if (targetDoc != null) targetDoc.length() else if (targetFile.exists()) targetFile.length() else 0L
         return try {
             val downloadUrl = if (useTranscode) {
                 // Build progressive MPEG-TS transcode profile when a capped offline quality is chosen.
@@ -154,7 +164,13 @@ class CinemaDownloadWorker(
                 var written = if (append) existingBytes else 0L
                 var lastPct = -1
                 resp.body?.byteStream()?.use { input ->
-                    FileOutputStream(targetFile, append).use { output ->
+                    val outStream = if (targetDoc != null) {
+                        applicationContext.contentResolver.openOutputStream(targetDoc.uri, if (append) "wa" else "w")
+                            ?: FileOutputStream(targetFile, append)
+                    } else {
+                        FileOutputStream(targetFile, append)
+                    }
+                    outStream.use { output ->
                         val buf = ByteArray(64 * 1024)
                         while (true) {
                             if (isStopped) return false
@@ -172,7 +188,7 @@ class CinemaDownloadWorker(
                                         serverId = serverId,
                                         state = OfflineDownloadState.DOWNLOADING,
                                         progressPercent = pct,
-                                        localPath = targetFile.absolutePath,
+                                        localPath = resolvedLocalPath,
                                         sizeBytes = written,
                                         qualityPreset = quality,
                                         lastUpdatedEpochMs = System.currentTimeMillis(),
@@ -190,7 +206,7 @@ class CinemaDownloadWorker(
                         serverId = serverId,
                         state = OfflineDownloadState.COMPLETED,
                         progressPercent = 100,
-                        localPath = targetFile.absolutePath,
+                        localPath = resolvedLocalPath,
                         sizeBytes = written,
                         qualityPreset = quality,
                         lastUpdatedEpochMs = System.currentTimeMillis(),

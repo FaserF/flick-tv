@@ -5,21 +5,42 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import app.flick.tv.AgyCompanionHost
 import app.flick.tv.EcosystemOverlay
 import app.flick.tv.FaserfEcosystemHost
+import app.flick.tv.TvRemoteSessionCoordinator
 import app.flick.tv.cast.HandoffOverlayCluster
+import app.flick.tv.media.UnifiedMediaMiniPlayerBar
 import app.flick.tv.phone.PhoneSmartHomeSheet
 import app.flick.tv.weather.WeatherReading
 import de.faserf.common.DeviceModeHelper
 import de.faserf.common.FaserfRuntimeConfig
+import de.faserf.designsystem.media.MiniPlayerPresentation
 import de.faserf.designsystem.motion.SharedContainerMorphHost
 import de.faserf.hamqtt.HaEntityItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+
+/**
+ * Unified omnipresent Now-Playing dock island mounted directly above the Phone Home Dock.
+ * Merges Music, Video, Cinema IPC, and System MediaSession with a Quick-Remote trigger.
+ */
+@Composable
+internal fun PixelPhoneUnifiedNowPlayingDock(
+    ecosystem: FaserfEcosystemHost,
+    modifier: Modifier = Modifier,
+) {
+    UnifiedMediaMiniPlayerBar(
+        ecosystem = ecosystem,
+        presentation = MiniPlayerPresentation.PHONE_DOCK_ISLAND,
+        onOpenQuickRemote = { TvRemoteSessionCoordinator.toggleFloatingRemote() },
+        modifier = modifier,
+    )
+}
 
 @Composable
 internal fun PixelPhoneSmartHomeAndCompanionOverlays(

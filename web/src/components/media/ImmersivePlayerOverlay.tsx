@@ -20,15 +20,20 @@ import { ImmersivePlayerSheet } from "@faserf/addon-ui";
 import { useMediaPlayer } from "../../media/MediaPlayerContext";
 import { askMusicAssistant, requestAiDjCommentary } from "../../media/mediaProApi";
 import type { MediaTrack } from "../../media/mediaTypes";
+import { apiJson } from "../../lib/api";
 import { MeshBackdrop } from "./MeshBackdrop";
 import { KaraokeLyricsView } from "./KaraokeLyricsView";
+import { RelatedCreditsTab } from "./RelatedCreditsTab";
+import { TogetherRoomModal } from "./TogetherRoomModal";
 
 type VisualMode = "audio" | "video" | "canvas";
 
 export function ImmersivePlayerOverlay() {
   const mp = useMediaPlayer();
-  const [rightTab, setRightTab] = useState<"lyrics" | "meaning" | "ai">("lyrics");
+  const [rightTab, setRightTab] = useState<"lyrics" | "related" | "meaning" | "ai">("lyrics");
   const [visualMode, setVisualMode] = useState<VisualMode>("audio");
+  const [togetherOpen, setTogetherOpen] = useState(false);
+  const [inlineVideoUrl, setInlineVideoUrl] = useState<string | null>(null);
   const [askInput, setAskInput] = useState("");
   const [askAnswer, setAskAnswer] = useState<string | null>(null);
   const [askSuggestions, setAskSuggestions] = useState<MediaTrack[]>([]);
@@ -40,9 +45,29 @@ export function ImmersivePlayerOverlay() {
   const isLiked = mp.likedIds.has(mp.currentTrack.id);
   const nextUp = mp.queue[mp.queueIndex + 1] ?? null;
 
-  const handleVisualSwitch = (mode: VisualMode) => {
+  const handleVisualSwitch = async (mode: VisualMode) => {
     setVisualMode(mode);
-    if (mode === "video") {
+    if (mode !== "video") {
+      setInlineVideoUrl(null);
+      return;
+    }
+    try {
+      const qs = new URLSearchParams({
+        title: mp.currentTrack!.title,
+        artist: mp.currentTrack!.artist,
+        duration_s: String(mp.durationSec || mp.currentTrack!.duration_s || 0),
+        track_id: mp.currentTrack!.id,
+      });
+      const res = await apiJson<{ found: boolean; stream_url?: string; offset_ms?: number }>(
+        `/api/v1/music/video-counterpart?${qs.toString()}`,
+      );
+      if (res.found && res.stream_url) {
+        setInlineVideoUrl(res.stream_url);
+      } else {
+        setInlineVideoUrl(null);
+        mp.switchToVideoAt(mp.positionSec + (res.offset_ms ?? 0) / 1000);
+      }
+    } catch {
       mp.switchToVideoAt(mp.positionSec);
     }
   };
@@ -85,6 +110,7 @@ export function ImmersivePlayerOverlay() {
   };
 
   return (
+    <>
     <ImmersivePlayerSheet
       open={mp.immersiveOpen}
       onClose={() => mp.setImmersiveOpen(false)}
@@ -126,7 +152,7 @@ export function ImmersivePlayerOverlay() {
                 onClick={() => handleVisualSwitch(m)}
                 className={`rounded-full px-2.5 py-1 font-semibold capitalize transition ${
                   visualMode === m
-                    ? "bg-[var(--faserf-accent)] text-white"
+                    ? "bg-[var(--faserf-accent)] text-on-accent"
                     : "text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
                 }`}
               >
@@ -157,6 +183,14 @@ export function ImmersivePlayerOverlay() {
             className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] backdrop-blur-xl hover:bg-[var(--faserf-glass-surface-3)]"
           >
             <Sliders className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setTogetherOpen(true)}
+            aria-label="Listen Together"
+            className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] backdrop-blur-xl hover:bg-[var(--faserf-glass-surface-3)]"
+          >
+            <Users className="h-4 w-4" />
           </button>
           <button
             type="button"
@@ -211,7 +245,7 @@ export function ImmersivePlayerOverlay() {
                 onClick={() => setRightTab("lyrics")}
                 className={`min-h-[34px] rounded-full px-3.5 font-semibold transition ${
                   rightTab === "lyrics"
-                    ? "bg-[var(--faserf-accent)] text-white"
+                    ? "bg-[var(--faserf-accent)] text-on-accent"
                     : "bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
                 }`}
               >
@@ -219,10 +253,21 @@ export function ImmersivePlayerOverlay() {
               </button>
               <button
                 type="button"
+                onClick={() => setRightTab("related")}
+                className={`min-h-[34px] rounded-full px-3.5 font-semibold transition ${
+                  rightTab === "related"
+                    ? "bg-[var(--faserf-accent)] text-on-accent"
+                    : "bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
+                }`}
+              >
+                Related
+              </button>
+              <button
+                type="button"
                 onClick={() => setRightTab("meaning")}
                 className={`flex min-h-[34px] items-center gap-1 rounded-full px-3.5 font-semibold transition ${
                   rightTab === "meaning"
-                    ? "bg-[var(--faserf-accent)] text-white"
+                    ? "bg-[var(--faserf-accent)] text-on-accent"
                     : "bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
                 }`}
               >
@@ -233,7 +278,7 @@ export function ImmersivePlayerOverlay() {
                 onClick={() => setRightTab("ai")}
                 className={`flex min-h-[34px] items-center gap-1 rounded-full px-3.5 font-semibold transition ${
                   rightTab === "ai"
-                    ? "bg-[var(--faserf-accent)] text-white"
+                    ? "bg-[var(--faserf-accent)] text-on-accent"
                     : "bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
                 }`}
               >
@@ -245,7 +290,7 @@ export function ImmersivePlayerOverlay() {
                 <button
                   type="button"
                   onClick={() => mp.setDuetMode(!mp.duetMode)}
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium ${mp.duetMode ? "bg-[var(--faserf-accent)] text-white" : "bg-[var(--faserf-glass-surface-2)] opacity-75"}`}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium ${mp.duetMode ? "bg-[var(--faserf-accent)] text-on-accent" : "bg-[var(--faserf-glass-surface-2)] opacity-75"}`}
                 >
                   <Users className="h-3 w-3" /> Duet
                 </button>
@@ -282,6 +327,20 @@ export function ImmersivePlayerOverlay() {
             )}
           </div>
           <div className="faserf-touch-scroll flex-1 overflow-y-auto p-4">
+            {inlineVideoUrl && (
+              <div className="mb-4 overflow-hidden rounded-2xl border border-[var(--faserf-glass-border)] bg-black">
+                <video
+                  src={inlineVideoUrl}
+                  controls
+                  autoPlay
+                  playsInline
+                  onLoadedMetadata={(ev) => {
+                    ev.currentTarget.currentTime = Math.max(0, mp.positionSec);
+                  }}
+                  className="aspect-video w-full object-contain"
+                />
+              </div>
+            )}
             {rightTab === "lyrics" ? (
               <KaraokeLyricsView
                 lines={mp.lyrics.synced}
@@ -292,6 +351,8 @@ export function ImmersivePlayerOverlay() {
                 duetMode={mp.duetMode}
                 onSeekMs={(ms) => mp.seekTo(ms / 1000)}
               />
+            ) : rightTab === "related" ? (
+              <RelatedCreditsTab track={mp.currentTrack} />
             ) : rightTab === "meaning" ? (
               <div className="space-y-3 p-2 text-sm">
                 {mp.meaning?.found ? (
@@ -326,7 +387,7 @@ export function ImmersivePlayerOverlay() {
                       type="button"
                       disabled={aiBusy}
                       onClick={() => void handleAiDj()}
-                      className="rounded-full bg-[var(--faserf-accent)] px-3 py-1 font-semibold text-white hover:brightness-110 disabled:opacity-50"
+                      className="rounded-full bg-[var(--faserf-accent)] px-3 py-1 font-semibold text-on-accent hover:brightness-110 disabled:opacity-50"
                     >
                       {aiBusy ? "Mixing…" : "Generate Intro"}
                     </button>
@@ -350,7 +411,7 @@ export function ImmersivePlayerOverlay() {
                       type="submit"
                       disabled={aiBusy}
                       aria-label="Send Ask Music prompt"
-                      className="grid min-h-[36px] min-w-[36px] place-items-center rounded-full bg-[var(--faserf-accent)] text-white disabled:opacity-50"
+                      className="grid min-h-[36px] min-w-[36px] place-items-center rounded-full bg-[var(--faserf-accent)] text-on-accent disabled:opacity-50"
                     >
                       <Send className="h-3.5 w-3.5" />
                     </button>
@@ -384,5 +445,14 @@ export function ImmersivePlayerOverlay() {
         </>
       }
     />
+    <TogetherRoomModal
+      open={togetherOpen}
+      onClose={() => setTogetherOpen(false)}
+      trackId={mp.currentTrack.id}
+      trackTitle={mp.currentTrack.title}
+      positionSec={mp.positionSec}
+      isPlaying={mp.isPlaying}
+    />
+    </>
   );
 }

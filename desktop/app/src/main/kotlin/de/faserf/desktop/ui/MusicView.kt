@@ -23,6 +23,8 @@ import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
@@ -57,8 +59,11 @@ import de.faserf.desktop.state.DesktopMusicProvider
 import de.faserf.desktop.state.DesktopUiState
 import de.faserf.desktop.ui.music.MusicDiscoverPanel
 import de.faserf.desktop.ui.music.MusicLibraryPanel
+import de.faserf.desktop.ui.music.MusicPodcastsPanel
 import de.faserf.desktop.ui.music.MusicRadioPanel
+import de.faserf.desktop.ui.music.MusicRadioTunerPanel
 import de.faserf.desktop.ui.music.MusicRightDockPanel
+import de.faserf.desktop.ui.music.MusicSamplesPanel
 import de.faserf.desktop.ui.music.MusicStatsReplayDialog
 import de.faserf.desktop.ui.music.MusicTogetherPanel
 import de.faserf.desktop.ui.music.MusicVaultPanel
@@ -66,8 +71,10 @@ import kotlinx.coroutines.launch
 
 private enum class MusicMainTab(val label: String) {
     DISCOVER("Discover"),
+    SAMPLES("Samples"),
     LIBRARY("Library"),
     RADIO("Live Radio"),
+    PODCASTS("Podcasts"),
     TOGETHER("Together"),
     VAULT("Provider Vault"),
 }
@@ -90,8 +97,10 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
     val dockItems = remember {
         listOf(
             FaserfNavItem(MusicMainTab.DISCOVER.name, MusicMainTab.DISCOVER.label, Icons.Rounded.Explore),
+            FaserfNavItem(MusicMainTab.SAMPLES.name, MusicMainTab.SAMPLES.label, Icons.Rounded.PlayCircle),
             FaserfNavItem(MusicMainTab.LIBRARY.name, MusicMainTab.LIBRARY.label, Icons.Rounded.LibraryMusic),
             FaserfNavItem(MusicMainTab.RADIO.name, MusicMainTab.RADIO.label, Icons.Rounded.Radio),
+            FaserfNavItem(MusicMainTab.PODCASTS.name, MusicMainTab.PODCASTS.label, Icons.Rounded.Podcasts),
             FaserfNavItem(MusicMainTab.TOGETHER.name, MusicMainTab.TOGETHER.label, Icons.Rounded.Groups),
             FaserfNavItem(MusicMainTab.VAULT.name, MusicMainTab.VAULT.label, Icons.Rounded.Key),
         )
@@ -299,8 +308,13 @@ fun MusicView(state: DesktopUiState, controller: DesktopAppController) {
             Column(modifier = Modifier.weight(0.58f).fillMaxSize()) {
                 when (activeTab) {
                     MusicMainTab.DISCOVER -> MusicDiscoverPanel(state, musicState, controller, musicCtl)
+                    MusicMainTab.SAMPLES -> MusicSamplesPanel(state.preferences.mediaHubBaseUrl, musicCtl)
                     MusicMainTab.LIBRARY -> MusicLibraryPanel(state, musicState, controller, musicCtl)
-                    MusicMainTab.RADIO -> MusicRadioPanel(musicState, musicCtl)
+                    MusicMainTab.RADIO -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        MusicRadioTunerPanel(state.preferences.mediaHubBaseUrl, musicCtl)
+                        MusicRadioPanel(musicState, musicCtl)
+                    }
+                    MusicMainTab.PODCASTS -> MusicPodcastsPanel(state.preferences.mediaHubBaseUrl, musicCtl)
                     MusicMainTab.TOGETHER -> MusicTogetherPanel(state, musicState, musicCtl)
                     MusicMainTab.VAULT -> MusicVaultPanel(state, controller)
                 }

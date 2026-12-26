@@ -54,6 +54,26 @@ class CinemaPlayerActivity : ComponentActivity() {
     private val uiState = MutableStateFlow(CinemaPlayerUiState())
     private var isTvMode: Boolean = false
 
+    private val importShaderLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@registerForActivityResult
+        runCatching {
+            val outDir = java.io.File(filesDir, "custom_shaders").apply { mkdirs() }
+            val dest = java.io.File(outDir, "imported_${System.currentTimeMillis()}.glsl")
+            contentResolver.openInputStream(uri)?.use { inp -> dest.outputStream().use { inp.copyTo(it) } }
+            controller.mpvEngine?.setProperty("glsl-shaders-append", dest.absolutePath)
+        }.onFailure { FaserfLogger.w(TAG, "Shader import failed", it) }
+    }
+
+    private val importFontLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@registerForActivityResult
+        runCatching {
+            val outDir = java.io.File(filesDir, "custom_fonts").apply { mkdirs() }
+            val dest = java.io.File(outDir, "imported_${System.currentTimeMillis()}.ttf")
+            contentResolver.openInputStream(uri)?.use { inp -> dest.outputStream().use { inp.copyTo(it) } }
+            controller.mpvEngine?.setProperty("sub-fonts-dir", outDir.absolutePath)
+        }.onFailure { FaserfLogger.w(TAG, "Font import failed", it) }
+    }
+
     private val externalPlayerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
@@ -112,6 +132,24 @@ class CinemaPlayerActivity : ComponentActivity() {
             onUpdateMediaSession = { title, subtitle, isPlaying, isBuffering, posMs, speed, stopped ->
                 if (title.isNotBlank()) mediaSessionBridge.updateMetadata(title = title, subtitle = subtitle)
                 mediaSessionBridge.updatePlaybackState(isPlaying = isPlaying, isBuffering = isBuffering, positionMs = posMs, speed = speed, isStopped = stopped)
+                sendBroadcast(
+                    Intent(ACTION_CINEMA_NOW_PLAYING).setPackage(packageName).apply {
+                        putExtra("title", title); putExtra("subtitle", subtitle)
+                        putExtra("isPlaying", isPlaying); putExtra("positionMs", posMs); putExtra("stopped", stopped)
+                    },
+                )
+                sendBroadcast(
+                    Intent(ACTION_PLAYBACK_STATE).setPackage(packageName).apply {
+                        putExtra("active", !stopped)
+                        putExtra("media_id", uiState.value.itemId.orEmpty())
+                        putExtra("title", title)
+                        putExtra("subtitle", subtitle)
+                        putExtra("artwork_url", "")
+                        putExtra("is_playing", isPlaying)
+                        putExtra("position_ms", posMs)
+                        putExtra("duration_ms", uiState.value.durationMs)
+                    },
+                )
             },
         )
         controller.initEngines()
@@ -167,9 +205,18 @@ class CinemaPlayerActivity : ComponentActivity() {
                         onCancelNextEpisode = controller::cancelNextEpisode,
                         onPlayExternally = controller::playCurrentExternally,
                         onEnterPip = ::tryEnterPip,
-                        onToggleOsd = { uiState.update { it.copy(isOsdVisible = !it.isOsdVisible) } },
+                        onToggleOsd = {
+                            uiState.update {
+                                val next = !it.isOsdVisible
+                                controller.applySubtitleLift(next)
+                                it.copy(isOsdVisible = next)
+                            }
+                        },
                         onCastCurrent = controller::openCastHandoff,
                         onStartTogether = controller::startTogetherMode,
+                        onChannelStep = controller::stepLiveChannel,
+                        onImportCustomShader = { importShaderLauncher.launch(arrayOf("*/*")) },
+                        onImportCustomFont = { importFontLauncher.launch(arrayOf("font/ttf", "application/x-font-ttf", "*/*")) },
                         onClose = ::exitPlayer,
                     ),
                 )
@@ -227,6 +274,8 @@ class CinemaPlayerActivity : ComponentActivity() {
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> if (!uiState.value.isOsdVisible) {
                     uiState.update { it.copy(isOsdVisible = true) }; return true
                 }
+                KeyEvent.KEYCODE_CHANNEL_UP -> if (uiState.value.isLive) { controller.stepLiveChannel(1); return true }
+                KeyEvent.KEYCODE_CHANNEL_DOWN -> if (uiState.value.isLive) { controller.stepLiveChannel(-1); return true }
                 KeyEvent.KEYCODE_BACK -> {
                     if (uiState.value.isOsdVisible) uiState.update { it.copy(isOsdVisible = false) } else exitPlayer()
                     return true
@@ -306,5 +355,9 @@ class CinemaPlayerActivity : ComponentActivity() {
         }
     }
 
-    companion object { private const val TAG = "CinemaPlayerActivity" }
+    companion object {
+        private const val TAG = "CinemaPlayerActivity"
+        const val ACTION_CINEMA_NOW_PLAYING = "de.faserf.cinema.ACTION_CINEMA_NOW_PLAYING"
+        const val ACTION_PLAYBACK_STATE = "de.faserf.cinema.ACTION_PLAYBACK_STATE"
+    }
 }

@@ -40,6 +40,9 @@ data class CinemaPlayerCallbacks(
     val onToggleOsd: () -> Unit,
     val onCastCurrent: () -> Unit,
     val onStartTogether: () -> Unit = {},
+    val onChannelStep: (Int) -> Unit = {},
+    val onImportCustomShader: () -> Unit = {},
+    val onImportCustomFont: () -> Unit = {},
     val onClose: () -> Unit,
 )
 

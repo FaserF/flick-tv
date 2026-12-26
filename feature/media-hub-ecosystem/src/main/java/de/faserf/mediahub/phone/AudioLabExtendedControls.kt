@@ -32,6 +32,7 @@ import de.faserf.mediahub.controller.MediaHubDspEngine
 import de.faserf.mediahub.controller.OnnxAudioSeparationProvider
 import de.faserf.mediahub.controller.applyAutoEqProfile
 import de.faserf.mediahub.controller.applyDspScene
+import de.faserf.mediahub.controller.importAutoEqText
 import de.faserf.mediahub.controller.setAbLoopPoint
 import de.faserf.mediahub.controller.setAmoledBlack
 import de.faserf.mediahub.controller.setEndOfTrackSleepTimer
@@ -50,6 +51,41 @@ fun AudioLabExtendedControls(controller: FaserfPlaybackController, modifier: Mod
     val cfg = ui.audioLab
     val ctx = LocalContext.current
     val activeRoute = androidx.compose.runtime.remember(ctx) { PerDeviceAudioProfileStore.detectActiveRoute(ctx) }
+    var showAutoEqImport by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var autoEqText by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var autoEqImportResult by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+
+    if (showAutoEqImport) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showAutoEqImport = false },
+            title = { Text("Import AutoEq Parametric EQ") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = autoEqText,
+                        onValueChange = { autoEqText = it },
+                        label = { Text("Paste AutoEq ParametricEQ.txt") },
+                        minLines = 4,
+                        maxLines = 8,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (autoEqImportResult.isNotBlank()) {
+                        Text(autoEqImportResult, color = FaserfDarkColors.Ok, fontSize = 11.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val count = controller.importAutoEqText(autoEqText)
+                    autoEqImportResult = if (count > 0) "Imported $count filter band(s)" else "No valid AutoEq filters found"
+                    if (count > 0) showAutoEqImport = false
+                }) { Text("Import") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showAutoEqImport = false }) { Text("Cancel") }
+            },
+        )
+    }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
@@ -59,7 +95,7 @@ fun AudioLabExtendedControls(controller: FaserfPlaybackController, modifier: Mod
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0x1F34D399))
+                .background(M3ExpressiveTokens.AccentPositive.copy(alpha = 0.12f))
                 .padding(horizontal = 12.dp, vertical = 6.dp),
         )
 
@@ -90,7 +126,7 @@ fun AudioLabExtendedControls(controller: FaserfPlaybackController, modifier: Mod
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (sel) Color(0xFF1ED760) else M3ExpressiveTokens.SurfaceContainerHigh)
+                            .background(if (sel) M3ExpressiveTokens.AccentPositive else M3ExpressiveTokens.SurfaceContainerHigh)
                             .clickable { controller.updateAudioLab { it.copy(lufsTarget = target) } }
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                     )
@@ -152,7 +188,24 @@ fun AudioLabExtendedControls(controller: FaserfPlaybackController, modifier: Mod
             }
         }
 
-        Text("AutoEq Headphones", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("AutoEq Headphones", color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
+            Text(
+                "Import Text",
+                color = M3ExpressiveTokens.AccentPrimary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(M3ExpressiveTokens.SurfaceContainerHigh)
+                    .clickable { showAutoEqImport = true }
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(MediaHubDspEngine.AUTO_EQ_PROFILES.size) { idx ->
                 val prof = MediaHubDspEngine.AUTO_EQ_PROFILES[idx]
@@ -216,7 +269,7 @@ fun AudioLabExtendedControls(controller: FaserfPlaybackController, modifier: Mod
                 activeRoute.label, // i18n-ignore
                 color = Color.White,
                 fontSize = 11.sp,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF1E3A5F))
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.25f))
                     .clickable {
                         PerDeviceAudioProfileStore.loadProfile(ctx, activeRoute)?.let { prof ->
                             controller.updateAudioLab { cur ->
@@ -234,7 +287,7 @@ fun AudioLabExtendedControls(controller: FaserfPlaybackController, modifier: Mod
                 if (ui.amoledBlack) "AMOLED: ON" else "AMOLED: OFF", // i18n-ignore
                 color = Color.White,
                 fontSize = 11.sp,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF334155))
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(M3ExpressiveTokens.SurfaceContainerHigh)
                     .clickable { controller.setAmoledBlack(!ui.amoledBlack) }.padding(horizontal = 10.dp, vertical = 6.dp),
             )
         }

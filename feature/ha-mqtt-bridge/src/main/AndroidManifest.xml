@@ -58,6 +58,13 @@
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <activity
+            android:name="de.faserf.hamqtt.companion.TvCastReceiverActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
         <receiver
             android:name="de.faserf.hamqtt.MqttBootReceiver"
             android:exported="true">

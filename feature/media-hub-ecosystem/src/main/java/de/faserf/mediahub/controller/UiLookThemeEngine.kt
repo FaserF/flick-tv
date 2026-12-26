@@ -2,10 +2,15 @@ package de.faserf.mediahub.controller
 
 import org.json.JSONObject
 
-enum class MediaLookMode { IMMERSIVE }
+enum class MediaLookMode {
+    LIQUID_GLASS,
+    IMMERSIVE_MESH,
+    OLED_BLACKOUT,
+    CLASSIC_EXPRESSIVE,
+}
 
 data class UiLookOverlay(
-    val lookMode: MediaLookMode = MediaLookMode.IMMERSIVE,
+    val lookMode: MediaLookMode = MediaLookMode.IMMERSIVE_MESH,
     val amoledBlack: Boolean = false,
     val accentHex: String? = null,
     val backgroundHex: String? = null,

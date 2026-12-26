@@ -151,11 +151,20 @@ class FaserfMediaLibraryService : MediaLibraryService() {
                     dspSceneId = req.dspSceneId,
                     autoEqId = req.autoEqId,
                 )
+                val ctrl = controllerProvider()
+                val uiLab = ctrl.uiState.value.audioLab
                 engine.applyDsp(
                     preset = resolved,
                     enabled = req.enabled,
                     skipSilence = req.skipSilence,
                     linearGain = req.linearGain,
+                    dspSceneId = req.dspSceneId.ifBlank { uiLab.dspSceneId },
+                    karaokeMode = req.karaokeMode.ifBlank { uiLab.karaokeMode.name },
+                    lufsTargetDb = uiLab.lufsTarget,
+                    hardwareOffload = uiLab.hardwareOffload,
+                    onLiveSpectral = { report ->
+                        ctrl._uiState.value = ctrl._uiState.value.copy(spectralReport = report)
+                    },
                 )
             },
             onRegisterHeaders = { url, headersJson ->

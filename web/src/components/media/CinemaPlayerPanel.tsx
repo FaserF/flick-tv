@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Film, SkipForward, Users, X } from "lucide-react";
+import { Film, Info, QrCode, SkipForward, Users, X } from "lucide-react";
+import { CinemaFileInfoModal, CinemaShowLinkQrModal, ZOOM_PRESETS } from "./CinemaPlayerExtrasModals";
+import { getSharedRelayV2Client } from "./CinemaRelayV2Client";
 import { HandoffActionButton } from "../handoff/HandoffActionButton";
 import type { UniversalHandoffPayload } from "../../lib/handoffTypes";
 import {
@@ -55,6 +57,24 @@ export function CinemaPlayerPanel({
   const [audioIdx, setAudioIdx] = useState<string>("");
   const [subIdx, setSubIdx] = useState<string>("off");
   const [hoverTime, setHoverTime] = useState<{ sec: number; pct: number } | null>(null);
+  const [zoomPercent, setZoomPercent] = useState<number>(100);
+  const [showFileInfo, setShowFileInfo] = useState(false);
+  const [showLinkQr, setShowLinkQr] = useState(false);
+
+  useEffect(() => {
+    const relay = getSharedRelayV2Client();
+    return relay.subscribe((msg) => {
+      if (msg.type !== "message" || msg.fromPeerId === relay.peerId) return;
+      const payload = msg.payload as Record<string, unknown> | undefined;
+      if (!payload || payload.kind !== "playback") return;
+      const el = videoRef.current;
+      if (!el) return;
+      const targetSec = Number(payload.positionMs ?? 0) / 1000;
+      if (Number.isFinite(targetSec) && Math.abs(el.currentTime - targetSec) > 1.5) el.currentTime = targetSec;
+      if (payload.action === "play") void el.play().catch(() => undefined);
+      else if (payload.action === "pause") el.pause();
+    });
+  }, []);
 
   const audioStreams = playback?.audio_streams ?? [];
   const subtitleStreams = playback?.subtitle_streams ?? [];
@@ -238,6 +258,22 @@ export function CinemaPlayerPanel({
           />
           <button
             type="button"
+            onClick={() => setShowFileInfo(true)}
+            aria-label="File info"
+            className="grid min-h-[38px] min-w-[38px] place-items-center rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] hover:bg-[var(--faserf-glass-surface-3)]"
+          >
+            <Info className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowLinkQr(true)}
+            aria-label="Show link QR"
+            className="grid min-h-[38px] min-w-[38px] place-items-center rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] hover:bg-[var(--faserf-glass-surface-3)]"
+          >
+            <QrCode className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
             onClick={() => {
               emitPlaystate("stop", true);
               onClose();
@@ -269,7 +305,7 @@ export function CinemaPlayerPanel({
                   playback_rate: videoRef.current?.playbackRate ?? 1,
                 })
               }
-              className="rounded-full bg-[var(--faserf-accent)] px-3 py-1 font-semibold text-white hover:brightness-110"
+              className="rounded-full bg-[var(--faserf-accent)] px-3 py-1 font-semibold text-on-accent hover:brightness-110"
             >
               Sync Room
             </button>
@@ -290,16 +326,23 @@ export function CinemaPlayerPanel({
             playsInline
             onPlay={() => {
               emitPlaystate("start", false);
+              getSharedRelayV2Client().broadcastPlayback("play", currentSec * 1000);
               if (watchParty && onSyncWatchParty) {
                 onSyncWatchParty({ position_ms: Math.round(currentSec * 1000), is_playing: true });
               }
             }}
             onPause={() => {
               emitPlaystate("progress", true);
+              getSharedRelayV2Client().broadcastPlayback("pause", currentSec * 1000);
               if (watchParty && onSyncWatchParty) {
                 onSyncWatchParty({ position_ms: Math.round(currentSec * 1000), is_playing: false });
               }
             }}
+            onSeeked={() => {
+              const el = videoRef.current;
+              if (el) getSharedRelayV2Client().broadcastPlayback("seek", el.currentTime * 1000);
+            }}
+            style={{ transform: zoomPercent === 100 ? undefined : `scale(${zoomPercent / 100})` }}
             onLoadedMetadata={() => {
               const el = videoRef.current;
               const startSec = ticksToSec(item.position_ticks);
@@ -329,7 +372,7 @@ export function CinemaPlayerPanel({
           <button
             type="button"
             onClick={() => seekTo(skipSegment.targetSec)}
-            className="absolute bottom-14 right-4 inline-flex items-center gap-1.5 rounded-full bg-[var(--faserf-accent)] px-4 py-2 text-xs font-semibold text-white shadow-lg transition hover:brightness-110"
+            className="absolute bottom-14 right-4 inline-flex items-center gap-1.5 rounded-full bg-[var(--faserf-accent)] px-4 py-2 text-xs font-semibold text-on-accent shadow-lg transition hover:brightness-110"
           >
             <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
             {skipSegment.label}
@@ -411,6 +454,21 @@ export function CinemaPlayerPanel({
         }}
         onFullscreen={() => void videoRef.current?.requestFullscreen?.().catch(() => undefined)}
       />
+      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+        <span className="text-[var(--faserf-text-muted)]">Zoom:</span>
+        {ZOOM_PRESETS.map((z) => (
+          <button
+            key={z}
+            type="button"
+            onClick={() => setZoomPercent(z)}
+            className={`rounded-full px-2.5 py-0.5 font-semibold ${zoomPercent === z ? "bg-[var(--faserf-accent)] text-on-accent" : "bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)]"}`}
+          >
+            {z}%
+          </button>
+        ))}
+      </div>
+      {showFileInfo && <CinemaFileInfoModal item={item} playback={playback} zoomPercent={zoomPercent} onClose={() => setShowFileInfo(false)} />}
+      {showLinkQr && <CinemaShowLinkQrModal item={item} onClose={() => setShowLinkQr(false)} />}
     </section>
   );
 }

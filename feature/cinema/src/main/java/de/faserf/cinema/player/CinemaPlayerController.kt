@@ -22,6 +22,8 @@ import de.faserf.cinema.state.CinemaOfflineStore
 import de.faserf.cinema.state.CinemaSessionCoordinator
 import de.faserf.cinema.state.CinemaSettingsStore
 import de.faserf.cinema.state.CinemaVaultManager
+import de.faserf.cinema.state.WatchPartySessionCoordinator
+import de.faserf.cinema.state.WatchPartySyncCommand
 import de.faserf.cinema.watchnext.CinemaWatchNextSyncWorker
 import de.faserf.cinemaproto.api.BifArchive
 import de.faserf.cinemaproto.api.MediaItem
@@ -75,6 +77,11 @@ internal class CinemaPlayerController(
     private var activeMediaSourceId: String? = null
     private var activePlaySessionId: String? = null
     private var activeLiveChannelId: String? = null
+    private var activeLiveStreamId: String? = null
+    private var activeLiveChannels: List<de.faserf.cinemaproto.api.LiveTvChannel> = emptyList()
+    private var suppressPartyBroadcast: Boolean = false
+    private var partySyncJob: Job? = null
+    private var liveHeartbeatJob: Job? = null
     private var activeSeriesId: String? = null
     private var activeTrickplay: TrickplayManifest? = null
     private var activeBifArchive: BifArchive? = null
@@ -120,6 +127,24 @@ internal class CinemaPlayerController(
                 m3.setListener(::onEngineState)
             }
         }
+        partySyncJob?.cancel()
+        partySyncJob = scope.launch {
+            WatchPartySessionCoordinator.syncCommands.collect { cmd ->
+                suppressPartyBroadcast = true
+                try {
+                    when (cmd) {
+                        is WatchPartySyncCommand.Play -> { seekToMs(cmd.positionMs); setPaused(false) }
+                        is WatchPartySyncCommand.Pause -> { seekToMs(cmd.positionMs); setPaused(true) }
+                        is WatchPartySyncCommand.Seek -> seekToMs(cmd.positionMs)
+                        is WatchPartySyncCommand.LoadMedia -> cmd.descriptor.sourceItemId?.let { id ->
+                            handleLaunch(CinemaPlayerLaunchRequest(serverId = cmd.descriptor.sourceServerId, itemId = id, title = cmd.descriptor.title, startMs = cmd.positionMs))
+                        }
+                    }
+                } finally {
+                    suppressPartyBroadcast = false
+                }
+            }
+        }
     }
 
     fun handleLaunch(req: CinemaPlayerLaunchRequest) {
@@ -146,11 +171,18 @@ internal class CinemaPlayerController(
         when (val outcome = CinemaPlayerMediaLoader.resolveRemote(req, vaultManager, settingsStore, playbackOutput, isTvMode, context)) {
             is RemoteLoadOutcome.LaunchExternal -> onLaunchExternal(outcome.url, outcome.title, outcome.packageName)
             is RemoteLoadOutcome.LiveReady -> {
+                closeActiveLiveStream()
                 activeClient = outcome.client; activeLiveChannelId = outcome.channelId
+                activeLiveStreamId = outcome.liveStreamId; activePlaySessionId = outcome.playSessionId
+                activeMediaSourceId = outcome.mediaSourceId
                 activeStreamUrl = outcome.loadRequest.url; activeAuthHeaders = outcome.loadRequest.headers
                 dispatchLoad(outcome.loadRequest)
+                startLiveHeartbeat(outcome.client, outcome.channelId, outcome.playSessionId, outcome.liveStreamId, outcome.mediaSourceId)
+                if (activeLiveChannels.isEmpty()) {
+                    scope.launch { activeLiveChannels = runCatching { outcome.client.liveTv.getChannels(limit = 200).items }.getOrDefault(emptyList()) }
+                }
                 onUpdateMediaSession(req.title.orEmpty(), "Live TV", true, false, 0L, 1f, false)
-                uiState.update { it.copy(isLoading = false, isLive = true, fileInfoSummary = "Live TV HLS") }
+                uiState.update { it.copy(isLoading = false, isLive = true, fileInfoSummary = "Live TV HLS", liveChannelLabel = req.title) }
             }
             is RemoteLoadOutcome.ItemReady -> {
                 activeClient = outcome.client; activeResolvedItemId = outcome.resolvedItemId
@@ -168,6 +200,7 @@ internal class CinemaPlayerController(
                     it.copy(
                         title = outcome.title, subtitle = outcome.subtitle, isLoading = false, chapters = outcome.chapters, segments = outcome.segments,
                         trickplayAuthHeaders = outcome.authHeaders, fileInfoSummary = outcome.fileInfoSummary, activeShader = settingsStore.current.shaderPreset, audioOffsetMs = savedAud, subtitleOffsetMs = savedSub,
+                        serverId = outcome.client.serverId, itemId = outcome.resolvedItemId, tmdbId = outcome.tmdbId, imdbId = outcome.imdbId, mediaType = outcome.mediaType,
                     )
                 }
                 if (outcome.trickplayManifest == null) scope.launch { activeBifArchive = CinemaSubtitleAndQualityOps.fetchEmbyBifArchive(outcome.client, outcome.resolvedItemId, outcome.mediaSourceId) }
@@ -252,13 +285,50 @@ internal class CinemaPlayerController(
             }
             nextEpisodeCountdownJob?.cancel()
             nextEpisodeCountdownJob = launch {
-                for (sec in 10 downTo 1) {
-                    uiState.update { it.copy(nextEpisodePrompt = NextEpisodePrompt(nextEp, sec, continuity)) }
+                var remaining = 10
+                while (remaining > 0 && !nextEpisodeCancelled) {
+                    uiState.update { it.copy(nextEpisodePrompt = NextEpisodePrompt(nextEp, remaining, continuity)) }
                     delay(1_000L)
+                    // Freeze countdown while playback is paused (UpNextPrompt v3 parity)
+                    if (!uiState.value.isPaused) remaining--
                 }
-                if (!nextEpisodeCancelled) launchEpisode(nextEp)
+                if (!nextEpisodeCancelled && remaining <= 0) launchEpisode(nextEp)
             }
         }
+    }
+
+    /** Cancels auto-play countdown on user input while preserving the manual "Next Episode" button. */
+    fun interruptNextEpisodeCountdown() {
+        val current = uiState.value.nextEpisodePrompt ?: return
+        if (current.countdownSeconds <= 0) return
+        nextEpisodeCancelled = true
+        nextEpisodeCountdownJob?.cancel()
+        uiState.update { it.copy(nextEpisodePrompt = current.copy(countdownSeconds = 0)) }
+    }
+
+    fun applySubtitleLift(osdVisible: Boolean) {
+        val basePos = settingsStore.current.subtitlePositionPercent.coerceIn(50, 100)
+        val targetPos = if (osdVisible) (basePos - 14).coerceAtLeast(50) else basePos
+        mpvEngine?.setProperty("sub-pos", targetPos.toString())
+    }
+
+    fun stepLiveChannel(delta: Int) {
+        val currentId = activeLiveChannelId ?: return
+        val list = activeLiveChannels; if (list.isEmpty()) return
+        val idx = list.indexOfFirst { it.id == currentId }.takeIf { it >= 0 } ?: 0
+        val next = list[(idx + delta + list.size) % list.size]
+        handleLaunch(CinemaPlayerLaunchRequest(serverId = next.serverId, channelId = next.id, channelNumber = next.number, title = "${next.number.orEmpty()} ${next.name}".trim(), isLive = true))
+    }
+
+    private fun startLiveHeartbeat(client: MediaServerApiClient, channelId: String, playSessionId: String?, liveStreamId: String?, mediaSourceId: String?) {
+        liveHeartbeatJob?.cancel()
+        liveHeartbeatJob = scope.launch { while (activeLiveChannelId == channelId) { delay(15_000L); runCatching { client.liveTv.sendLiveStreamHeartbeat(channelId, playSessionId, liveStreamId, mediaSourceId) } } }
+    }
+
+    private fun closeActiveLiveStream() {
+        liveHeartbeatJob?.cancel()
+        val client = activeClient; val lsId = activeLiveStreamId; activeLiveStreamId = null
+        if (client != null && !lsId.isNullOrBlank()) scope.launch { runCatching { client.liveTv.closeLiveStream(lsId) } }
     }
 
     fun advanceToNextEpisode() { uiState.value.nextEpisodePrompt?.episode?.let { nextEpisodeCountdownJob?.cancel(); launchEpisode(it) } }
@@ -314,10 +384,19 @@ internal class CinemaPlayerController(
         }
     }
 
-    fun setPaused(paused: Boolean) { if (useMedia3Engine) media3Player?.setPaused(paused) else mpvEngine?.setPaused(paused); publishDreamPlayback(paused, false) }
-    fun togglePlayPause() = setPaused(!uiState.value.isPaused)
-    fun seekByMs(deltaMs: Long) = seekToMs((uiState.value.positionMs + deltaMs).coerceAtLeast(0L))
-    fun seekToMs(posMs: Long) { if (useMedia3Engine) media3Player?.seek(posMs / 1000.0) else mpvEngine?.seek(posMs / 1000.0, exact = false) }
+    fun setPaused(paused: Boolean) {
+        if (useMedia3Engine) media3Player?.setPaused(paused) else mpvEngine?.setPaused(paused)
+        publishDreamPlayback(paused, false)
+        if (!suppressPartyBroadcast && WatchPartySessionCoordinator.isConnected) {
+            if (paused) WatchPartySessionCoordinator.broadcastPause(uiState.value.positionMs) else WatchPartySessionCoordinator.broadcastPlay(uiState.value.positionMs)
+        }
+    }
+    fun togglePlayPause() { interruptNextEpisodeCountdown(); setPaused(!uiState.value.isPaused) }
+    fun seekByMs(deltaMs: Long) { interruptNextEpisodeCountdown(); seekToMs((uiState.value.positionMs + deltaMs).coerceAtLeast(0L)) }
+    fun seekToMs(posMs: Long) {
+        if (useMedia3Engine) media3Player?.seek(posMs / 1000.0) else mpvEngine?.seek(posMs / 1000.0, exact = false)
+        if (!suppressPartyBroadcast && WatchPartySessionCoordinator.isConnected) WatchPartySessionCoordinator.broadcastSeek(posMs)
+    }
     fun selectAudio(id: Long) { activeAudioStreamIndex = id.toInt(); if (useMedia3Engine) media3Player?.selectAudioTrack(id) else mpvEngine?.selectAudioTrack(id); persistTracks(audioIdx = id.toInt()) }
     fun selectSubtitle(id: Long?) { activeSubtitleStreamIndex = id?.toInt(); if (useMedia3Engine) media3Player?.selectSubtitleTrack(id) else mpvEngine?.selectSubtitleTrack(id); persistTracks(subIdx = id?.toInt()) }
     fun dismissActiveSkip() { uiState.value.activeSkip?.let { dismissedSkipIds.add(it.segment.id) }; uiState.update { it.copy(activeSkip = null) } }
@@ -403,6 +482,7 @@ internal class CinemaPlayerController(
 
     fun release() {
         standbyController?.stop(); standbyController = null
+        partySyncJob?.cancel(); closeActiveLiveStream()
         progressJob?.cancel(); sleepJob?.cancel(); nextEpisodeCountdownJob?.cancel(); reportPlayState(stopped = true)
         if (::playbackOutput.isInitialized) playbackOutput.restore()
         mpvEngine?.release(); media3Player?.release(); coordinator.close()

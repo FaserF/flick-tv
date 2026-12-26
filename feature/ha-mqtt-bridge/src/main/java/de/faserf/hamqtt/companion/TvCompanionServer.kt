@@ -256,7 +256,19 @@ class TvCompanionServer(
                 val b = readJsonBody(input, req.contentLength)
                 actions.sendPointer(b.optDouble("x", 0.5).toFloat(), b.optDouble("y", 0.5).toFloat(), b.optInt("dx", 0), b.optInt("dy", 0), b.optBoolean("click", false))
             }
-            req.method == "POST" && path == "/api/v1/install" -> handleStreamingInstall(req, input)
+            req.method == "POST" && (path == "/api/v1/install" || path == "/api/v1/apps/install") -> handleStreamingInstall(req, input)
+            req.method == "POST" && path == "/api/v1/launcher/set_home" -> {
+                val body = readJsonBody(input, req.contentLength)
+                val comp = body.optString("component").ifBlank { body.optString("package") }.trim()
+                if (comp.isBlank()) JSONObject().put("ok", false).put("error", "Missing component")
+                else actions.runShell("cmd package set-home-activity '$comp'")
+            }
+            req.method == "GET" && path == "/api/v1/media/artwork" -> {
+                val shot = actions.captureScreenshotPng()
+                if (shot.isSuccess) writeBinary(output, 200, "image/png", shot.getOrThrow())
+                else writeJson(output, 404, JSONObject().put("ok", false).put("error", "Artwork unavailable").toString())
+                return
+            }
             req.method == "POST" && path == "/api/v1/install/from_path" -> {
                 val rel = readJsonBody(input, req.contentLength).optString("path")
                 val f = actions.resolveSafePath(rel)

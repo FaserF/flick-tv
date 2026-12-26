@@ -17,10 +17,16 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import de.faserf.mediacore.engine.BiquadFilterMath
 import de.faserf.mediacore.engine.CrossfadeFilterAudioProcessor
 import de.faserf.mediacore.engine.DeckSlot
+import de.faserf.mediacore.engine.DspScenePresets
 import de.faserf.mediacore.engine.DualDeckStateMachine
 import de.faserf.mediacore.engine.EqPreset
+import de.faserf.mediacore.engine.FftSpectralSnapshot
+import de.faserf.mediacore.engine.LufsTarget
 import de.faserf.mediacore.engine.TransitionEngine
 import de.faserf.mediacore.engine.TransitionStyle
+import de.faserf.mediahub.controller.SpectralAndBeatAnalyzer
+import de.faserf.mediahub.controller.SpectralReport
+import de.faserf.mediahub.controller.SpectralVerdict
 
 /**
  * True Dual-ExoPlayer Deck Engine (Deck A + Deck B) powering zero-glitch gapless handoff
@@ -83,15 +89,57 @@ internal class DualDeckPlayerEngine(
         enabled: Boolean,
         skipSilence: Boolean,
         linearGain: Double = 1.0,
+        dspSceneId: String = "",
+        karaokeMode: String = "",
+        lufsTargetDb: Int = 0,
+        hardwareOffload: Boolean = false,
+        onLiveSpectral: ((SpectralReport) -> Unit)? = null,
     ) {
         val clampedGain = linearGain.coerceIn(0.0, 2.0)
+        val scenePreset = dspSceneId.takeIf { it.isNotBlank() }?.let { DspScenePresets.byId(it) }
+        val vocalAmt = if (karaokeMode.isNotBlank() && !karaokeMode.equals("OFF", ignoreCase = true)) 0.92f else 0f
+        val lufsEnum = when (lufsTargetDb) {
+            -18 -> LufsTarget.QUIET
+            -14 -> LufsTarget.NORMAL
+            -11 -> LufsTarget.LOUD
+            else -> LufsTarget.OFF
+        }
+        val fftCb: ((FftSpectralSnapshot) -> Unit)? = onLiveSpectral?.let { listener ->
+            { snap ->
+                val verdict = when {
+                    snap.cutoffHz >= 21_500 -> SpectralVerdict.LOSSLESS_VERIFIED
+                    snap.isLikelyTranscode -> SpectralVerdict.UPSAMPLED_LOSSY_WARNING
+                    snap.cutoffHz > 0 -> SpectralVerdict.LOSSLESS_VERIFIED
+                    else -> SpectralVerdict.UNKNOWN
+                }
+                listener(SpectralReport(cutoffHz = snap.cutoffHz, verdict = verdict))
+            }
+        }
         listOf(dspA, dspB).forEach { dsp ->
             dsp.eqPreset = preset
             dsp.linearGain = clampedGain
-            dsp.enabled = enabled || preset.bands.any { kotlin.math.abs(it.gainDb) > 0.05 }
+            dsp.dspScenePreset = scenePreset
+            dsp.vocalSuppressAmount = vocalAmt
+            dsp.lufsTarget = lufsEnum
+            dsp.onFftSpectrumSnapshot = fftCb
+            dsp.enabled = enabled || scenePreset != null || vocalAmt > 0f || lufsEnum != LufsTarget.OFF ||
+                preset.bands.any { kotlin.math.abs(it.gainDb) > 0.05 }
         }
-        playerA.skipSilenceEnabled = skipSilence
-        playerB.skipSilenceEnabled = skipSilence
+        val offloadPrefs = androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences.Builder()
+            .setAudioOffloadMode(
+                if (hardwareOffload) {
+                    androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
+                } else {
+                    androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
+                },
+            )
+            .build()
+        listOf(playerA, playerB).forEach { p ->
+            p.skipSilenceEnabled = skipSilence
+            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                .setAudioOffloadPreferences(offloadPrefs)
+                .build()
+        }
     }
 
     fun resetFilters() {

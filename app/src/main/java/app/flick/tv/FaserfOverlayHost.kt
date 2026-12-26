@@ -93,8 +93,6 @@ internal fun FaserfOverlayHost(
     val glassTier = LocalFaserfGlassTier.current
     val tvTier = rememberTvGraphicsCapabilityTier()
     val tvPipMode = remember(context) { TvPipController.detectMode(context) }
-    var dockedVideoPip by remember { mutableStateOf<TvInAppPipState?>(null) }
-    var dockedVideoId by remember { mutableStateOf<String?>(null) }
 
     val dismissOverlay: () -> Unit = {
         val standalone = ecosystem.launchedStandalone
@@ -257,8 +255,12 @@ internal fun FaserfOverlayHost(
                             isTv = isTv,
                             onBack = {
                                 if (isTv && tvPipMode == TvPipMode.IN_APP_CORNER_DOCK && !target.initialVideoId.isNullOrBlank()) {
-                                    dockedVideoId = target.initialVideoId
-                                    dockedVideoPip = TvInAppPipState(visible = true, corner = TvPipCorner.BOTTOM_RIGHT, isPlaying = true, title = "Video Hub", subtitle = "In-App PiP")
+                                    TvRemoteSessionCoordinator.dockVideoPip(
+                                        videoId = target.initialVideoId,
+                                        title = ecosystem.videoHubController.uiState.value.activePlayingItem?.title.orEmpty().ifBlank { "Video Hub" },
+                                        subtitle = "In-App PiP",
+                                        isPlaying = ecosystem.videoHubController.uiState.value.nowPlayingSnapshot?.isPlaying ?: true,
+                                    )
                                 }
                                 dismissOverlay()
                             },
@@ -454,10 +456,10 @@ internal fun FaserfOverlayHost(
             ecoOverlay = ecoOverlay,
             ecosystem = ecosystem,
             tvTier = tvTier,
-            dockedVideoPip = dockedVideoPip,
-            dockedVideoId = dockedVideoId,
-            onUpdatePip = { dockedVideoPip = it },
-            onDismissPip = { dockedVideoPip = null; dockedVideoId = null },
+            dockedVideoPip = null,
+            dockedVideoId = null,
+            onUpdatePip = { TvRemoteSessionCoordinator.updateDockedPip(it) },
+            onDismissPip = { TvRemoteSessionCoordinator.dismissDockedPip() },
             modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
         ) } } } } } }
 

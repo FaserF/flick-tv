@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import { useEffect, useState } from "react";
 import { Disc3, Play } from "lucide-react";
 import { ArtworkCard, HorizontalShelf } from "@faserf/addon-ui";
@@ -7,12 +8,15 @@ import { useMediaPlayer } from "../../media/MediaPlayerContext";
 import type { MediaShelf, MediaTrack } from "../../media/mediaTypes";
 import { ListeningStatsModal } from "./ListeningStatsModal";
 
+const MOOD_FILTERS = ["all", "tracks", "albums", "playlists", "focus", "workout", "chill", "party"] as const;
+type HomeFilter = (typeof MOOD_FILTERS)[number];
+
 export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: MediaTrack) => void }) {
   const mp = useMediaPlayer();
   const [shelves, setShelves] = useState<MediaShelf[]>([]);
   const [mixes, setMixes] = useState<MixesPayload | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
-  const [filter, setFilter] = useState<"all" | "tracks" | "albums" | "playlists">("all");
+  const [filter, setFilter] = useState<HomeFilter>("all");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -25,12 +29,25 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
       .catch(() => setMixes(null));
   }, []);
 
-  const speedDial = shelves.flatMap((s) => s.items ?? []).slice(0, 6);
+  // 3x3 Speed Dial (up to 9 items)
+  const speedDial = shelves.flatMap((s) => s.items ?? []).slice(0, 9);
 
   const openItem = (item: MediaTrack, list: MediaTrack[]) => {
     if (item.type === "album" || item.type === "playlist") onOpenCollection(item);
     else void mp.playTrack(item, list);
   };
+
+  const matchesFilter = (it: MediaTrack) => {
+    if (filter === "all") return true;
+    if (filter === "tracks") return !it.type || it.type === "track";
+    if (filter === "albums") return it.type === "album";
+    if (filter === "playlists") return it.type === "playlist";
+    const hay = `${it.title} ${it.artist} ${it.album ?? ""}`.toLowerCase();
+    return hay.includes(filter);
+  };
+
+  const superMix = mixes?.your_mix ?? [];
+  const dailyMix = mixes?.daily_mix ?? [];
 
   return (
     <div className="space-y-8">
@@ -45,15 +62,16 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
         </button>
       </div>
       <ListeningStatsModal open={statsOpen} onClose={() => setStatsOpen(false)} />
+
       <div className="flex flex-wrap gap-2">
-        {(["all", "tracks", "albums", "playlists"] as const).map((chip) => (
+        {MOOD_FILTERS.map((chip) => (
           <button
             key={chip}
             type="button"
             onClick={() => setFilter(chip)}
             className={`min-h-[36px] rounded-full px-4 text-xs font-semibold capitalize transition ${
               filter === chip
-                ? "bg-[var(--faserf-accent)] text-white shadow-[0_6px_20px_color-mix(in_oklch,var(--faserf-accent)_35%,transparent)]"
+                ? "bg-[var(--faserf-accent)] text-on-accent shadow-[0_6px_20px_color-mix(in_oklch,var(--faserf-accent)_35%,transparent)]"
                 : "border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)] backdrop-blur-xl hover:text-[var(--faserf-text)]"
             }`}
           >
@@ -64,7 +82,7 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
 
       {speedDial.length > 0 && (
         <section className="space-y-3">
-          <h3 className="text-xl font-bold tracking-tight text-[var(--faserf-text)]">Quick Picks</h3>
+          <h3 className="text-xl font-bold tracking-tight text-[var(--faserf-text)]">Speed Dial</h3>
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {speedDial.map((item, idx) => (
               <button
@@ -84,13 +102,49 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
                   <div className="truncate text-sm font-semibold text-[var(--faserf-text)]">{item.title}</div>
                   <div className="truncate text-xs text-[var(--faserf-text-muted)]">{item.artist}</div>
                 </div>
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--faserf-accent)] text-white opacity-0 shadow-md transition group-hover:opacity-100">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--faserf-accent)] text-on-accent opacity-0 shadow-md transition group-hover:opacity-100">
                   <Play className="h-3.5 w-3.5 translate-x-[1px]" fill="currentColor" />
                 </span>
               </button>
             ))}
           </div>
         </section>
+      )}
+
+      {superMix.length > 0 && (
+        <HorizontalShelf title="Your Supermix">
+          {superMix.map((item, idx) => (
+            <ArtworkCard
+              key={`super-${item.id}-${idx}`}
+              className="w-40 shrink-0 sm:w-44"
+              title={item.title}
+              subtitle={item.artist}
+              artwork={item.artwork}
+              shape="square"
+              badge="MIX"
+              onClick={() => openItem(item, superMix)}
+              onPlay={() => void mp.playTrack(item, superMix)}
+            />
+          ))}
+        </HorizontalShelf>
+      )}
+
+      {dailyMix.length > 0 && (
+        <HorizontalShelf title="Daily Mix">
+          {dailyMix.map((item, idx) => (
+            <ArtworkCard
+              key={`daily-${item.id}-${idx}`}
+              className="w-40 shrink-0 sm:w-44"
+              title={item.title}
+              subtitle={item.artist}
+              artwork={item.artwork}
+              shape="square"
+              badge="DAILY"
+              onClick={() => openItem(item, dailyMix)}
+              onPlay={() => void mp.playTrack(item, dailyMix)}
+            />
+          ))}
+        </HorizontalShelf>
       )}
 
       {loading && (
@@ -105,7 +159,7 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
         </div>
       )}
 
-      {!loading && shelves.length === 0 && (
+      {!loading && shelves.length === 0 && superMix.length === 0 && dailyMix.length === 0 && (
         <div className="rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-8 text-center backdrop-blur-xl">
           <Disc3 className="mx-auto mb-3 h-10 w-10 text-[var(--faserf-accent)] opacity-80" />
           <p className="text-sm font-semibold text-[var(--faserf-text)]">No media shelves yet</p>
@@ -116,12 +170,7 @@ export function MediaHomeView({ onOpenCollection }: { onOpenCollection: (item: M
       )}
 
       {shelves.map((shelf) => {
-        const items = (shelf.items ?? []).filter((it) => {
-          if (filter === "all") return true;
-          if (filter === "tracks") return !it.type || it.type === "track";
-          if (filter === "albums") return it.type === "album";
-          return it.type === "playlist";
-        });
+        const items = (shelf.items ?? []).filter(matchesFilter);
         if (items.length === 0) return null;
         return (
           <HorizontalShelf key={shelf.id} title={shelf.title}>

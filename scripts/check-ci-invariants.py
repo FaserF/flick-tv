@@ -152,7 +152,7 @@ def _prefix_covered(route: str, prefixes: list[str]) -> bool:
         return True
     for pref in prefixes:
         base = pref.rstrip("/")
-        if clean == base or clean.startswith(pref) or clean.startswith(base + "/"):
+        if clean == base or clean.startswith((pref, base + "/")):
             return True
     return False
 

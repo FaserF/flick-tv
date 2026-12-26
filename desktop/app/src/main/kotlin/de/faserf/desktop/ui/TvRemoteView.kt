@@ -34,6 +34,7 @@ import de.faserf.desktop.ui.phonelink.PhoneLinkView
 import de.faserf.desktop.ui.phonelink.PhoneMediaControlsTab
 import de.faserf.desktop.ui.phonelink.PhoneScreenStreamTab
 import de.faserf.desktop.ui.phonelink.PhoneShellRunnerTab
+import de.faserf.desktop.ui.remote.DesktopTvRemoteView
 import de.faserf.desktop.ui.remote.TvAppsPanel
 import de.faserf.desktop.ui.remote.TvTweaksPanel
 import de.faserf.desktop.ui.remote.TvVitalsPanel
@@ -41,6 +42,7 @@ import de.faserf.desktop.ui.remote.TvVitalsPanel
 private enum class TvRemoteTab(val label: String) {
     DISPLAY("Display"),
     DPAD("D-Pad"),
+    COMPANION("TV Companion"),
     MEDIA("Volume & Media"),
     VITALS("Vitals"),
     APPS("Apps"),
@@ -157,6 +159,9 @@ fun TvRemoteView(state: DesktopUiState, controller: DesktopAppController) {
                         }
                     }
                 }
+                TvRemoteTab.COMPANION -> DesktopTvRemoteView(
+                    initialHost = hostInput.trim(),
+                )
                 TvRemoteTab.MEDIA -> PhoneMediaControlsTab(controller.phoneLink, onSendKey = controller::sendRemoteKey)
                 TvRemoteTab.VITALS -> TvVitalsPanel(controller.phoneLink)
                 TvRemoteTab.APPS -> TvAppsPanel(controller.phoneLink)

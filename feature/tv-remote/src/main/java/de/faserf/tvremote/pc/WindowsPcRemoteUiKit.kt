@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,34 +40,43 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.designsystem.tokens.FaserfDarkColors
+import de.faserf.designsystem.tokens.FaserfEcoAccents
+import de.faserf.designsystem.tokens.FaserfOledColors
 import de.faserf.remotecontrol.RemoteDeviceEndpoint
 
+/**
+ * Design-token-backed compatibility palette for Windows PC remote tabs.
+ * Zero hardcoded hex literals; values resolve directly from `de.faserf:design-tokens`.
+ */
+@Deprecated("Prefer MaterialTheme.colorScheme directly inside Compose scopes.")
 internal object PcRemotePalette {
-    val Background = Color(0xFF0A0F1A)
-    val Surface = Color(0xFF121A2B)
-    val SurfaceAlt = Color(0xFF192338)
-    val Border = Color(0xFF283652)
-    val FocusBorder = Color(0xFF38BDF8)
-    val Accent = Color(0xFF0EA5E9)
-    val Emerald = Color(0xFF10B981)
-    val Amber = Color(0xFFF59E0B)
-    val Danger = Color(0xFFEF4444)
-    val TextPrimary = Color(0xFFF1F5F9)
-    val TextSecondary = Color(0xFF94A3B8)
-    val ConsoleBg = Color(0xFF060A12)
+    val Background = FaserfDarkColors.Bg
+    val Surface = FaserfDarkColors.Surface
+    val SurfaceAlt = FaserfDarkColors.Surface2
+    val Border = FaserfDarkColors.BorderStrong
+    val FocusBorder = FaserfEcoAccents.Infra.accent
+    val Accent = FaserfEcoAccents.Infra.accent
+    val Emerald = FaserfDarkColors.Ok
+    val Amber = FaserfDarkColors.Warn
+    val Danger = FaserfDarkColors.Err
+    val TextPrimary = FaserfDarkColors.Text
+    val TextSecondary = FaserfDarkColors.TextMuted
+    val ConsoleBg = FaserfOledColors.Bg
 }
 
 @Composable
 internal fun PcRemoteCard(
     modifier: Modifier = Modifier,
-    accent: Color = PcRemotePalette.Border,
+    accent: Color = MaterialTheme.colorScheme.outlineVariant,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val cs = MaterialTheme.colorScheme
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(PcRemotePalette.Surface)
+            .background(cs.surfaceContainer)
             .border(1.dp, accent, RoundedCornerShape(14.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -80,17 +90,15 @@ internal fun PcRemoteButton(
     modifier: Modifier = Modifier,
     isTv: Boolean = false,
     enabled: Boolean = true,
-    containerColor: Color = PcRemotePalette.SurfaceAlt,
-    accentBorder: Color = PcRemotePalette.Border,
-    contentColor: Color = PcRemotePalette.TextPrimary,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    accentBorder: Color = MaterialTheme.colorScheme.outlineVariant,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit,
 ) {
+    val cs = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
-    val borderColor = when {
-        focused -> PcRemotePalette.FocusBorder
-        else -> accentBorder
-    }
+    val borderColor = if (focused) cs.primary else accentBorder
     Surface(
         modifier = modifier
             .heightIn(min = if (isTv) 48.dp else 40.dp)
@@ -108,7 +116,7 @@ internal fun PcRemoteButton(
         ) {
             Text(
                 text = text,
-                color = if (enabled) contentColor else PcRemotePalette.TextSecondary,
+                color = if (enabled) contentColor else cs.onSurfaceVariant,
                 fontSize = if (isTv) 15.sp else 13.sp,
                 fontWeight = FontWeight.Medium,
             )
@@ -136,10 +144,11 @@ internal fun PcRemoteBannerView(
     onDismiss: () -> Unit,
     onRepair: () -> Unit,
 ) {
+    val cs = MaterialTheme.colorScheme
     val accent = when (banner.severity) {
-        BannerSeverity.INFO -> PcRemotePalette.Accent
-        BannerSeverity.WARNING -> PcRemotePalette.Amber
-        BannerSeverity.ERROR -> PcRemotePalette.Danger
+        BannerSeverity.INFO -> cs.primary
+        BannerSeverity.WARNING -> FaserfDarkColors.Warn
+        BannerSeverity.ERROR -> cs.error
     }
     PcRemoteCard(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
@@ -159,7 +168,7 @@ internal fun PcRemoteBannerView(
                 )
                 Text(
                     text = banner.message,
-                    color = PcRemotePalette.TextPrimary,
+                    color = cs.onSurface,
                     fontSize = if (isTv) 14.sp else 12.sp,
                 )
             }
@@ -170,8 +179,9 @@ internal fun PcRemoteBannerView(
                         text = "Re-pair",
                         isTv = isTv,
                         onClick = onRepair,
-                        containerColor = PcRemotePalette.Accent.copy(alpha = 0.22f),
-                        accentBorder = PcRemotePalette.Accent,
+                        containerColor = cs.primaryContainer,
+                        accentBorder = cs.primary,
+                        contentColor = cs.onPrimaryContainer,
                     )
                 }
                 PcRemoteButton(text = "Dismiss", isTv = isTv, onClick = onDismiss)
@@ -202,17 +212,18 @@ internal fun PcRemotePairingDialog(
     var useTls by remember(initialEndpoint) { mutableStateOf(initialEndpoint?.useTls ?: false) }
     var pin by remember { mutableStateOf("") }
 
+    val cs = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = PcRemotePalette.Surface,
+        containerColor = cs.surfaceContainerHigh,
         title = {
-            Text("Pair Windows PC", color = PcRemotePalette.TextPrimary, fontWeight = FontWeight.Bold)
+            Text("Pair Windows PC", color = cs.onSurface, fontWeight = FontWeight.Bold)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "Enter the host address and 6-digit PIN shown by the Companion v2 app.",
-                    color = PcRemotePalette.TextSecondary,
+                    color = cs.onSurfaceVariant,
                     fontSize = 12.sp,
                 )
                 OutlinedTextField(
@@ -249,7 +260,7 @@ internal fun PcRemotePairingDialog(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = useTls, onCheckedChange = { useTls = it })
-                    Text("Use HTTPS / WSS (TLS)", color = PcRemotePalette.TextPrimary, fontSize = 13.sp)
+                    Text("Use HTTPS / WSS (TLS)", color = cs.onSurface, fontSize = 13.sp)
                 }
                 OutlinedTextField(
                     value = pin,
@@ -261,7 +272,7 @@ internal fun PcRemotePairingDialog(
                 )
                 if (pairingStatus.isNotBlank()) {
                     Spacer(Modifier.height(2.dp))
-                    Text(pairingStatus, color = PcRemotePalette.Accent, fontSize = 12.sp)
+                    Text(pairingStatus, color = cs.primary, fontSize = 12.sp)
                 }
             }
         },

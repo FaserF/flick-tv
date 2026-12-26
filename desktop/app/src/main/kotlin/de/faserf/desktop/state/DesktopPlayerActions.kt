@@ -110,6 +110,18 @@ fun DesktopAppController.selectQualityPreset(preset: String) {
 
 fun DesktopAppController.selectShaderPreset(preset: ShaderPreset) {
     updateCinemaSettings { it.copy(shaderPreset = preset) }
+    val shaderDir = java.nio.file.Paths.get(System.getProperty("user.home", "."), ".faserf", "shaders", preset.name.lowercase())
+    val shaderFiles = if (preset == ShaderPreset.NONE || !java.nio.file.Files.isDirectory(shaderDir)) {
+        emptyList()
+    } else {
+        runCatching {
+            java.nio.file.Files.list(shaderDir).use { stream ->
+                stream.filter { it.toString().endsWith(".glsl", ignoreCase = true) }.sorted().toList()
+            }
+        }.getOrDefault(emptyList())
+    }
+    runCatching { mpvHost.setShaderChain(shaderFiles) }
+        .onFailure { DesktopLog.w(TAG, it) { "Failed applying shader chain for ${preset.label}" } }
     _state.update { s -> s.copy(playback = s.playback?.copy(shaderPreset = preset)) }
 }
 

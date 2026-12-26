@@ -149,7 +149,7 @@ class TvCompanionActions(
                     .put("message", decision.reason)
             }
             UninstallDecision.AllowUserUninstall -> {
-                val res = adb.shell("pm uninstall --user 0 $cleanPkg", adbHost(), adbPort())
+                val res = adb.shell("pm uninstall $cleanPkg", adbHost(), adbPort())
                 if (res.isSuccess && res.getOrDefault("").contains("Success", true)) {
                     return JSONObject().put("ok", true).put("via", "adb").put("package", cleanPkg)
                 }

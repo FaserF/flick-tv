@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -65,47 +66,78 @@ internal fun CinemaChapterSeekBar(
     chapters: List<MediaChapter>,
     onSeekByMs: (Long) -> Unit,
     onScrubPreviewMs: (Long?) -> Unit,
+    onSeekToMs: ((Long) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val progress = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+    var pendingPreviewMs by remember { mutableStateOf<Long?>(null) }
+    val displayPosMs = pendingPreviewMs ?: positionMs
+    val progress = if (durationMs > 0L) (displayPosMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(28.dp)
             .focusable()
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (!it.isFocused && pendingPreviewMs != null) {
+                    pendingPreviewMs = null
+                    onScrubPreviewMs(null)
+                }
+            }
             .onPreviewKeyEvent { ev ->
                 if (ev.type != KeyEventType.KeyDown || durationMs <= 0L) return@onPreviewKeyEvent false
                 when (ev.key) {
                     Key.DirectionLeft -> {
-                        val next = (positionMs - 10_000L).coerceAtLeast(0L)
+                        val base = pendingPreviewMs ?: positionMs
+                        val next = (base - 10_000L).coerceAtLeast(0L)
+                        pendingPreviewMs = next
                         onScrubPreviewMs(next)
-                        onSeekByMs(-10_000L)
                         true
                     }
                     Key.DirectionRight -> {
-                        val next = (positionMs + 10_000L).coerceAtMost(durationMs)
+                        val base = pendingPreviewMs ?: positionMs
+                        val next = (base + 10_000L).coerceAtMost(durationMs)
+                        pendingPreviewMs = next
                         onScrubPreviewMs(next)
-                        onSeekByMs(10_000L)
                         true
+                    }
+                    Key.DirectionCenter, Key.Enter -> {
+                        val commitMs = pendingPreviewMs ?: return@onPreviewKeyEvent false
+                        pendingPreviewMs = null
+                        onScrubPreviewMs(null)
+                        if (onSeekToMs != null) onSeekToMs(commitMs) else onSeekByMs(commitMs - positionMs)
+                        true
+                    }
+                    Key.Back -> {
+                        if (pendingPreviewMs != null) {
+                            pendingPreviewMs = null
+                            onScrubPreviewMs(null)
+                            true
+                        } else {
+                            false
+                        }
                     }
                     else -> false
                 }
             },
         contentAlignment = Alignment.Center,
     ) {
+        val trackBg = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.33f)
+        val activeBar = if (focused) MaterialTheme.colorScheme.primary else Color.White
+        val chapterMarker = MaterialTheme.colorScheme.tertiary
+        val thumbColor = if (focused) MaterialTheme.colorScheme.primary else Color.White
         Canvas(modifier = Modifier.fillMaxWidth().height(if (focused) 10.dp else 6.dp)) {
             val w = size.width
             val h = size.height
             drawRoundRect(
-                color = Color(0x55FFFFFF),
+                color = trackBg,
                 size = Size(w, h),
                 cornerRadius = CornerRadius(h / 2f, h / 2f),
             )
             drawRoundRect(
-                color = if (focused) Color(0xFF60A5FA) else Color.White,
+                color = activeBar,
                 size = Size(w * progress, h),
                 cornerRadius = CornerRadius(h / 2f, h / 2f),
             )
@@ -115,7 +147,7 @@ internal fun CinemaChapterSeekBar(
                     if (frac in 0.01f..0.99f) {
                         val x = w * frac
                         drawLine(
-                            color = Color(0xFFFFD54F),
+                            color = chapterMarker,
                             start = Offset(x, 0f),
                             end = Offset(x, h),
                             strokeWidth = 3f,
@@ -125,7 +157,7 @@ internal fun CinemaChapterSeekBar(
             }
             val thumbX = w * progress
             drawCircle(
-                color = if (focused) Color(0xFF93C5FD) else Color.White,
+                color = thumbColor,
                 radius = if (focused) 11f else 7f,
                 center = Offset(thumbX, h / 2f),
             )
@@ -146,7 +178,7 @@ internal fun TrickplayPreviewCard(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(12.dp), baseFill = Color(0xCC0D111A))
+            .tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(12.dp), baseFill = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.80f))
             .padding(8.dp),
     ) {
         val crop = state.trickplayCrop
@@ -174,7 +206,7 @@ internal fun TrickplayPreviewCard(
             )
             val chapter = state.chapters.lastOrNull { it.startPositionMs <= previewMs }
             chapter?.name?.takeIf { it.isNotBlank() }?.let { chName ->
-                Text(chName, color = Color(0xCCFFFFFF), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(chName, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -195,7 +227,7 @@ internal fun NextEpisodeBanner(
     val episode = prompt.episode
     val continuity = prompt.continuity
     Surface(
-        modifier = modifier.width(316.dp).tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(16.dp), baseFill = Color(0xEE141824)),
+        modifier = modifier.width(316.dp).tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(16.dp), baseFill = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.93f)),
         shape = RoundedCornerShape(16.dp),
         color = Color.Transparent,
     ) {
@@ -215,7 +247,7 @@ internal fun NextEpisodeBanner(
                 val countdown = if (prompt.countdownSeconds > 0) " · ${prompt.countdownSeconds}s" else ""
                 Text(
                     "Up Next ($epLabel)$countdown",
-                    color = Color(0xFF90CAF9),
+                    color = MaterialTheme.colorScheme.primary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -261,13 +293,13 @@ internal fun CinemaPlayerSettingsDrawer(
     var subLangQuery by remember { mutableStateOf("eng") }
     val tvTier = rememberTvGraphicsCapabilityTier()
 
-    Box(modifier = Modifier.fillMaxWidth().background(Color(0x88000000)).clickable { onDismiss() }) {
+    Box(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.53f)).clickable { onDismiss() }) {
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .padding(16.dp)
-                .tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(22.dp), baseFill = Color(0xF2151821))
+                .tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(22.dp), baseFill = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f))
                 .clickable(enabled = false) {},
             shape = RoundedCornerShape(22.dp),
             color = Color.Transparent,
@@ -284,7 +316,7 @@ internal fun CinemaPlayerSettingsDrawer(
                         fontSize = 15.sp,
                     )
                     OutlinedButton(onClick = callbacks.onPlayExternally) {
-                        Text(stringResource(R.string.cinema_open_externally), color = Color(0xFF90CAF9), fontSize = 11.sp)
+                        Text(stringResource(R.string.cinema_open_externally), color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
                     }
                 }
 
@@ -401,6 +433,11 @@ internal fun CinemaPlayerSettingsDrawer(
                 }
 
                 Text("Shaders, Zoom (${state.zoomPercent}%) & Sleep Timer", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                VideoZoomPresetRow(zoomPercent = state.zoomPercent) { pct -> callbacks.onSelectZoom(pct, state.zoomPreset) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = callbacks.onImportCustomShader) { Text("Import .glsl", fontSize = 11.sp) }
+                    OutlinedButton(onClick = callbacks.onImportCustomFont) { Text("Import .ttf", fontSize = 11.sp) }
+                }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(ShaderPreset.entries.filter { it != ShaderPreset.CUSTOM }) { preset ->
                         FilterChip(selected = state.activeShader == preset, onClick = { callbacks.onSelectShader(preset) }, label = { Text(preset.label) })

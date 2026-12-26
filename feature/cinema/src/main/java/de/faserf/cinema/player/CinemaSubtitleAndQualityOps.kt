@@ -118,8 +118,8 @@ internal object CinemaSubtitleAndQualityOps {
     }
 
     /**
-     * Downloads [subtitleId] on the media server, re-fetches item metadata to locate the newly
-     * added external subtitle track, downloads it via [fetchSidecar], and live-attaches it via [attachTrack].
+     * Downloads [subtitleId] on the media server, polls item metadata for up to 15s (every 1.5s)
+     * until the newly added external subtitle appears, fetches it via [fetchSidecar], and live-attaches it.
      */
     suspend fun downloadAndAttachRemoteSubtitle(
         client: MediaServerApiClient,
@@ -129,23 +129,30 @@ internal object CinemaSubtitleAndQualityOps {
         streamUrl: String,
         authHeaders: Map<String, String>,
         beforeExternalIndices: Set<Int>,
-        settleDelayMs: Long = 350L,
+        maxWaitMs: Long = 15_000L,
+        pollIntervalMs: Long = 1_500L,
         fetchSidecar: suspend (subUrl: String, streamUrl: String, headers: Map<String, String>) -> String?,
         attachTrack: (localPath: String, descriptor: ExternalSubtitleDescriptor) -> Unit,
     ): SubtitleHotAttachResult? {
         if (!CinemaPlayerRemoteOps.downloadRemoteSubtitle(client, itemId, subtitleId)) return null
         return try {
-            if (settleDelayMs > 0L) delay(settleDelayMs)
-            val refreshed = client.browse.getItemDetails(itemId)
-            val src = refreshed.mediaSources.firstOrNull { it.id == mediaSourceId }
-                ?: refreshed.mediaSources.firstOrNull()
-                ?: return null
-            val newSub = CinemaPlayerExtras.findNewlyDownloadedSubtitle(beforeExternalIndices, src.streams)
-                ?: return null
-            val descriptor = CinemaPlayerExtras.buildHotAttachSubtitleDescriptor(client, itemId, src.id, newSub)
-            val localPath = fetchSidecar(descriptor.url, streamUrl, authHeaders) ?: return null
-            attachTrack(localPath, descriptor)
-            SubtitleHotAttachResult(descriptor = descriptor, localPath = localPath)
+            var elapsedMs = 0L
+            while (elapsedMs <= maxWaitMs) {
+                val refreshed = client.browse.getItemDetails(itemId)
+                val src = refreshed.mediaSources.firstOrNull { it.id == mediaSourceId }
+                    ?: refreshed.mediaSources.firstOrNull()
+                val newSub = src?.let { CinemaPlayerExtras.findNewlyDownloadedSubtitle(beforeExternalIndices, it.streams) }
+                if (src != null && newSub != null) {
+                    val descriptor = CinemaPlayerExtras.buildHotAttachSubtitleDescriptor(client, itemId, src.id, newSub)
+                    val localPath = fetchSidecar(descriptor.url, streamUrl, authHeaders) ?: return null
+                    attachTrack(localPath, descriptor)
+                    return SubtitleHotAttachResult(descriptor = descriptor, localPath = localPath)
+                }
+                if (pollIntervalMs <= 0L || elapsedMs + pollIntervalMs > maxWaitMs) break
+                delay(pollIntervalMs)
+                elapsedMs += pollIntervalMs
+            }
+            null
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {

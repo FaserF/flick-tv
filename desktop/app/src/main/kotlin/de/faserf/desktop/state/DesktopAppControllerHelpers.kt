@@ -136,8 +136,11 @@ internal fun DesktopAppController.startMpvPlayback(
             mpvHost.close()
         }
         if (!mpvHost.isInitialized) {
+            val fontsDir = java.nio.file.Paths.get(System.getProperty("user.home", "."), ".faserf", "fonts")
+                .takeIf { java.nio.file.Files.isDirectory(it) }
             mpvHost.initialize(
                 hwnd = desiredHwnd,
+                subtitleFontsDir = fontsDir,
                 extraOptions = mapOf("title" to title),
                 audioOnly = audioOnly,
             )

@@ -111,13 +111,13 @@ fun ImmersivePlayerOverlay(
             // Top bar: Collapse + Audio/Video/Canvas toggle
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(Color(0x33FFFFFF)).clickable(onClick = onCollapse),
+                    Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.20f)).clickable(onClick = onCollapse),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Icons.Default.KeyboardArrowDown, "Collapse", tint = Color.White)
                 }
                 Row(
-                    Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0x330F172A)).padding(3.dp),
+                    Modifier.clip(RoundedCornerShape(999.dp)).background(M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.20f)).padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     PlayerVisualMode.entries.forEach { mode ->
@@ -143,7 +143,7 @@ fun ImmersivePlayerOverlay(
                     Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(Color(0x33FFFFFF))
+                        .background(Color.White.copy(alpha = 0.20f))
                         .clickable { onCastClick?.invoke() ?: controller.sendUniversalHandoff("picker") },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -203,8 +203,11 @@ fun ImmersivePlayerOverlay(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            "${ui.track?.artist.orEmpty()}  •  ${ui.codecBadge}",
-                            color = Color(0xCCCBD5E1),
+                            listOfNotNull(
+                                ui.track?.artist?.takeIf { it.isNotBlank() },
+                                ui.codecBadge.takeIf { it.isNotBlank() },
+                            ).joinToString("  •  "),
+                            color = M3ExpressiveTokens.OnSurfaceMuted.copy(alpha = 0.80f),
                             fontSize = 14.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -215,7 +218,7 @@ fun ImmersivePlayerOverlay(
                     Icon(
                         imageVector = if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = if (liked) "Unlike" else "Like",
-                        tint = if (liked) M3ExpressiveTokens.AccentDanger else Color(0xCCCBD5E1),
+                        tint = if (liked) M3ExpressiveTokens.AccentDanger else M3ExpressiveTokens.OnSurfaceMuted.copy(alpha = 0.80f),
                         modifier = Modifier.size(28.dp).clickable {
                             PixelHapticsEngine.confirmWave(context, view)
                             controller.toggleLikeTrack()
@@ -243,7 +246,7 @@ fun ImmersivePlayerOverlay(
                     Icon(
                         Icons.Default.Shuffle,
                         "Shuffle",
-                        tint = if (ui.shuffle) M3ExpressiveTokens.AccentPrimary else Color(0x99CBD5E1),
+                        tint = if (ui.shuffle) M3ExpressiveTokens.AccentPrimary else M3ExpressiveTokens.OnSurfaceMuted.copy(alpha = 0.60f),
                         modifier = Modifier.size(24.dp).clickable { PixelHapticsEngine.elasticTick(context, view); controller.toggleShuffle() },
                     )
                     Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(36.dp).clickable { PixelHapticsEngine.elasticTick(context, view); controller.skipPrevious() })
@@ -259,7 +262,7 @@ fun ImmersivePlayerOverlay(
                     Icon(
                         if (ui.repeatMode == "one") Icons.Default.RepeatOne else Icons.Default.Repeat,
                         "Repeat",
-                        tint = if (ui.repeatMode != "off") M3ExpressiveTokens.AccentPrimary else Color(0x99CBD5E1),
+                        tint = if (ui.repeatMode != "off") M3ExpressiveTokens.AccentPrimary else M3ExpressiveTokens.OnSurfaceMuted.copy(alpha = 0.60f),
                         modifier = Modifier.size(24.dp).clickable { PixelHapticsEngine.elasticTick(context, view); controller.cycleRepeatMode() },
                     )
                 }
@@ -291,6 +294,7 @@ fun ImmersivePlayerOverlay(
                         modifier = Modifier.align(Alignment.CenterHorizontally),
                     )
                 }
+                MusicStatsForNerdsHud(controller = controller)
             }
         }
 
@@ -346,7 +350,7 @@ private fun DockSheetBtn(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.clickable(onClick = onClick).padding(8.dp),
     ) {
-        Icon(icon, label, tint = if (active) M3ExpressiveTokens.AccentPrimary else Color(0xCCCBD5E1), modifier = Modifier.size(22.dp))
-        Text(label, color = if (active) M3ExpressiveTokens.AccentPrimary else Color(0xCCCBD5E1), fontSize = 11.sp)
+        Icon(icon, label, tint = if (active) M3ExpressiveTokens.AccentPrimary else M3ExpressiveTokens.OnSurfaceMuted.copy(alpha = 0.80f), modifier = Modifier.size(22.dp))
+        Text(label, color = if (active) M3ExpressiveTokens.AccentPrimary else M3ExpressiveTokens.OnSurfaceMuted.copy(alpha = 0.80f), fontSize = 11.sp)
     }
 }

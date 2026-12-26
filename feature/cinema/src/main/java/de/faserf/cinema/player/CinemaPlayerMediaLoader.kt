@@ -29,6 +29,9 @@ internal sealed interface RemoteLoadOutcome {
     data class LiveReady(
         val client: MediaServerApiClient,
         val channelId: String,
+        val liveStreamId: String?,
+        val playSessionId: String?,
+        val mediaSourceId: String?,
         val loadRequest: LoadRequest,
     ) : RemoteLoadOutcome
 
@@ -40,6 +43,9 @@ internal sealed interface RemoteLoadOutcome {
         val seriesId: String?,
         val title: String,
         val subtitle: String,
+        val tmdbId: String? = null,
+        val imdbId: String? = null,
+        val mediaType: String = "movie",
         val chapters: List<MediaChapter>,
         val segments: List<MediaSegment>,
         val externalSubtitles: List<ExternalSubtitleDescriptor>,
@@ -88,13 +94,17 @@ internal object CinemaPlayerMediaLoader {
         val wantsExternal = req.forceExternal || s.useExternalPlayer || s.playbackEngine == PlaybackEngine.EXTERNAL
 
         if (req.isLive && !req.channelId.isNullOrBlank()) {
-            val url = client.liveTv.buildTuneUrl(req.channelId)
+            val session = runCatching { client.liveTv.openLiveStream(req.channelId) }.getOrNull()
+            val url = session?.streamUrl ?: client.liveTv.buildTuneUrl(req.channelId)
             if (wantsExternal) {
                 return RemoteLoadOutcome.LaunchExternal(url, req.title ?: "Live TV", s.externalPlayerPackage)
             }
             return RemoteLoadOutcome.LiveReady(
                 client = client,
                 channelId = req.channelId,
+                liveStreamId = session?.liveStreamId,
+                playSessionId = session?.playSessionId,
+                mediaSourceId = session?.mediaSourceId,
                 loadRequest = LoadRequest(
                     url = url,
                     title = req.title ?: "Live TV",
@@ -206,6 +216,9 @@ internal object CinemaPlayerMediaLoader {
             seriesId = details.seriesId,
             title = details.seriesName?.let { sn -> "$sn — ${details.name}" } ?: details.name,
             subtitle = details.overview.orEmpty().take(120),
+            tmdbId = details.externalIds.tmdbId,
+            imdbId = details.externalIds.imdbId,
+            mediaType = details.type.lowercase(),
             chapters = details.chapters,
             segments = segments,
             externalSubtitles = externalSubs,

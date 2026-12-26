@@ -13,6 +13,9 @@ import { MediaSearchView } from "./MediaSearchView";
 import { MediaLibraryView } from "./MediaLibraryView";
 import { MediaCollectionView } from "./MediaCollectionView";
 import { LiveRadioView } from "./LiveRadioView";
+import { MusicSamplesView } from "./MusicSamplesView";
+import { PodcastsView } from "./PodcastsView";
+import { RadioTunerPanel } from "./RadioTunerPanel";
 import { ProviderVaultPanel } from "./ProviderVaultPanel";
 import { ProviderLoginModal } from "./ProviderLoginModal";
 import { MediaContextMenuModal } from "./MediaContextMenuModal";
@@ -23,6 +26,8 @@ const TABS = [
   ["cinema", "Cinema", Clapperboard],
   ["video", "Video", PlaySquare],
   ["streaming", "Streaming", Tv],
+  ["samples", "Samples", Disc3],
+  ["podcasts", "Podcasts", Radio],
   ["live_offline", "Live & Offline", Radio],
   ["search", "Search", Search],
   ["library", "Library", Library],
@@ -97,7 +102,7 @@ export function MediaHubSuiteTabs({
                   }}
                   className={`flex min-h-[38px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition ${
                     active
-                      ? "bg-[var(--faserf-accent)] text-white shadow-[0_6px_18px_color-mix(in_oklch,var(--faserf-accent)_35%,transparent)]"
+                      ? "bg-[var(--faserf-accent)] text-on-accent shadow-[0_6px_18px_color-mix(in_oklch,var(--faserf-accent)_35%,transparent)]"
                       : "text-[var(--faserf-text-muted)] hover:bg-[var(--faserf-glass-surface-2)] hover:text-[var(--faserf-text)]"
                   }`}
                 >
@@ -165,6 +170,13 @@ export function MediaHubSuiteTabs({
         <MediaSearchView onOpenCollection={setCollection} />
       ) : tab === "library" ? (
         <MediaLibraryView />
+      ) : tab === "samples" ? (
+        <MusicSamplesView />
+      ) : tab === "podcasts" ? (
+        <div className="space-y-6">
+          <RadioTunerPanel />
+          <PodcastsView />
+        </div>
       ) : tab === "live_offline" ? (
         <div className="space-y-6">
           <LiveRadioView />

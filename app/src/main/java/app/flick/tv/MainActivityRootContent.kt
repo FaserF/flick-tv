@@ -111,11 +111,12 @@ internal fun MainActivityRootContent(
         val isTvIdle by app.flick.tv.platform.TvIdlePowerController.isIdle.collectAsStateWithLifecycle()
         LaunchedEffect(isTvIdle) { runtime.wallpapers.setIdle(isTvIdle) }
         val playbackReady by ecosystem.isPlaybackInitialized.collectAsStateWithLifecycle()
+        val activeEnvelope = if (playbackReady) app.flick.tv.media.rememberActiveNowPlayingEnvelope(ecosystem) else de.faserf.designsystem.media.NowPlayingEnvelope.Empty
         val djHandler = remember(ecosystem, model, djScope) {
             HermesDjHandler(djScope, ecosystem.configStore, ecosystem.tuning, { ecosystem.playbackController }, { selectedTab = it }, model::message)
         }
         if (playbackReady) {
-            PlaybackSideEffects(ecosystem = ecosystem, ecoCfg = ecoCfg)
+            PlaybackSideEffects(ecosystem = ecosystem, ecoCfg = ecoCfg, envelope = activeEnvelope)
         }
         OmniRouteSyncEffect(ecoCfg = ecoCfg)
         val isPlayingForLifecycleFlow = remember(ecosystem, playbackReady) {
@@ -263,6 +264,7 @@ internal fun MainActivityRootContent(
                                 dimAmount = state.wallpaperSettings.dimAmount,
                                 blurAmount = state.wallpaperSettings.blurAmount,
                                 parallaxFraction = { phoneParallaxProvider() },
+                                activeNowPlayingArtworkUrl = activeEnvelope.artworkUrl.takeIf { activeEnvelope.isActive && activeEnvelope.isPlaying },
                             )
                             if (isPhoneMode) {
                                 val phoneHomeShortcut by homeShortcutVersion.collectAsStateWithLifecycle()
@@ -366,6 +368,7 @@ internal fun MainActivityRootContent(
                             }
                             Box(Modifier.fillMaxSize().background(Color(0xFF060913))) { overlayContent() }
                         }
+                        FaserfHoistedPipAndRemoteCluster(!isPhoneDevice, ecoOverlay, ecosystem)
                         if (!isPhoneDevice) {
                             TvInWindowFilterAndIdleDimOverlay(
                                 eyeCareArgbFlow = ecosystem.eyeCare.inWindowOverlayArgb,
@@ -404,6 +407,7 @@ private fun TvBackdropSlot(
     dimAmount: Float,
     blurAmount: Float,
     parallaxFraction: () -> Float,
+    activeNowPlayingArtworkUrl: String? = null,
 ) {
     val focusedContinue = backdropFocus.focusedContinue
     val activeSeerr = heroBrowse.activeItem
@@ -432,6 +436,7 @@ private fun TvBackdropSlot(
         parallaxFraction = parallaxFraction,
         prefetchUrls = prefetchUrls,
         suppressHeroMetaOverlay = !isPhoneMode,
+        activeNowPlayingArtworkUrl = activeNowPlayingArtworkUrl,
     )
 }
 
@@ -462,8 +467,17 @@ private fun TvInWindowFilterAndIdleDimOverlay(
 }
 
 @Composable
-private fun PlaybackSideEffects(ecosystem: FaserfEcosystemHost, ecoCfg: FaserfRuntimeConfig) {
+private fun PlaybackSideEffects(
+    ecosystem: FaserfEcosystemHost,
+    ecoCfg: FaserfRuntimeConfig,
+    envelope: de.faserf.designsystem.media.NowPlayingEnvelope,
+) {
     val playerUi by ecosystem.playbackController.uiState.collectAsStateWithLifecycle()
-    CoverAmbilightEffect(ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubCoverAmbilightEnabled, playerUi, ecosystem.ambilight)
+    app.flick.tv.ambilight.UnifiedCoverAmbilightEffect(
+        enabled = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubCoverAmbilightEnabled,
+        envelope = envelope,
+        musicUi = playerUi,
+        ambilight = ecosystem.ambilight,
+    )
     DreamNowPlayingPublisherEffect(ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubScreensaverLyricsEnabled, playerUi, ecosystem.playbackController)
 }

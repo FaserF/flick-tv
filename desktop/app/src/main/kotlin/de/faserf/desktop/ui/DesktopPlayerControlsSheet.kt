@@ -237,6 +237,9 @@ fun DesktopPlayerControlsSheet(
 /** `true` when hosted by native `compose-dcomp-host`, where Skiko's AWT `LocalInteropContainer` is absent. */
 internal val LocalDirectCompositionHost = staticCompositionLocalOf { false }
 
+/** Optional child-HWND or `mpv_render_context` frame-sink provider registered by `compose-dcomp-host`. */
+internal val LocalDcompVideoSink = staticCompositionLocalOf<(() -> Long)?> { null }
+
 internal fun resolveNativeCanvasHwnd(canvas: Canvas): Long = runCatching {
     if (!canvas.isDisplayable) 0L else Native.getComponentID(canvas)
 }.getOrDefault(0L)
@@ -246,7 +249,21 @@ internal fun EmbeddedMpvVideoPlane(
     modifier: Modifier = Modifier,
     onHwndReady: (Long) -> Unit,
 ) {
-    if (LocalDirectCompositionHost.current) return
+    val isDcomp = LocalDirectCompositionHost.current
+    val dcompSink = LocalDcompVideoSink.current
+    if (isDcomp) {
+        DisposableEffect(dcompSink) {
+            val childHwnd = runCatching { dcompSink?.invoke() ?: 0L }.getOrDefault(0L)
+            if (childHwnd != 0L) {
+                DesktopLog.i("EmbeddedMpvVideoPlane") { "Attached DComp child video HWND=$childHwnd" }
+                onHwndReady(childHwnd)
+            } else {
+                DesktopLog.i("EmbeddedMpvVideoPlane") { "DComp host active without child HWND; keeping inline mpv_render_context surface" }
+            }
+            onDispose {}
+        }
+        return
+    }
     var reportedHwnd by remember { mutableStateOf(0L) }
     val canvas = remember {
         object : Canvas() {

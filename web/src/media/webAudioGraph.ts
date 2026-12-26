@@ -15,6 +15,8 @@ export class WebAudioDspGraph {
   private ctx: AudioContext | null = null;
   private deckGainA: GainNode | null = null;
   private deckGainB: GainNode | null = null;
+  private deckBassA: BiquadFilterNode | null = null;
+  private deckBassB: BiquadFilterNode | null = null;
   private eqNodes: BiquadFilterNode[] = [];
   private dryGain: GainNode | null = null;
   private karaokeGain: GainNode | null = null;
@@ -37,13 +39,23 @@ export class WebAudioDspGraph {
       const mixBus = ctx.createGain();
       mixBus.gain.value = 1;
 
+      this.deckBassA = ctx.createBiquadFilter();
+      this.deckBassA.type = "lowshelf";
+      this.deckBassA.frequency.value = 180;
+      this.deckBassA.gain.value = 0;
       this.deckGainA = ctx.createGain();
       this.deckGainA.gain.value = 1;
-      this.deckGainA.connect(mixBus);
+      this.deckGainA.connect(this.deckBassA);
+      this.deckBassA.connect(mixBus);
 
+      this.deckBassB = ctx.createBiquadFilter();
+      this.deckBassB.type = "lowshelf";
+      this.deckBassB.frequency.value = 180;
+      this.deckBassB.gain.value = 0;
       this.deckGainB = ctx.createGain();
       this.deckGainB.gain.value = 0;
-      this.deckGainB.connect(mixBus);
+      this.deckGainB.connect(this.deckBassB);
+      this.deckBassB.connect(mixBus);
 
       // 10-band Peaking EQ chain
       let head: AudioNode = mixBus;
@@ -166,8 +178,50 @@ export class WebAudioDspGraph {
   }
 
   crossfadeTo(targetDeck: DeckId, durationSec: number): void {
-    if (targetDeck === "A") this.setDeckGains(1, 0, durationSec);
-    else this.setDeckGains(0, 1, durationSec);
+    this.crossfadeBeatAware(targetDeck, durationSec, true);
+  }
+
+  /** Beat-aware bass-swap crossfade using equal-power gain ramps + low-shelf bass swap. */
+  crossfadeBeatAware(targetDeck: DeckId, durationSec: number, bassSwap = true): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.deckGainA || !this.deckGainB) {
+      if (targetDeck === "A") this.setDeckGains(1, 0, durationSec);
+      else this.setDeckGains(0, 1, durationSec);
+      return;
+    }
+    const now = ctx.currentTime;
+    const dur = Math.max(0.05, durationSec);
+    const outGain = targetDeck === "A" ? this.deckGainB : this.deckGainA;
+    const inGain = targetDeck === "A" ? this.deckGainA : this.deckGainB;
+    const outBass = targetDeck === "A" ? this.deckBassB : this.deckBassA;
+    const inBass = targetDeck === "A" ? this.deckBassA : this.deckBassB;
+
+    const steps = 16;
+    const outCurve = new Float32Array(steps);
+    const inCurve = new Float32Array(steps);
+    for (let i = 0; i < steps; i += 1) {
+      const p = i / (steps - 1);
+      outCurve[i] = Math.cos(p * Math.PI * 0.5);
+      inCurve[i] = Math.sin(p * Math.PI * 0.5);
+    }
+    outGain.gain.cancelScheduledValues(now);
+    inGain.gain.cancelScheduledValues(now);
+    outGain.gain.setValueCurveAtTime(outCurve, now, dur);
+    inGain.gain.setValueCurveAtTime(inCurve, now, dur);
+
+    if (bassSwap && outBass && inBass) {
+      const swapMid = now + dur * 0.45;
+      const swapEnd = now + dur * 0.65;
+      outBass.gain.cancelScheduledValues(now);
+      inBass.gain.cancelScheduledValues(now);
+      outBass.gain.setValueAtTime(0, now);
+      inBass.gain.setValueAtTime(-14, now);
+      outBass.gain.setValueAtTime(0, swapMid);
+      inBass.gain.setValueAtTime(-14, swapMid);
+      outBass.gain.linearRampToValueAtTime(-14, swapEnd);
+      inBass.gain.linearRampToValueAtTime(0, swapEnd);
+      outBass.gain.setValueAtTime(0, now + dur + 0.05);
+    }
   }
 
   readSpectrum(): { fftMagnitudesDb: Float32Array; sampleRateHz: number } | null {

@@ -99,9 +99,11 @@ import de.faserf.mediahub.ui.MusicArtistDetailView
 import kotlinx.coroutines.launch
 
 private enum class MusicPhoneTab(val id: String, val label: String) {
-    DISCOVER("discover", "Discover"),
+    HOME("home", "Home"),
+    SAMPLES("samples", "Samples"),
     LIBRARY("library", "Library"),
-    RADIO("radio", "Radio"),
+    RADIO("radio", "Radio & Pods"),
+    STUDIO("studio", "Studio"),
     SEARCH("search", "Search"),
 }
 
@@ -126,7 +128,17 @@ fun MusicPhoneScreen(
 ) {
     val ui by controller.uiState.collectAsState()
     val scope = rememberCoroutineScope()
-    var activeTab by remember { mutableStateOf(MusicPhoneTab.DISCOVER) }
+    val ctx = LocalContext.current
+    androidx.compose.runtime.DisposableEffect(ctx, controller) {
+        val cb = de.faserf.mediahub.controller.registerAudioDeviceAutoSwitch(ctx)
+        onDispose {
+            if (cb != null) {
+                (ctx.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager)
+                    ?.unregisterAudioDeviceCallback(cb)
+            }
+        }
+    }
+    var activeTab by remember { mutableStateOf(MusicPhoneTab.HOME) }
     var searchQuery by remember { mutableStateOf("") }
     var showCastPicker by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
@@ -192,12 +204,12 @@ fun MusicPhoneScreen(
             showCastPicker -> showCastPicker = false
             showQueueSheet -> showQueueSheet = false
             showPluginsSheet -> showPluginsSheet = false
-            activeTab != MusicPhoneTab.DISCOVER -> activeTab = MusicPhoneTab.DISCOVER
+            activeTab != MusicPhoneTab.HOME -> activeTab = MusicPhoneTab.HOME
             onBack != null -> onBack()
         }
     }
 
-    val musicAccent = Color(0xFF10B981)
+    val musicAccent = MaterialTheme.colorScheme.secondary
     val sources = remember {
         MusicProviderFilter.entries.map { f ->
             MediaSourceOption(
@@ -214,9 +226,11 @@ fun MusicPhoneScreen(
         }
     }
     val tabs = listOf(
-        FaserfVirtualTab(MusicPhoneTab.DISCOVER.id, MusicPhoneTab.DISCOVER.label, Icons.Rounded.Explore),
+        FaserfVirtualTab(MusicPhoneTab.HOME.id, MusicPhoneTab.HOME.label, Icons.Rounded.Explore),
+        FaserfVirtualTab(MusicPhoneTab.SAMPLES.id, MusicPhoneTab.SAMPLES.label, Icons.Rounded.MusicNote),
         FaserfVirtualTab(MusicPhoneTab.LIBRARY.id, MusicPhoneTab.LIBRARY.label, Icons.Rounded.LibraryMusic),
         FaserfVirtualTab(MusicPhoneTab.RADIO.id, MusicPhoneTab.RADIO.label, Icons.Rounded.Radio),
+        FaserfVirtualTab(MusicPhoneTab.STUDIO.id, MusicPhoneTab.STUDIO.label, Icons.Rounded.AutoAwesome),
     )
 
     val visualLook = if (ui.amoledBlack) {
@@ -245,7 +259,7 @@ fun MusicPhoneScreen(
             onSelectTab = { id ->
                 showQueueSheet = false
                 showPluginsSheet = false
-                activeTab = MusicPhoneTab.entries.firstOrNull { it.id == id } ?: MusicPhoneTab.DISCOVER
+                activeTab = MusicPhoneTab.entries.firstOrNull { it.id == id } ?: MusicPhoneTab.HOME
                 if (id == MusicPhoneTab.LIBRARY.id) controller.refreshServerMusic()
             },
             sources = sources,
@@ -320,14 +334,14 @@ fun MusicPhoneScreen(
                 val activeLocale = LocalConfiguration.current.locales.get(0) ?: java.util.Locale.US
                 val isDe = remember(activeLocale) { activeLocale.language.equals("de", ignoreCase = true) }
                 androidx.compose.material3.Surface(
-                    color = Color(0x331E293B),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.20f),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
                         .clickable { onConfigureSection?.invoke(musicAvail.settingsSectionId) ?: onOpenSettings?.invoke() },
                 ) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(musicAvail.localizedHint(isDe), color = Color(0xFFE2E8F0), fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        Text(if (isDe) "Konfigurieren" else "Configure", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(musicAvail.localizedHint(isDe), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text(if (isDe) "Konfigurieren" else "Configure", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -349,7 +363,7 @@ fun MusicPhoneScreen(
                         label = "music_tab_transition",
                     ) { tab ->
                     when (tab) {
-                    MusicPhoneTab.DISCOVER -> {
+                    MusicPhoneTab.HOME -> {
                         val combined = (moodTracks +
                             ui.providerShelves.flatMap { s -> s.items.map { it.toPlaybackTrack() } } +
                             ui.homeShelves.flatMap { it.items } +
@@ -393,13 +407,13 @@ fun MusicPhoneScreen(
                                     ui.catalogError.contains("auth", ignoreCase = true)
                                 if (authExpired && combined.isNotEmpty()) {
                                     androidx.compose.material3.Surface(
-                                        color = Color(0x33F59E0B),
+                                        color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.20f),
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier.fillMaxWidth().clickable { onOpenSettings?.invoke() },
                                     ) {
                                         Text(
                                             text = "Media Hub auth expired · Showing Jellyfin Music",
-                                            color = Color(0xFFFDE68A),
+                                            color = MaterialTheme.colorScheme.tertiary,
                                             fontSize = 11.5.sp,
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                         )
@@ -421,11 +435,13 @@ fun MusicPhoneScreen(
                             }
                         }
                     }
+                    MusicPhoneTab.SAMPLES -> MusicSamplesTabView(controller = controller)
                     MusicPhoneTab.LIBRARY -> PhoneLibraryTab(
                         controller = controller,
                         onOpenCollection = { col -> activeCollection = col },
                     )
-                    MusicPhoneTab.RADIO -> PhoneRadioTab(controller = controller)
+                    MusicPhoneTab.RADIO -> MusicRadioAndPodcastsTabView(controller = controller)
+                    MusicPhoneTab.STUDIO -> MusicStudioAndReplayTabView(controller = controller)
                     MusicPhoneTab.SEARCH -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         FaserfGlassSearchBar(
                             query = searchQuery,
@@ -450,7 +466,7 @@ fun MusicPhoneScreen(
 
         if (showCastPicker) {
             Box(
-                Modifier.fillMaxSize().background(Color(0x99020617)).padding(20.dp),
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.60f)).padding(20.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 MusicCastPickerDialog(

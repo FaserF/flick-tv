@@ -11,12 +11,104 @@ import {
 export type ThemeMode = "system" | "dark" | "light" | "oled";
 export type ResolvedTheme = "dark" | "light" | "oled";
 export type SpatialDepthMode = "off" | "subtle" | "cinema";
+export type EcosystemLook =
+  | "liquid_glass"
+  | "immersive_mesh"
+  | "oled_blackout"
+  | "classic_expressive";
+
+export interface EcosystemLookMeta {
+  id: EcosystemLook;
+  label: string;
+  supportsLiveBlur: boolean;
+  usesAmbientMesh: boolean;
+  isOledPure: boolean;
+}
+
+export const ECOSYSTEM_LOOKS: Record<EcosystemLook, EcosystemLookMeta> = {
+  liquid_glass: {
+    id: "liquid_glass",
+    label: "Liquid Glass",
+    supportsLiveBlur: true,
+    usesAmbientMesh: false,
+    isOledPure: false,
+  },
+  immersive_mesh: {
+    id: "immersive_mesh",
+    label: "Immersive Mesh",
+    supportsLiveBlur: true,
+    usesAmbientMesh: true,
+    isOledPure: false,
+  },
+  oled_blackout: {
+    id: "oled_blackout",
+    label: "OLED Blackout",
+    supportsLiveBlur: false,
+    usesAmbientMesh: false,
+    isOledPure: true,
+  },
+  classic_expressive: {
+    id: "classic_expressive",
+    label: "Classic Expressive",
+    supportsLiveBlur: false,
+    usesAmbientMesh: false,
+    isOledPure: false,
+  },
+};
 
 export const OLED_ZERO_BLUR = FASERF_GLASS_TIERS.OLED_ZERO_BLUR;
 export const SPRING_CURVES = FASERF_SPRING_LINEAR;
 
 const THEME_STORAGE_KEY = "smarthome_launcher_theme";
 const SPATIAL_DEPTH_STORAGE_KEY = "smarthome_launcher_spatial_depth";
+const ECOSYSTEM_LOOK_STORAGE_KEY = "smarthome_launcher_ecosystem_look";
+
+export function readStoredEcosystemLook(): EcosystemLook {
+  try {
+    const raw = localStorage.getItem(ECOSYSTEM_LOOK_STORAGE_KEY);
+    if (
+      raw === "liquid_glass" ||
+      raw === "immersive_mesh" ||
+      raw === "oled_blackout" ||
+      raw === "classic_expressive"
+    ) {
+      return raw;
+    }
+  } catch {
+    // Storage unavailable
+  }
+  return "liquid_glass";
+}
+
+export function applyEcosystemLook(look: EcosystemLook): EcosystemLook {
+  const safe: EcosystemLook =
+    look === "immersive_mesh" ||
+    look === "oled_blackout" ||
+    look === "classic_expressive"
+      ? look
+      : "liquid_glass";
+  const meta = ECOSYSTEM_LOOKS[safe];
+  if (typeof document !== "undefined") {
+    document.documentElement.dataset.ecosystemLook = safe;
+    document.documentElement.dataset.ambientMesh = meta.usesAmbientMesh ? "on" : "off";
+    if (!meta.supportsLiveBlur) {
+      document.documentElement.style.setProperty("--faserf-glass-blur", "0px");
+      document.documentElement.style.setProperty("--faserf-glass-blur-heavy", "0px");
+    } else {
+      document.documentElement.style.removeProperty("--faserf-glass-blur");
+      document.documentElement.style.removeProperty("--faserf-glass-blur-heavy");
+    }
+    if (meta.isOledPure) {
+      applyTheme("oled");
+    }
+  }
+  try {
+    localStorage.setItem(ECOSYSTEM_LOOK_STORAGE_KEY, safe);
+  } catch {
+    // Storage unavailable
+  }
+  return safe;
+}
 
 export function readStoredSpatialDepth(): SpatialDepthMode {
   try {

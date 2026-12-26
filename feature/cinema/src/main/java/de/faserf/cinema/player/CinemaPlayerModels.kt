@@ -110,6 +110,12 @@ data class CinemaPlayerUiState(
     val isDisplaySwitching: Boolean = false,
     val isInPip: Boolean = false,
     val error: String? = null,
+    val serverId: String? = null,
+    val itemId: String? = null,
+    val tmdbId: String? = null,
+    val imdbId: String? = null,
+    val mediaType: String = "movie",
+    val liveChannelLabel: String? = null,
 ) {
     val audioTracks: List<TrackInfo> get() = tracks.filter { it.type == "audio" }
     val subtitleTracks: List<TrackInfo> get() = tracks.filter { it.type == "sub" }

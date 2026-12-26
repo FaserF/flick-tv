@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { useState } from "react";
 import { Film } from "lucide-react";
 import { ArtworkCard, HorizontalShelf } from "@faserf/addon-ui";
 import type { SeerrDiscoverItem, SeerrRequestItem } from "../../media/cinemaApi";
+import { CinemaExploreSourcesBar } from "./CinemaPlayerExtrasModals";
 
 export interface CinemaSeerrShelfProps {
   title?: string;
@@ -12,13 +14,16 @@ export interface CinemaSeerrShelfProps {
   onRequest: (item: SeerrDiscoverItem) => void;
 }
 
-export function CinemaSeerrShelf({ title = "Seerr Discover & Requests", kind, items, requests, onKindChange, onRequest }: CinemaSeerrShelfProps) {
+export function CinemaSeerrShelf({ title = "Explore & Requests", kind, items, requests, onKindChange, onRequest }: CinemaSeerrShelfProps) {
+  const [activeSource, setActiveSource] = useState("seerr");
   return (
     <HorizontalShelf
       title={title}
-      subtitle={requests.length > 0 ? `${requests.length} active requests` : "Discover & request new titles"}
+      subtitle={requests.length > 0 ? `${requests.length} active requests · ${activeSource.toUpperCase()}` : "Seerr · Trakt · AniList · MAL · Simkl · MDBList"}
       headerAction={
-        <div className="flex gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <CinemaExploreSourcesBar activeSource={activeSource} onSelectSource={setActiveSource} />
+          <div className="flex gap-1">
           {(["trending", "movies", "tv"] as const).map((k) => (
             <button
               key={k}
@@ -26,13 +31,14 @@ export function CinemaSeerrShelf({ title = "Seerr Discover & Requests", kind, it
               onClick={() => onKindChange(k)}
               className={`rounded-full px-3 py-1 text-[11px] font-semibold capitalize ${
                 kind === k
-                  ? "bg-[var(--faserf-accent)] text-white"
+                  ? "bg-[var(--faserf-accent)] text-on-accent"
                   : "bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text-muted)]"
               }`}
             >
               {k}
             </button>
           ))}
+          </div>
         </div>
       }
     >

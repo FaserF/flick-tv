@@ -78,6 +78,7 @@ import de.faserf.mediahub.controller.refreshLocalAudio
 import de.faserf.mediahub.controller.refreshRadioTop
 import de.faserf.mediahub.controller.refreshServerMusic
 import de.faserf.mediahub.controller.refreshTogetherRooms
+import de.faserf.mediahub.controller.startTunedRadio
 import de.faserf.mediahub.controller.searchCatalog
 import de.faserf.mediahub.controller.setAmoledBlack
 import de.faserf.mediahub.ui.MusicArtistDetail
@@ -89,8 +90,9 @@ import java.util.Calendar
 
 private enum class MusicTvHubTab(val id: String, val label: String) {
     HOME("home", "Home"),
+    SAMPLES("samples", "Samples"),
     LIBRARY("library", "Library"),
-    RADIO("radio", "Radio"),
+    RADIO("radio", "Radio & Pods"),
     STUDIO("studio", "Studio"),
     SEARCH("search", "Search"),
 }
@@ -238,9 +240,9 @@ fun MusicAudioTvScreen(
             activeTrackId = ui.track?.id,
             onPlayTrack = { t, q -> controller.playTrack(t, q); showFullNowPlaying = true },
             onStartRadio = {
-                controller.searchCatalog(artist.name, ui.activeProviderFilter)
+                controller.startTunedRadio(listOf(artist.name))
                 activeArtist = null
-                activeTab = MusicTvHubTab.SEARCH
+                showFullNowPlaying = true
             },
             onOpenAlbum = { album ->
                 activeArtist = null
@@ -275,7 +277,7 @@ fun MusicAudioTvScreen(
         }
     }
 
-    val musicAccent = Color(0xFF10B981)
+    val musicAccent = M3ExpressiveTokens.AccentPositive
     val sources = remember {
         MusicProviderFilter.entries.map { f ->
             MediaSourceOption(
@@ -293,6 +295,7 @@ fun MusicAudioTvScreen(
     }
     val pillTabs = listOf(
         FaserfVirtualTab(MusicTvHubTab.HOME.id, MusicTvHubTab.HOME.label, Icons.Rounded.Explore),
+        FaserfVirtualTab(MusicTvHubTab.SAMPLES.id, MusicTvHubTab.SAMPLES.label, Icons.Rounded.PlayArrow),
         FaserfVirtualTab(MusicTvHubTab.LIBRARY.id, MusicTvHubTab.LIBRARY.label, Icons.Rounded.LibraryMusic),
         FaserfVirtualTab(MusicTvHubTab.RADIO.id, MusicTvHubTab.RADIO.label, Icons.Rounded.Radio),
         FaserfVirtualTab(MusicTvHubTab.STUDIO.id, MusicTvHubTab.STUDIO.label, Icons.Rounded.Equalizer),
@@ -392,10 +395,8 @@ fun MusicAudioTvScreen(
                             )
                         },
                     )
-                    MusicTvHubTab.RADIO -> RadioTvSection(ui, controller) { t, q ->
-                        controller.playTrack(t, q)
-                        showFullNowPlaying = true
-                    }
+                    MusicTvHubTab.SAMPLES -> de.faserf.mediahub.phone.MusicSamplesTabView(controller = controller)
+                    MusicTvHubTab.RADIO -> de.faserf.mediahub.phone.MusicRadioAndPodcastsTabView(controller = controller)
                     MusicTvHubTab.SEARCH -> SearchSection(ui, controller) { t, q ->
                         controller.playTrack(t, q)
                         showFullNowPlaying = true
@@ -423,7 +424,7 @@ fun MusicAudioTvScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0x99020617))
+                    .background(M3ExpressiveTokens.SurfaceBase.copy(alpha = 0.60f))
                     .padding(horizontal = 160.dp, vertical = 96.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -450,7 +451,7 @@ private fun TvFloatingMiniPlayerPill(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(999.dp))
-            .background(Color(0xC80B1220))
+            .background(M3ExpressiveTokens.SurfaceBase.copy(alpha = 0.78f))
             .faserfFocus(RoundedCornerShape(999.dp), accent = M3ExpressiveTokens.AccentPrimary)
             .clickable(onClick = onOpen)
             .padding(horizontal = 10.dp, vertical = 6.dp),

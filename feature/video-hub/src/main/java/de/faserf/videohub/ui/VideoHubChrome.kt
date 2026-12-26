@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -54,6 +55,7 @@ import androidx.tv.material3.Surface as TvSurface
 import de.faserf.designsystem.components.FaserfGlassSearchBar
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.glass.GlassSurface
+import de.faserf.designsystem.theme.LocalFaserfEcosystemLook
 import de.faserf.designsystem.tokens.FaserfTvTokens
 import de.faserf.videohub.R
 import de.faserf.videohub.VideoHubDesign
@@ -196,6 +198,8 @@ private fun TvRailItem(icon: ImageVector, label: String, selected: Boolean, onCl
 @Composable
 internal fun VideoHubPhoneBottomNavBar(activeSection: VideoHubSection, liquidGlass: Boolean, onSelect: (VideoHubSection) -> Unit, modifier: Modifier = Modifier) {
     val pillShape = RoundedCornerShape(VideoHubDesign.PillRadius)
+    val cs = MaterialTheme.colorScheme
+    val look = LocalFaserfEcosystemLook.current
     val bar: @Composable () -> Unit = {
         Row(
             modifier = Modifier
@@ -206,13 +210,13 @@ internal fun VideoHubPhoneBottomNavBar(activeSection: VideoHubSection, liquidGla
         ) {
             VideoHubSection.entries.forEach { sec ->
                 val selected = sec == activeSection
-                val contentColor = if (selected) Color.White else Color.White.copy(alpha = 0.78f)
+                val contentColor = if (selected) cs.onPrimary else cs.onSurfaceVariant
                 Row(
                     modifier = Modifier
                         .clip(pillShape)
-                        .background(if (selected) VideoHubDesign.AccentBrand else Color.Transparent)
+                        .background(if (selected) cs.primary else Color.Transparent)
                         .then(
-                            if (selected) Modifier.border(1.dp, VideoHubDesign.AccentBrand.copy(alpha = 0.65f), pillShape)
+                            if (selected) Modifier.border(1.dp, cs.primary.copy(alpha = 0.65f), pillShape)
                             else Modifier,
                         )
                         .clickable { onSelect(sec) }
@@ -232,15 +236,15 @@ internal fun VideoHubPhoneBottomNavBar(activeSection: VideoHubSection, liquidGla
             }
         }
     }
-    if (liquidGlass) {
+    if (liquidGlass && look.supportsLiveBlur) {
         GlassSurface(tier = FaserfGlassTier.TV_TONAL_GLASS, shape = pillShape, modifier = modifier.fillMaxWidth()) { bar() }
     } else {
         Box(
             modifier = modifier
                 .fillMaxWidth()
                 .clip(pillShape)
-                .background(VideoHubDesign.SurfaceElevated)
-                .border(1.dp, Color.White.copy(alpha = 0.12f), pillShape),
+                .background(cs.surfaceContainerHigh.copy(alpha = look.defaultTintAlpha.coerceIn(0.84f, 1.0f)))
+                .border(1.dp, cs.outlineVariant.copy(alpha = 0.48f), pillShape),
         ) { bar() }
     }
 }

@@ -125,6 +125,7 @@ MEDIA_HUB_PREFIXES: tuple[str, ...] = (
     "/api/ws/watch-party/",
     "/api/ws/ha-bridge",
     "/api/v1/music/",
+    "/api/v1/podcasts/",
     "/api/v1/sponsorblock/",
     "/api/v1/catalog/",
     "/api/v1/debug/",
@@ -133,6 +134,8 @@ MEDIA_HUB_PREFIXES: tuple[str, ...] = (
     "/api/v1/morphe/",
     "/api/v1/nexscore/",
     "/api/ws/playback",
+    "/api/ws/watch-party/v2",
+    "/v2/relay",
     "/ws/playback",
 )
 
@@ -459,6 +462,7 @@ def create_gateway_app(
     app.router.add_route("*", "/api/{tail:.*}", handle_proxy)
     app.router.add_route("*", "/a2a/{tail:.*}", handle_proxy)
     app.router.add_route("*", "/ws/{tail:.*}", handle_proxy)
+    app.router.add_route("*", "/v2/{tail:.*}", handle_proxy)
     app.router.add_get("/", handle_spa)
     app.router.add_get("/{tail:.*}", handle_spa)
     return app

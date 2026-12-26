@@ -1,10 +1,17 @@
 package de.faserf.launcherux
 
+import android.app.Activity
 import android.app.UiModeManager
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.media.AudioManager
+import android.media.projection.MediaProjectionManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +52,7 @@ import de.faserf.tvremote.transport.DualTransportCoordinator
 import de.faserf.tvremote.transport.MqttFallbackBridge
 import de.faserf.tvremote.transport.TvLanScanner
 import de.faserf.tvremote.transport.TvTransport
+import de.faserf.tvremote.transport.TvWolHelper
 import de.faserf.tvremote.tweaks.PrivateDnsPreset
 import de.faserf.tvremote.tweaks.TvTweaksAndShell
 import de.faserf.tvremote.ui.TvRemoteCallbacks
@@ -54,11 +62,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
 
-private class PrefsTvKeyValueStore(context: Context) : TvKeyValueStore {
-    private val prefs = context.applicationContext.getSharedPreferences("faserf_tvremote_store", Context.MODE_PRIVATE)
-    override fun getString(key: String, defaultValue: String): String = prefs.getString(key, defaultValue).orEmpty()
-    override fun putString(key: String, value: String) { prefs.edit().putString(key, value).apply() }
-}
+private const val TAG = "TvRemoteScreen"
 
 /**
  * Built-in Virtual App: TV Remote (`virtual.faserf.tvremote`).
@@ -123,8 +127,11 @@ fun TvRemoteScreen(
     val transferProgress by fileMgr.progress.collectAsState()
     val vitals by monitor.vitals.collectAsState()
     val sparkline by monitor.networkSparkline60s.collectAsState()
+    val appStats by monitor.appStats.collectAsState()
 
     var activeTransport by remember { mutableStateOf<TvTransport?>(null) }
+    var activeCompanionWs by remember { mutableStateOf<CompanionWsTransport?>(null) }
+    var pendingSaveFile by remember { mutableStateOf<File?>(null) }
     var uiState by remember {
         mutableStateOf(
             TvRemoteUiState(
@@ -144,9 +151,12 @@ fun TvRemoteScreen(
         activeTransport?.disconnect()
         val adbPort = ep.adbPort ?: configStore.current.localAdbPort.takeIf { it > 0 } ?: 5555
         val adb = AdbDirectTransport(host = ep.host, port = adbPort, keyDir = keyDir, isLoopback = ep.isLoopback)
-        val ws = ep.companionPort?.let { CompanionWsTransport(host = ep.host, port = it, mqttFallback = mqttBridge) }
+        val savedTok = store.getString("companion_token_${ep.host}", "")
+        val ws = ep.companionPort?.let { CompanionWsTransport(host = ep.host, port = it, authToken = savedTok, mqttFallback = mqttBridge) }
+        activeCompanionWs = ws
         val coord = DualTransportCoordinator(adb = adb, companionWs = ws, mqttFallback = mqttBridge)
         activeTransport = coord
+        val arpMac = TvWolHelper.readArpMac(ep.host).orEmpty()
         val saved = deviceBook.save(
             SavedTvDevice(
                 id = "${ep.host}:$adbPort",
@@ -155,56 +165,85 @@ fun TvRemoteScreen(
                 adbPort = adbPort,
                 companionPort = ep.companionPort,
                 isLoopback = ep.isLoopback,
+                macAddress = arpMac,
                 lastConnectedMs = System.currentTimeMillis(),
             ),
         )
         updateState { it.copy(activeDevice = saved, connectionState = ConnectionState.CONNECTING, statusMessage = "Connecting to ${saved.name}…", savedDevices = deviceBook.list()) }
         val res = coord.connect()
         if (res.isSuccess) {
-            val facts = monitor.fetchHardwareFacts(coord).getOrDefault(uiState.hardwareFacts)
-            val apps = appsMgr.listApps(coord).getOrDefault(emptyList())
-            val files = fileMgr.browse(coord, uiState.currentDir).getOrDefault(emptyList())
-            val nowPlaying = coord.readNowPlaying().getOrDefault(uiState.nowPlaying)
-            val ownFp = runCatching { pairing.localKeyFingerprintSha256() }.getOrDefault("")
-            val keys = if (ownFp.isNotBlank()) accessManager.fetchKeys(coord, ownFp).getOrDefault(emptyList()) else emptyList()
-            val catEntries = catalog.fetchIndex(false).getOrDefault(emptyList())
-            val match = debloat.matchModel(catEntries, facts.manufacturer, facts.model, facts.deviceCode)
-            val debloatApps = match.exact?.let { catalog.fetchDeviceList(it, false).getOrDefault(emptyList()) }.orEmpty()
-            monitor.poll(coord)
-            updateState {
-                it.copy(
-                    connectionState = ConnectionState.CONNECTED,
-                    statusMessage = if (ep.isLoopback) "Connected · This TV (Loopback)" else "Connected · ${saved.name}",
-                    hardwareFacts = facts,
-                    installedApps = apps,
-                    files = files,
-                    nowPlaying = nowPlaying,
-                    authorizedKeys = keys,
-                    matchedCatalog = match.exact,
-                    catalogSuggestions = match.suggestions,
-                    debloatApps = debloatApps,
-                    history = history.getHistory(saved.id),
-                )
-            }
+            val next = TvRemoteScreenHelpers.hydrateAfterConnect(
+                coord, uiState.currentDir, uiState.hardwareFacts, uiState.nowPlaying, saved.id,
+                pairing, accessManager, catalog, debloat, appsMgr, launcherSwitcher,
+                fileMgr, monitor, history, saved, ep.isLoopback, uiState,
+            )
+            updateState { next }
         } else {
             updateState { it.copy(connectionState = coord.connectionState.value, statusMessage = res.exceptionOrNull()?.message ?: "Connection failed") }
             PixelHapticsEngine.rejectPulse(context, view)
         }
     }
 
+    val saveDocumentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
+        val src = pendingSaveFile ?: return@rememberLauncherForActivityResult
+        pendingSaveFile = null
+        if (uri != null) updateState { it.copy(statusMessage = if (TvRemoteScreenHelpers.writeFileToUri(context, src, uri)) "Saved ${src.name}" else "Failed saving file") }
+    }
+    val uploadFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val tr = activeTransport ?: return@rememberLauncherForActivityResult
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val tmp = TvRemoteScreenHelpers.copyUriToTempFile(context, uri, "upload.bin") ?: return@launch
+            val res = fileMgr.uploadToTv(tr, tmp, uiState.currentDir)
+            val entries = fileMgr.browse(tr, uiState.currentDir).getOrDefault(uiState.files)
+            tmp.delete()
+            updateState { it.copy(files = entries, statusMessage = if (res.isSuccess) "Uploaded ${tmp.name}" else res.exceptionOrNull()?.message ?: "Upload failed") }
+        }
+    }
+    val installApkPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val tr = activeTransport ?: return@rememberLauncherForActivityResult
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val tmp = TvRemoteScreenHelpers.copyUriToTempFile(context, uri, "launcher.apk") ?: return@launch
+            val res = launcherSwitcher.installAndSetSmartHomeDefault(tr, tmp, apkInstaller)
+            val homePkg = launcherSwitcher.queryCurrentHomePackage(tr).orEmpty()
+            tmp.delete()
+            updateState { it.copy(currentHomePackage = homePkg, statusMessage = res.message) }
+        }
+    }
+    val projectionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            PhoneScreenAudioCaptureService.activeTransportProvider = { activeTransport }
+            PhoneScreenAudioCaptureService.activeControllerProvider = { castController }
+            castController.startSession(enableVideo = true, enableAudio = true, autoMutePhone = true)
+            val svc = Intent(context, PhoneScreenAudioCaptureService::class.java)
+                .putExtra(PhoneScreenAudioCaptureService.EXTRA_RESULT_CODE, result.resultCode)
+                .putExtra(PhoneScreenAudioCaptureService.EXTRA_RESULT_DATA, result.data)
+                .putExtra(PhoneScreenAudioCaptureService.EXTRA_ENABLE_AUDIO, true)
+            context.startForegroundService(svc)
+        }
+    }
     LaunchedEffect(isTv) {
         if (isTv) {
-            connectTo(
-                DiscoveredTvEndpoint(
-                    name = "This TV (Loopback)",
-                    host = configStore.current.localAdbHost.ifBlank { AdbDirectTransport.LOOPBACK_HOST },
-                    adbPort = configStore.current.localAdbPort.takeIf { it > 0 } ?: 5555,
-                    isLoopback = true,
-                    source = "loopback",
-                ),
-            )
+            connectTo(DiscoveredTvEndpoint("This TV (Loopback)", configStore.current.localAdbHost.ifBlank { AdbDirectTransport.LOOPBACK_HOST }, configStore.current.localAdbPort.takeIf { it > 0 } ?: 5555, isLoopback = true, source = "loopback"))
         } else {
+            deviceBook.lastConnected()?.let { last ->
+                connectTo(DiscoveredTvEndpoint(last.name, last.host, last.adbPort, companionPort = last.companionPort, isLoopback = last.isLoopback, source = "saved"))
+            }
             scanner.scan(includeLoopback = false, durationMs = 10_000L)
+        }
+    }
+
+    // Live 2s polling for Now Playing, Vitals & Per-App telemetry while connected.
+    LaunchedEffect(activeTransport, uiState.connectionState) {
+        val tr = activeTransport ?: return@LaunchedEffect
+        if (uiState.connectionState != ConnectionState.CONNECTED) return@LaunchedEffect
+        while (isActive) {
+            val np = tr.readNowPlaying().getOrNull()
+            if (np != null) updateState { it.copy(nowPlaying = np) }
+            monitor.poll(tr)
+            monitor.pollAppStats(tr)
+            delay(2_000L)
         }
     }
 
@@ -235,8 +274,16 @@ fun TvRemoteScreen(
         TvRemoteCallbacks(
             onSendKey = { key -> PixelHapticsEngine.elasticTick(context, view); scope.launch { activeTransport?.sendKey(key) ?: onSendRemote(JSONObject().put("command", key.name)) } },
             onSendText = { txt -> PixelHapticsEngine.springDetent(context, view); scope.launch { activeTransport?.sendText(txt) ?: onSendRemote(JSONObject().put("command", "INPUT_TEXT").put("text", txt)) } },
+            onPointerEvent = { evt -> scope.launch { activeTransport?.sendPointer(evt) } },
+            onGamepadEvent = { evt -> scope.launch { activeTransport?.sendGamepad(evt) } },
             onModeChange = { m -> PixelHapticsEngine.springDetent(context, view); updateState { it.copy(inputMode = m) } },
             onLaunchStreaming = { preset -> PixelHapticsEngine.confirmWave(context, view); scope.launch { activeTransport?.let { appsMgr.launchApp(it, preset.packageName) } } },
+            onToggleStreamingPin = { id ->
+                quickDock.togglePin(id)
+                updateState { it.copy(pinnedStreaming = quickDock.pinnedPresets()) }
+            },
+            onSearchYouTube = { query -> scope.launch { activeTransport?.let { TvRemoteScreenHelpers.searchYouTubeOnTv(it, query) } } },
+            onOpenInMediaHub = { np -> scope.launch { activeTransport?.let { appsMgr.launchApp(it, "de.faserf.mediahub") } } },
             onDisableDebloatApp = { app ->
                 val tr = activeTransport ?: return@TvRemoteCallbacks
                 val tvId = uiState.activeDevice?.id ?: return@TvRemoteCallbacks
@@ -287,9 +334,11 @@ fun TvRemoteScreen(
                 scope.launch {
                     val tr = activeTransport ?: return@launch
                     val res = launcherSwitcher.switchLauncher(tr, preset)
-                    updateState { it.copy(statusMessage = res.message) }
+                    val cur = launcherSwitcher.queryCurrentHomePackage(tr).orEmpty()
+                    updateState { it.copy(currentHomePackage = cur, statusMessage = res.message) }
                 }
             },
+            onInstallSmartHomeDefault = { installApkPickerLauncher.launch(arrayOf("application/vnd.android.package-archive", "*/*")) },
             onBrowseDir = { dir ->
                 scope.launch {
                     val tr = activeTransport ?: return@launch
@@ -297,38 +346,36 @@ fun TvRemoteScreen(
                     updateState { it.copy(currentDir = dir, files = entries) }
                 }
             },
+            onUploadFileToTv = { uploadFileLauncher.launch(arrayOf("*/*")) },
+            onSaveFileToPhone = { entry ->
+                scope.launch {
+                    val tr = activeTransport ?: return@launch
+                    val localFile = File(context.cacheDir, "tv_dl_${entry.name}")
+                    val dlRes = fileMgr.downloadFromTv(tr, entry.path, localFile)
+                    if (dlRes.isSuccess) {
+                        pendingSaveFile = localFile
+                        saveDocumentLauncher.launch(entry.name)
+                    } else {
+                        updateState { it.copy(statusMessage = dlRes.exceptionOrNull()?.message ?: "Download failed") }
+                    }
+                }
+            },
+            onOpenMediaOnTv = { entry, preferMediaHub ->
+                scope.launch {
+                    activeTransport?.let { fileMgr.openMediaOnTv(it, entry.path, preferMediaHub) }
+                }
+            },
             onFileClick = { entry ->
                 scope.launch {
                     val tr = activeTransport ?: return@launch
-                    val lower = entry.name.lowercase()
-                    val isApk = lower.endsWith(".apk") || lower.endsWith(".apks") ||
-                        lower.endsWith(".apkm") || lower.endsWith(".xapk")
-                    val localFile = File(context.cacheDir, "tv_dl_${entry.name}")
-                    updateState { it.copy(statusMessage = "Downloading ${entry.name}…") }
-                    val dlRes = fileMgr.downloadFromTv(tr, entry.path, localFile)
-                    if (dlRes.isFailure) {
-                        updateState { it.copy(statusMessage = dlRes.exceptionOrNull()?.message ?: "Download failed") }
-                        return@launch
-                    }
-                    if (!isApk) {
-                        updateState { it.copy(statusMessage = "Saved ${localFile.name}") }
-                        return@launch
-                    }
-                    val inspection = apkInstaller.inspectBundle(localFile).getOrElse { err ->
-                        updateState { it.copy(statusMessage = err.message ?: "Invalid APK bundle") }
-                        return@launch
-                    }
-                    updateState { it.copy(statusMessage = "Installing ${inspection.fileName}…") }
-                    val installRes = apkInstaller.installFile(tr, localFile, inspection, allowDowngrade = false)
-                    updateState {
-                        it.copy(
-                            statusMessage = if (installRes.isSuccess) {
-                                "Installed ${inspection.fileName}"
-                            } else {
-                                installRes.exceptionOrNull()?.message ?: "Install failed"
-                            },
-                        )
-                    }
+                    TvRemoteScreenHelpers.downloadAndHandleFileClick(
+                        context = context,
+                        transport = tr,
+                        entry = entry,
+                        fileMgr = fileMgr,
+                        apkInstaller = apkInstaller,
+                        onStatus = { msg -> updateState { it.copy(statusMessage = msg) } },
+                    )
                 }
             },
             onCancelTransfer = { fileMgr.cancelActiveTransfer() },
@@ -349,9 +396,17 @@ fun TvRemoteScreen(
             onScreenshot = {
                 scope.launch {
                     val tr = activeTransport ?: return@launch
-                    val out = File(context.cacheDir, "tv_screenshot_${System.currentTimeMillis()}.png")
-                    val res = tweaks.captureAndSaveScreenshot(tr, out)
-                    updateState { it.copy(statusMessage = if (res.isSuccess) "Saved ${out.name}" else res.exceptionOrNull()?.message ?: "Shot failed") }
+                    val shot = tr.captureScreenshotPng()
+                    val msg = if (shot.isSuccess) {
+                        TvRemoteScreenHelpers.saveScreenshotToMediaStore(
+                            context,
+                            shot.getOrThrow(),
+                            "tv_screenshot_${System.currentTimeMillis()}.png",
+                        ).getOrElse { it.message ?: "Save failed" }
+                    } else {
+                        shot.exceptionOrNull()?.message ?: "Shot failed"
+                    }
+                    updateState { it.copy(statusMessage = msg) }
                 }
             },
             onRunShell = { cmd, confirmed ->
@@ -361,6 +416,12 @@ fun TvRemoteScreen(
                     updateState { it.copy(shellOutput = res.getOrNull()?.combined ?: res.exceptionOrNull()?.message.orEmpty()) }
                 }
             },
+            onCopyShell = { out -> TvRemoteScreenHelpers.copyToClipboard(context, "TV Shell", out); updateState { it.copy(statusMessage = "Copied shell output") } },
+            onReportIssue = {
+                val report = tweaks.buildGitHubIssueReport(uiState.hardwareFacts, "1.0", uiState.statusMessage, uiState.shellOutput)
+                val url = tweaks.buildGitHubIssueUrl("FaserF/smarthome-launcher", "TV Remote Report: ${uiState.hardwareFacts.model}", report)
+                TvRemoteScreenHelpers.openUrl(context, url)
+            },
             onRescan = { scope.launch { scanner.scan(includeLoopback = isTv, durationMs = 10_000L) } },
             onConnectEndpoint = { ep -> scope.launch { connectTo(ep) } },
             onConnectSaved = { d ->
@@ -368,15 +429,38 @@ fun TvRemoteScreen(
                     connectTo(DiscoveredTvEndpoint(d.name, d.host, d.adbPort, companionPort = d.companionPort, isLoopback = d.isLoopback, source = "saved"))
                 }
             },
+            onManualConnect = { h, p -> scope.launch { connectTo(DiscoveredTvEndpoint("Manual ($h)", h, p, source = "manual")) } },
+            onRenameDevice = { d, newName -> deviceBook.rename(d.id, newName); updateState { it.copy(savedDevices = deviceBook.list()) } },
+            onForgetDevice = { d -> deviceBook.forget(d.id); updateState { it.copy(savedDevices = deviceBook.list()) } },
+            onWakeDevice = { d -> scope.launch { if (d.macAddress.isNotBlank()) TvWolHelper.sendMagicPacket(d.macAddress) } },
             onPairCode = { host, port, code ->
                 scope.launch {
-                    val res = pairing.pairWithCode(host, port, code)
+                    val res = pairing.pairWithFreshPort(host, port, code, { scanner.resolveFreshPairingPort(it) })
                     updateState { it.copy(statusMessage = res.getOrNull()?.message ?: res.exceptionOrNull()?.message ?: "Pairing error") }
                 }
             },
+            onPairCompanionPin = { host, port, pin ->
+                scope.launch {
+                    val ws = CompanionWsTransport(host, port)
+                    val res = ws.pairWithPin(pin)
+                    if (res.isSuccess) {
+                        store.putString("companion_token_$host", res.getOrThrow())
+                        updateState { it.copy(statusMessage = "Paired Companion :$port") }
+                        connectTo(DiscoveredTvEndpoint("Companion ($host)", host, adbPort = 5555, companionPort = port, source = "paired"))
+                    } else {
+                        updateState { it.copy(statusMessage = res.exceptionOrNull()?.message ?: "PIN pairing failed") }
+                    }
+                }
+            },
             onToggleCast = { start, audio ->
-                if (start) castController.startSession(enableVideo = true, enableAudio = audio, autoMutePhone = true)
-                else castController.stopSession()
+                if (start) {
+                    val mgr = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
+                    if (mgr != null) projectionLauncher.launch(mgr.createScreenCaptureIntent())
+                    else castController.startSession(enableVideo = true, enableAudio = audio, autoMutePhone = true)
+                } else {
+                    context.startService(Intent(context, PhoneScreenAudioCaptureService::class.java).setAction(PhoneScreenAudioCaptureService.ACTION_STOP))
+                    castController.stopSession()
+                }
             },
             onMarkKeyMine = { key ->
                 accessManager.markAsMine(key.fingerprintSha256, true)
@@ -399,6 +483,7 @@ fun TvRemoteScreen(
             castState = castState,
             transferProgress = transferProgress,
             vitals = vitals,
+            appStats = appStats,
             sparkline = sparkline,
         ),
         callbacks = callbacks,

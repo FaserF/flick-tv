@@ -30,6 +30,7 @@ class DesktopCompanionServer(
     private val deviceId: String,
     private val deviceName: String = InetAddress.getLocalHost().hostName.ifBlank { "Windows Desktop" },
     private val launcherVersion: String = "8.6.0",
+    private val allowLanBind: Boolean = false,
     private val onProvisionHa: (JSONObject) -> Unit = {},
     private val onDeprovisionHa: () -> Unit = {},
     private val onRemoteKey: (String) -> Boolean = { true },
@@ -114,9 +115,14 @@ class DesktopCompanionServer(
         return interactiveApprovalProvider(action, body)
     }
 
+    /** Returns wildcard `0.0.0.0` only when LAN bind is explicitly opted in; defaults to loopback. */
+    fun resolveBindAddress(): InetAddress =
+        if (allowLanBind) InetAddress.getByName("0.0.0.0") else InetAddress.getLoopbackAddress()
+
     fun start() {
         if (server != null) return
-        val srv = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        val bindAddr = resolveBindAddress()
+        val srv = HttpServer.create(InetSocketAddress(bindAddr, 0), 0)
         val exec = Executors.newCachedThreadPool()
         srv.executor = exec
         srv.createContext("/") { ex -> handle(ex) }

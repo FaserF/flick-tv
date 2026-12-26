@@ -54,16 +54,31 @@ internal object TvCompanionWsHandler {
                 if (frame.opcode != 1) continue
                 val msg = runCatching { JSONObject(frame.payload.toString(Charsets.UTF_8)) }.getOrNull() ?: continue
                 val reply = when (msg.optString("type")) {
-                    "key" -> actions.sendKey(msg.optString("key"))
-                    "text" -> actions.sendText(msg.optString("text"))
+                    "key" -> {
+                        val keyName = msg.optString("key").ifBlank { keyCodeToName(msg.optInt("code", 0)) }
+                        actions.sendKey(keyName)
+                    }
+                    "text" -> actions.sendText(msg.optString("text").ifBlank { msg.optString("value") })
                     "pointer" -> actions.sendPointer(
                         msg.optDouble("x", 0.5).toFloat(),
                         msg.optDouble("y", 0.5).toFloat(),
-                        msg.optInt("dx", 0),
-                        msg.optInt("dy", 0),
-                        msg.optBoolean("click", false),
+                        msg.optDouble("dx", 0.0).toInt(),
+                        msg.optDouble("dy", 0.0).toInt(),
+                        msg.optBoolean("click", msg.optString("action") == "tap"),
                     )
-                    "launch" -> actions.launchApp(msg.optString("package"))
+                    "scroll" -> actions.sendPointer(
+                        0.5f,
+                        0.5f,
+                        (-msg.optDouble("dx", 0.0)).toInt(),
+                        (-msg.optDouble("dy", 0.0)).toInt(),
+                        false,
+                    )
+                    "gamepad" -> {
+                        val keyName = msg.optString("key").ifBlank { keyCodeToName(msg.optInt("code", 0)) }
+                        if (msg.optBoolean("pressed", true)) actions.sendKey(keyName)
+                        else JSONObject().put("ok", true).put("released", keyName)
+                    }
+                    "launch", "app_launch" -> actions.launchApp(msg.optString("package"))
                     "ping" -> JSONObject().put("ok", true).put("type", "pong")
                     else -> JSONObject().put("ok", false)
                 }
@@ -100,6 +115,28 @@ internal object TvCompanionWsHandler {
 
     private fun sendText(output: OutputStream, text: String) {
         synchronized(output) { sendFrame(output, 1, text.toByteArray(Charsets.UTF_8)) }
+    }
+
+    private fun keyCodeToName(code: Int): String = when (code) {
+        19 -> "DPAD_UP"
+        20 -> "DPAD_DOWN"
+        21 -> "DPAD_LEFT"
+        22 -> "DPAD_RIGHT"
+        23 -> "DPAD_CENTER"
+        4 -> "BACK"
+        3 -> "HOME"
+        82 -> "MENU"
+        85 -> "MEDIA_PLAY_PAUSE"
+        87 -> "MEDIA_NEXT"
+        88 -> "MEDIA_PREVIOUS"
+        24 -> "VOLUME_UP"
+        25 -> "VOLUME_DOWN"
+        164 -> "MUTE"
+        26 -> "POWER"
+        223 -> "SLEEP"
+        224 -> "WAKEUP"
+        176 -> "SETTINGS"
+        else -> ""
     }
 
     fun sendFrame(output: OutputStream, opcode: Int, payload: ByteArray) {

@@ -20,6 +20,8 @@ export type MediaSuiteTab =
   | "video"
   | "streaming"
   | "live_offline"
+  | "samples"
+  | "podcasts"
   | "search"
   | "library"
   | "radio"

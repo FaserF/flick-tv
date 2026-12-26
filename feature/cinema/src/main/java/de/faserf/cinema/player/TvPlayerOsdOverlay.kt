@@ -21,6 +21,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Pause
@@ -43,6 +47,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,6 +86,8 @@ fun TvPlayerOsdOverlay(
     var showDrawer by remember { mutableStateOf(false) }
     var showSplitTracks by remember { mutableStateOf(false) }
     var showContentStrip by remember { mutableStateOf(false) }
+    var showFileInfo by remember { mutableStateOf(false) }
+    var showLinkQr by remember { mutableStateOf(false) }
     var boostActive by remember { mutableStateOf(false) }
     var savedSpeed by remember { mutableStateOf(state.speed) }
     val playFocusRequester = remember { FocusRequester() }
@@ -121,9 +128,9 @@ fun TvPlayerOsdOverlay(
             Surface(
                 modifier = Modifier.align(Alignment.Center).padding(24.dp),
                 shape = RoundedCornerShape(16.dp),
-                color = Color(0xDD1A1111),
+                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.87f),
             ) {
-                Text(msg, color = Color(0xFFFFB4AB), modifier = Modifier.padding(20.dp), fontSize = 16.sp)
+                Text(msg, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(20.dp), fontSize = 16.sp)
             }
         }
 
@@ -157,7 +164,7 @@ fun TvPlayerOsdOverlay(
         AnimatedVisibility(visible = state.isOsdVisible && !state.isInPip, enter = fadeIn(), exit = fadeOut()) {
             Box(
                 modifier = Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(listOf(Color(0xBB000000), Color.Transparent, Color(0xDD000000))),
+                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.73f), Color.Transparent, Color.Black.copy(alpha = 0.87f))),
                 ),
             ) {
                 val activeLocale = LocalConfiguration.current.locales.get(0) ?: Locale.US
@@ -187,14 +194,18 @@ fun TvPlayerOsdOverlay(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 22.dp),
                     trailingActions = {
                         IconButton(onClick = { showSplitTracks = !showSplitTracks; showDrawer = false }) {
-                            Icon(Icons.Rounded.Subtitles, "Audio & Subtitles", tint = if (showSplitTracks) Color(0xFF38BDF8) else Color.White)
+                            Icon(Icons.Rounded.Subtitles, "Audio & Subtitles", tint = if (showSplitTracks) MaterialTheme.colorScheme.primary else Color.White)
                         }
                         if (state.chapters.isNotEmpty()) {
                             IconButton(onClick = { showContentStrip = !showContentStrip }) {
-                                Icon(Icons.Rounded.ViewCarousel, "Chapters", tint = if (showContentStrip) Color(0xFF38BDF8) else Color.White)
+                                Icon(Icons.Rounded.ViewCarousel, "Chapters", tint = if (showContentStrip) MaterialTheme.colorScheme.primary else Color.White)
                             }
                         }
-                        IconButton(onClick = callbacks.onStartTogether) { Icon(Icons.Rounded.Groups, "Together Mode", tint = Color(0xFF7DD3FC)) }
+                        IconButton(onClick = { showFileInfo = true }) { Icon(Icons.Rounded.Info, "File Info", tint = Color.White) }
+                        if (!state.isLive && (!state.tmdbId.isNullOrBlank() || !state.itemId.isNullOrBlank())) {
+                            IconButton(onClick = { showLinkQr = true }) { Icon(Icons.Rounded.QrCode2, "Show Link", tint = Color.White) }
+                        }
+                        IconButton(onClick = callbacks.onStartTogether) { Icon(Icons.Rounded.Groups, "Together Mode", tint = MaterialTheme.colorScheme.primary) }
                         IconButton(onClick = callbacks.onCastCurrent) { Icon(Icons.Rounded.Cast, "Cast / Handoff", tint = Color.White) }
                         IconButton(onClick = { showDrawer = !showDrawer; showSplitTracks = false }) { Icon(Icons.Rounded.Tune, "Settings", tint = Color.White) }
                         IconButton(onClick = callbacks.onClose) { Icon(Icons.Rounded.Close, "Close", tint = Color.White) }
@@ -219,16 +230,17 @@ fun TvPlayerOsdOverlay(
                             chapters = state.chapters,
                             onSeekByMs = callbacks.onSeekByMs,
                             onScrubPreviewMs = callbacks.onScrubPreviewMs,
+                            onSeekToMs = callbacks.onSeekToMs,
                         )
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(CinemaPlayerStateLogic.formatTimeMs(state.positionMs), color = Color.White, fontSize = 13.sp)
                             val endsAt = CinemaTrackAndSyncHelper.formatEndsAtTime(System.currentTimeMillis(), state.positionMs, state.durationMs, state.speed)
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                endsAt?.let { Text("${stringResource(R.string.cinema_ends_at, it)}", color = Color(0xFFBFDBFE), fontSize = 13.sp) }
-                                if (state.sleepAtEndOfMedia) Text(stringResource(R.string.cinema_sleep_end_of_media), color = Color(0xFF90CAF9), fontSize = 13.sp)
-                                state.sleepTimerRemainingMin?.let { Text("Sleep in ${it}m", color = Color(0xFF90CAF9), fontSize = 13.sp) }
+                                endsAt?.let { Text("${stringResource(R.string.cinema_ends_at, it)}", color = MaterialTheme.colorScheme.primary, fontSize = 13.sp) }
+                                if (state.sleepAtEndOfMedia) Text(stringResource(R.string.cinema_sleep_end_of_media), color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
+                                state.sleepTimerRemainingMin?.let { Text("Sleep in ${it}m", color = MaterialTheme.colorScheme.primary, fontSize = 13.sp) }
                             }
-                            Text(CinemaPlayerStateLogic.formatTimeMs(state.durationMs), color = Color(0xCCFFFFFF), fontSize = 13.sp)
+                            Text(CinemaPlayerStateLogic.formatTimeMs(state.durationMs), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f), fontSize = 13.sp)
                         }
                     }
 
@@ -259,6 +271,18 @@ fun TvPlayerOsdOverlay(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (state.isLive) {
+                            IconButton(onClick = { callbacks.onChannelStep(-1) }) {
+                                Icon(Icons.Rounded.KeyboardArrowDown, "Channel Down", tint = Color.White, modifier = Modifier.size(34.dp))
+                            }
+                            state.liveChannelLabel?.let { lbl ->
+                                Text(lbl, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp))
+                            }
+                            IconButton(onClick = { callbacks.onChannelStep(1) }) {
+                                Icon(Icons.Rounded.KeyboardArrowUp, "Channel Up", tint = Color.White, modifier = Modifier.size(34.dp))
+                            }
+                            Spacer(Modifier.width(12.dp))
+                        }
                         IconButton(onClick = { callbacks.onSeekByMs(-10_000L) }) {
                             Icon(Icons.Rounded.FastRewind, "Rewind 10s", tint = Color.White, modifier = Modifier.size(34.dp))
                         }
@@ -285,7 +309,7 @@ fun TvPlayerOsdOverlay(
 
         if (showSplitTracks && !state.isInPip) {
             Box(
-                modifier = Modifier.fillMaxSize().background(Color(0x88000000)).padding(24.dp),
+                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.53f)).padding(24.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 ProSplitTrackSheet(
@@ -331,6 +355,16 @@ fun TvPlayerOsdOverlay(
                     )
                 }
             }
+        }
+        if (showFileInfo && !state.isInPip) {
+            CinemaFileInfoDialog(state = state, onDismiss = { showFileInfo = false })
+        }
+        if (showLinkQr && !state.isInPip) {
+            CinemaShowLinkQrModal(
+                title = state.title,
+                deepLinkUri = buildShowLinkDeepLink(state.mediaType, state.tmdbId, state.imdbId, state.itemId, state.serverId),
+                onDismiss = { showLinkQr = false },
+            )
         }
     }
 }

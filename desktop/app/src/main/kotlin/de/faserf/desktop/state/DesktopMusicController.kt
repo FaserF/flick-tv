@@ -3,100 +3,24 @@ package de.faserf.desktop.state
 
 import de.faserf.desktop.audio.DesktopAudioLabConfig
 import de.faserf.desktop.audio.MpvAudioLabBuilder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.UUID
-
-data class DesktopMiniBarTrack(
-    val id: String,
-    val title: String,
-    val artist: String,
-    val album: String = "",
-    val streamUrl: String = "",
-    val artworkUrl: String = "",
-    val durationSec: Double = 0.0,
-    val provider: String = "media_hub",
-    val videoId: String? = null,
-)
-
-data class DesktopMusicOutboxOp(
-    val id: String = UUID.randomUUID().toString(),
-    val opType: String,
-    val trackId: String,
-    val payload: JSONObject = JSONObject(),
-    val createdAtMs: Long = System.currentTimeMillis(),
-) {
-    fun toJson(): JSONObject = JSONObject()
-        .put("id", id)
-        .put("op_type", opType)
-        .put("track_id", trackId)
-        .put("payload", payload)
-        .put("created_at_ms", createdAtMs)
-}
-
-data class DesktopMusicStatsSummary(
-    val rangeKey: String = "30d",
-    val totalMinutes: Int = 0,
-    val totalPlays: Int = 0,
-    val topArtists: List<Pair<String, Int>> = emptyList(),
-    val topTracks: List<Pair<String, Int>> = emptyList(),
-)
-
-data class DesktopRadioStation(
-    val id: String,
-    val name: String,
-    val genre: String,
-    val streamUrl: String,
-)
-
-data class DesktopMusicUiState(
-    val currentTrack: DesktopMiniBarTrack? = null,
-    val queue: List<DesktopMiniBarTrack> = emptyList(),
-    val queueIndex: Int = 0,
-    val isPlaying: Boolean = false,
-    val positionSec: Double = 0.0,
-    val durationSec: Double = 0.0,
-    val volume: Float = 0.85f,
-    val shuffle: Boolean = false,
-    val repeatMode: String = "off",
-    val likedIds: Set<String> = emptySet(),
-    val activeDeck: String = "A",
-    val isCrossfading: Boolean = false,
-    val transitionProgress: Float = 0f,
-    val immersiveOpen: Boolean = false,
-    val audioLabOpen: Boolean = false,
-    val shortcutsOpen: Boolean = false,
-    val statsModalOpen: Boolean = false,
-    val audioLab: DesktopAudioLabConfig = DesktopAudioLabConfig(),
-    val showRomanization: Boolean = false,
-    val showTranslation: Boolean = false,
-    val lyricsOffsetMs: Int = 0,
-    val songMeaning: String = "",
-    val selectedMood: String = "Focus",
-    val localFolders: List<String> = emptyList(),
-    val localTracks: List<DesktopMiniBarTrack> = emptyList(),
-    val radioStations: List<DesktopRadioStation> = DEFAULT_RADIO_STATIONS,
-    val togetherRoomCode: String = "",
-    val togetherPeers: List<String> = emptyList(),
-    val statsSummary: DesktopMusicStatsSummary = DesktopMusicStatsSummary(),
-    val pendingOutbox: List<DesktopMusicOutboxOp> = emptyList(),
-) {
-    companion object {
-        val AI_MOODS = listOf("Focus", "Chill", "Workout", "Late Night", "Party", "Acoustic")
-        val DEFAULT_RADIO_STATIONS = listOf(
-            DesktopRadioStation("lofi_beats", "Lo-Fi Study Beats", "Lo-Fi / Chill", "https://streams.ilovemusic.de/iloveradio17.mp3"),
-            DesktopRadioStation("synthwave", "Nightdrive Synthwave", "Electronic", "https://streams.ilovemusic.de/iloveradio21.mp3"),
-            DesktopRadioStation("deep_focus", "Ambient Deep Focus", "Ambient", "https://streams.ilovemusic.de/iloveradio10.mp3"),
-            DesktopRadioStation("deutsch_pop", "Top Hits Radio", "Pop", "https://streams.ilovemusic.de/iloveradio1.mp3"),
-        )
-    }
-}
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Unified persistent Desktop music controller driving `DesktopMpvHost` audio playback,
@@ -112,9 +36,21 @@ class DesktopMusicController(
     private val onApplyMpvProps: (Map<String, String>) -> Unit = {},
     private val onSwitchToVideo: (DesktopMiniBarTrack, Double) -> Unit = { _, _ -> },
     private val proApi: DesktopMusicProApi = DesktopMusicProApi(),
+    val parityClient: DesktopMusicParityClient = DesktopMusicParityClient(),
 ) {
     private val _state = MutableStateFlow(DesktopMusicUiState())
     val state: StateFlow<DesktopMusicUiState> = _state.asStateFlow()
+    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    private var sleepJob: Job? = null
+    private var scrobbleBaseUrl: String = ""
+    private var scrobbleToken: String = ""
+    private var lastTrackScrobbleSubmittedId: String = ""
+    private var lastTrackStartSec: Double = 0.0
+
+    fun configureServer(baseUrl: String, token: String = "") {
+        scrobbleBaseUrl = baseUrl.trim()
+        scrobbleToken = token
+    }
 
     fun playTrack(track: DesktopMiniBarTrack, newQueue: List<DesktopMiniBarTrack>? = null, startSec: Double = 0.0) {
         val q = if (!newQueue.isNullOrEmpty()) newQueue else {
@@ -135,8 +71,17 @@ class DesktopMusicController(
             )
         }
         onPlayAudio(track, startSec)
+        onSetVolume(_state.value.volume * 100.0)
         onApplyMpvProps(MpvAudioLabBuilder.buildMpvProperties(_state.value.audioLab))
         enqueueOutbox("play_history", track.id, JSONObject().put("title", track.title).put("artist", track.artist))
+        lastTrackStartSec = startSec
+        lastTrackScrobbleSubmittedId = ""
+        if (scrobbleBaseUrl.isNotBlank()) {
+            scope.launch {
+                parityClient.submitScrobble(scrobbleBaseUrl, "/api/v1/scrobble/now-playing", track, 0.0, scrobbleToken)
+            }
+            parityClient.sendTogetherSync(startSec, true, track.id, track.title)
+        }
     }
 
     fun togglePlayPause() {
@@ -244,7 +189,7 @@ class DesktopMusicController(
         enqueueOutbox("queue_clear", cur?.id.orEmpty())
     }
 
-    /** Dual-deck crossfade / AutoMix / A-B loop tick driven from the live libmpv playback loop. */
+    /** Dual-deck crossfade / AutoMix / A-B loop / sleep-timer / scrobble tick driven from libmpv. */
     fun tickPlayback(positionSec: Double, durationSec: Double) {
         val s = _state.value
         val lab = s.audioLab
@@ -255,13 +200,41 @@ class DesktopMusicController(
             return
         }
         val effectiveDur = if (durationSec > 0.0) durationSec else s.durationSec
+        val cur = s.currentTrack
+        // Scrobble submit when listened >= 50% or >= 240s
+        if (cur != null && scrobbleBaseUrl.isNotBlank() && lastTrackScrobbleSubmittedId != cur.id) {
+            val listened = (positionSec - lastTrackStartSec).coerceAtLeast(0.0)
+            if (effectiveDur >= 30.0 && (listened >= effectiveDur * 0.5 || listened >= 240.0)) {
+                lastTrackScrobbleSubmittedId = cur.id
+                scope.launch {
+                    parityClient.submitScrobble(scrobbleBaseUrl, "/api/v1/scrobble/submit", cur, listened, scrobbleToken)
+                }
+            }
+        }
+        // Sleep timer: end of current track
+        if (s.sleepTimerEndOfTrack && s.isPlaying && effectiveDur > 2.0 && positionSec >= effectiveDur - 0.5) {
+            _state.update { it.copy(isPlaying = false, sleepTimerEndOfTrack = false, sleepTimerRemainingSec = 0) }
+            onSetPaused(true)
+            onSetVolume(s.volume * 100.0)
+            return
+        }
+
         val nextTrack = s.queue.getOrNull((s.queueIndex + 1) % s.queue.size.coerceAtLeast(1))
-        val sameAlbum = nextTrack != null && s.currentTrack != null &&
-            s.currentTrack.album.isNotBlank() && s.currentTrack.album == nextTrack.album
+        val sameAlbum = nextTrack != null && cur != null &&
+            cur.album.isNotBlank() && cur.album == nextTrack.album
         val xfadeSec = if ((lab.gaplessEnabled && sameAlbum) || lab.crossfadeSeconds <= 0) 0 else lab.crossfadeSeconds
         val remaining = (effectiveDur - positionSec).coerceAtLeast(0.0)
         val crossfading = s.isPlaying && xfadeSec > 0 && effectiveDur > xfadeSec && remaining <= xfadeSec && s.queue.size > 1
         val progress = if (crossfading) (1.0 - remaining / xfadeSec.toDouble()).toFloat().coerceIn(0f, 1f) else 0f
+
+        // Real equal-power dual-deck volume ramp during crossfade window
+        if (crossfading) {
+            val rampOut = cos(progress * PI * 0.5).toFloat()
+            val rampedVol = (s.volume * rampOut.coerceAtLeast(0.08f) * 100.0).coerceIn(0.0, 100.0)
+            onSetVolume(rampedVol)
+        } else if (s.isCrossfading) {
+            onSetVolume(s.volume * 100.0)
+        }
 
         _state.update {
             it.copy(
@@ -271,8 +244,51 @@ class DesktopMusicController(
                 transitionProgress = progress,
             )
         }
-        if (crossfading && progress >= 0.96f) {
+        if (crossfading && progress >= 0.99f) {
+            val targetVol = s.volume
             next()
+            // Smooth incoming deck fade-in ramp over 1.2s
+            scope.launch {
+                val steps = 12
+                for (i in 1..steps) {
+                    val gain = sin((i.toFloat() / steps) * PI * 0.5).toFloat()
+                    onSetVolume((targetVol * gain * 100.0).coerceIn(0.0, 100.0))
+                    delay(100)
+                }
+                onSetVolume(targetVol * 100.0)
+            }
+        }
+    }
+
+    /** Real coroutine countdown for sleep timer minutes or end-of-track mode. */
+    fun startSleepTimer(minutes: Int = 0, endOfTrack: Boolean = false) {
+        sleepJob?.cancel()
+        sleepJob = null
+        if (endOfTrack) {
+            _state.update { it.copy(sleepTimerEndOfTrack = true, sleepTimerRemainingSec = 0) }
+            return
+        }
+        val totalSec = (minutes * 60).coerceAtLeast(0)
+        if (totalSec == 0) {
+            _state.update { it.copy(sleepTimerEndOfTrack = false, sleepTimerRemainingSec = 0) }
+            onSetVolume(_state.value.volume * 100.0)
+            return
+        }
+        _state.update { it.copy(sleepTimerEndOfTrack = false, sleepTimerRemainingSec = totalSec) }
+        sleepJob = scope.launch {
+            var remaining = totalSec
+            while (remaining > 0) {
+                delay(1_000)
+                remaining -= 1
+                _state.update { it.copy(sleepTimerRemainingSec = remaining) }
+                if (remaining in 1..5) {
+                    val fade = remaining / 5.0
+                    onSetVolume(_state.value.volume * fade * 100.0)
+                }
+            }
+            _state.update { it.copy(isPlaying = false, sleepTimerRemainingSec = 0) }
+            onSetPaused(true)
+            onSetVolume(_state.value.volume * 100.0)
         }
     }
 
@@ -307,17 +323,43 @@ class DesktopMusicController(
     fun toggleTranslation() = _state.update { it.copy(showTranslation = !it.showTranslation) }
     fun adjustLyricsOffset(deltaMs: Int) = _state.update { it.copy(lyricsOffsetMs = (it.lyricsOffsetMs + deltaMs).coerceIn(-10_000, 10_000)) }
     fun setSongMeaning(meaning: String) = _state.update { it.copy(songMeaning = meaning) }
+    fun setLyricsTranslations(lines: List<String>) = _state.update { it.copy(lyricsTranslations = lines) }
+    fun setRelatedCredits(related: DesktopRelatedCredits) = _state.update { it.copy(relatedCredits = related) }
     fun selectMood(mood: String) = _state.update { it.copy(selectedMood = mood) }
 
-    fun joinOrCreateTogetherRoom(code: String, displayName: String = "Desktop") {
-        val clean = code.trim().uppercase().ifBlank { "ROOM-${(1000..9999).random()}" }
+    fun joinOrCreateTogetherRoom(
+        code: String,
+        displayName: String = "Desktop",
+        baseUrl: String = scrobbleBaseUrl,
+        token: String = scrobbleToken,
+    ) {
+        val clean = code.trim().uppercase().ifBlank { UUID.randomUUID().toString().take(8).uppercase() }
+        val connected = parityClient.connectTogetherRoom(
+            baseUrl = baseUrl,
+            roomId = clean,
+            token = token,
+            onRoomSync = { peers, _ ->
+                _state.update { s ->
+                    s.copy(togetherPeers = (peers + displayName).distinct(), togetherStatus = "Synced (${peers.size} peer(s))")
+                }
+            },
+            onStatus = { status ->
+                _state.update { s -> s.copy(togetherStatus = status) }
+            },
+        )
         _state.update {
-            val peers = (it.togetherPeers + displayName).distinct()
-            it.copy(togetherRoomCode = clean, togetherPeers = peers)
+            it.copy(
+                togetherRoomCode = if (connected) clean else "",
+                togetherPeers = if (connected) listOf(displayName) else emptyList(),
+                togetherStatus = if (connected) "Connecting to $clean…" else "Configure Media Hub URL to connect Listen Together",
+            )
         }
     }
 
-    fun leaveTogetherRoom() = _state.update { it.copy(togetherRoomCode = "", togetherPeers = emptyList()) }
+    fun leaveTogetherRoom() {
+        parityClient.disconnectTogetherRoom()
+        _state.update { it.copy(togetherRoomCode = "", togetherPeers = emptyList(), togetherStatus = "") }
+    }
 
     /** Scans a local audio directory (mp3/flac/ogg/wav/m4a/opus) into Desktop Library. */
     fun scanLocalFolder(folderPath: Path): List<DesktopMiniBarTrack> {

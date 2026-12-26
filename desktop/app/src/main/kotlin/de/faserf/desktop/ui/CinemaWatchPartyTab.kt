@@ -14,7 +14,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,56 +24,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import de.faserf.cinemaproto.sync.WatchPartyPlaybackState
-import de.faserf.cinemaproto.sync.WatchPartyRelayConfig
+import de.faserf.cinemaproto.sync.RelayProtocolV2
 import de.faserf.cinemaproto.sync.WatchPartyRelayV2Client
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopUiState
-import java.util.UUID
+import de.faserf.desktop.state.DesktopWatchPartyCoordinator
 
-/** Watch Party v2 room orchestration powered by `WatchPartyRelayV2Client`. */
+/** Persistent Watch Party v2 tab wired to live `DesktopMpvHost` without disconnecting on tab switch. */
 @Composable
 fun CinemaWatchPartyTab(state: DesktopUiState, controller: DesktopAppController) {
     val defaultRelay = state.preferences.launcherAccountBaseUrl.ifBlank { state.preferences.mediaHubBaseUrl }
+        .ifBlank { RelayProtocolV2.PUBLIC_RELAY_URL }
     var relayUrl by remember(defaultRelay) { mutableStateOf(defaultRelay) }
     var roomCodeInput by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("Ready to create or join a Watch Party v2 room") }
-    var client by remember { mutableStateOf<WatchPartyRelayV2Client?>(null) }
 
-    val roomState = client?.roomState?.collectAsState()?.value
+    val roomState by DesktopWatchPartyCoordinator.roomState.collectAsState()
+    val status by DesktopWatchPartyCoordinator.status.collectAsState()
 
-    DisposableEffect(Unit) {
-        onDispose { client?.disconnect() }
-    }
-
-    LaunchedEffect(client) {
-        val active = client ?: return@LaunchedEffect
-        active.events.collect { ev ->
-            status = ev.javaClass.simpleName
-        }
-    }
-
-    fun ensureClient(): WatchPartyRelayV2Client? {
-        val url = relayUrl.trim()
-        if (url.isEmpty()) {
-            status = "Enter Watch Party Relay URL first"
-            return null
-        }
-        val existing = client
-        if (existing != null && existing.config.relayBaseUrl == url) return existing
-        existing?.disconnect()
-        val created = WatchPartyRelayV2Client(
-            config = WatchPartyRelayConfig(
-                relayBaseUrl = url,
-                peerId = "win-${UUID.randomUUID().toString().take(8)}",
-                displayName = state.preferences.receiverName.ifBlank { "Windows Desktop" },
-                authToken = controller.getSecret("launcher_bearer_token").ifBlank { null },
-            ),
-            httpClient = controller.okHttpClient,
-        )
-        created.connect()
-        client = created
-        return created
+    LaunchedEffect(controller.mpvHost) {
+        DesktopWatchPartyCoordinator.attachPlayer(controller.mpvHost)
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -85,7 +53,7 @@ fun CinemaWatchPartyTab(state: DesktopUiState, controller: DesktopAppController)
                 OutlinedTextField(
                     value = relayUrl,
                     onValueChange = { relayUrl = it },
-                    label = { Text("Relay Server URL") },
+                    label = { Text("Relay Server URL (/v2/relay)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -98,54 +66,44 @@ fun CinemaWatchPartyTab(state: DesktopUiState, controller: DesktopAppController)
                         modifier = Modifier.weight(1f),
                     )
                     Button(onClick = {
-                        val c = ensureClient() ?: return@Button
-                        val pb = state.playback?.let {
-                            WatchPartyPlaybackState(
-                                itemId = it.mediaItemId ?: it.videoId ?: it.title,
-                                positionMs = (it.positionSeconds * 1000.0).toLong(),
-                                isPaused = it.paused,
-                                playbackRate = it.speed,
-                            )
-                        }
-                        val code = c.createRoom(initialPlayback = pb)
+                        val c = DesktopWatchPartyCoordinator.ensureConnected(
+                            relayUrl = relayUrl,
+                            displayName = state.preferences.receiverName.ifBlank { "Windows Desktop" },
+                            authToken = controller.getSecret("launcher_bearer_token"),
+                            httpClient = controller.okHttpClient,
+                        )
+                        val code = c.create(roomCodeInput.ifBlank { WatchPartyRelayV2Client.generateRoomCode() })
                         roomCodeInput = code
-                        status = "Created room $code"
                     }) { Text("Create Room") }
                     OutlinedButton(enabled = roomCodeInput.length == 6, onClick = {
-                        val c = ensureClient() ?: return@OutlinedButton
-                        c.joinRoom(roomCodeInput)
-                        status = "Joining room $roomCodeInput..."
+                        val c = DesktopWatchPartyCoordinator.ensureConnected(
+                            relayUrl = relayUrl,
+                            displayName = state.preferences.receiverName.ifBlank { "Windows Desktop" },
+                            authToken = controller.getSecret("launcher_bearer_token"),
+                            httpClient = controller.okHttpClient,
+                        )
+                        c.join(roomCodeInput)
                     }) { Text("Join Room") }
-                    if (client != null) {
+                    if (roomState != null) {
+                        OutlinedButton(onClick = { DesktopWatchPartyCoordinator.disconnect() }) { Text("Leave") }
+                    }
+                }
+                roomState?.let { rs ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = {
-                            client?.disconnect()
-                            client = null
-                            status = "Disconnected from Watch Party"
-                        }) { Text("Leave") }
+                            val posMs = ((state.playback?.positionSeconds ?: 0.0) * 1000.0).toLong()
+                            DesktopWatchPartyCoordinator.broadcastPlayback(if (state.playback?.paused == true) "pause" else "play", posMs)
+                        }) { Text("Sync Current Position") }
+                        Text("Room ${rs.sessionId} · ${rs.peers.size}/${rs.maxPeers}", color = DesktopColors.TextMuted, modifier = Modifier.align(Alignment.CenterVertically))
                     }
                 }
             }
         }
-
-        if (roomState != null) {
+        roomState?.let { rs ->
             GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Room ${roomState.roomCode} · ${roomState.peers.size}/${roomState.maxPeers} peers", color = DesktopColors.Accent, fontWeight = FontWeight.SemiBold)
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(roomState.peers, key = { it.peerId }) { peer ->
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(
-                                    "${peer.displayName}${if (peer.isHost) " (Host)" else ""}",
-                                    color = DesktopColors.TextPrimary,
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                                Text(
-                                    "${peer.positionMs / 1000}s${peer.latencyMs?.let { " · ${it}ms" }.orEmpty()}",
-                                    color = DesktopColors.TextMuted,
-                                    style = MaterialTheme.typography.labelSmall,
-                                )
-                            }
-                        }
+                LazyColumn(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(rs.peers, key = { it.peerId }) { peer ->
+                        Text("${peer.displayName}${if (peer.isHost) " (Host)" else ""}", color = DesktopColors.TextPrimary)
                     }
                 }
             }

@@ -55,6 +55,7 @@ internal fun LauncherBackdropHost(
     cornerSpotlight: Boolean = false,
     prefetchUrls: List<String> = emptyList(),
     suppressHeroMetaOverlay: Boolean = false,
+    activeNowPlayingArtworkUrl: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -79,7 +80,9 @@ internal fun LauncherBackdropHost(
         }
     }
 
-    val activeUrl = debouncedDynamic?.backdropUrl?.takeIf { it.isNotBlank() } ?: staticBgUrl
+    val activeUrl = debouncedDynamic?.backdropUrl?.takeIf { it.isNotBlank() }
+        ?: activeNowPlayingArtworkUrl?.takeIf { it.isNotBlank() }
+        ?: staticBgUrl
     val isLowRamTv = remember(isPhoneMode, context) {
         !isPhoneMode && (context.applicationContext as? FlickApplication)?.isLowRamDevice == true
     }

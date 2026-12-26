@@ -49,6 +49,14 @@ class MusicEngineProTest {
 
     @Test
     fun enforcesImmersiveOnlyLookMode() {
-        assertEquals(listOf(MediaLookMode.IMMERSIVE), MediaLookMode.entries)
+        assertEquals(
+            listOf(
+                MediaLookMode.LIQUID_GLASS,
+                MediaLookMode.IMMERSIVE_MESH,
+                MediaLookMode.OLED_BLACKOUT,
+                MediaLookMode.CLASSIC_EXPRESSIVE,
+            ),
+            MediaLookMode.entries,
+        )
     }
 }

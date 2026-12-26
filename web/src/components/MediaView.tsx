@@ -18,19 +18,18 @@ import { useI18n } from "../i18n";
 import { WebLiveTvEpg } from "./media/WebLiveTvEpg";
 import { MediaHubSuiteTabs } from "./media/MediaHubSuiteTabs";
 import { HandoffActionButton } from "./handoff/HandoffActionButton";
+import { useOptionalMediaPlayer } from "../media/MediaPlayerContext";
 import type { MediaSuiteTab } from "../lib/routeResolver";
 import type { UniversalHandoffPayload } from "../lib/handoffTypes";
 import {
   castToTarget,
   createTogetherRoom,
   fetchCastDevices,
-  fetchPlaybackStateV1,
   fetchTogetherRooms,
   joinTogetherRoom,
   reactTogetherRoom,
   sendPlaybackCommand,
   type CastDevice,
-  type PlaybackState,
   type TogetherRoom,
 } from "../lib/ecosystemApi";
 
@@ -53,27 +52,19 @@ export function MediaView({
   onHandoff?: (payload: UniversalHandoffPayload) => void;
 }) {
   const { t } = useI18n();
-  const [playback, setPlayback] = useState<PlaybackState | null>(null);
+  const mediaCtx = useOptionalMediaPlayer();
   const [castDevices, setCastDevices] = useState<CastDevice[]>([]);
   const [rooms, setRooms] = useState<TogetherRoom[]>([]);
   const [activeRoom, setActiveRoom] = useState<TogetherRoom | null>(null);
   const [roomName, setRoomName] = useState("");
   const [joinCode, setJoinCode] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState(false);
 
   const loadAll = useCallback(async () => {
-    const [pbRes, castRes, roomsRes] = await Promise.allSettled([
-      fetchPlaybackStateV1(),
+    const [castRes, roomsRes] = await Promise.allSettled([
       fetchCastDevices(false),
       fetchTogetherRooms(),
     ]);
-    if (pbRes.status === "fulfilled") {
-      setPlayback(pbRes.value);
-      setError(false);
-    } else {
-      setError(true);
-    }
     if (castRes.status === "fulfilled") setCastDevices(castRes.value);
     if (roomsRes.status === "fulfilled") setRooms(roomsRes.value);
   }, []);
@@ -86,23 +77,27 @@ export function MediaView({
     action: "play" | "pause" | "previous" | "next" | "seek" | "volume",
     extra?: { position_ms?: number; volume?: number },
   ) => {
-    setPlayback((prev) => ({
-      ...prev,
-      is_playing: action === "play" ? true : action === "pause" ? false : prev?.is_playing,
-      position_ms: extra?.position_ms ?? prev?.position_ms,
-      volume: extra?.volume ?? prev?.volume,
-    }));
+    if (mediaCtx) {
+      if (action === "play" && !mediaCtx.isPlaying) mediaCtx.togglePlayPause();
+      else if (action === "pause" && mediaCtx.isPlaying) mediaCtx.togglePlayPause();
+      else if (action === "previous") mediaCtx.prevTrack();
+      else if (action === "next") mediaCtx.nextTrack();
+      else if (action === "seek" && extra?.position_ms !== undefined) mediaCtx.seekTo(extra.position_ms / 1000);
+      else if (action === "volume" && extra?.volume !== undefined) mediaCtx.setVolume(extra.volume);
+    }
     try {
-      const res = await sendPlaybackCommand({ action, ...extra });
-      if (res.state) setPlayback(res.state);
+      await sendPlaybackCommand({ action, ...extra });
     } catch {
-      setNotice(t("common.error"));
+      if (!mediaCtx) setNotice(t("common.error"));
     }
   };
 
+  const trackTitle = mediaCtx?.currentTrack?.title;
+  const trackArtist = mediaCtx?.currentTrack?.artist;
+
   const handleCast = async (dev: CastDevice) => {
     try {
-      await castToTarget(dev, playback?.title || t("app.title"));
+      await castToTarget(dev, trackTitle || t("app.title"));
       setNotice(t("media.cast_sent", { name: dev.name }));
     } catch {
       setNotice(t("common.error"));
@@ -138,10 +133,10 @@ export function MediaView({
     }
   };
 
-  const isPlaying = Boolean(playback?.is_playing);
-  const posMs = Number(playback?.position_ms ?? 0);
-  const durMs = Math.max(1000, Number(playback?.duration_ms ?? 240000));
-  const vol = Number(playback?.volume ?? 0.7);
+  const isPlaying = Boolean(mediaCtx?.isPlaying);
+  const posMs = Math.round((mediaCtx?.positionSec ?? 0) * 1000);
+  const durMs = Math.max(1000, Math.round((mediaCtx?.durationSec ?? 240) * 1000));
+  const vol = Number(mediaCtx?.volume ?? 0.7);
 
   return (
     <div className="space-y-8">
@@ -158,8 +153,8 @@ export function MediaView({
             onOpen={onHandoff}
             payload={{
               kind: "music_audio",
-              title: playback?.title || t("media.title"),
-              subtitle: playback?.artist || undefined,
+              title: trackTitle || t("media.title"),
+              subtitle: trackArtist || undefined,
               position_ms: posMs,
               duration_ms: durMs,
               is_playing: isPlaying,
@@ -199,9 +194,9 @@ export function MediaView({
                 <Disc3 className={`h-6 w-6 ${isPlaying ? "faserf-nonlinear-spin" : ""}`} aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold text-[var(--faserf-text)]">{playback?.title || t("media.idle_track")}</div>
+                <div className="truncate text-sm font-semibold text-[var(--faserf-text)]">{trackTitle || t("media.idle_track")}</div>
                 <div className="truncate text-xs text-[var(--faserf-text-muted)]">
-                  {playback?.artist || (error ? t("media.empty") : t("media.unknown_artist"))}
+                  {trackArtist || (!mediaCtx ? t("media.empty") : t("media.unknown_artist"))}
                 </div>
               </div>
             </div>
@@ -231,7 +226,7 @@ export function MediaView({
               <button type="button" onClick={() => void runTransport("previous")} aria-label={t("media.previous")} className="grid min-h-[42px] min-w-[42px] place-items-center rounded-full bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] transition hover:bg-[var(--faserf-glass-surface-3)]">
                 <SkipBack className="h-4 w-4" aria-hidden="true" />
               </button>
-              <button type="button" onClick={() => void runTransport(isPlaying ? "pause" : "play")} aria-label={isPlaying ? t("media.pause") : t("media.play")} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-[var(--faserf-accent)] text-white shadow-md transition hover:brightness-110">
+              <button type="button" onClick={() => void runTransport(isPlaying ? "pause" : "play")} aria-label={isPlaying ? t("media.pause") : t("media.play")} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-[var(--faserf-accent)] text-on-accent shadow-md transition hover:brightness-110">
                 {isPlaying ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4 translate-x-[1px]" aria-hidden="true" />}
               </button>
               <button type="button" onClick={() => void runTransport("next")} aria-label={t("media.next")} className="grid min-h-[42px] min-w-[42px] place-items-center rounded-full bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] transition hover:bg-[var(--faserf-glass-surface-3)]">
@@ -287,7 +282,7 @@ export function MediaView({
                     <button
                       type="button"
                       onClick={() => void handleCast(d)}
-                      className="shrink-0 rounded-full bg-[var(--faserf-accent)] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:brightness-110"
+                      className="shrink-0 rounded-full bg-[var(--faserf-accent)] px-3.5 py-1.5 text-xs font-semibold text-on-accent transition hover:brightness-110"
                     >
                       {t("media.cast_send")}
                     </button>
@@ -299,18 +294,18 @@ export function MediaView({
 
           <section className="space-y-3 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--faserf-text)]">
-              <Users className="h-4 w-4 text-violet-400" aria-hidden="true" />
+              <Users className="h-4 w-4 text-info" aria-hidden="true" />
               {t("media.together")}
             </h2>
 
             {activeRoom && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-violet-400/30 bg-violet-950/30 px-3.5 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-info/30 bg-info-soft px-3.5 py-2.5 text-xs">
                 <div>
-                  <div className="font-semibold text-violet-100">{activeRoom.name} ({activeRoom.room_id})</div>
-                  <div className="text-[11px] text-violet-300">{t("media.room_participants", { count: activeRoom.participant_count ?? 1 })}</div>
+                  <div className="font-semibold text-info">{activeRoom.name} ({activeRoom.room_id})</div>
+                  <div className="text-[11px] text-info">{t("media.room_participants", { count: activeRoom.participant_count ?? 1 })}</div>
                 </div>
                 <div className="flex gap-1.5">
-                  <button type="button" onClick={() => void reactTogetherRoom(activeRoom.room_id, "❤️").catch(() => {})} aria-label={t("media.room_react")} className="inline-flex items-center gap-1 rounded-full bg-violet-500/25 px-2.5 py-1 text-violet-100 hover:bg-violet-500/40">
+                  <button type="button" onClick={() => void reactTogetherRoom(activeRoom.room_id, "❤️").catch(() => {})} aria-label={t("media.room_react")} className="inline-flex items-center gap-1 rounded-full bg-info-soft px-2.5 py-1 text-info hover:bg-info/35">
                     <Heart className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                   <button type="button" onClick={() => setActiveRoom(null)} className="inline-flex items-center gap-1 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] px-2.5 py-1 text-[var(--faserf-text)]">
@@ -328,7 +323,7 @@ export function MediaView({
                 placeholder={t("media.room_name_placeholder")}
                 className="flex-1 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-bg)]/70 px-4 py-2 text-xs text-[var(--faserf-text)] placeholder-[var(--faserf-text-subtle)]"
               />
-              <button type="submit" className="inline-flex items-center gap-1 rounded-full bg-violet-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-violet-400">
+              <button type="submit" className="inline-flex items-center gap-1 rounded-full bg-info px-4 py-2 text-xs font-semibold text-on-info transition hover:bg-info/90">
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 {t("media.room_create")}
               </button>
@@ -353,7 +348,7 @@ export function MediaView({
                 {rooms.map((r) => (
                   <li key={r.room_id} className="flex items-center justify-between rounded-2xl bg-[var(--faserf-glass-surface-2)] px-3.5 py-2 text-xs">
                     <span className="truncate text-[var(--faserf-text)]">{r.name} · <span className="font-mono text-[var(--faserf-text-subtle)]">{r.room_id}</span></span>
-                    <button type="button" onClick={() => void handleJoinRoom(r.room_id)} className="font-semibold text-violet-300 hover:text-violet-200">
+                    <button type="button" onClick={() => void handleJoinRoom(r.room_id)} className="font-semibold text-info hover:text-info">
                       {t("media.room_join")}
                     </button>
                   </li>

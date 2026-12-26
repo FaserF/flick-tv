@@ -8,11 +8,18 @@ import kotlinx.coroutines.launch
  * Classic/Immersive look mode, Radio Browser, local audio scan, and Genius song meanings.
  */
 fun FaserfPlaybackController.updateAudioLab(transform: (AudioLabDspConfig) -> AudioLabDspConfig) {
+    val prevSponsorBlock = _uiState.value.audioLab.sponsorBlockEnabled
     val updated = transform(_uiState.value.audioLab)
     _uiState.value = _uiState.value.copy(
         audioLab = updated,
         softLimiterEnabled = updated.softLimiterEnabled,
     )
+    // Unify sponsorBlockEnabled SSoT between configStore and audioLab
+    if (updated.sponsorBlockEnabled != prevSponsorBlock ||
+        configStore.current.sponsorBlockEnabled != updated.sponsorBlockEnabled
+    ) {
+        configStore.update { it.copy(sponsorBlockEnabled = updated.sponsorBlockEnabled) }
+    }
     MediaHubDspEngine.pauseWhenMutedPolicy.enabled = updated.pauseWhenMuted
     val tenGains = DoubleArray(10) { i -> updated.bands.getOrNull(i)?.gainDb?.toDouble() ?: 0.0 }
     val preset = buildEqPreset("Custom", tenGains)
@@ -58,8 +65,13 @@ fun FaserfPlaybackController.applyAutoEqProfile(profileId: String) {
 }
 
 fun FaserfPlaybackController.setPureMusicMode(enabled: Boolean) {
-    _uiState.value = _uiState.value.copy(
+    val cur = _uiState.value
+    val filteredQueue = if (enabled) capabilitiesHost.filterTracks(cur.queue, pureMusicMode = true) else cur.queue
+    val filteredResults = if (enabled) capabilitiesHost.filterTracks(cur.searchResults, pureMusicMode = true) else cur.searchResults
+    _uiState.value = cur.copy(
         pureMusicMode = enabled,
+        queue = filteredQueue,
+        searchResults = filteredResults,
         statusMessage = if (enabled) "Pure Music Mode: ON (hiding video uploads)" else "Pure Music Mode: OFF",
     )
 }
@@ -109,7 +121,17 @@ fun FaserfPlaybackController.setAbLoopPoint(startMs: Long? = null, endMs: Long? 
 }
 
 fun FaserfPlaybackController.toggleLookMode() {
-    _uiState.value = _uiState.value.copy(lookMode = MediaLookMode.IMMERSIVE)
+    val modes = MediaLookMode.entries
+    val curIdx = modes.indexOf(_uiState.value.lookMode).coerceAtLeast(0)
+    setLookMode(modes[(curIdx + 1) % modes.size])
+}
+
+fun FaserfPlaybackController.setLookMode(mode: MediaLookMode) {
+    _uiState.value = _uiState.value.copy(
+        lookMode = mode,
+        amoledBlack = mode == MediaLookMode.OLED_BLACKOUT,
+        statusMessage = "Look: ${mode.name.replace('_', ' ')}",
+    )
 }
 
 fun FaserfPlaybackController.setAmoledBlack(enabled: Boolean) {

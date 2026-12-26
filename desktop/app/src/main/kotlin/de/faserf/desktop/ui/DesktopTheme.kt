@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -26,9 +27,13 @@ import de.faserf.desktop.shell.faserfPointerHand
 import de.faserf.desktop.style.DesktopWallpaperStyleStore
 import de.faserf.tokens.FaserfDarkColors
 import de.faserf.tokens.FaserfEcoAccents
+import de.faserf.tokens.FaserfEcosystemLook
 import de.faserf.tokens.FaserfLightColors
+import de.faserf.tokens.FaserfOledColors
 import de.faserf.wallpaperstyle.MaterialYouThemeMode
 import de.faserf.wallpaperstyle.MaterialYouTonalEngine
+
+val LocalDesktopEcosystemLook = compositionLocalOf { FaserfEcosystemLook.LIQUID_GLASS }
 
 /**
  * FaserF v11 `oklch`-derived desktop color tokens backed directly by `de.faserf:design-tokens`.
@@ -94,17 +99,18 @@ object DesktopColors {
 @Composable
 fun DesktopSuperAppTheme(
     tvMode: Boolean = false,
+    look: FaserfEcosystemLook = FaserfEcosystemLook.LIQUID_GLASS,
     content: @Composable () -> Unit,
 ) {
     val styleState by DesktopWallpaperStyleStore.state.collectAsState()
     val systemDark = isSystemInDarkTheme()
-    val isDark = when (styleState.style.themeMode) {
+    val isDark = look.isOledPure || when (styleState.style.themeMode) {
         MaterialYouThemeMode.SYSTEM -> systemDark
         MaterialYouThemeMode.DARK -> true
         MaterialYouThemeMode.LIGHT -> false
     }
-    val palette = remember(styleState, isDark) {
-        if (!styleState.dynamicEnabled) {
+    val palette = remember(styleState, isDark, look) {
+        val basePalette = if (!styleState.dynamicEnabled) {
             if (isDark) FaserfDesktopPalette.MidnightDark else FaserfDesktopPalette.Daylight
         } else {
             val seed = MaterialYouTonalEngine.resolveSeedArgb(styleState.style)
@@ -118,7 +124,7 @@ fun DesktopSuperAppTheme(
                 background = Color(p.background),
                 surface = Color(p.surfaceContainerLow),
                 surfaceElevated = Color(p.surfaceContainerHigh),
-                glassSurface = Color(p.surfaceContainer).copy(alpha = if (isDark) 0.86f else 0.92f),
+                glassSurface = Color(p.surfaceContainer).copy(alpha = if (isDark) look.defaultTintAlpha else 0.92f),
                 hairline = Color(p.outlineVariant).copy(alpha = 0.55f),
                 text = Color(p.onBackground),
                 textMuted = Color(p.onSurfaceVariant),
@@ -129,8 +135,26 @@ fun DesktopSuperAppTheme(
                 isDark = isDark,
             )
         }
+        when (look) {
+            FaserfEcosystemLook.OLED_BLACKOUT -> basePalette.copy(
+                background = Color(FaserfOledColors.Bg),
+                surface = Color(FaserfOledColors.Surface),
+                surfaceElevated = Color(FaserfOledColors.Surface2),
+                glassSurface = Color(FaserfOledColors.Surface),
+                hairline = Color(FaserfOledColors.Border),
+            )
+            FaserfEcosystemLook.CLASSIC_EXPRESSIVE -> basePalette.copy(
+                glassSurface = basePalette.surfaceElevated.copy(alpha = 0.96f),
+            )
+            FaserfEcosystemLook.IMMERSIVE_MESH -> basePalette.copy(
+                glassSurface = basePalette.surface.copy(alpha = if (isDark) 0.64f else 0.84f),
+            )
+            FaserfEcosystemLook.LIQUID_GLASS -> basePalette
+        }
     }
-    FaserfDesktopTheme(palette = palette, tvMode = tvMode, content = content)
+    CompositionLocalProvider(LocalDesktopEcosystemLook provides look) {
+        FaserfDesktopTheme(palette = palette, tvMode = tvMode, content = content)
+    }
 }
 
 @Composable

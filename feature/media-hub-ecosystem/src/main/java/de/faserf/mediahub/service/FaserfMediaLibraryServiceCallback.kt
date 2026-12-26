@@ -19,7 +19,9 @@ import de.faserf.mediacore.sync.MusicSourceProvider
 import de.faserf.mediacore.sync.PlaybackTrack
 import de.faserf.mediahub.controller.FaserfPlaybackController
 import de.faserf.mediahub.controller.refreshRadioTop
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.util.concurrent.ConcurrentHashMap
 
 internal data class DspCommandRequest(
     val enabled: Boolean,
@@ -230,14 +232,35 @@ internal class FaserfLibraryCallback(
         return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(pageSlice.map { toMediaItem(ctrl, it) }), params))
     }
 
+    private val remoteSearchCache = ConcurrentHashMap<String, List<PlaybackTrack>>()
+
     override fun onSearch(
         session: MediaLibraryService.MediaLibrarySession,
         browser: MediaSession.ControllerInfo,
         query: String,
         params: MediaLibraryService.LibraryParams?,
     ): ListenableFuture<LibraryResult<Void>> {
-        val count = filterTracksByQuery(controllerProvider(), query).size
-        session.notifySearchResultChanged(browser, query, count, params)
+        val ctrl = controllerProvider()
+        val key = query.trim().lowercase()
+        val localCount = filterTracksByQuery(ctrl, query).size
+        session.notifySearchResultChanged(browser, query, localCount, params)
+        if (key.isNotEmpty()) {
+            ctrl.scope.launch {
+                val remote = runCatching {
+                    ctrl.multiProviderApi.searchFiltered(
+                        query = query.trim(),
+                        provider = ctrl.uiState.value.activeProviderFilter.let {
+                            MusicSourceProvider.fromRaw(it.name)
+                        },
+                    )
+                }.getOrDefault(emptyList())
+                if (remote.isNotEmpty()) {
+                    remoteSearchCache[key] = remote
+                    val merged = (remote + filterTracksByQuery(ctrl, query)).distinctBy { it.id }
+                    session.notifySearchResultChanged(browser, query, merged.size, params)
+                }
+            }
+        }
         return Futures.immediateFuture(LibraryResult.ofVoid(params))
     }
 
@@ -250,7 +273,9 @@ internal class FaserfLibraryCallback(
         params: MediaLibraryService.LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
         val ctrl = controllerProvider()
-        val matches = filterTracksByQuery(ctrl, query)
+        val key = query.trim().lowercase()
+        val remote = remoteSearchCache[key].orEmpty()
+        val matches = (remote + filterTracksByQuery(ctrl, query)).distinctBy { it.id }
         val safePageSize = pageSize.coerceIn(1, 100)
         val fromIdx = (page * safePageSize).coerceAtLeast(0)
         val slice = if (fromIdx < matches.size) matches.subList(fromIdx, (fromIdx + safePageSize).coerceAtMost(matches.size)) else emptyList()

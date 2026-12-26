@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.tvremote.pc
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.Monitor
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -25,16 +27,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import de.faserf.designsystem.shell.FaserfVirtualAppShell
+import de.faserf.designsystem.shell.FaserfVirtualTab
+import de.faserf.designsystem.tokens.FaserfEcoAccents
 import kotlinx.coroutines.launch
 
 /**
- * Adaptive Phone touch + Android TV D-Pad screen for Companion v2 Windows PC remote control.
+ * Adaptive Phone touch + Android TV D-Pad screen for Companion v2 Windows PC remote control,
+ * hosted inside the unified [FaserfVirtualAppShell] and Material 3 design tokens.
  */
 @Composable
 fun WindowsPcRemoteScreen(
@@ -51,8 +55,6 @@ fun WindowsPcRemoteScreen(
     val state by ownedController.state.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
     var showPairingDialog by remember { mutableStateOf(false) }
-
-    BackHandler(onBack = onBack)
 
     LaunchedEffect(initialHost) {
         val cleanHost = initialHost?.trim().orEmpty()
@@ -76,8 +78,8 @@ fun WindowsPcRemoteScreen(
     DisposableEffect(lifecycleOwner, ownedController) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> ownedController.stopLivePolling()
-                Lifecycle.Event.ON_DESTROY -> ownedController.stopLivePolling()
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_DESTROY ->
+                    ownedController.stopLivePolling()
                 else -> Unit
             }
         }
@@ -91,54 +93,52 @@ fun WindowsPcRemoteScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(PcRemotePalette.Background),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(PcRemotePalette.Surface)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PcRemoteButton("Back", isTv = isTv, onClick = onBack)
-                Column {
-                    Text(
-                        "Windows PC Remote",
-                        color = PcRemotePalette.TextPrimary,
-                        fontSize = if (isTv) 20.sp else 17.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        state.selectedEndpoint?.let { "${it.deviceName} · ${it.host}:${it.port}" } ?: "No PC paired",
-                        color = PcRemotePalette.TextSecondary,
-                        fontSize = 12.sp,
-                    )
-                }
-            }
+    val tabs = remember {
+        PcRemoteTab.entries.map { tab ->
+            FaserfVirtualTab(
+                id = tab.name,
+                label = tab.label,
+                icon = when (tab) {
+                    PcRemoteTab.SCREEN -> Icons.Rounded.Monitor
+                    PcRemoteTab.WINDOWS -> Icons.Rounded.Apps
+                    PcRemoteTab.SHELL_FILES -> Icons.Rounded.Terminal
+                    PcRemoteTab.SYSTEM -> Icons.Rounded.Settings
+                },
+            )
+        }
+    }
+    val cs = MaterialTheme.colorScheme
+
+    FaserfVirtualAppShell(
+        title = "Windows PC Remote",
+        subtitle = state.selectedEndpoint?.let { "${it.deviceName} · ${it.host}:${it.port}" } ?: "No PC paired",
+        accentColor = FaserfEcoAccents.Infra.accent,
+        isTv = isTv,
+        onBack = onBack,
+        tabs = tabs,
+        selectedTabId = state.activeTab.name,
+        onSelectTab = { id ->
+            PcRemoteTab.entries.firstOrNull { it.name == id }?.let(ownedController::selectTab)
+        },
+        headerBadgeSlot = if (state.actionFeedback.isNotBlank()) {
+            { PcRemoteBadge(state.actionFeedback.take(28), cs.primary) }
+        } else null,
+        actions = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (state.actionFeedback.isNotBlank()) {
-                    PcRemoteBadge(state.actionFeedback.take(28), PcRemotePalette.Accent)
-                }
                 PcRemoteButton(
-                    text = if (state.isPaired) "Pair / Add PC" else "Pair PC",
+                    text = if (state.isPaired) "Pair / Add" else "Pair PC",
                     isTv = isTv,
-                    containerColor = PcRemotePalette.Accent.copy(alpha = 0.22f),
-                    accentBorder = PcRemotePalette.Accent,
+                    containerColor = cs.primaryContainer,
+                    accentBorder = cs.primary,
+                    contentColor = cs.onPrimaryContainer,
                     onClick = { showPairingDialog = true },
                 )
             }
-        }
-
+        },
+    ) {
         if (state.endpoints.isNotEmpty()) {
             LazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(PcRemotePalette.Background),
+                modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -147,29 +147,12 @@ fun WindowsPcRemoteScreen(
                     PcRemoteButton(
                         text = "${ep.deviceName}${if (ep.isPaired) " ●" else " ○"}",
                         isTv = isTv,
-                        containerColor = if (active) PcRemotePalette.Accent.copy(alpha = 0.25f) else PcRemotePalette.Surface,
-                        accentBorder = if (active) PcRemotePalette.Accent else PcRemotePalette.Border,
+                        containerColor = if (active) cs.primaryContainer else cs.surfaceContainerHigh,
+                        accentBorder = if (active) cs.primary else cs.outlineVariant,
+                        contentColor = if (active) cs.onPrimaryContainer else cs.onSurface,
                         onClick = { ownedController.selectEndpoint(ep.id) },
                     )
                 }
-            }
-        }
-
-        LazyRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(PcRemoteTab.entries) { tab ->
-                val active = state.activeTab == tab
-                PcRemoteButton(
-                    text = tab.label,
-                    isTv = isTv,
-                    containerColor = if (active) PcRemotePalette.Accent.copy(alpha = 0.28f) else PcRemotePalette.Surface,
-                    accentBorder = if (active) PcRemotePalette.Accent else PcRemotePalette.Border,
-                    onClick = { ownedController.selectTab(tab) },
-                )
             }
         }
 

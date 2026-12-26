@@ -33,6 +33,8 @@ def test_resolve_upstream_routes_media_and_hermes() -> None:
     assert resolve_upstream("/api/backups/list", media, hermes) == ("media_hub", media)
     assert resolve_upstream("/api/v1/group-sessions", media, hermes) == ("media_hub", media)
     assert resolve_upstream("/api/v1/podcasts", media, hermes) == ("media_hub", media)
+    assert resolve_upstream("/api/v1/podcasts/subscriptions", media, hermes) == ("media_hub", media)
+    assert resolve_upstream("/v2/relay", media, hermes) == ("media_hub", media)
     assert resolve_upstream("/api/ws/watch-party/v2", media, hermes) == ("media_hub", media)
     assert resolve_upstream("/api/ws/playback", media, hermes) == ("media_hub", media)
     assert resolve_upstream("/ws/playback", media, hermes) == ("media_hub", media)
@@ -179,5 +181,25 @@ def test_gateway_returns_200_degraded_when_hermes_disabled() -> None:
                 os.environ.pop("HUB_ENABLE_HERMES", None)
             else:
                 os.environ["HUB_ENABLE_HERMES"] = saved
+
+    asyncio.run(run())
+
+
+def test_gateway_proxies_v2_relay_to_media_hub() -> None:
+    async def run() -> None:
+        upstream = web.Application()
+
+        async def handle_relay(request: web.Request) -> web.Response:
+            return web.json_response({"ok": True, "path": request.path, "service": "media_hub"})
+
+        upstream.router.add_get("/v2/relay", handle_relay)
+        async with TestServer(upstream) as upstream_srv:
+            media_url = str(upstream_srv.make_url("")).rstrip("/")
+            gw = create_gateway_app(media_url=media_url, hermes_url="http://127.0.0.1:1")
+            async with TestClient(TestServer(gw)) as client:
+                resp = await client.get("/v2/relay")
+                assert resp.status == 200
+                body = await resp.json()
+                assert body == {"ok": True, "path": "/v2/relay", "service": "media_hub"}
 
     asyncio.run(run())

@@ -74,6 +74,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -113,14 +114,14 @@ internal fun shouldCollapseActiveTab(isActive: Boolean, isFocused: Boolean = fal
 internal fun topBarGradientStops(isScrolled: Boolean): Array<Pair<Float, Color>> =
     if (isScrolled) {
         arrayOf(
-            0.0f to Color(0x8C020617),
-            0.60f to Color(0x3D020617),
+            0.0f to Color.Black.copy(alpha = 0.55f),
+            0.60f to Color.Black.copy(alpha = 0.24f),
             1.0f to Color.Transparent,
         )
     } else {
         arrayOf(
-            0.0f to Color(0x55020617),
-            0.60f to Color(0x1C020617),
+            0.0f to Color.Black.copy(alpha = 0.33f),
+            0.60f to Color.Black.copy(alpha = 0.11f),
             1.0f to Color.Transparent,
         )
     }
@@ -159,6 +160,8 @@ fun GoogleTvTopTabs(
     nowPlayingTitle: String = "",
     nowPlayingPlaying: Boolean = false,
     onOpenNowPlaying: () -> Unit = {},
+    nowPlayingEnvelope: de.faserf.designsystem.media.NowPlayingEnvelope? = null,
+    onOpenQuickRemote: (() -> Unit)? = null,
     notificationCount: Int = 0,
     onOpenNotifications: () -> Unit = {},
     clock24: Boolean = true,
@@ -302,8 +305,8 @@ fun GoogleTvTopTabs(
                     val isSlotUnavailable = unavailableHint != null
                     val bgColor by animateColorAsState(
                         targetValue = when {
-                            isSlotFocused -> Color(0xF2FFFFFF)
-                            isSlotActive -> Color(0x26FFFFFF)
+                            isSlotFocused -> M3Theme.colorScheme.inverseSurface.copy(alpha = 0.95f)
+                            isSlotActive -> Color.White.copy(alpha = 0.15f)
                             else -> Color.Transparent
                         },
                         animationSpec = FaserfMotion.tabPill(),
@@ -311,9 +314,9 @@ fun GoogleTvTopTabs(
                     )
                     val labelColor by animateColorAsState(
                         targetValue = when {
-                            isSlotFocused -> Color(0xFF0B1120)
+                            isSlotFocused -> M3Theme.colorScheme.inverseOnSurface
                             isSlotActive -> Color.White
-                            else -> Color(0xCCE2E8F0)
+                            else -> Color.White.copy(alpha = 0.80f)
                         },
                         animationSpec = FaserfMotion.tabPill(),
                         label = "slotColor_${slot.id}",
@@ -339,8 +342,8 @@ fun GoogleTvTopTabs(
                             colors = ClickableSurfaceDefaults.colors(
                                 containerColor = bgColor,
                                 contentColor = labelColor,
-                                focusedContainerColor = Color(0xF2FFFFFF),
-                                focusedContentColor = Color(0xFF0B1120),
+                                focusedContainerColor = M3Theme.colorScheme.inverseSurface.copy(alpha = 0.95f),
+                                focusedContentColor = M3Theme.colorScheme.inverseOnSurface,
                             ),
                             border = ClickableSurfaceDefaults.border(
                                 border = Border.None,
@@ -377,12 +380,12 @@ fun GoogleTvTopTabs(
                             DropdownMenu(
                                 expanded = showOverflowMenu,
                                 onDismissRequest = { showOverflowMenu = false },
-                                modifier = Modifier.tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(14.dp), baseFill = Color(0xF20F172A)),
+                                modifier = Modifier.tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(14.dp), baseFill = M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f)),
                             ) {
                                 slot.subTabs.forEach { extra ->
                                     DropdownMenuItem(
-                                        text = { Text(extra.label, color = if (extra == selected) Color.White else Color(0xCBD5E1FF)) },
-                                        leadingIcon = { Icon(extra.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) },
+                                        text = { Text(extra.label, color = if (extra == selected) M3Theme.colorScheme.onSurface else M3Theme.colorScheme.onSurfaceVariant) },
+                                        leadingIcon = { Icon(extra.icon, contentDescription = null, tint = M3Theme.colorScheme.onSurface, modifier = Modifier.size(18.dp)) },
                                         onClick = {
                                             showOverflowMenu = false
                                             onSelect(extra)
@@ -405,6 +408,25 @@ fun GoogleTvTopTabs(
                         icon = Icons.AutoMirrored.Filled.Input,
                         desc = "HDMI / TV Inputs",
                         onClick = onOpenTvInputs,
+                    )
+                }
+                if (showMiniPlayer && nowPlayingEnvelope?.isActive == true) {
+                    de.faserf.designsystem.media.FaserfOmnipresentMiniPlayer(
+                        envelope = nowPlayingEnvelope,
+                        presentation = de.faserf.designsystem.media.MiniPlayerPresentation.TV_TOP_PILL,
+                        onOpenPlayer = onOpenNowPlaying,
+                        onTogglePlayPause = {
+                            if (nowPlayingEnvelope.source == de.faserf.designsystem.media.NowPlayingSource.MUSIC) {
+                                playbackController?.togglePlayPause()
+                            } else onOpenNowPlaying()
+                        },
+                        onOpenQuickRemote = onOpenQuickRemote,
+                    )
+                } else if (onOpenQuickRemote != null) {
+                    MinimalIconButton(
+                        icon = androidx.compose.material.icons.Icons.Default.SettingsRemote,
+                        desc = "Quick Remote",
+                        onClick = onOpenQuickRemote,
                     )
                 }
                 Box {
@@ -437,13 +459,13 @@ fun GoogleTvTopTabs(
                         onClick = { onSelect(sub) },
                         shape = ClickableSurfaceDefaults.shape(CircleShape),
                         colors = ClickableSurfaceDefaults.colors(
-                            containerColor = if (active) Color(0x38FFFFFF) else Color(0x18FFFFFF),
-                            contentColor = if (active) Color.White else Color(0xB8E2E8F0),
-                            focusedContainerColor = Color(0xE6FFFFFF),
-                            focusedContentColor = Color(0xFF0B1120),
+                            containerColor = if (active) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.09f),
+                            contentColor = if (active) Color.White else Color.White.copy(alpha = 0.72f),
+                            focusedContainerColor = M3Theme.colorScheme.inverseSurface.copy(alpha = 0.90f),
+                            focusedContentColor = M3Theme.colorScheme.inverseOnSurface,
                         ),
                         border = ClickableSurfaceDefaults.border(
-                            border = if (active) Border(BorderStroke(0.8.dp, Color(0x70FFFFFF)), shape = CircleShape) else Border.None,
+                            border = if (active) Border(BorderStroke(0.8.dp, Color.White.copy(alpha = 0.44f)), shape = CircleShape) else Border.None,
                             focusedBorder = Border(BorderStroke(1.dp, Color.White), shape = CircleShape),
                         ),
                         modifier = Modifier.height(30.dp),

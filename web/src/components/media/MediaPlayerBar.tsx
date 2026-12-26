@@ -1,9 +1,14 @@
-import { Cast, Heart, ListMusic, PlaySquare, Sliders, Volume2, VolumeX } from "lucide-react";
+import { useState } from "react";
+import { Cast, Heart, ListMusic, PlaySquare, Sliders, Tv, Volume2, VolumeX } from "lucide-react";
 import { FloatingMiniPlayer } from "@faserf/addon-ui";
 import { useMediaPlayer } from "../../media/MediaPlayerContext";
+import { apiFetch } from "../../lib/api";
+import { FloatingRemoteDrawer } from "../remote/FloatingRemoteDrawer";
 
 export function MediaPlayerBar({ variant = "pill" }: { variant?: "pill" | "bar" }) {
   const mp = useMediaPlayer();
+  const [remoteOpen, setRemoteOpen] = useState(false);
+  const [tvEntity, setTvEntity] = useState("remote.living_room_tv");
   if (!mp.currentTrack) return null;
 
   const isLiked = mp.likedIds.has(mp.currentTrack.id);
@@ -11,6 +16,7 @@ export function MediaPlayerBar({ variant = "pill" }: { variant?: "pill" | "bar" 
   const progressRatio = isRadio ? 0 : mp.durationSec > 0 ? mp.positionSec / mp.durationSec : 0;
 
   return (
+    <>
     <FloatingMiniPlayer
       dataTestId="media-player-bar"
       variant={variant}
@@ -31,7 +37,7 @@ export function MediaPlayerBar({ variant = "pill" }: { variant?: "pill" | "bar" 
             aria-label="Toggle like"
             onClick={() => void mp.toggleLike(mp.currentTrack!)}
             className={`grid min-h-[40px] min-w-[40px] place-items-center rounded-full transition hover:bg-[var(--faserf-glass-surface-2)] ${
-              isLiked ? "text-rose-400" : "text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
+              isLiked ? "text-err" : "text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
             }`}
           >
             <Heart className="h-4 w-4" fill={isLiked ? "currentColor" : "none"} />
@@ -65,6 +71,14 @@ export function MediaPlayerBar({ variant = "pill" }: { variant?: "pill" | "bar" 
           </button>
           <button
             type="button"
+            aria-label="Open Quick Remote"
+            onClick={() => setRemoteOpen(true)}
+            className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full text-[var(--faserf-text-muted)] transition hover:bg-[var(--faserf-glass-surface-2)] hover:text-[var(--faserf-text)]"
+          >
+            <Tv className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
             aria-label="Cast"
             onClick={() => mp.setCastModalOpen(true)}
             className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full text-[var(--faserf-text-muted)] transition hover:bg-[var(--faserf-glass-surface-2)] hover:text-[var(--faserf-text)]"
@@ -92,5 +106,19 @@ export function MediaPlayerBar({ variant = "pill" }: { variant?: "pill" | "bar" 
         </>
       }
     />
+    <FloatingRemoteDrawer
+      open={remoteOpen}
+      onClose={() => setRemoteOpen(false)}
+      tvEntity={tvEntity}
+      onChangeTvEntity={setTvEntity}
+      onTvCommand={(command) => {
+        void apiFetch("./api/v1/remote/command", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ entity_id: tvEntity, command }),
+        }).catch(() => undefined);
+      }}
+    />
+    </>
   );
 }

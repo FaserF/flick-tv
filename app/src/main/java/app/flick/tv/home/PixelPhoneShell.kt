@@ -400,6 +400,11 @@ fun PixelPhoneShell(
                                                     }
                                                 },
                                                 onDragStateChanged = { draggingTile = it },
+                                                smartWidgetContext = PhoneSmartWidgetContext(
+                                                    haEntities = haEntities, weather = weather, playbackController = playbackController, onToggleHaEntity = { e -> scope.launch { ecosystem?.haLiveRepo?.toggle(e.entityId) } },
+                                                    onOpenSmartHome = { oneHandPulledDown = false; showSmartHomeSheet = true }, onOpenMediaPlayer = { oneHandPulledDown = false; playerExpanded = true }, onOpenMediaHub = onOpenMediaHub,
+                                                    onOpenCinemaItem = onOpenCinemaItem, onOpenHermes = onOpenHermes, onOpenSettings = onOpenSettings, onOpenDiscover = { scope.launch { pagerState.animateScrollToPage(0) } }, onOpenAtAGlance = { oneHandPulledDown = false; showSmartHomeSheet = true }, onOpenOverlay = { ov -> ecosystem?.openOverlay(ov) },
+                                                ),
                                             )
                                         }
                                         if (!isBubble) PhonePageIndicatorRow(
@@ -408,8 +413,9 @@ fun PixelPhoneShell(
                                             onSelectPagerPage = { idx -> PhoneHaptics.tick(view); scope.launch { pagerState.animateScrollToPage(idx) } },
                                         )
                                         if (showHomeChromeLocal && !isBubble) {
+                                            if (ecosystem != null && !editMode) PixelPhoneUnifiedNowPlayingDock(ecosystem = ecosystem)
                                             PhoneHomeFooterCluster(
-                                                editMode = editMode, playbackController = playbackController, glassTier = glassTier,
+                                                editMode = editMode, playbackController = if (ecosystem != null) null else playbackController, glassTier = glassTier,
                                                 workspace = workspace, currentWorkspacePage = (pagerState.currentPage - minusOneOffset).coerceAtLeast(0),
                                                 effectiveCols = effectiveCols, effectiveRows = effectiveRows, useSideDockRail = viewportMetrics.useSideDockRail,
                                                 minusOneProgressProvider = minusOneProgressProvider,

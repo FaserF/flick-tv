@@ -121,7 +121,8 @@ internal fun TvShellCoordinator(
     var isSoftIdle by remember { mutableStateOf(false) }
     var isDeepIdle by remember { mutableStateOf(false) }
     var showGoogleTvSearch by remember { mutableStateOf(false) }
-    val modalBlockingHome = isTvHomeFocusBlocked(showGoogleTvSearch, showNowPlaying, showNotificationsDrawer, showTvInputsDialog, qrCard != null, selectedMediaDetail != null)
+    val handoffModalOpen = rememberHandoffModalOpen(ecosystem)
+    val modalBlockingHome = isTvHomeFocusBlocked(showGoogleTvSearch, showNowPlaying, showNotificationsDrawer, showTvInputsDialog, qrCard != null, selectedMediaDetail != null, configurePromptTarget != null, handoffModalOpen)
     LaunchedEffect(searchShortcutVersion) { if (searchShortcutVersion > 0) { markUserActivity(); showGoogleTvSearch = true } }
     LaunchedEffect(showGoogleTvSearch) { if (!showGoogleTvSearch && !modalBlockingHome) focusTabAction?.invoke() }
     LaunchedEffect(isDeepIdle) { app.flick.tv.platform.TvIdlePowerController.setIdle(isDeepIdle) }
@@ -448,6 +449,8 @@ internal fun TvShellCoordinator(
                 showMiniPlayer = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubMiniPlayerEnabled,
                 nowPlayingTitle = miniPlayer.second, nowPlayingPlaying = miniPlayer.third,
                 onOpenNowPlaying = { onShowNowPlaying(true) },
+                nowPlayingEnvelope = if (playbackReady) app.flick.tv.media.rememberActiveNowPlayingEnvelope(ecosystem) else null,
+                onOpenQuickRemote = { TvRemoteSessionCoordinator.toggleFloatingRemote() },
                 notificationCount = smartFeed.count { it.id == "ha_alert" || it.id == "ha_calendar" || it.id.startsWith("hub_") },
                 onOpenNotifications = { onShowNotificationsDrawer(true) },
                 clock24 = state.settings.clock24, showWeather = state.settings.showWeather, weather = state.weather,

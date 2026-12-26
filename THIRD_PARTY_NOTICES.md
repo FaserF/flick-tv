@@ -69,15 +69,27 @@ open-source device lists (Universal Android Debloater / community TV remote proj
 `tellyscope` community lists) solely as runtime metadata references and remain subject to their
 respective upstream licenses. No trademarked branding is used in the application UI or code.
 
-## Clean-Room UI/UX Design Inspiration
+## Clean-Room UI/UX Design Inspiration & Feature Parity
 
-The unified floating glass navigation, waveform scrubber, media showcase, and TV companion layouts
-are original clean-room implementations inspired by the following open-source projects:
+The unified floating glass navigation, waveform scrubber, media showcase, DSP/beat-grid pipeline,
+Watch Together relay, and TV companion layouts are original clean-room `GPL-3.0-only` implementations
+inspired by the following open-source projects (zero `AGPL-3.0` code copied):
 
-- **Revera** (`caruno-git/Revera`): floating pill navigation bar, immersive/dark toggle, and sound-wave progress scrubber patterns.
+- **Revera** (`caruno-git/Revera`, GPL-3.0): 4-mode visual looks (`Liquid Glass`, `Immersive Mesh`,
+  `OLED Blackout`, `Classic Expressive`), multi-scheme `theme.json`, waveform scrubber, synced lyrics,
+  and offline/radio architecture.
+- **Spotishit** (`obeliskbots/spotishit`, AGPL-3.0 — architectural inspiration only): clean-room
+  `GPL-3.0-only` implementations of 24-scene PCM DSP, K-weighted LUFS leveling, 2048-FFT spectral
+  lossless verification, beat-grid DJ transitions, Replay stats, AI DJ hooks, and podcast integration.
 - **Jellyfin Android TV** (`jellyfin/jellyfin-androidtv`): ClearLogo hero spotlight, media-row hierarchy, and 10-ft D-Pad browsing ergonomics.
-- **Plezy V3** (`edde746/plezy`): pro video OSD header (`Ends at` time), split Audio/Subtitle selector, content strip drawer, and hold-to-2x speed UX.
-- **Tellyscope** (`man15h/tellyscope`): 4-tab TV companion structure (Control, Apps, Cast & Files, Toolkit & Care) with protected-package debloat and restore history.
+- **Plezy V3** (`edde746/plezy`, GPL-3.0): `relay_protocol.json` v2 Watch Together, cross-server title
+  resolution, Live TV tuner open/heartbeat/close, `SubtitleLift`, preview-commit scrubbing, `UpNextPrompt`
+  input-interrupt, 15s subtitle polling, Video Zoom (`50–200%`), File Info sheet, `Show Link` QR, SAF
+  downloads, 4-scope sync rules, and desktop refresh-rate matching.
+- **Tellyscope** (`man15h/tellyscope`, GPL-3.0): hybrid `:8765` Companion + Android 11+ Wireless ADB
+  TLS/SPAKE2 pairing, MD5 fingerprint, 330+ offline `tellyscope-devices` `reports` matcher, 7 Safety
+  Rules, `AXML` sideload inspector, Home launcher switcher, 2-sample CPU delta, DoT DNS rollback, and
+  dual-path Screen+Audio Cast.
 
 ## Existing Application Components
 

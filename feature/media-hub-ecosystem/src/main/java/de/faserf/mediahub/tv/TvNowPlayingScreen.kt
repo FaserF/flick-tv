@@ -189,8 +189,11 @@ fun TvNowPlayingScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        "${ui.track?.artist.orEmpty()}  •  ${ui.codecBadge}",
-                        color = Color(0xCCCBD5E1),
+                        listOfNotNull(
+                            ui.track?.artist?.takeIf { it.isNotBlank() },
+                            ui.codecBadge.takeIf { it.isNotBlank() },
+                        ).joinToString("  •  "),
+                        color = M3ExpressiveTokens.OnSurfaceMuted.copy(alpha = 0.80f),
                         fontSize = 15.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -248,18 +251,19 @@ fun TvNowPlayingScreen(
                     modifier = Modifier.graphicsLayer { alpha = chromeAlpha },
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    de.faserf.mediahub.phone.MusicStatsForNerdsHud(controller = controller)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Surface(
                                 onClick = { controller.sendUniversalHandoff("phone") },
                                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                                 colors = ClickableSurfaceDefaults.colors(
-                                    containerColor = Color(0x55141822),
+                                    containerColor = M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.33f),
                                     contentColor = Color.White,
                                     focusedContainerColor = FaserfTvTokens.FocusFill,
                                     focusedContentColor = FaserfTvTokens.FocusInverseText,
                                 ),
                                 border = ClickableSurfaceDefaults.border(
-                                    border = Border(BorderStroke(1.dp, Color(0x3338BDF8)), shape = RoundedCornerShape(999.dp)),
+                                    border = Border(BorderStroke(1.dp, M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.20f)), shape = RoundedCornerShape(999.dp)),
                                     focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, Color.White), shape = RoundedCornerShape(999.dp)),
                                 ),
                             ) {
@@ -276,13 +280,13 @@ fun TvNowPlayingScreen(
                                 onClick = { controller.startTogetherForCurrentTrack() },
                                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
                                 colors = ClickableSurfaceDefaults.colors(
-                                    containerColor = Color(0x55141822),
+                                    containerColor = M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.33f),
                                     contentColor = Color.White,
                                     focusedContainerColor = FaserfTvTokens.FocusFill,
                                     focusedContentColor = FaserfTvTokens.FocusInverseText,
                                 ),
                                 border = ClickableSurfaceDefaults.border(
-                                    border = Border(BorderStroke(1.dp, Color(0x332DD4BF)), shape = RoundedCornerShape(999.dp)),
+                                    border = Border(BorderStroke(1.dp, M3ExpressiveTokens.AccentSecondary.copy(alpha = 0.20f)), shape = RoundedCornerShape(999.dp)),
                                     focusedBorder = Border(BorderStroke(FaserfTvTokens.FocusBorderDp.dp, Color.White), shape = RoundedCornerShape(999.dp)),
                                 ),
                             ) {
@@ -300,7 +304,7 @@ fun TvNowPlayingScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
-                                .tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(12.dp), baseFill = Color(0x440F172A))
+                                .tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(12.dp), baseFill = M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.27f))
                                 .padding(horizontal = 10.dp, vertical = 8.dp),
                         ) {
                             val qrPayload = if (ui.togetherRoomCode.isNotBlank()) {
@@ -332,7 +336,7 @@ fun TvNowPlayingScreen(
                 modifier = Modifier
                     .weight(0.55f)
                     .fillMaxHeight()
-                    .tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(20.dp), baseFill = Color(0x440B0F19)),
+                    .tvAdaptiveGlass(tier = tvTier, shape = RoundedCornerShape(20.dp), baseFill = M3ExpressiveTokens.SurfaceBase.copy(alpha = 0.27f)),
             ) {
                 if (showQueue) {
                     LazyColumn(modifier = Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -341,7 +345,7 @@ fun TvNowPlayingScreen(
                                 onClick = { controller.playTrack(track, ui.queue) },
                                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
                                 colors = ClickableSurfaceDefaults.colors(
-                                    containerColor = if (track.id == ui.track?.id) Color(0x4438BDF8) else Color(0x331E293B),
+                                    containerColor = if (track.id == ui.track?.id) M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.27f) else M3ExpressiveTokens.SurfaceContainer.copy(alpha = 0.20f),
                                     contentColor = Color.White,
                                     focusedContainerColor = FaserfTvTokens.FocusFill,
                                     focusedContentColor = FaserfTvTokens.FocusInverseText,
@@ -360,7 +364,7 @@ fun TvNowPlayingScreen(
                 } else {
                     if (ui.lyrics.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(stringResource(R.string.media_synced_lyrics_hint), color = Color(0x99CBD5E1), fontSize = 15.sp)
+                            Text(stringResource(R.string.media_synced_lyrics_hint), color = M3ExpressiveTokens.OnSurfaceMuted.copy(alpha = 0.60f), fontSize = 15.sp)
                         }
                     } else {
                         TvLiveKaraokeLyrics(controller = controller, lines = ui.lyrics)
@@ -415,7 +419,7 @@ private fun TvTransportBtn(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(CircleShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (primary) M3ExpressiveTokens.AccentPrimary else Color(0x55141822),
+            containerColor = if (primary) M3ExpressiveTokens.AccentPrimary else M3ExpressiveTokens.SurfaceContainerLow.copy(alpha = 0.33f),
             contentColor = if (primary) M3ExpressiveTokens.SurfaceBase else Color.White,
             focusedContainerColor = FaserfTvTokens.FocusFill,
             focusedContentColor = FaserfTvTokens.FocusInverseText,

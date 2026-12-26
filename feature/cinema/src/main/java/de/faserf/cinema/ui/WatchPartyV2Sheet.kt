@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -19,8 +20,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,17 +30,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.faserf.cinemaproto.sync.WatchPartyEvent
-import de.faserf.cinemaproto.sync.WatchPartyPlaybackState
+import de.faserf.cinema.state.WatchPartySessionCoordinator
+import de.faserf.cinemaproto.sync.RelayProtocolV2
 import de.faserf.cinemaproto.sync.WatchPartyRelayConfig
 import de.faserf.cinemaproto.sync.WatchPartyRelayV2Client
-import de.faserf.cinemaproto.sync.WatchPartyRoomState
 import de.faserf.designsystem.tokens.FaserfDarkColors
-import java.util.UUID
 
 /** Pure helper validating & preparing Open Watch Party v2 session inputs (JVM-testable). */
 object WatchPartyV2Helper {
-    const val MAX_PEERS: Int = WatchPartyRelayV2Client.MAX_PEERS
+    const val MAX_PEERS: Int = RelayProtocolV2.MAX_ROOM_SIZE
 
     fun normalizeCode(raw: String): String =
         WatchPartyRelayV2Client.normalizeRoomCode(raw.filter { it.isLetterOrDigit() })
@@ -66,59 +63,32 @@ object WatchPartyV2Helper {
 }
 
 /**
- * Self-hosted Open Watch Party v2 relay sheet backed by [WatchPartyRelayV2Client].
- * Supports 6-char room codes, up to 8 peers, room locking, atomic host transfer,
- * authenticated session resume, and live playback sync/chat events.
+ * Watch Party v2 sheet backed by process-scoped [WatchPartySessionCoordinator].
+ * Closing this dialog leaves the active room connected so playback stays synchronized.
  */
 @Composable
 fun WatchPartyV2Sheet(
     defaultRelayUrl: String = "",
     displayName: String = "Viewer",
-    initialPlayback: WatchPartyPlaybackState? = null,
-    onPlaybackSynced: ((WatchPartyPlaybackState) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
-    var relayUrl by remember { mutableStateOf(defaultRelayUrl) }
+    val selfHostedDefault = defaultRelayUrl.ifBlank { "/v2/relay" }
+    var relayUrl by remember { mutableStateOf(selfHostedDefault) }
     var roomCode by remember { mutableStateOf("") }
     var chatDraft by remember { mutableStateOf("") }
-    var statusText by remember { mutableStateOf<String?>(null) }
-    var chatFeed by remember { mutableStateOf<List<String>>(emptyList()) }
-    var activeClient by remember { mutableStateOf<WatchPartyRelayV2Client?>(null) }
-    val peerId = remember { "peer-${UUID.randomUUID().toString().take(8)}" }
-    val roomState: WatchPartyRoomState? = activeClient?.roomState?.collectAsState()?.value
 
-    LaunchedEffect(activeClient) {
-        val client = activeClient ?: return@LaunchedEffect
-        client.events.collect { ev ->
-            when (ev) {
-                is WatchPartyEvent.Connected -> statusText = "Connected to relay"
-                is WatchPartyEvent.RoomJoined -> statusText = "Joined room ${ev.state.roomCode} (${ev.state.peers.size}/${ev.state.maxPeers})"
-                is WatchPartyEvent.PeerJoined -> statusText = "${ev.peer.displayName} joined (${ev.peerCount} peers)"
-                is WatchPartyEvent.PeerLeft -> statusText = "Peer left (${ev.peerCount} remaining)"
-                is WatchPartyEvent.HostTransferred -> statusText = "Host transferred (epoch ${ev.hostEpoch})"
-                is WatchPartyEvent.RoomLockChanged -> statusText = if (ev.isLocked) "Room locked by host" else "Room unlocked"
-                is WatchPartyEvent.PlaybackSynced -> {
-                    if (ev.senderPeerId != peerId) onPlaybackSynced?.invoke(ev.playback)
-                }
-                is WatchPartyEvent.ChatMessage -> chatFeed = (chatFeed + "${ev.displayName}: ${ev.text}").takeLast(12)
-                is WatchPartyEvent.Error -> statusText = "Relay error (${ev.code}): ${ev.message}"
-                is WatchPartyEvent.Disconnected -> statusText = "Disconnected (${ev.reason})"
-                is WatchPartyEvent.SessionResumed -> statusText = "Session resumed (${ev.state.roomCode})"
-            }
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose { activeClient?.disconnect() }
-    }
+    val roomState by WatchPartySessionCoordinator.roomState.collectAsState()
+    val statusText by WatchPartySessionCoordinator.statusText.collectAsState()
+    val chatFeed by WatchPartySessionCoordinator.chatFeed.collectAsState()
+    val peerId = WatchPartySessionCoordinator.peerId
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = CinemaColors.SurfaceElevated,
         title = {
             Column {
-                Text("Open Watch Party v2", color = CinemaColors.TextPrimary, fontWeight = FontWeight.Bold)
-                Text("Self-hosted relay · max ${WatchPartyV2Helper.MAX_PEERS} peers", color = CinemaColors.TextMuted, fontSize = 11.sp)
+                Text("Watch Party v2", color = CinemaColors.TextPrimary, fontWeight = FontWeight.Bold)
+                Text("relay_protocol v2 · max ${WatchPartyV2Helper.MAX_PEERS} peers · persists on close", color = CinemaColors.TextMuted, fontSize = 11.sp)
             }
         },
         text = {
@@ -126,10 +96,22 @@ fun WatchPartyV2Sheet(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
             ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = relayUrl == selfHostedDefault,
+                        onClick = { relayUrl = selfHostedDefault },
+                        label = { Text("Self-Hosted") },
+                    )
+                    FilterChip(
+                        selected = relayUrl == WatchPartySessionCoordinator.PUBLIC_RELAY_URL,
+                        onClick = { relayUrl = WatchPartySessionCoordinator.PUBLIC_RELAY_URL },
+                        label = { Text("OpenWatchParty") },
+                    )
+                }
                 OutlinedTextField(
                     value = relayUrl,
                     onValueChange = { relayUrl = it },
-                    label = { Text("Self-Hosted Relay URL (wss://...)") },
+                    label = { Text("Relay WebSocket URL (/v2/relay)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -144,26 +126,14 @@ fun WatchPartyV2Sheet(
                     Button(
                         enabled = relayUrl.isNotBlank(),
                         onClick = {
-                            val code = roomCode.ifBlank { WatchPartyRelayV2Client.generateRoomCode() }
-                            roomCode = code
-                            activeClient?.disconnect()
-                            val client = WatchPartyRelayV2Client(WatchPartyV2Helper.buildConfig(relayUrl, peerId, displayName))
-                            client.connect()
-                            client.createRoom(code, initialPlayback = initialPlayback)
-                            activeClient = client
-                            statusText = "Creating room $code…"
+                            roomCode = WatchPartySessionCoordinator.createRoom(relayUrl, displayName, roomCode)
                         },
                         modifier = Modifier.weight(1f),
                     ) { Text("Create") }
                     OutlinedButton(
                         enabled = relayUrl.isNotBlank() && WatchPartyV2Helper.isValidCode(roomCode),
                         onClick = {
-                            activeClient?.disconnect()
-                            val client = WatchPartyRelayV2Client(WatchPartyV2Helper.buildConfig(relayUrl, peerId, displayName))
-                            client.connect()
-                            client.joinRoom(roomCode)
-                            activeClient = client
-                            statusText = "Joining $roomCode…"
+                            WatchPartySessionCoordinator.joinRoom(relayUrl, displayName, roomCode)
                         },
                         modifier = Modifier.weight(1f),
                     ) { Text("Join") }
@@ -174,7 +144,7 @@ fun WatchPartyV2Sheet(
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(
-                                    "Room ${rs.roomCode} · ${rs.peers.size}/${rs.maxPeers} peers",
+                                    "Room ${rs.sessionId} · ${rs.peers.size}/${rs.maxPeers} peers",
                                     color = CinemaColors.Accent,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -198,7 +168,7 @@ fun WatchPartyV2Sheet(
                                         fontSize = 12.sp,
                                     )
                                     if (rs.isHost(peerId) && peer.peerId != peerId) {
-                                        TextButton(onClick = { activeClient?.transferHost(peer.peerId) }) {
+                                        TextButton(onClick = { WatchPartySessionCoordinator.transferHost(peer.peerId) }) {
                                             Text("Transfer Host", fontSize = 11.sp)
                                         }
                                     }
@@ -211,7 +181,7 @@ fun WatchPartyV2Sheet(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text("Lock room admission", color = CinemaColors.TextMuted, fontSize = 12.sp)
-                                    Switch(checked = rs.isLocked, onCheckedChange = { activeClient?.setRoomLocked(it) })
+                                    Switch(checked = rs.isLocked, onCheckedChange = { WatchPartySessionCoordinator.setRoomLocked(it) })
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -224,9 +194,7 @@ fun WatchPartyV2Sheet(
                                 )
                                 TextButton(
                                     enabled = chatDraft.isNotBlank(),
-                                    onClick = {
-                                        if (activeClient?.sendChat(chatDraft) == true) chatDraft = ""
-                                    },
+                                    onClick = { if (WatchPartySessionCoordinator.sendChat(displayName, chatDraft)) chatDraft = "" },
                                 ) { Text("Send") }
                             }
                         }
@@ -243,9 +211,12 @@ fun WatchPartyV2Sheet(
             }
         },
         confirmButton = {
-            if (activeClient != null) {
-                TextButton(onClick = { activeClient?.disconnect(); activeClient = null; statusText = "Disconnected" }) {
-                    Text("Leave")
+            if (roomState != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (roomState?.isHost(peerId) == true) {
+                        TextButton(onClick = { WatchPartySessionCoordinator.endSession() }) { Text("End") }
+                    }
+                    TextButton(onClick = { WatchPartySessionCoordinator.leaveRoom() }) { Text("Leave") }
                 }
             }
         },

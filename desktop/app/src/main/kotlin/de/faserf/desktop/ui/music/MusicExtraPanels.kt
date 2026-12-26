@@ -64,8 +64,31 @@ fun MusicRightDockPanel(
         DesktopMusicApi.activeLyricIndex(adjustedMs, state.musicLyrics)
     }
 
+    val baseUrl = state.preferences.mediaHubBaseUrl
+    val currentTrack = musicState.currentTrack
+
     LaunchedEffect(activeLyricIdx) {
         if (activeLyricIdx >= 0) lyricsListState.animateScrollToItem(activeLyricIdx)
+    }
+    LaunchedEffect(currentTrack?.id, musicState.showTranslation, state.musicLyrics.size, baseUrl) {
+        if (musicState.showTranslation && state.musicLyrics.isNotEmpty() && baseUrl.isNotBlank()) {
+            val translated = musicCtl.parityClient.translateLyrics(
+                baseUrl = baseUrl,
+                lines = state.musicLyrics.map { it.text },
+                targetLang = "en",
+            )
+            musicCtl.setLyricsTranslations(translated)
+        } else if (!musicState.showTranslation) {
+            musicCtl.setLyricsTranslations(emptyList())
+        }
+    }
+    LaunchedEffect(currentTrack?.id, baseUrl) {
+        if (currentTrack != null && baseUrl.isNotBlank()) {
+            val meaning = musicCtl.parityClient.fetchSongMeaning(baseUrl, currentTrack.title, currentTrack.artist)
+            musicCtl.setSongMeaning(meaning)
+            val related = musicCtl.parityClient.fetchRelated(baseUrl, currentTrack.title, currentTrack.artist, currentTrack.album, currentTrack.id)
+            musicCtl.setRelatedCredits(related)
+        }
     }
 
     FaserfGlassCard(modifier = modifier) {
@@ -74,6 +97,7 @@ fun MusicRightDockPanel(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ProviderPill(tr("desk_music_lyrics"), dockTab == "lyrics") { dockTab = "lyrics" }
                     ProviderPill("${tr("desk_music_queue")} (${musicState.queue.size})", dockTab == "queue") { dockTab = "queue" }
+                    ProviderPill("Related", dockTab == "related") { dockTab = "related" }
                     ProviderPill("DSP", dockTab == "dsp") { dockTab = "dsp" }
                 }
                 if (dockTab == "queue" && musicState.queue.isNotEmpty()) {
@@ -86,6 +110,36 @@ fun MusicRightDockPanel(
                     music = musicCtl,
                     onApplyMpvProps = { props -> props.forEach { (k, v) -> controller.mpvHost.setProperty(k, v) } },
                 )
+
+                "related" -> {
+                    val rel = musicState.relatedCredits
+                    if (rel.primaryArtist.isNotBlank() || rel.album.isNotBlank()) {
+                        Text("Credits", color = DesktopColors.Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            listOfNotNull(
+                                rel.primaryArtist.takeIf { it.isNotBlank() }?.let { "Artist: $it" },
+                                rel.album.takeIf { it.isNotBlank() }?.let { "Album: $it" },
+                            ).joinToString(" · "),
+                            color = palette.textMuted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    if (rel.similarTracks.isEmpty()) {
+                        Text("No related tracks loaded yet.", color = palette.textMuted, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(rel.similarTracks, key = { "rel:${it.id}" }) { trk ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(trk.title, color = palette.text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                                        Text(trk.artist, color = palette.textMuted, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    TextButton(onClick = { musicCtl.playTrack(trk) }) { Text(tr("desk_play")) }
+                                }
+                            }
+                        }
+                    }
+                }
 
                 "lyrics" -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -104,6 +158,7 @@ fun MusicRightDockPanel(
                         LazyColumn(state = lyricsListState, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             itemsIndexed(state.musicLyrics) { idx, line ->
                                 val active = idx == activeLyricIdx
+                                val translatedLine = musicState.lyricsTranslations.getOrNull(idx).orEmpty()
                                 Column {
                                     Text(
                                         text = if (active) "▶ ${line.text}" else line.text,
@@ -111,11 +166,8 @@ fun MusicRightDockPanel(
                                         fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                                         style = if (active) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
                                     )
-                                    if (active && musicState.showRomanization) {
-                                        Text("Romanized: ${line.text}", color = DesktopColors.TextSubtle, style = MaterialTheme.typography.labelSmall)
-                                    }
-                                    if (active && musicState.showTranslation) {
-                                        Text("Translation synced via Media Hub", color = DesktopColors.AccentSecondary, style = MaterialTheme.typography.labelSmall)
+                                    if (musicState.showTranslation && translatedLine.isNotBlank() && translatedLine != line.text) {
+                                        Text(translatedLine, color = DesktopColors.AccentSecondary, style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                             }
@@ -172,10 +224,22 @@ fun MusicTogetherPanel(state: DesktopUiState, musicState: DesktopMusicUiState, m
             if (musicState.togetherRoomCode.isBlank()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(value = codeInput, onValueChange = { codeInput = it }, label = { Text("Room Code (blank to create)") }, singleLine = true, modifier = Modifier.weight(1f))
-                    Button(onClick = { musicCtl.joinOrCreateTogetherRoom(codeInput, state.preferences.receiverName) }) { Text("Start / Join") }
+                    Button(onClick = {
+                        musicCtl.joinOrCreateTogetherRoom(
+                            code = codeInput,
+                            displayName = state.preferences.receiverName,
+                            baseUrl = state.preferences.mediaHubBaseUrl,
+                        )
+                    }) { Text("Start / Join") }
+                }
+                if (musicState.togetherStatus.isNotBlank()) {
+                    Text(musicState.togetherStatus, color = DesktopColors.TextMuted, style = MaterialTheme.typography.labelSmall)
                 }
             } else {
                 Text("Active Room: ${musicState.togetherRoomCode}", color = DesktopColors.AccentSecondary, fontWeight = FontWeight.Bold)
+                if (musicState.togetherStatus.isNotBlank()) {
+                    Text(musicState.togetherStatus, color = DesktopColors.TextSubtle, style = MaterialTheme.typography.labelSmall)
+                }
                 Text("Connected Peers: ${musicState.togetherPeers.joinToString(", ")}", color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = musicCtl::leaveTogetherRoom) { Text("Leave Room") }
             }

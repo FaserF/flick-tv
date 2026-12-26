@@ -29,18 +29,10 @@ Glass Ambient Stage (`#070B14 -> #0B1220 -> #090E1A`) and Floating Liquid-Glass 
 
 - **Launcher Top Bar:** Consolidated to `Start · Media · Music · Home · Hermes · Widgets` with direct
   full-screen overlays and `0.dp` dead-zone inset.
-- **Music Hub:** `Home`, `Library`, `Radio`, `Studio` pill tabs + detached `Search` orb, `Immersive` /
-  `Classic Dark` look toggle, Artist & Collection detail screens, sound-wave scrubber with inline
-  SponsorBlock highlights, word-by-word karaoke lyrics, and OLED `#000000` blackout.
-- **Unified Media Hub & Pro Video OSD:** ClearLogo hero spotlight, merged `Continue Watching / Next Up`,
-  DE streaming badges, inline Seerr 4K/season requests, single-row Library toolbar with A–Z jump rail,
-  16:9 episode cards, live clock & `Ends at` OSD header, split Audio/Subtitle selector (`±50ms` offset),
-  in-player chapter strip drawer, hold-to-2x speed boost (touch & D-Pad), and universal
-  `faserf-app://play?type=movie|show&tmdb=...|imdb=...|tvdb=...` / `faserf-app://live?channel=...` links.
-- **TV Remote (4 Tabs):** `Control` (D-Pad/Touchpad/Pointer/Gamepad, Keyboard, Screen-Off audio),
-  `Apps` (installed apps + home launcher switcher), `Cast` (screen/audio cast, TV screenshot, file browser,
-  `.apk`/`.apks`/`.xapk`/`.apkm` sideload), and `Care` (vitals, DNS, cache trim, animation scale, guarded
-  ADB shell, protected-package debloat with undo/restore).
+- **Music Hub (Native Clean-Room + YT Music Parity):** 5 unified tabs (`Home` w/ `3×3` Speed Dial & Supermix/My Mix, `Samples` vertical feed, `Library`, `Radio & Podcasts` w/ Dynamic Radio Tuner & RSS/Atom/OPML Podcasts, `Studio & Replay`), 4-mode `FaserfEcosystemLook` (`Liquid Glass`, `Immersive Mesh`, `OLED Blackout`, `Classic Expressive`) with `FSL1-` shareable look codes, real 24-scene PCM DSP + Karaoke + LUFS + live 2048-FFT spectral verification, beat-grid bass-swap AutoMix, inline `Song ↔ Video` toggle, 3-tab Now Playing (`Up Next` | Studio `Lyrics` + live translation/Genius | `Related` & Credits), real Desktop equal-power dual-deck crossfade/sleep timer/Together WS, and Android Auto async search.
+- **Unified Media Hub & Pro Video OSD (Jellyfin/Emby V3 Parity):** ClearLogo hero spotlight, merged `Continue Watching / Next Up`, DE streaming badges, multi-source Explore (`Seerr`/`Trakt`/`AniList`/`MAL`/`Simkl`/`MDBList`), verbatim `relay_protocol.json` v2 Watch Together (`media_hub` `/v2/relay` default + `openwatch.party` federation & cross-server ID matching), Live TV tuner open/heartbeat/close + zapping, `SubtitleLift`, preview-commit D-Pad trickplay scrubbing, `UpNextPrompt` pause-freeze & input-interrupt, 15s subtitle polling, Video Zoom `50–200%`, File Info sheet, `Show Link` QR (`faserf-app://play?...`), SAF `DocumentFile` downloads + 4-scope sync rules, and desktop inline MPV sink + shader/font wiring + Windows AFR + Discord IPC.
+- **TV Remote (Hybrid Companion + Wireless ADB Parity):** Zero-config `:8765` Companion fast-path (`CompanionWsTransport` + `CompanionRestClient`) fused with pure-JVM Curve25519 SPAKE2 + TLS 1.3 `A_STLS` Wireless ADB, MD5 fingerprint, 10s rescan/port-follow/WoL, hold-to-repeat + pointer/gamepad modes, 65+ streaming dock, 2s live Now Playing & 2-sample CPU delta vitals, offline `protected.json` & community device `reports` matcher, Safety Rule 1 (`pm uninstall` on user apps only), `AXML` APK inspector, fixed `HomeLauncherSwitcher` (+ 1-tap SmartHome default), DoT DNS rollback, stateful shell, and dual-path Screen+Audio Cast (`PhoneScreenAudioCaptureService` ↔ `TvCastReceiverActivity`).
+- **Omnipresent Shell Integration:** `FaserfOmnipresentMiniPlayer` (`TV_TOP_PILL` / `PHONE_DOCK_ISLAND` / `OVERLAY_BAR`) merges Music, Video, Cinema IPC (`de.faserf.cinema.ACTION_PLAYBACK_STATE`), and system `MediaSession`; hoisted `FaserfHoistedTvPipHost` (live `TextureView`), `FaserfFloatingRemoteOverlay`, `UnifiedCoverAmbilightEffect`, and Web `FloatingRemoteDrawer`.
 
 ---
 
