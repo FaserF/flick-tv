@@ -1,0 +1,39 @@
+slug: routines
+name: Routine Studio
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Visual schedule builder for smart home routines, Quick Settings triggers, and multi-device scenes.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/routines
+kind: virtual_app
+category: smart_home
+virtual_app_id: routines
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:routines
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - virtual_app
+  - home_shelves
+  - connector_interface
+capabilities:
+  - virtual_app
+  - home_shelves
+  - connector_interface
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  sync_qs_tiles: true
+schema:
+  enabled: bool
+  sync_qs_tiles: bool
+secrets: []

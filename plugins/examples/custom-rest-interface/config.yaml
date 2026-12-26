@@ -1,0 +1,36 @@
+slug: custom-rest-interface
+name: Custom REST Interface
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Reference connector interface implementing onConnectorCards and onAction.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/examples/custom-rest-interface
+kind: interface
+category: examples
+virtual_app_id: 
+builtin: false
+default_enabled: true
+core_protected: false
+removable: true
+engine: js:custom-rest-interface
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - connector_interface
+capabilities:
+  - connector_interface
+  - settings_panel
+permissions:
+  - network
+allowed_domains:
+  - example.org
+options:
+  enabled: true
+  endpoint_url: ""
+schema:
+  enabled: bool
+  endpoint_url: url
+secrets: []

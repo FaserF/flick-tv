@@ -1,0 +1,11 @@
+configuration:
+  enabled:
+    name: Cloud-Telefon aktivieren
+    description: Konfigurieren Sie Cloud-Telefon aktivieren für Cloud-Telefon.
+  endpoint_url:
+    name: Endpunkt-URL
+    description: Konfigurieren Sie Endpunkt-URL für Cloud-Telefon.
+secrets:
+  auth_token:
+    name: Authentifizierungs-Token
+    description: Verschlüsselter Authentifizierungs-Token im Plattform-Tresor.

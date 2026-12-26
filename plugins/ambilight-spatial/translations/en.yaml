@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Enable Ambilight
+    description: Configure enable ambilight for Ambilight Spatial.
+  fps_limit:
+    name: Capture FPS Limit
+    description: Configure capture fps limit for Ambilight Spatial.

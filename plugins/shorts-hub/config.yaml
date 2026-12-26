@@ -1,0 +1,39 @@
+slug: shorts-hub
+name: Shorts Hub
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Native vertical feed for Shorts, Reels, and TikTok with configurable focus limits and wellbeing guardrails.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/shorts-hub
+kind: virtual_app
+category: media
+virtual_app_id: shorts
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:shorts-hub
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - virtual_app
+  - home_shelves
+  - media_provider
+capabilities:
+  - virtual_app
+  - home_shelves
+  - media_provider
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  daily_limit_minutes: 30
+schema:
+  enabled: bool
+  daily_limit_minutes: int(0,240)
+secrets: []

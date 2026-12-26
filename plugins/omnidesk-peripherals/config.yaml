@@ -1,0 +1,34 @@
+slug: omnidesk-peripherals
+name: OmniDesk & Peripherals
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Windows desktop workspace automation, XInput controller mapping, display profile switcher, and peripheral controls.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/omnidesk-peripherals
+kind: system_feature
+category: peripherals
+virtual_app_id: omnidesk
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:omnidesk-peripherals
+platforms:
+  - windows
+facets:
+  - virtual_app
+  - connector_interface
+capabilities:
+  - virtual_app
+  - connector_interface
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  enable_xinput: true
+schema:
+  enabled: bool
+  enable_xinput: bool
+secrets: []

@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Enable Routine Studio
+    description: Configure enable routine studio for Routine Studio.
+  sync_qs_tiles:
+    name: Sync Quick Settings Tiles
+    description: Configure sync quick settings tiles for Routine Studio.

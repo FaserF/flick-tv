@@ -1,0 +1,14 @@
+configuration:
+  enabled:
+    name: MQTT-Brücke aktivieren
+    description: Konfigurieren Sie MQTT-Brücke aktivieren für MQTT-Brücke.
+  broker_host:
+    name: Broker-Host
+    description: Konfigurieren Sie Broker-Host für MQTT-Brücke.
+  broker_port:
+    name: Broker-Port
+    description: Konfigurieren Sie Broker-Port für MQTT-Brücke.
+secrets:
+  mqtt_password:
+    name: MQTT-Passwort
+    description: Verschlüsselter MQTT-Passwort im Plattform-Tresor.

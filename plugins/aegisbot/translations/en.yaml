@@ -1,0 +1,11 @@
+configuration:
+  enabled:
+    name: Enable AegisBot
+    description: Configure enable aegisbot for AegisBot.
+  endpoint_url:
+    name: Endpoint URL
+    description: Configure endpoint url for AegisBot.
+secrets:
+  api_token:
+    name: API Token
+    description: Encrypted api token stored in the platform vault.

@@ -1,0 +1,30 @@
+slug: notification-blocker
+name: Notification Blocker
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Per-app notification suppression rules, quiet hours, and AI digest routing for Android phones.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/notification-blocker
+kind: system_feature
+category: wellbeing
+virtual_app_id: 
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:notification-blocker
+platforms:
+  - android_phone
+facets: []
+capabilities:
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  quiet_hours_enabled: false
+schema:
+  enabled: bool
+  quiet_hours_enabled: bool
+secrets: []

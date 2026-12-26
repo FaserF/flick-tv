@@ -1,0 +1,35 @@
+slug: morphe
+name: Morphe
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Android video patcher and client handoff bridge supporting the Video Hub fallback chain.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/morphe
+kind: interface
+category: media
+virtual_app_id: 
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:morphe
+platforms:
+  - android_tv
+  - android_phone
+facets:
+  - connector_interface
+  - media_provider
+capabilities:
+  - connector_interface
+  - media_provider
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  prefer_in_chain: true
+schema:
+  enabled: bool
+  prefer_in_chain: bool
+secrets: []

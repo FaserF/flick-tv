@@ -1,0 +1,38 @@
+slug: paperless
+name: Paperless-ngx
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: OCR document archive search, upload connector, and OS Share Sheet target for PDFs and images.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/paperless
+kind: interface
+category: productivity
+virtual_app_id: 
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:paperless
+platforms:
+  - android_phone
+  - windows
+  - web
+facets:
+  - connector_interface
+  - search_provider
+capabilities:
+  - connector_interface
+  - search_provider
+  - settings_panel
+permissions:
+  - network
+  - secret_storage
+allowed_domains: []
+options:
+  enabled: true
+  server_url: ""
+schema:
+  enabled: bool
+  server_url: url
+secrets:
+  - api_token

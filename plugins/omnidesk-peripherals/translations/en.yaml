@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Enable OmniDesk
+    description: Configure enable omnidesk for OmniDesk & Peripherals.
+  enable_xinput:
+    name: Enable XInput Mapping
+    description: Configure enable xinput mapping for OmniDesk & Peripherals.

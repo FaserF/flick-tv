@@ -1,12 +1,27 @@
 slug: media-hub
 name: Media Hub
 version: 1.0.0
-schema_version: "1.0"
+schema_version: "2.0"
 author: FaserF
 description: 100% native multi-provider Music Hub supporting Spotify, YouTube Music, SoundCloud, Radio, synced lyrics, and SponsorBlock.
 url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/media-hub
 builtin: true
-removable: false
+removable: true
+kind: hybrid
+category: media
+virtual_app_id: music
+default_enabled: true
+core_protected: false
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - virtual_app
+  - home_shelves
+  - audio_provider
+  - search_provider
 engine: native:media-hub
 capabilities:
   - home_shelves

@@ -1,0 +1,37 @@
+slug: shielddns
+name: ShieldDNS
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: DNS ad-blocking status connector with 5m/15m temporary pause controls and query counter card.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/shielddns
+kind: interface
+category: connectivity
+virtual_app_id: 
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:shielddns
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - connector_interface
+capabilities:
+  - connector_interface
+  - settings_panel
+permissions:
+  - network
+  - secret_storage
+allowed_domains: []
+options:
+  enabled: true
+  api_url: ""
+schema:
+  enabled: bool
+  api_url: url
+secrets:
+  - api_token

@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Cast & Übergabe aktivieren
+    description: Konfigurieren Sie Cast & Übergabe aktivieren für Cast & Übergabe.
+  require_sas_pairing:
+    name: 6-stellige SAS-Kopplung erzwingen
+    description: Konfigurieren Sie 6-stellige SAS-Kopplung erzwingen für Cast & Übergabe.

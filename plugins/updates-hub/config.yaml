@@ -1,0 +1,37 @@
+slug: updates-hub
+name: Updates Hub
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Central update tracker for launcher releases, installed plugins, audio extensions, and fleet devices.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/updates-hub
+kind: virtual_app
+category: system
+virtual_app_id: updates
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:updates-hub
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - virtual_app
+  - home_shelves
+capabilities:
+  - virtual_app
+  - home_shelves
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  auto_check_hours: 12
+schema:
+  enabled: bool
+  auto_check_hours: int(1,168)
+secrets: []

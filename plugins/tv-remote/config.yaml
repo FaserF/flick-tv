@@ -1,0 +1,40 @@
+slug: tv-remote
+name: TV Remote
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Dual-transport TV remote over companion WebSocket and Wireless ADB with D-pad, touchpad, keyboard, and app launcher.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/tv-remote
+kind: virtual_app
+category: control
+virtual_app_id: remote
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:tv-remote
+platforms:
+  - android_phone
+  - windows
+  - web
+facets:
+  - virtual_app
+  - connector_interface
+capabilities:
+  - virtual_app
+  - connector_interface
+  - settings_panel
+permissions:
+  - network
+  - secret_storage
+allowed_domains: []
+options:
+  enabled: true
+  companion_port: 8765
+  enable_adb_fallback: true
+schema:
+  enabled: bool
+  companion_port: int(1024,65535)
+  enable_adb_fallback: bool
+secrets:
+  - pairing_token

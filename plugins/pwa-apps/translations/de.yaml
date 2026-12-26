@@ -1,0 +1,10 @@
+configuration:
+  enabled:
+    name: PWA-Host aktivieren
+    description: Konfigurieren Sie PWA-Host aktivieren für Web-Apps (PWA-Host).
+  allow_custom_icons:
+    name: Eigene Symbole erlauben
+    description: Konfigurieren Sie Eigene Symbole erlauben für Web-Apps (PWA-Host).
+  sandbox_cookies:
+    name: App-Speicher isolieren
+    description: Konfigurieren Sie App-Speicher isolieren für Web-Apps (PWA-Host).

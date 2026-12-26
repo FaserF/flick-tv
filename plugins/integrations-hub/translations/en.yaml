@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Enable Integrations Hub
+    description: Configure enable integrations hub for Integrations Hub.
+  compact_layout:
+    name: Compact Card Layout
+    description: Configure compact card layout for Integrations Hub.

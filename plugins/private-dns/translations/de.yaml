@@ -1,0 +1,10 @@
+configuration:
+  enabled:
+    name: Privates DNS aktivieren
+    description: Konfigurieren Sie Privates DNS aktivieren für Privates DNS.
+  dot_hostname:
+    name: DoT-Hostname
+    description: Konfigurieren Sie DoT-Hostname für Privates DNS.
+  pause_on_vpn:
+    name: Bei VPN pausieren
+    description: Konfigurieren Sie Bei VPN pausieren für Privates DNS.

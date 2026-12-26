@@ -1,0 +1,43 @@
+slug: video-hub
+name: Video Hub
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: 4-tier Video Bridge (SmartTube, Morphe YT, ReVanced YT, Official YT) with TV preview channels and signed-in search.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/video-hub
+kind: hybrid
+category: media
+virtual_app_id: media
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:video-hub
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - virtual_app
+  - home_shelves
+  - media_provider
+  - search_provider
+capabilities:
+  - virtual_app
+  - home_shelves
+  - media_provider
+  - search_provider
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  prefer_smarttube: true
+  enable_preview_channels: true
+schema:
+  enabled: bool
+  prefer_smarttube: bool
+  enable_preview_channels: bool
+secrets: []

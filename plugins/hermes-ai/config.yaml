@@ -1,0 +1,45 @@
+slug: hermes-ai
+name: Hermes AI
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: AI command center with chat threads, Agora council, hybrid RAG memory, news briefings, and smart queue control.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/hermes-ai
+kind: hybrid
+category: ai
+virtual_app_id: hermes
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:hermes-ai
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - virtual_app
+  - home_shelves
+  - connector_interface
+  - search_provider
+capabilities:
+  - virtual_app
+  - home_shelves
+  - connector_interface
+  - search_provider
+  - settings_panel
+permissions:
+  - network
+  - secret_storage
+allowed_domains: []
+options:
+  enabled: true
+  hub_url: ""
+  enable_briefings: true
+schema:
+  enabled: bool
+  hub_url: url
+  enable_briefings: bool
+secrets:
+  - api_token

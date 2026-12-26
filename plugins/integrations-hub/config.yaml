@@ -1,0 +1,39 @@
+slug: integrations-hub
+name: Integrations Hub
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Unified dashboard aggregating status cards and quick actions from all installed interface connector plugins.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/integrations-hub
+kind: virtual_app
+category: connectivity
+virtual_app_id: integrations
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:integrations-hub
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - virtual_app
+  - home_shelves
+  - connector_interface
+capabilities:
+  - virtual_app
+  - home_shelves
+  - connector_interface
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  compact_layout: false
+schema:
+  enabled: bool
+  compact_layout: bool
+secrets: []

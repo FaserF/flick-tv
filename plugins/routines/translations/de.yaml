@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Routinen-Studio aktivieren
+    description: Konfigurieren Sie Routinen-Studio aktivieren für Routinen-Studio.
+  sync_qs_tiles:
+    name: Schnelleinstellungen synchronisieren
+    description: Konfigurieren Sie Schnelleinstellungen synchronisieren für Routinen-Studio.

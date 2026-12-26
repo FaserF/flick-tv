@@ -1,0 +1,11 @@
+configuration:
+  enabled:
+    name: Enable Tailscale Connector
+    description: Configure enable tailscale connector for Tailscale.
+  show_offline_peers:
+    name: Show Offline Peers
+    description: Configure show offline peers for Tailscale.
+secrets:
+  api_key:
+    name: Tailscale API Key
+    description: Encrypted tailscale api key stored in the platform vault.

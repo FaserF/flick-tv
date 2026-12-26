@@ -1,0 +1,38 @@
+slug: hello-virtual-app
+name: Hello Virtual App
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Reference virtual app plugin demonstrating onVirtualAppPage and onHomeShelves.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/examples/hello-virtual-app
+kind: virtual_app
+category: examples
+virtual_app_id: hello_virtual_app
+builtin: false
+default_enabled: true
+core_protected: false
+removable: true
+engine: js:hello-virtual-app
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - virtual_app
+  - home_shelves
+capabilities:
+  - virtual_app
+  - home_shelves
+  - settings_panel
+permissions:
+  - network
+allowed_domains:
+  - example.org
+options:
+  enabled: true
+  endpoint_url: ""
+schema:
+  enabled: bool
+  endpoint_url: url
+secrets: []

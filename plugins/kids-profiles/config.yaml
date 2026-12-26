@@ -1,0 +1,33 @@
+slug: kids-profiles
+name: Kids Profiles
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: PIN-protected child profiles, app allowlists, screen-time quotas, and Messaging Hub privacy suppression.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/kids-profiles
+kind: system_feature
+category: system
+virtual_app_id: 
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:kids-profiles
+platforms:
+  - android_tv
+  - android_phone
+facets: []
+capabilities:
+  - settings_panel
+permissions:
+  - network
+  - secret_storage
+allowed_domains: []
+options:
+  enabled: true
+  block_messaging: true
+schema:
+  enabled: bool
+  block_messaging: bool
+secrets:
+  - parent_pin_hash

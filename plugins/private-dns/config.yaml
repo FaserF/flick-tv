@@ -1,0 +1,38 @@
+slug: private-dns
+name: Private DNS
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Automated DNS-over-TLS switcher reacting to SSID, VPN state, and metered networks with Quick Settings tile.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/private-dns
+kind: hybrid
+category: connectivity
+virtual_app_id: private_dns
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:private-dns
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+facets:
+  - virtual_app
+  - connector_interface
+capabilities:
+  - virtual_app
+  - connector_interface
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  dot_hostname: ""
+  pause_on_vpn: true
+schema:
+  enabled: bool
+  dot_hostname: str
+  pause_on_vpn: bool
+secrets: []

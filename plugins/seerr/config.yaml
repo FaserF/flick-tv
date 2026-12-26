@@ -1,12 +1,27 @@
 slug: seerr
 name: Seerr
 version: 1.0.0
-schema_version: "1.0"
+schema_version: "2.0"
 author: FaserF
 description: Movie and TV discovery with 1-click and advanced 4K or per-season requests integrated with Cinema libraries.
 url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/seerr
 builtin: true
-removable: false
+removable: true
+kind: virtual_app
+category: media
+virtual_app_id: media
+default_enabled: true
+core_protected: false
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - virtual_app
+  - home_shelves
+  - media_provider
+  - search_provider
 engine: native:seerr
 capabilities:
   - home_shelves

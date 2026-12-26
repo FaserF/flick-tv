@@ -1,0 +1,14 @@
+configuration:
+  enabled:
+    name: OmniRoute aktivieren
+    description: Konfigurieren Sie OmniRoute aktivieren für OmniRoute.
+  base_url:
+    name: Gateway-Basis-URL
+    description: Konfigurieren Sie Gateway-Basis-URL für OmniRoute.
+  default_model:
+    name: Standardmodell
+    description: Konfigurieren Sie Standardmodell für OmniRoute.
+secrets:
+  api_key:
+    name: API-Schlüssel
+    description: Verschlüsselter API-Schlüssel im Plattform-Tresor.

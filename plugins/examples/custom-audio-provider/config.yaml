@@ -1,0 +1,38 @@
+slug: custom-audio-provider
+name: Custom Audio Provider
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Reference audio provider implementing onAudioSearch and onAudioResolveStream.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/examples/custom-audio-provider
+kind: audio_provider
+category: examples
+virtual_app_id: 
+builtin: false
+default_enabled: true
+core_protected: false
+removable: true
+engine: js:custom-audio-provider
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - audio_provider
+  - search_provider
+capabilities:
+  - audio_provider
+  - search_provider
+  - settings_panel
+permissions:
+  - network
+allowed_domains:
+  - example.org
+options:
+  enabled: true
+  endpoint_url: ""
+schema:
+  enabled: bool
+  endpoint_url: url
+secrets: []

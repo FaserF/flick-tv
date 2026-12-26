@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Enable Shorts Hub
+    description: Configure enable shorts hub for Shorts Hub.
+  daily_limit_minutes:
+    name: Daily Limit (min)
+    description: Configure daily limit (min) for Shorts Hub.

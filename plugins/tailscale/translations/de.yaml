@@ -1,0 +1,11 @@
+configuration:
+  enabled:
+    name: Tailscale-Connector aktivieren
+    description: Konfigurieren Sie Tailscale-Connector aktivieren für Tailscale.
+  show_offline_peers:
+    name: Offline-Geräte anzeigen
+    description: Konfigurieren Sie Offline-Geräte anzeigen für Tailscale.
+secrets:
+  api_key:
+    name: Tailscale-API-Schlüssel
+    description: Verschlüsselter Tailscale-API-Schlüssel im Plattform-Tresor.

@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Enable Cast & Handoff
+    description: Configure enable cast & handoff for Cast & Handoff.
+  require_sas_pairing:
+    name: Require 6-Digit SAS Pairing
+    description: Configure require 6-digit sas pairing for Cast & Handoff.

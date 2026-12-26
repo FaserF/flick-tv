@@ -1,0 +1,10 @@
+configuration:
+  enabled:
+    name: DBF-Abfahrten aktivieren
+    description: Konfigurieren Sie DBF-Abfahrten aktivieren für DBF-Abfahrten.
+  api_base_url:
+    name: ÖPNV-API-URL
+    description: Konfigurieren Sie ÖPNV-API-URL für DBF-Abfahrten.
+  favorite_stations:
+    name: Favorisierte Stationen
+    description: Konfigurieren Sie Favorisierte Stationen für DBF-Abfahrten.

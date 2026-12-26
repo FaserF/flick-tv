@@ -1,0 +1,39 @@
+slug: omniroute
+name: OmniRoute
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Configurable LLM routing gateway connector for summarization, fallback chat, and smart launcher suggestions.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/omniroute
+kind: interface
+category: ai
+virtual_app_id: 
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:omniroute
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - connector_interface
+capabilities:
+  - connector_interface
+  - settings_panel
+permissions:
+  - network
+  - secret_storage
+allowed_domains: []
+options:
+  enabled: true
+  base_url: ""
+  default_model: "auto/fast"
+schema:
+  enabled: bool
+  base_url: url
+  default_model: str
+secrets:
+  - api_key

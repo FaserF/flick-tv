@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Ambilight aktivieren
+    description: Konfigurieren Sie Ambilight aktivieren für Ambilight Spatial.
+  fps_limit:
+    name: Erfassungs-FPS-Limit
+    description: Konfigurieren Sie Erfassungs-FPS-Limit für Ambilight Spatial.

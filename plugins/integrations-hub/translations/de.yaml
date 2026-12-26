@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Integrations-Hub aktivieren
+    description: Konfigurieren Sie Integrations-Hub aktivieren für Integrations-Hub.
+  compact_layout:
+    name: Kompaktes Kartenlayout
+    description: Konfigurieren Sie Kompaktes Kartenlayout für Integrations-Hub.

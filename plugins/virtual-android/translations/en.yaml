@@ -1,0 +1,11 @@
+configuration:
+  enabled:
+    name: Enable Cloud Phone
+    description: Configure enable cloud phone for Cloud Phone.
+  endpoint_url:
+    name: Endpoint URL
+    description: Configure endpoint url for Cloud Phone.
+secrets:
+  auth_token:
+    name: Auth Token
+    description: Encrypted auth token stored in the platform vault.

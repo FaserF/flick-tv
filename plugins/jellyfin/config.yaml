@@ -1,12 +1,28 @@
 slug: jellyfin
 name: Jellyfin & Emby
 version: 1.0.0
-schema_version: "1.0"
+schema_version: "2.0"
 author: FaserF
 description: Multi-server Jellyfin and Emby Cinema engine with V3 libmpv playback, Live TV EPG, offline sync, and Music library support.
 url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/jellyfin
 builtin: true
-removable: false
+removable: true
+kind: hybrid
+category: media
+virtual_app_id: media
+default_enabled: true
+core_protected: false
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - virtual_app
+  - home_shelves
+  - media_provider
+  - audio_provider
+  - search_provider
 engine: native:cinema
 capabilities:
   - home_shelves

@@ -1,79 +1,86 @@
 # SmartHome Launcher Plugins & Unified Store
 
-SmartHome Launcher (`GPL-3.0-only`) includes a Home Assistant-style plugin system (`schema_version: "1.0"`)
-shared across Android TV, Android smartphones/tablets, Windows Desktop, React Web SPA, and Media Hub / Hermes Hub
-via the `de.faserf:plugin-core:10.0.0` (Android) / `10.1.0` (Desktop) runtime.
+SmartHome Launcher (`GPL-3.0-only`) is built on a **Mini-OS Kernel + Modular Plugin** architecture
+(`schema_version: "2.0"`) spanning **Android TV**, **Android Phones & Tablets**, **Windows Desktop**,
+and **Web PWA / Hub Server**.
+
+All **36 official built-in plugins** ship with `builtin: true` and `default_enabled: true`. Only
+`app-store` is core-protected (`core_protected: true`, `removable: false`); the other **35** plugins
+are modular (`removable: true`) and can be soft-uninstalled and restored anytime from the Store.
 
 ---
 
-## Repository Layout (`plugins/<slug>/`)
+## Repository Layout (`plugins/`)
 
 ```text
 plugins/
-├── repository.json                # Monorepo index (channels, 9 built-in plugins, extensions path)
+├── repository.json                # Schema v2.0 index (36 built-in plugins, channels, extensions)
 ├── audio-extensions/
 │   └── index.json                 # First-party audio source & bridge catalog
+├── examples/                      # 4 runnable schema v2.0 reference plugins (plugin.js + manifest)
+│   ├── hello-virtual-app/
+│   ├── custom-audio-provider/
+│   ├── custom-media-connector/
+│   └── custom-rest-interface/
 └── <slug>/
-    ├── config.yaml                # Metadata, capabilities, permissions, options, schema, secrets
+    ├── config.yaml                # v2.0 metadata, kind, platforms, facets, options, schema, secrets
     ├── DOCS.md                    # User configuration guide
     ├── README.md                  # Short overview
     ├── icon.svg                   # Vector icon
     └── translations/
         ├── en.yaml                # English labels & descriptions
-        └── de.yaml                # Formal German ("Sie") labels & descriptions (100% key parity)
+        └── de.yaml                # German labels & descriptions (100% key parity)
 ```
 
 ---
 
-## Official Built-In Plugins (All 9 Bound via `PluginRuntimeBinder`)
+## Official Plugin Groups (36 Built-In)
 
-All 9 official plugins ship with `builtin: true` and `removable: false`. Users can configure,
-enable/disable, export/import JSON configs, reset to defaults, or apply AI customization overrides.
+| Group | Count | Highlights |
+| :--- | :---: | :--- |
+| **Virtual App / Hybrid** | 18 | `media-hub`, `jellyfin`, `seerr`, `homeassistant`, `antigravity`, `streaming-hub`, `messaging-hub`, `app-store` (**core-protected**), `google-home`, `video-hub`, `shorts-hub`, `hermes-ai`, `routines`, `tv-remote`, `private-dns`, `virtual-android`, `integrations-hub`, `updates-hub` |
+| **External Interface / Connector** | 10 | `mqtt-bridge`, `tailscale`, `paperless`, `shielddns`, `aegisbot`, `dbf-transit`, `finance-hub`, `openwrt`, `morphe`, `omniroute` |
+| **OS System Feature** | 8 | `pwa-apps` (Generic PWA App Host — all 4 platforms), `ambilight-spatial`, `eye-care-wellbeing`, `soundscapes`, `cast-handoff`, `notification-blocker`, `kids-profiles`, `omnidesk-peripherals` |
 
-| Slug | Engine | Purpose |
-|---|---|---|
-| `media-hub` | `native:media-hub` | Native multi-provider Music Hub (Spotify, YT Music, SoundCloud, Radio, lyrics, SponsorBlock) |
-| `jellyfin` | `native:cinema` | Multi-server Jellyfin & Emby Cinema vault, V3 `libmpv`/Media3 playback, Live TV EPG, offline sync |
-| `seerr` | `native:seerr` | Movie/TV discovery and 1-click or advanced 4K / per-season requests |
-| `homeassistant` | `native:homeassistant` | Smart home dashboard, MQTT discovery, and companion remote port |
-| `antigravity` | `native:antigravity` | Agent control center, native chat, smart quota failover, Android 17 AVF node control |
-| `streaming-hub` | `native:streaming-hub` | Unified Disney+, Prime Video, Netflix hub with regional watch providers & Watch-Next |
-| `messaging-hub` | `native:messaging-hub` | Unified WhatsApp & Telegram inbox, contacts enrichment, encrypted 50-message ring buffer |
-| `app-store` | `native:app-store` | Unified Store Hub (F-Droid, GitHub Releases, WinGet, multi-APK installer, `fullFleet` `gplayapi`) |
-| `google-home` | `native:google-home` | `Merged / Google Home / Home Assistant` smart home hub, Matter commissioning & Gemini for Home |
+See the complete table in [Built-In Plugins Catalog](reference/plugins-catalog.md).
 
 ---
 
-## Embedded Rhino JVM JS Sandbox (`plugin-core:10.0.0` / `10.1.0`) & Node 24 Server Host
+## 4-Platform Support Matrix
 
-Third-party GitHub and AI-generated plugins execute real JavaScript on **every** platform:
-
-- **Android & Windows Desktop:** Pure-JVM **Mozilla Rhino `1.7.15`** in interpreted mode (`optimizationLevel = -1`, DEX-safe) with strict `ClassShutter` blocking all Java/Kotlin/Android classes, instruction-count quota (`250,000`), `5 s` wall-clock timeout, domain-allowlisted `http.fetch`, and per-slug scoped `storage`.
-- **Server Audio Extensions (`hermes_music`):** Isolated **Node.js 24 LTS** `node:vm` runner (`server/plugins/music/runtime/sandbox_host.mjs`) bundled inside the container runtime image.
-- Installed third-party and AI bundles persist locally on disk under `thirdPartyStorageDir/<slug>/` and reload on startup.
-
----
-
-## Bidirectional Launcher ↔ Media Hub Sync via Launcher Login
-
-`PluginFleetSyncEngine` keeps all installed/uninstalled plugins, options, audio extensions, and versions synchronized across Android TV, Android Phone, Windows Desktop, React Web SPA, and Media Hub / Hermes Hub using the authenticated Launcher Login (`GET/POST /api/v1/launcher/plugins/sync`):
-
-- **Highest SemVer always wins:** Newer versions roll out automatically whenever no new `allowed_domains` are requested.
-- **Synced permission approval:** Domain escalations prompt once; once approved, `approvedDomains` syncs across all devices.
-- **Tombstone uninstalls:** Uninstalling on any device or Media Hub writes an LWW tombstone that uninstalls everywhere.
-- **E2EE secrets:** Plugin secrets are encrypted client-side with **AES-256-GCM** using an `HKDF-SHA256` key derived from the Launcher Login token (`PluginSecretCrypto`).
+| Surface | ID | Notes |
+| :--- | :--- | :--- |
+| **Android TV / Google TV** | `android_tv` | 10-ft D-Pad leanback experience (`ambilight-spatial`, `kids-profiles`, `pwa-apps`, media & home hubs) |
+| **Android Phone / Tablet** | `android_phone` | Material 3 Expressive (`notification-blocker`, `tv-remote`, `kids-profiles`, `pwa-apps`) |
+| **Windows Desktop** | `windows` | Compose Desktop + `libmpv-2.dll` (`omnidesk-peripherals`, `ambilight-spatial`, `pwa-apps`) |
+| **Web PWA / Hub Server** | `web` | React 19 PWA & HA Ingress (`pwa-apps`, media, smart home, AI, and connector plugins) |
 
 ---
 
-## Validation
+## Embedded Sandboxes & Fleet Sync
+
+- **Android & Windows Desktop:** Pure-JVM **Mozilla Rhino `1.7.15`** in interpreted mode (`optimizationLevel = -1`)
+  with strict `ClassShutter`, `250,000` instruction cap, `5 s` timeout, and domain-allowlisted `http.fetch`.
+- **Server Host:** Isolated **Node.js 24 LTS** `node:vm` runner (`server/plugins/music/runtime/sandbox_host.mjs`).
+- **Bidirectional Fleet Sync:** `PluginFleetSyncEngine` synchronizes versions (highest SemVer wins), options,
+  domain approvals, soft-uninstall LWW tombstones, and **AES-256-GCM** / **HKDF-SHA256** E2EE secrets via
+  `GET/POST /api/v1/launcher/plugins/sync`.
+
+---
+
+## Validation & Scaffolding
 
 ```bash
 python3 scripts/validate-plugins.py --self-test
 python3 scripts/validate-plugins.py
+python3 scripts/scaffold-plugin.py --self-test
 ```
 
-## Related Documentation
+## Developer & Architecture Documentation
 
-- [Built-In Plugins Catalog](reference/plugins-catalog.md) — Auto-generated listing of all 9 built-in plugins
-- [Integrations & Interfaces](integrations-and-interfaces.md) — All 9 ecosystem connectors & E2EE sync security
+- [Plugin Architecture](plugin-architecture.md) — Mini-OS kernel, 36 plugins, tombstones & E2EE secrets
+- [Plugin Developer Guide](plugin-developer-guide.md) — Scaffolding, sandbox rules, testing & publishing
+- [Plugin SPI v2.0 Reference](plugin-spi-reference.md) — Schema fields, `PluginKind`, `PluginPlatform` & 6 facets
+- [Built-In Plugins Catalog](reference/plugins-catalog.md) — Full listing of all 36 built-in plugins & 4 examples
+- [Integrations & Interfaces](integrations-and-interfaces.md) — Connector APIs & transport security
 - [Web PWA & Unified Server Hub](web-and-server-hub.md) — Server-side Node.js 24 sandbox & sync endpoints

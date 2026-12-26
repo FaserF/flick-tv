@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Enable Soundscapes
+    description: Configure enable soundscapes for Soundscapes.
+  sleep_timer_minutes:
+    name: Default Sleep Timer (min)
+    description: Configure default sleep timer (min) for Soundscapes.

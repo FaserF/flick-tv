@@ -1,0 +1,14 @@
+configuration:
+  enabled:
+    name: Enable OmniRoute
+    description: Configure enable omniroute for OmniRoute.
+  base_url:
+    name: Gateway Base URL
+    description: Configure gateway base url for OmniRoute.
+  default_model:
+    name: Default Model
+    description: Configure default model for OmniRoute.
+secrets:
+  api_key:
+    name: API Key
+    description: Encrypted api key stored in the platform vault.

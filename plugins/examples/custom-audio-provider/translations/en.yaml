@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Enable Custom Audio Provider
+    description: Activate the Custom Audio Provider example plugin.
+  endpoint_url:
+    name: Endpoint URL
+    description: Optional HTTPS endpoint URL.

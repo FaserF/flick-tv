@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Enable Updates Hub
+    description: Configure enable updates hub for Updates Hub.
+  auto_check_hours:
+    name: Check Interval (h)
+    description: Configure check interval (h) for Updates Hub.

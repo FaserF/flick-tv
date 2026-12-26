@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Eigener Audio-Anbieter aktivieren
+    description: Aktiviert das Beispiel-Plugin Eigener Audio-Anbieter.
+  endpoint_url:
+    name: Endpunkt-URL
+    description: Optionale HTTPS-Endpunkt-URL.

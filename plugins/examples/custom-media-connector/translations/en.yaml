@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Enable Custom Media Connector
+    description: Activate the Custom Media Connector example plugin.
+  endpoint_url:
+    name: Endpoint URL
+    description: Optional HTTPS endpoint URL.

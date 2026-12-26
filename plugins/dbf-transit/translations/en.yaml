@@ -1,0 +1,10 @@
+configuration:
+  enabled:
+    name: Enable DBF Transit
+    description: Configure enable dbf transit for DBF Transit.
+  api_base_url:
+    name: Transit API URL
+    description: Configure transit api url for DBF Transit.
+  favorite_stations:
+    name: Favorite Stations
+    description: Configure favorite stations for DBF Transit.

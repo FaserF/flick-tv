@@ -1,0 +1,33 @@
+slug: ambilight-spatial
+name: Ambilight Spatial
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Opt-in screen-to-LED spatial color extraction synced to Home Assistant light segments with daily rate budgeting.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/ambilight-spatial
+kind: system_feature
+category: smart_home
+virtual_app_id: 
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:ambilight-spatial
+platforms:
+  - android_tv
+  - windows
+facets:
+  - connector_interface
+capabilities:
+  - connector_interface
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  fps_limit: 15
+schema:
+  enabled: bool
+  fps_limit: int(1,60)
+secrets: []

@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Benachrichtigungsblocker aktivieren
+    description: Konfigurieren Sie Benachrichtigungsblocker aktivieren für Benachrichtigungsblocker.
+  quiet_hours_enabled:
+    name: Ruhezeiten aktivieren
+    description: Konfigurieren Sie Ruhezeiten aktivieren für Benachrichtigungsblocker.

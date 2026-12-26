@@ -1,0 +1,10 @@
+configuration:
+  enabled:
+    name: Enable Video Hub
+    description: Configure enable video hub for Video Hub.
+  prefer_smarttube:
+    name: Prefer SmartTube
+    description: Configure prefer smarttube for Video Hub.
+  enable_preview_channels:
+    name: Enable Preview Channels
+    description: Configure enable preview channels for Video Hub.

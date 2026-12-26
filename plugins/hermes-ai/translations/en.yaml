@@ -1,0 +1,14 @@
+configuration:
+  enabled:
+    name: Enable Hermes AI
+    description: Configure enable hermes ai for Hermes AI.
+  hub_url:
+    name: Hermes Hub URL
+    description: Configure hermes hub url for Hermes AI.
+  enable_briefings:
+    name: Enable Briefings
+    description: Configure enable briefings for Hermes AI.
+secrets:
+  api_token:
+    name: API Token
+    description: Encrypted api token stored in the platform vault.

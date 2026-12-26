@@ -1,0 +1,11 @@
+configuration:
+  enabled:
+    name: Enable Paperless-ngx
+    description: Configure enable paperless-ngx for Paperless-ngx.
+  server_url:
+    name: Server URL
+    description: Configure server url for Paperless-ngx.
+secrets:
+  api_token:
+    name: API Token
+    description: Encrypted api token stored in the platform vault.

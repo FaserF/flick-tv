@@ -4,9 +4,9 @@
 
 # Smart Home Launcher
 
-> **Not just a launcher — your unified Control Center for everything at home.**
+> **Mini-OS Control Center for everything at home — built modularly with 36 plugins.**
 
-One open-source (`GPL-3.0-only`) Super-App uniting **Android TV**, **Android Phones & Tablets**, **Windows Desktop (`.exe`)**, **Web PWA / Telegram Mini App**, and a **Docker / Home Assistant Hub** across **25 Virtual Apps**, **9 built-in plugins**, **9 home/network/cloud connectors**, native **Android OS services**, **`libmpv` Cinema**, **multi-provider Music**, **4-tier Video Bridge**, **encrypted Cast**, **Phone Link**, **TV Remote**, and **AI agents**.
+One open-source (`GPL-3.0-only`) **Mini-OS Super-App** uniting **Android TV**, **Android Phones & Tablets**, **Windows Desktop (`.exe`)**, **Web PWA / Telegram Mini App**, and a **Docker / Home Assistant Hub**. Everything except the core shell and the **core-protected `app-store`** runs as one of **36 modular built-in plugins** (`schema_version: "2.0"`) — `18` Virtual App / Hybrid plugins, `10` External Interface / Connector plugins, and `8` OS System Feature plugins including the **Generic PWA App Host (`pwa-apps`)**.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/FaserF/smarthome-launcher/ci.yml?label=CI&style=flat-square)](https://github.com/FaserF/smarthome-launcher/actions/workflows/ci.yml)
 [![Build](https://img.shields.io/github/actions/workflow/status/FaserF/smarthome-launcher/build.yml?label=Android%20%26%20Desktop&style=flat-square)](https://github.com/FaserF/smarthome-launcher/actions/workflows/build.yml)
@@ -81,7 +81,28 @@ flowchart TB
 | **Music & Video** | 100% native **Music Hub** across Spotify, YouTube Music, Jellyfin/Emby, SoundCloud & Radio (gapless dual-deck, synced karaoke lyrics, SponsorBlock, Android Auto). **4-tier Video Bridge** (`SmartTube → Morphe YT → ReVanced YT → Official YT`), **Streaming Hub** (TMDB/Seerr Watch-Next), and **Shorts Hub** (Shorts/Reels/TikTok with focus limits). |
 | **Cross-Device Control** | **AES-256-GCM Encrypted Cast** (`_faserf-cast._tcp.` `:48640`, ECDH + 6-digit SAS), dual-transport **TV Remote** (`:8765` WebSocket + Wireless ADB with Safety Rule 1 debloat & APK sideload), **Universal Handoff & Clipboard Sync** (incl. NFC `faserf-handoff://tap`), and **Phone Link** (screen stream, calls, SMS, files, photos). |
 | **Messaging & AI** | Unified **WhatsApp / Telegram / Signal** inbox (optional TDLib, contacts enrichment, encrypted 50-msg ring buffer, TV privacy blur, Kids blocking), **Hermes AI Command Center**, **Antigravity Agents** (quota failover, Android 17 AVF), **Pixel AI / AppFunctions**, **AI Notification Hub**, and **Coding Fleet** (Paseo/OpenCode). |
-| **Store & Plugin Platform** | Unified **Store Hub** (`F-Droid`, `GitHub Releases`, `WinGet`, Play intents / opt-in `gplayapi`), **9 built-in plugins**, embedded pure-JVM **Mozilla Rhino `1.7.15`** (Android/Desktop) + **Node.js 24** (`node:vm`, Server) sandboxes, AI Plugin Studio, and E2EE **AES-256-GCM** `PluginFleetSyncEngine`. |
+| **Store & Plugin Platform** | Unified **Store Hub** (`F-Droid`, `GitHub Releases`, `WinGet`, Play intents / opt-in `gplayapi`), **36 modular built-in plugins** (`35` soft-uninstallable, `app-store` core-protected), **Generic PWA Host (`pwa-apps`)**, **4 runnable reference examples**, embedded **Mozilla Rhino `1.7.15`** + **Node.js 24** (`node:vm`) sandboxes, and E2EE **AES-256-GCM** `PluginFleetSyncEngine`. |
+
+---
+
+## Modular Plugin Platform (36 Built-In · 4 Platforms)
+
+SmartHome Launcher separates its lightweight **Mini-OS Kernel** from **36 official `schema_version: "2.0"` plugins** (`builtin: true`, `default_enabled: true`). Only `app-store` is core-protected (`removable: false`); all other **35** plugins can be soft-uninstalled and restored anytime.
+
+| Group | Count | Included Plugins |
+| :--- | :---: | :--- |
+| **Virtual App / Hybrid** | 18 | `media-hub`, `jellyfin`, `seerr`, `homeassistant`, `antigravity`, `streaming-hub`, `messaging-hub`, `app-store` (core), `google-home`, `video-hub`, `shorts-hub`, `hermes-ai`, `routines`, `tv-remote`, `private-dns`, `virtual-android`, `integrations-hub`, `updates-hub` |
+| **Interface / Connector** | 10 | `mqtt-bridge`, `tailscale`, `paperless`, `shielddns`, `aegisbot`, `dbf-transit`, `finance-hub`, `openwrt`, `morphe`, `omniroute` |
+| **OS System Feature** | 8 | `pwa-apps` (Generic PWA App Host), `ambilight-spatial`, `eye-care-wellbeing`, `soundscapes`, `cast-handoff`, `notification-blocker`, `kids-profiles`, `omnidesk-peripherals` |
+
+| Platform | ID | Tailored Plugins |
+| :--- | :--- | :--- |
+| **Android TV** | `android_tv` | `ambilight-spatial`, `kids-profiles`, `morphe`, `pwa-apps`, media & smart-home hubs |
+| **Android Phone** | `android_phone` | `notification-blocker`, `kids-profiles`, `morphe`, `tv-remote`, `pwa-apps` |
+| **Windows Desktop** | `windows` | `omnidesk-peripherals`, `ambilight-spatial`, `tv-remote`, `pwa-apps` |
+| **Web PWA / Hub** | `web` | `pwa-apps`, `media-hub`, `jellyfin`, `hermes-ai`, `integrations-hub` & connectors |
+
+Start building plugins: [Plugin Architecture](docs/plugin-architecture.md) · [Developer Guide](docs/plugin-developer-guide.md) · [SPI v2.0 Reference](docs/plugin-spi-reference.md) · [4 Examples](plugins/examples/) · `scripts/scaffold-plugin.py`.
 
 ---
 
@@ -188,7 +209,7 @@ pytest server/tests
 | [Native Android Capabilities](docs/native-android-capabilities.md) | QS Tiles, Glance Widgets, DreamServices, Assistant, Auto, Flavors |
 | [Web PWA & Server Hub](docs/web-and-server-hub.md) | React 19 PWA, Gateway `:8198`, feature flags, Node 24 sandbox & Docker |
 | [Cinema, Music, Video & Cast](docs/cinema-music-video-cast.md) | `libmpv` pipeline, shaders, HDR/DV, Music Hub, Video Bridge & Cast |
-| [Plugins & Catalog](docs/plugins.md) | 9 built-in plugins ([catalog](docs/reference/plugins-catalog.md)), Rhino & Node 24 sandboxes |
+| [Plugins & Catalog](docs/plugins.md) | 36 modular plugins ([catalog](docs/reference/plugins-catalog.md)), [Architecture](docs/plugin-architecture.md), [Developer Guide](docs/plugin-developer-guide.md), [SPI v2.0](docs/plugin-spi-reference.md) |
 | [Windows Desktop](docs/windows-desktop.md) | Compose Desktop, `libmpv-2.dll`, HDR/display matching, DPAPI & packaging |
 | [Setup Guide](SETUP.md) | Installation, profiles, wallpapers, Home Assistant, themes & backups |
 | [Architecture](ARCHITECTURE.md) | All 21 local modules, shared packages & security policy |

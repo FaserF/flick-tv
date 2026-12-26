@@ -1,0 +1,14 @@
+configuration:
+  enabled:
+    name: Enable OpenWrt Connector
+    description: Configure enable openwrt connector for OpenWrt & WoL.
+  router_url:
+    name: Router URL
+    description: Configure router url for OpenWrt & WoL.
+  wol_mac:
+    name: Default WoL MAC
+    description: Configure default wol mac for OpenWrt & WoL.
+secrets:
+  api_token:
+    name: API Token
+    description: Encrypted api token stored in the platform vault.

@@ -1,0 +1,11 @@
+configuration:
+  enabled:
+    name: Finanz-Hub aktivieren
+    description: Konfigurieren Sie Finanz-Hub aktivieren für Finanz-Hub.
+  endpoint_url:
+    name: Endpunkt-URL
+    description: Konfigurieren Sie Endpunkt-URL für Finanz-Hub.
+secrets:
+  api_token:
+    name: API-Token
+    description: Verschlüsselter API-Token im Plattform-Tresor.

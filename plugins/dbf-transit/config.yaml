@@ -1,0 +1,39 @@
+slug: dbf-transit
+name: DBF Transit
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Live public transit departure boards, favorite station shelves, and Glance widget provider.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/dbf-transit
+kind: interface
+category: utilities
+virtual_app_id: 
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:dbf-transit
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - connector_interface
+  - home_shelves
+capabilities:
+  - connector_interface
+  - home_shelves
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  api_base_url: ""
+  favorite_stations: ""
+schema:
+  enabled: bool
+  api_base_url: url
+  favorite_stations: str
+secrets: []

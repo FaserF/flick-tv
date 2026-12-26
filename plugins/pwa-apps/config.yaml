@@ -1,0 +1,39 @@
+slug: pwa-apps
+name: Web Apps (Generic PWA Host)
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Generic PWA app host installing and launching any web app as a first-class launcher icon or TV tile across all 4 platforms.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/pwa-apps
+kind: system_feature
+category: apps
+virtual_app_id: web_apps
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:pwa-apps
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - virtual_app
+  - home_shelves
+capabilities:
+  - virtual_app
+  - home_shelves
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  allow_custom_icons: true
+  sandbox_cookies: true
+schema:
+  enabled: bool
+  allow_custom_icons: bool
+  sandbox_cookies: bool
+secrets: []

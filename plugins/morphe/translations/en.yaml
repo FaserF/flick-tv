@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Enable Morphe Bridge
+    description: Configure enable morphe bridge for Morphe.
+  prefer_in_chain:
+    name: Prefer in Video Chain
+    description: Configure prefer in video chain for Morphe.

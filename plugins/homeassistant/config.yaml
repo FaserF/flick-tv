@@ -1,12 +1,26 @@
 slug: homeassistant
 name: Home Assistant
 version: 1.0.0
-schema_version: "1.0"
+schema_version: "2.0"
 author: FaserF
 description: Smart home controls, MQTT discovery bridge, and LAN/VPN companion port configuration for SmartHome Launcher.
 url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/homeassistant
 builtin: true
-removable: false
+removable: true
+kind: hybrid
+category: smart_home
+virtual_app_id: home
+default_enabled: true
+core_protected: false
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - virtual_app
+  - home_shelves
+  - connector_interface
 engine: native:homeassistant
 capabilities:
   - home_shelves

@@ -1,0 +1,10 @@
+configuration:
+  enabled:
+    name: Enable PWA Host
+    description: Configure enable pwa host for Web Apps (Generic PWA Host).
+  allow_custom_icons:
+    name: Allow Custom Icons
+    description: Configure allow custom icons for Web Apps (Generic PWA Host).
+  sandbox_cookies:
+    name: Isolate App Storage
+    description: Configure isolate app storage for Web Apps (Generic PWA Host).

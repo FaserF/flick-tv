@@ -1,0 +1,11 @@
+configuration:
+  enabled:
+    name: Enable Kids Profiles
+    description: Configure enable kids profiles for Kids Profiles.
+  block_messaging:
+    name: Block Messaging in Kids Mode
+    description: Configure block messaging in kids mode for Kids Profiles.
+secrets:
+  parent_pin_hash:
+    name: Parent PIN Hash
+    description: Encrypted parent pin hash stored in the platform vault.

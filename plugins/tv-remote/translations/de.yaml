@@ -1,0 +1,14 @@
+configuration:
+  enabled:
+    name: TV-Fernbedienung aktivieren
+    description: Konfigurieren Sie TV-Fernbedienung aktivieren für TV-Fernbedienung.
+  companion_port:
+    name: Companion-Port
+    description: Konfigurieren Sie Companion-Port für TV-Fernbedienung.
+  enable_adb_fallback:
+    name: ADB-Fallback aktivieren
+    description: Konfigurieren Sie ADB-Fallback aktivieren für TV-Fernbedienung.
+secrets:
+  pairing_token:
+    name: Kopplungs-Token
+    description: Verschlüsselter Kopplungs-Token im Plattform-Tresor.

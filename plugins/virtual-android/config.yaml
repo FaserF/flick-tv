@@ -1,0 +1,39 @@
+slug: virtual-android
+name: Cloud Phone
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Opt-in remote virtual Android screen stream, app launcher, and notification bridge across devices.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/virtual-android
+kind: virtual_app
+category: cloud
+virtual_app_id: cloud_phone
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:virtual-android
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - virtual_app
+  - connector_interface
+capabilities:
+  - virtual_app
+  - connector_interface
+  - settings_panel
+permissions:
+  - network
+  - secret_storage
+allowed_domains: []
+options:
+  enabled: true
+  endpoint_url: ""
+schema:
+  enabled: bool
+  endpoint_url: url
+secrets:
+  - auth_token

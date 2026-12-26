@@ -1,0 +1,38 @@
+slug: finance-hub
+name: Finance Hub
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Portfolio X-Ray, accounts, cashflow, and savings connector backed by authenticated hub endpoints.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/finance-hub
+kind: interface
+category: finance
+virtual_app_id: finance
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:finance-hub
+platforms:
+  - android_phone
+  - windows
+  - web
+facets:
+  - connector_interface
+  - virtual_app
+capabilities:
+  - connector_interface
+  - virtual_app
+  - settings_panel
+permissions:
+  - network
+  - secret_storage
+allowed_domains: []
+options:
+  enabled: true
+  endpoint_url: ""
+schema:
+  enabled: bool
+  endpoint_url: url
+secrets:
+  - api_token

@@ -1,0 +1,39 @@
+slug: openwrt
+name: OpenWrt & WoL
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Router status, LAN/Wi-Fi diagnostics, and one-tap Wake-on-LAN magic packet connector.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/openwrt
+kind: interface
+category: connectivity
+virtual_app_id: 
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:openwrt
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - connector_interface
+capabilities:
+  - connector_interface
+  - settings_panel
+permissions:
+  - network
+  - secret_storage
+allowed_domains: []
+options:
+  enabled: true
+  router_url: ""
+  wol_mac: ""
+schema:
+  enabled: bool
+  router_url: url
+  wol_mac: str
+secrets:
+  - api_token

@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Eigener Medien-Connector aktivieren
+    description: Aktiviert das Beispiel-Plugin Eigener Medien-Connector.
+  endpoint_url:
+    name: Endpunkt-URL
+    description: Optionale HTTPS-Endpunkt-URL.

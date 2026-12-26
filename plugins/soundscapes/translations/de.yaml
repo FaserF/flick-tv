@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Klangwelten aktivieren
+    description: Konfigurieren Sie Klangwelten aktivieren für Klangwelten.
+  sleep_timer_minutes:
+    name: Standard-Schlaftimer (Min.)
+    description: Konfigurieren Sie Standard-Schlaftimer (Min.) für Klangwelten.

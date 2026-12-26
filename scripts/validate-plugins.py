@@ -1,18 +1,45 @@
 #!/usr/bin/env python3
-"""Validate HA-style SmartHome Launcher plugins monorepo (zero external deps)."""
+"""Validate SmartHome Launcher plugins monorepo (schema v1.0 & v2.0, zero deps)."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
-REQUIRED_PLUGIN_FILES = ("config.yaml", "DOCS.md", "README.md", "icon.svg", "translations/en.yaml", "translations/de.yaml")
+REQUIRED_PLUGIN_FILES = (
+    "config.yaml",
+    "DOCS.md",
+    "README.md",
+    "icon.svg",
+    "translations/en.yaml",
+    "translations/de.yaml",
+)
+SUPPORTED_SCHEMA_VERSIONS = ("1.0", "2.0")
+VALID_KINDS = frozenset(
+    {"virtual_app", "audio_provider", "media_provider", "interface", "system_feature", "hybrid"}
+)
+VALID_PLATFORMS = frozenset({"android_tv", "android_phone", "windows", "web"})
+VALID_FACETS = frozenset(
+    {
+        "home_shelves",
+        "virtual_app",
+        "audio_provider",
+        "media_provider",
+        "connector_interface",
+        "search_provider",
+    }
+)
+CORE_PROTECTED_SLUGS = frozenset({"app-store"})
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$")
+
 REQUIRED_OFFICIAL_SLUGS = (
+    # 18 Virtual App / Hybrid plugins
     "media-hub",
     "jellyfin",
     "seerr",
@@ -22,7 +49,43 @@ REQUIRED_OFFICIAL_SLUGS = (
     "messaging-hub",
     "app-store",
     "google-home",
+    "video-hub",
+    "shorts-hub",
+    "hermes-ai",
+    "routines",
+    "tv-remote",
+    "private-dns",
+    "virtual-android",
+    "integrations-hub",
+    "updates-hub",
+    # 10 External Interface / Connector plugins
+    "mqtt-bridge",
+    "tailscale",
+    "paperless",
+    "shielddns",
+    "aegisbot",
+    "dbf-transit",
+    "finance-hub",
+    "openwrt",
+    "morphe",
+    "omniroute",
+    # 8 OS System Feature plugins
+    "pwa-apps",
+    "ambilight-spatial",
+    "eye-care-wellbeing",
+    "soundscapes",
+    "cast-handoff",
+    "notification-blocker",
+    "kids-profiles",
+    "omnidesk-peripherals",
 )
+
+EXPECTED_EXAMPLE_HOOKS: dict[str, tuple[str, ...]] = {
+    "hello-virtual-app": ("onVirtualAppPage", "onHomeShelves"),
+    "custom-audio-provider": ("onAudioSearch", "onAudioResolveStream"),
+    "custom-media-connector": ("onMediaBrowse", "onMediaResolveStream", "onSearch"),
+    "custom-rest-interface": ("onConnectorCards", "onAction"),
+}
 
 
 def _parse_scalar(raw: str) -> Any:
@@ -65,7 +128,11 @@ def parse_simple_yaml(text: str) -> dict[str, Any]:
         key, rest = line.split(":", 1)
         key, rest = key.strip(), rest.strip()
         if rest == "":
-            is_list = idx + 1 < len(lines) and lines[idx + 1][0] > indent and lines[idx + 1][1].startswith("- ")
+            is_list = (
+                idx + 1 < len(lines)
+                and lines[idx + 1][0] > indent
+                and lines[idx + 1][1].startswith("- ")
+            )
             child: Any = [] if is_list else {}
             parent[key] = child
             stack.append((indent, child))
@@ -95,7 +162,171 @@ def _validate_svg(path: Path, errors: list[str]) -> None:
         errors.append(f"{path}: root element is '{root.tag}', expected svg")
 
 
-def validate_plugins_dir(plugins_dir: Path, require_official: bool = True) -> list[str]:
+def _validate_v2_metadata(
+    label: str,
+    data: dict[str, Any],
+    errors: list[str],
+    *,
+    is_official: bool,
+    slug: str,
+) -> None:
+    kind = data.get("kind")
+    if kind not in VALID_KINDS:
+        errors.append(f"{label}: invalid kind {kind!r} (expected one of {sorted(VALID_KINDS)})")
+
+    platforms = data.get("platforms")
+    if not isinstance(platforms, list) or not platforms:
+        errors.append(f"{label}: platforms must be a non-empty list")
+    else:
+        invalid = [p for p in platforms if p not in VALID_PLATFORMS]
+        if invalid:
+            errors.append(f"{label}: invalid platform(s) {invalid} (allowed {sorted(VALID_PLATFORMS)})")
+        if len(set(platforms)) != len(platforms):
+            errors.append(f"{label}: duplicate entries in platforms {platforms}")
+
+    facets = data.get("facets")
+    if not isinstance(facets, list):
+        errors.append(f"{label}: facets must be a list")
+    else:
+        invalid_f = [f for f in facets if f not in VALID_FACETS]
+        if invalid_f:
+            errors.append(f"{label}: invalid facet(s) {invalid_f} (allowed {sorted(VALID_FACETS)})")
+
+    if not isinstance(data.get("default_enabled"), bool):
+        errors.append(f"{label}: default_enabled must be a boolean")
+
+    core_protected = data.get("core_protected")
+    removable = data.get("removable")
+    if not isinstance(core_protected, bool):
+        errors.append(f"{label}: core_protected must be a boolean")
+    if not isinstance(removable, bool):
+        errors.append(f"{label}: removable must be a boolean")
+    if core_protected is True and removable is True:
+        errors.append(f"{label}: core_protected=true requires removable=false")
+
+    if is_official:
+        if data.get("default_enabled") is not True:
+            errors.append(f"{label}: official plugins must set default_enabled=true")
+        if slug in CORE_PROTECTED_SLUGS:
+            if core_protected is not True or removable is not False:
+                errors.append(f"{label}: core-protected plugin must set core_protected=true and removable=false")
+        else:
+            if core_protected is not False or removable is not True:
+                errors.append(f"{label}: non-core official plugin must set core_protected=false and removable=true")
+
+
+def validate_plugin_bundle(
+    pdir: Path,
+    slug: str,
+    errors: list[str],
+    *,
+    repo_schema: str,
+    is_official: bool,
+    known_slugs: set[str],
+    require_js: bool = False,
+    expected_hooks: tuple[str, ...] = (),
+) -> dict[str, Any] | None:
+    if not SLUG_RE.match(slug):
+        errors.append(f"{slug}: invalid slug format")
+    if not pdir.is_dir():
+        errors.append(f"Missing plugin directory for '{slug}': {pdir}")
+        return None
+    for rel in REQUIRED_PLUGIN_FILES:
+        if not (pdir / rel).is_file():
+            errors.append(f"{slug}: missing required file '{rel}'")
+    svg = pdir / "icon.svg"
+    if svg.is_file():
+        _validate_svg(svg, errors)
+    cfg_file = pdir / "config.yaml"
+    if not cfg_file.is_file():
+        return None
+    try:
+        cfg = parse_simple_yaml(cfg_file.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as exc:
+        errors.append(f"{slug}/config.yaml: parse error ({exc})")
+        return None
+    if cfg.get("slug") != slug:
+        errors.append(f"{slug}/config.yaml: slug '{cfg.get('slug')}' != '{slug}'")
+    schema_ver = str(cfg.get("schema_version", ""))
+    if schema_ver not in SUPPORTED_SCHEMA_VERSIONS:
+        errors.append(f"{slug}/config.yaml: schema_version must be one of {SUPPORTED_SCHEMA_VERSIONS}")
+    if schema_ver != repo_schema and is_official:
+        errors.append(f"{slug}/config.yaml: schema_version {schema_ver!r} != repository {repo_schema!r}")
+
+    if is_official:
+        if cfg.get("builtin") is not True:
+            errors.append(f"{slug}/config.yaml: official plugins must set builtin=true")
+        if schema_ver == "1.0" and cfg.get("removable") is not False:
+            errors.append(f"{slug}/config.yaml: v1.0 official plugins must set removable=false")
+    if schema_ver == "2.0":
+        _validate_v2_metadata(f"{slug}/config.yaml", cfg, errors, is_official=is_official, slug=slug)
+
+    requires = cfg.get("requires_plugins")
+    if requires is not None:
+        if not isinstance(requires, list):
+            errors.append(f"{slug}/config.yaml: requires_plugins must be a list")
+        else:
+            for dep in requires:
+                if str(dep).strip() not in known_slugs:
+                    errors.append(f"{slug}/config.yaml: unknown required plugin '{dep}'")
+
+    options = cfg.get("options") if isinstance(cfg.get("options"), dict) else {}
+    schema = cfg.get("schema") if isinstance(cfg.get("schema"), dict) else {}
+    if set(options.keys()) != set(schema.keys()):
+        errors.append(f"{slug}/config.yaml: options keys {sorted(options)} != schema keys {sorted(schema)}")
+
+    en_file, de_file = pdir / "translations/en.yaml", pdir / "translations/de.yaml"
+    if en_file.is_file() and de_file.is_file():
+        en_keys = _leaf_keys(parse_simple_yaml(en_file.read_text(encoding="utf-8")))
+        de_keys = _leaf_keys(parse_simple_yaml(de_file.read_text(encoding="utf-8")))
+        if en_keys != de_keys:
+            errors.append(f"{slug}: EN/DE translation mismatch (diff={sorted(en_keys ^ de_keys)})")
+        for opt_key in options:
+            if f"configuration.{opt_key}.name" not in en_keys:
+                errors.append(f"{slug}: missing translation configuration.{opt_key}.name")
+        for sec_key in cfg.get("secrets", []) if isinstance(cfg.get("secrets"), list) else []:
+            if f"secrets.{sec_key}.name" not in en_keys:
+                errors.append(f"{slug}: missing translation secrets.{sec_key}.name")
+
+    if require_js:
+        js_file = pdir / "plugin.js"
+        if not js_file.is_file():
+            errors.append(f"{slug}: missing required file 'plugin.js'")
+        else:
+            js_text = js_file.read_text(encoding="utf-8")
+            for hook in expected_hooks:
+                if f"function {hook}" not in js_text:
+                    errors.append(f"{slug}/plugin.js: missing required hook function '{hook}'")
+    return cfg
+
+
+def validate_examples_dir(examples_dir: Path, errors: list[str]) -> None:
+    if not examples_dir.is_dir():
+        errors.append(f"Missing examples directory: {examples_dir}")
+        return
+    for slug, hooks in EXPECTED_EXAMPLE_HOOKS.items():
+        pdir = examples_dir / slug
+        cfg = validate_plugin_bundle(
+            pdir,
+            slug,
+            errors,
+            repo_schema="2.0",
+            is_official=False,
+            known_slugs=set(EXPECTED_EXAMPLE_HOOKS) | set(REQUIRED_OFFICIAL_SLUGS),
+            require_js=True,
+            expected_hooks=hooks,
+        )
+        if cfg and cfg.get("builtin") is not False:
+            errors.append(f"examples/{slug}/config.yaml: example plugins must set builtin=false")
+        if cfg and cfg.get("core_protected") is not False:
+            errors.append(f"examples/{slug}/config.yaml: example plugins must set core_protected=false")
+
+
+def validate_plugins_dir(
+    plugins_dir: Path,
+    require_official: bool = True,
+    validate_examples: bool = True,
+) -> list[str]:
     errors: list[str] = []
     repo_file = plugins_dir / "repository.json"
     if not repo_file.is_file():
@@ -108,8 +339,9 @@ def validate_plugins_dir(plugins_dir: Path, require_official: bool = True) -> li
     for field in ("name", "url", "maintainer", "schema_version", "channels", "audio_extensions_index", "plugins"):
         if field not in repo:
             errors.append(f"repository.json missing field '{field}'")
-    if repo.get("schema_version") != "1.0":
-        errors.append(f"repository.json schema_version must be '1.0', got {repo.get('schema_version')!r}")
+    repo_schema = str(repo.get("schema_version", ""))
+    if repo_schema not in SUPPORTED_SCHEMA_VERSIONS:
+        errors.append(f"repository.json schema_version must be one of {SUPPORTED_SCHEMA_VERSIONS}, got {repo_schema!r}")
 
     ext_path = plugins_dir / str(repo.get("audio_extensions_index", ""))
     if not ext_path.is_file():
@@ -123,98 +355,90 @@ def validate_plugins_dir(plugins_dir: Path, require_official: bool = True) -> li
             errors.append(f"{ext_path}: invalid JSON ({exc})")
 
     entries = repo.get("plugins", [])
+    known_slugs = {str(e.get("slug", "")).strip() for e in entries}
     seen_slugs: set[str] = set()
     for entry in entries:
         slug = str(entry.get("slug", "")).strip()
+        if slug in seen_slugs:
+            errors.append(f"repository.json duplicate plugin slug '{slug}'")
         seen_slugs.add(slug)
+        if repo_schema == "2.0":
+            _validate_v2_metadata(f"repository.json[{slug}]", entry, errors, is_official=True, slug=slug)
         pdir = plugins_dir / str(entry.get("path", slug))
-        if not pdir.is_dir():
-            errors.append(f"Missing plugin directory for '{slug}': {pdir}")
-            continue
-        for rel in REQUIRED_PLUGIN_FILES:
-            if not (pdir / rel).is_file():
-                errors.append(f"{slug}: missing required file '{rel}'")
-        svg = pdir / "icon.svg"
-        if svg.is_file():
-            _validate_svg(svg, errors)
-        cfg_file = pdir / "config.yaml"
-        if not cfg_file.is_file():
-            continue
-        try:
-            cfg = parse_simple_yaml(cfg_file.read_text(encoding="utf-8"))
-        except (ValueError, OSError) as exc:
-            errors.append(f"{slug}/config.yaml: parse error ({exc})")
-            continue
-        if cfg.get("slug") != slug:
-            errors.append(f"{slug}/config.yaml: slug '{cfg.get('slug')}' != '{slug}'")
-        if cfg.get("schema_version") != "1.0":
-            errors.append(f"{slug}/config.yaml: schema_version must be '1.0'")
-        if cfg.get("builtin") is not True or cfg.get("removable") is not False:
-            errors.append(f"{slug}/config.yaml: official plugins must set builtin=true and removable=false")
-        requires = cfg.get("requires_plugins")
-        if requires is not None:
-            if not isinstance(requires, list):
-                errors.append(f"{slug}/config.yaml: requires_plugins must be a list")
-            else:
-                known_slugs = {str(e.get("slug", "")).strip() for e in entries}
-                for dep in requires:
-                    if str(dep).strip() not in known_slugs:
-                        errors.append(f"{slug}/config.yaml: unknown required plugin '{dep}'")
-        options = cfg.get("options") if isinstance(cfg.get("options"), dict) else {}
-        schema = cfg.get("schema") if isinstance(cfg.get("schema"), dict) else {}
-        if set(options.keys()) != set(schema.keys()):
-            errors.append(f"{slug}/config.yaml: options keys {sorted(options)} != schema keys {sorted(schema)}")
-        en_file, de_file = pdir / "translations/en.yaml", pdir / "translations/de.yaml"
-        if en_file.is_file() and de_file.is_file():
-            en_keys = _leaf_keys(parse_simple_yaml(en_file.read_text(encoding="utf-8")))
-            de_keys = _leaf_keys(parse_simple_yaml(de_file.read_text(encoding="utf-8")))
-            if en_keys != de_keys:
-                errors.append(f"{slug}: EN/DE translation mismatch (diff={sorted(en_keys ^ de_keys)})")
-            for opt_key in options:
-                if f"configuration.{opt_key}.name" not in en_keys:
-                    errors.append(f"{slug}: missing translation configuration.{opt_key}.name")
-            for sec_key in cfg.get("secrets", []) if isinstance(cfg.get("secrets"), list) else []:
-                if f"secrets.{sec_key}.name" not in en_keys:
-                    errors.append(f"{slug}: missing translation secrets.{sec_key}.name")
+        validate_plugin_bundle(
+            pdir, slug, errors, repo_schema=repo_schema, is_official=True, known_slugs=known_slugs
+        )
 
     if require_official:
         for req in REQUIRED_OFFICIAL_SLUGS:
             if req not in seen_slugs:
                 errors.append(f"repository.json missing official plugin '{req}'")
+        if len(entries) < len(REQUIRED_OFFICIAL_SLUGS):
+            errors.append(f"repository.json expected at least {len(REQUIRED_OFFICIAL_SLUGS)} plugins, got {len(entries)}")
+
+    if validate_examples:
+        validate_examples_dir(plugins_dir / "examples", errors)
     return errors
+
+
+def _make_fixture(root: Path, schema_version: str, removable: bool, core_protected: bool) -> Path:
+    (root / "audio-extensions").mkdir(parents=True, exist_ok=True)
+    (root / "audio-extensions/index.json").write_text(json.dumps({"extensions": [{"id": "a"}]}), encoding="utf-8")
+    p = root / "sample"
+    (p / "translations").mkdir(parents=True, exist_ok=True)
+    entry: dict[str, Any] = {"slug": "sample", "path": "sample"}
+    extra_cfg = ""
+    if schema_version == "2.0":
+        entry.update({
+            "kind": "virtual_app", "platforms": ["android_tv", "web"], "facets": ["virtual_app"],
+            "default_enabled": True, "removable": removable, "core_protected": core_protected,
+        })
+        extra_cfg = (
+            "kind: virtual_app\nplatforms:\n  - android_tv\n  - web\n"
+            "facets:\n  - virtual_app\ndefault_enabled: true\n"
+            f"core_protected: {str(core_protected).lower()}\n"
+        )
+    (root / "repository.json").write_text(
+        json.dumps({
+            "name": "Test", "url": "https://example.com", "maintainer": "Test",
+            "schema_version": schema_version, "channels": ["stable"],
+            "audio_extensions_index": "audio-extensions/index.json", "plugins": [entry],
+        }),
+        encoding="utf-8",
+    )
+    (p / "config.yaml").write_text(
+        f'slug: sample\nschema_version: "{schema_version}"\nbuiltin: true\n'
+        f"removable: {str(removable).lower()}\n{extra_cfg}"
+        "options:\n  enabled: true\nschema:\n  enabled: bool\nsecrets:\n  - token\n",
+        encoding="utf-8",
+    )
+    (p / "DOCS.md").write_text("# Docs\n", encoding="utf-8")
+    (p / "README.md").write_text("# Readme\n", encoding="utf-8")
+    (p / "icon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"></svg>', encoding="utf-8")
+    tr = "configuration:\n  enabled:\n    name: On\nsecrets:\n  token:\n    name: Token\n"
+    (p / "translations/en.yaml").write_text(tr, encoding="utf-8")
+    (p / "translations/de.yaml").write_text(tr, encoding="utf-8")
+    return p
 
 
 def run_self_test() -> int:
     with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
-        (root / "audio-extensions").mkdir()
-        (root / "audio-extensions/index.json").write_text(json.dumps({"extensions": [{"id": "a"}]}), encoding="utf-8")
-        p = root / "sample"
-        (p / "translations").mkdir(parents=True)
-        (root / "repository.json").write_text(
-            json.dumps({
-                "name": "Test", "url": "https://example.com", "maintainer": "Test",
-                "schema_version": "1.0", "channels": ["stable"],
-                "audio_extensions_index": "audio-extensions/index.json",
-                "plugins": [{"slug": "sample", "path": "sample"}],
-            }),
-            encoding="utf-8",
-        )
-        (p / "config.yaml").write_text(
-            'slug: sample\nschema_version: "1.0"\nbuiltin: true\nremovable: false\n'
-            "options:\n  enabled: true\nschema:\n  enabled: bool\nsecrets:\n  - token\n",
-            encoding="utf-8",
-        )
-        (p / "DOCS.md").write_text("# Docs\n", encoding="utf-8")
-        (p / "README.md").write_text("# Readme\n", encoding="utf-8")
-        (p / "icon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"></svg>', encoding="utf-8")
-        tr = "configuration:\n  enabled:\n    name: On\nsecrets:\n  token:\n    name: Token\n"
-        (p / "translations/en.yaml").write_text(tr, encoding="utf-8")
-        (p / "translations/de.yaml").write_text(tr, encoding="utf-8")
-        assert validate_plugins_dir(root, require_official=False) == [], "Expected valid fixture"
-        (p / "translations/de.yaml").write_text("configuration:\n  enabled:\n    name: An\n", encoding="utf-8")
-        errs = validate_plugins_dir(root, require_official=False)
+        r1 = Path(tmp) / "v1"
+        _make_fixture(r1, "1.0", removable=False, core_protected=False)
+        assert validate_plugins_dir(r1, require_official=False, validate_examples=False) == []
+
+        r2 = Path(tmp) / "v2"
+        p2 = _make_fixture(r2, "2.0", removable=True, core_protected=False)
+        assert validate_plugins_dir(r2, require_official=False, validate_examples=False) == []
+
+        (p2 / "translations/de.yaml").write_text("configuration:\n  enabled:\n    name: An\n", encoding="utf-8")
+        errs = validate_plugins_dir(r2, require_official=False, validate_examples=False)
         assert any("translation mismatch" in e for e in errs), errs
+
+        r_bad = Path(tmp) / "bad"
+        _make_fixture(r_bad, "2.0", removable=True, core_protected=True)
+        errs_bad = validate_plugins_dir(r_bad, require_official=False, validate_examples=False)
+        assert any("core_protected" in e for e in errs_bad), errs_bad
     print("validate-plugins.py self-test: OK")
     return 0
 

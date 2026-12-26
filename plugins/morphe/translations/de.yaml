@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Morphe-Brücke aktivieren
+    description: Konfigurieren Sie Morphe-Brücke aktivieren für Morphe.
+  prefer_in_chain:
+    name: In Video-Kette bevorzugen
+    description: Konfigurieren Sie In Video-Kette bevorzugen für Morphe.

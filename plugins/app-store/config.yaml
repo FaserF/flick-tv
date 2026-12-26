@@ -1,12 +1,26 @@
 slug: app-store
 name: Native App Store
 version: 1.0.0
-schema_version: "1.0"
+schema_version: "2.0"
 author: FaserF
 description: Unified Google TV-style native App Store combining Google Play intents, F-Droid, GitHub Releases, Windows WinGet, remote fleet installs, and an optional opt-in gplayapi power-user backend.
 url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/app-store
 builtin: true
 removable: false
+kind: virtual_app
+category: store
+virtual_app_id: store
+default_enabled: true
+core_protected: true
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - virtual_app
+  - home_shelves
+  - search_provider
 engine: native:app-store
 capabilities:
   - home_shelves

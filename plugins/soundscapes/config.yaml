@@ -1,0 +1,37 @@
+slug: soundscapes
+name: Soundscapes
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Ambient audio generator for focus, rain, cafe, and sleep noise mixes integrated with the Music Hub.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/soundscapes
+kind: system_feature
+category: wellbeing
+virtual_app_id: 
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:soundscapes
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - audio_provider
+  - home_shelves
+capabilities:
+  - audio_provider
+  - home_shelves
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  sleep_timer_minutes: 45
+schema:
+  enabled: bool
+  sleep_timer_minutes: int(0,240)
+secrets: []

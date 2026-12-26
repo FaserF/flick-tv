@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: OmniDesk aktivieren
+    description: Konfigurieren Sie OmniDesk aktivieren für OmniDesk & Peripherie.
+  enable_xinput:
+    name: XInput-Belegung aktivieren
+    description: Konfigurieren Sie XInput-Belegung aktivieren für OmniDesk & Peripherie.

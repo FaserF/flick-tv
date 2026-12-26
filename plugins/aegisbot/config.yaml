@@ -1,0 +1,36 @@
+slug: aegisbot
+name: AegisBot
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Moderation filter, checklist, and bot health connector for automated chat and household workflows.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/aegisbot
+kind: interface
+category: automation
+virtual_app_id: 
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+engine: native:aegisbot
+platforms:
+  - android_phone
+  - windows
+  - web
+facets:
+  - connector_interface
+capabilities:
+  - connector_interface
+  - settings_panel
+permissions:
+  - network
+  - secret_storage
+allowed_domains: []
+options:
+  enabled: true
+  endpoint_url: ""
+schema:
+  enabled: bool
+  endpoint_url: url
+secrets:
+  - api_token

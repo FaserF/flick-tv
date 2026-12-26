@@ -1,12 +1,26 @@
 slug: google-home
 name: Google Home & Gemini
 version: 1.0.0
-schema_version: "1.0"
+schema_version: "2.0"
 author: FaserF
 description: Google Home structures, devices, Matter commissioning, companion relay for TV/Desktop, and Gemini for Home natural-language control, automations, and Home Brief.
 url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/google-home
 builtin: true
-removable: false
+removable: true
+kind: hybrid
+category: smart_home
+virtual_app_id: google_home
+default_enabled: true
+core_protected: false
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+facets:
+  - virtual_app
+  - home_shelves
+  - connector_interface
+  - search_provider
 engine: native:google-home
 capabilities:
   - home_shelves

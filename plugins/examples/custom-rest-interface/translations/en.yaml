@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Enable Custom REST Interface
+    description: Activate the Custom REST Interface example plugin.
+  endpoint_url:
+    name: Endpoint URL
+    description: Optional HTTPS endpoint URL.

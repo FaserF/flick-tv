@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Enable Notification Blocker
+    description: Configure enable notification blocker for Notification Blocker.
+  quiet_hours_enabled:
+    name: Enable Quiet Hours
+    description: Configure enable quiet hours for Notification Blocker.

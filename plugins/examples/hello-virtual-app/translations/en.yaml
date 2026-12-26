@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Enable Hello Virtual App
+    description: Activate the Hello Virtual App example plugin.
+  endpoint_url:
+    name: Endpoint URL
+    description: Optional HTTPS endpoint URL.

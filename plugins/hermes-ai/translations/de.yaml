@@ -1,0 +1,14 @@
+configuration:
+  enabled:
+    name: Hermes KI aktivieren
+    description: Konfigurieren Sie Hermes KI aktivieren für Hermes KI.
+  hub_url:
+    name: Hermes-Hub-URL
+    description: Konfigurieren Sie Hermes-Hub-URL für Hermes KI.
+  enable_briefings:
+    name: Briefings aktivieren
+    description: Konfigurieren Sie Briefings aktivieren für Hermes KI.
+secrets:
+  api_token:
+    name: API-Token
+    description: Verschlüsselter API-Token im Plattform-Tresor.

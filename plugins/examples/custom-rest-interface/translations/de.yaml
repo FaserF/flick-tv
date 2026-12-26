@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Eigene REST-Schnittstelle aktivieren
+    description: Aktiviert das Beispiel-Plugin Eigene REST-Schnittstelle.
+  endpoint_url:
+    name: Endpunkt-URL
+    description: Optionale HTTPS-Endpunkt-URL.

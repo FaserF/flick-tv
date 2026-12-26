@@ -1,0 +1,14 @@
+configuration:
+  enabled:
+    name: Enable TV Remote
+    description: Configure enable tv remote for TV Remote.
+  companion_port:
+    name: Companion Port
+    description: Configure companion port for TV Remote.
+  enable_adb_fallback:
+    name: Enable ADB Fallback
+    description: Configure enable adb fallback for TV Remote.
+secrets:
+  pairing_token:
+    name: Pairing Token
+    description: Encrypted pairing token stored in the platform vault.

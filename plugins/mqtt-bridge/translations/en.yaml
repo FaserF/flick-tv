@@ -1,0 +1,14 @@
+configuration:
+  enabled:
+    name: Enable MQTT Bridge
+    description: Configure enable mqtt bridge for MQTT Bridge.
+  broker_host:
+    name: Broker Host
+    description: Configure broker host for MQTT Bridge.
+  broker_port:
+    name: Broker Port
+    description: Configure broker port for MQTT Bridge.
+secrets:
+  mqtt_password:
+    name: MQTT Password
+    description: Encrypted mqtt password stored in the platform vault.

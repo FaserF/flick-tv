@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Enable Eye Care
+    description: Configure enable eye care for Eye Care & Wellbeing.
+  pause_during_hdr:
+    name: Pause During HDR
+    description: Configure pause during hdr for Eye Care & Wellbeing.

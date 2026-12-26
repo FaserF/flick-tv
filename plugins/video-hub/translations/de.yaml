@@ -1,0 +1,10 @@
+configuration:
+  enabled:
+    name: Video Hub aktivieren
+    description: Konfigurieren Sie Video Hub aktivieren für Video Hub.
+  prefer_smarttube:
+    name: SmartTube bevorzugen
+    description: Konfigurieren Sie SmartTube bevorzugen für Video Hub.
+  enable_preview_channels:
+    name: Vorschaukanäle aktivieren
+    description: Konfigurieren Sie Vorschaukanäle aktivieren für Video Hub.

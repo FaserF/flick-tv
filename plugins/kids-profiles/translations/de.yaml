@@ -1,0 +1,11 @@
+configuration:
+  enabled:
+    name: Kinderprofile aktivieren
+    description: Konfigurieren Sie Kinderprofile aktivieren für Kinderprofile.
+  block_messaging:
+    name: Nachrichten im Kindermodus sperren
+    description: Konfigurieren Sie Nachrichten im Kindermodus sperren für Kinderprofile.
+secrets:
+  parent_pin_hash:
+    name: Eltern-PIN-Hash
+    description: Verschlüsselter Eltern-PIN-Hash im Plattform-Tresor.

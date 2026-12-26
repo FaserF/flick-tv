@@ -1,0 +1,11 @@
+configuration:
+  enabled:
+    name: Enable ShieldDNS
+    description: Configure enable shielddns for ShieldDNS.
+  api_url:
+    name: API URL
+    description: Configure api url for ShieldDNS.
+secrets:
+  api_token:
+    name: API Token
+    description: Encrypted api token stored in the platform vault.

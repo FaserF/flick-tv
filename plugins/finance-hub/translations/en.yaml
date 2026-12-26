@@ -1,0 +1,11 @@
+configuration:
+  enabled:
+    name: Enable Finance Hub
+    description: Configure enable finance hub for Finance Hub.
+  endpoint_url:
+    name: Endpoint URL
+    description: Configure endpoint url for Finance Hub.
+secrets:
+  api_token:
+    name: API Token
+    description: Encrypted api token stored in the platform vault.

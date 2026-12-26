@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Hallo Virtuelle App aktivieren
+    description: Aktiviert das Beispiel-Plugin Hallo Virtuelle App.
+  endpoint_url:
+    name: Endpunkt-URL
+    description: Optionale HTTPS-Endpunkt-URL.

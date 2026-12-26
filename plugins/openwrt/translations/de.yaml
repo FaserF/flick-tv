@@ -1,0 +1,14 @@
+configuration:
+  enabled:
+    name: OpenWrt-Connector aktivieren
+    description: Konfigurieren Sie OpenWrt-Connector aktivieren für OpenWrt & WoL.
+  router_url:
+    name: Router-URL
+    description: Konfigurieren Sie Router-URL für OpenWrt & WoL.
+  wol_mac:
+    name: Standard-WoL-MAC
+    description: Konfigurieren Sie Standard-WoL-MAC für OpenWrt & WoL.
+secrets:
+  api_token:
+    name: API-Token
+    description: Verschlüsselter API-Token im Plattform-Tresor.
