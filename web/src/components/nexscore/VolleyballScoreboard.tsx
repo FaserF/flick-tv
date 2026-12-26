@@ -8,7 +8,9 @@ import {
   VOLLEYBALL_HAND_SIGNALS,
   VOLLEYBALL_RULES,
   applyVolleyballPoint,
+  computeLeaguePoints,
   createVolleyballMatch,
+  finishMatchEarly,
   getMatchWinner,
   shouldSwitchSides,
 } from "../../lib/nexscore/volleyball";
@@ -117,6 +119,7 @@ export function VolleyballScoreboard({
   const rules = VOLLEYBALL_RULES[match.preset];
   const sideSwitch = shouldSwitchSides(match);
   const winner = getMatchWinner(match);
+  const leaguePts = computeLeaguePoints(match);
 
   const commit = (next: VolleyballMatchState) => {
     setUndoStack((u) => [...u, match]);
@@ -200,6 +203,31 @@ export function VolleyballScoreboard({
           <button type="button" onClick={() => switchPreset(match.preset)} aria-label="Reset match" className="rounded-xl border border-border bg-bg/70 p-1.5 text-text-muted hover:text-text">
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
+          {!winner && (
+            <button type="button" onClick={() => commit(finishMatchEarly(match))} className="rounded-xl border border-amber-400/35 bg-amber-500/15 px-2.5 py-1.5 text-[11px] font-medium text-warn">
+              End Early
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-bg/50 px-3 py-1.5 text-[11px] text-text-muted">
+        <span>League pts: <b className="font-mono text-text">{match.teamA} {leaguePts.a}</b> – <b className="font-mono text-text">{leaguePts.b} {match.teamB}</b></span>
+        <div className="flex flex-wrap gap-2">
+          <input
+            value={(match.rosterA ?? []).join(", ")}
+            aria-label="Team A roster"
+            placeholder="Roster A (comma-sep)"
+            onChange={(e) => setMatch((m) => ({ ...m, rosterA: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) }))}
+            className="w-36 rounded border border-border bg-surface px-1.5 py-0.5 text-[10px] text-text"
+          />
+          <input
+            value={(match.rosterB ?? []).join(", ")}
+            aria-label="Team B roster"
+            placeholder="Roster B (comma-sep)"
+            onChange={(e) => setMatch((m) => ({ ...m, rosterB: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) }))}
+            className="w-36 rounded border border-border bg-surface px-1.5 py-0.5 text-[10px] text-text"
+          />
         </div>
       </div>
 

@@ -253,19 +253,14 @@ export function generateSudoku(
   const goal = targetRemovals(variant, safeLevel);
   let removed = 0;
 
-  // Enforce unique solution (count === 1) when carving clues, bounded for instant UI generation
-  const maxUniqueChecks = variant === "hyper" ? 24 : variant === "diagonal" ? 30 : 48;
-  let checks = 0;
+  // Enforce strict unique solution (count === 1) when carving clues
   for (const idx of indices) {
     if (removed >= goal) break;
     const saved = givens[idx];
     givens[idx] = 0;
-    if (checks < maxUniqueChecks) {
-      checks += 1;
-      if (countSudokuSolutions(givens, variant, 2) !== 1) {
-        givens[idx] = saved;
-        continue;
-      }
+    if (countSudokuSolutions(givens, variant, 2) !== 1) {
+      givens[idx] = saved;
+      continue;
     }
     removed += 1;
   }
@@ -397,6 +392,8 @@ export function createCustomSudokuPuzzle(variant: SudokuVariant, givens: number[
   if (!solution) return null;
   return { ...tmp, solution };
 }
+
+export { SUDOKU_CAMPAIGN_LEVELS, loadCampaignProgress, recordCampaignWin, type SudokuCampaignLevel } from "./sudokuCampaign";
 
 export function encodeSudokuShareCode(variant: SudokuVariant, level: number, seed: number): string {
   const code = variant === "standard" ? "S" : variant === "diagonal" ? "D" : variant === "hyper" ? "H" : "M";

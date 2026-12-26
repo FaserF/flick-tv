@@ -6,7 +6,9 @@ export {
   VOLLEYBALL_RULES,
   applyVolleyballPoint,
   buildVolleyballPdfPayload,
+  computeLeaguePoints,
   createVolleyballMatch,
+  finishMatchEarly,
   getMatchWinner,
   isDecidingSet,
   isMatchOver,
@@ -14,6 +16,7 @@ export {
 } from "./volleyball";
 export {
   HYPER_WINDOWS,
+  SUDOKU_CAMPAIGN_LEVELS,
   SUDOKU_VARIANT_META,
   countSudokuSolutions,
   createCustomSudokuPuzzle,
@@ -27,7 +30,9 @@ export {
   getSudokuHint,
   isDiagonalCell,
   isHyperCell,
+  loadCampaignProgress,
   loadSudokuStats,
+  recordCampaignWin,
   recordSudokuResult,
   solveSudokuMRV,
 } from "./sudoku";
@@ -39,6 +44,27 @@ export {
   type DigitalGameState,
   type DigitalMove,
 } from "./digitalEngines";
+
+export type WizardScoringVariant = "classic" | "lenient" | "extreme" | "anniversary";
+export interface WizardOptions {
+  variant: WizardScoringVariant;
+  stichregel: boolean;
+}
+
+export type SchafkopfGameType = "sauspiel" | "wenz" | "farbwenz" | "geier" | "solo" | "ramsch";
+export interface SchafkopfOptions {
+  tout: boolean;
+  sie: boolean;
+  stock: boolean;
+  bock: boolean;
+  muss: boolean;
+  euroTariff: boolean;
+}
+
+export type QwixxVariant = "classic" | "mixedColors" | "mixedNumbers";
+export type Phase10Variant = "classic" | "masters" | "levelUp" | "duel" | "custom";
+export type DartsStartType = "straight_in" | "double_in";
+export type DartsFinishType = "double_out" | "straight_out" | "master_out";
 
 const DARTS_CHECKOUTS: Record<number, string> = {
   170: "T20 T20 Bull", 167: "T20 T19 Bull", 164: "T20 T18 Bull", 161: "T20 T17 Bull",
@@ -66,21 +92,41 @@ export function getDartsCheckout(remaining: number): string | null {
 export function applyDartsThrow(
   current: number,
   scored: number,
-  doubleOut = true,
+  finishOrDoubleOut: boolean | DartsFinishType = true,
+  isDoubleOrTriple = true,
 ): { next: number; bust: boolean; finished: boolean } {
+  const finish: DartsFinishType = typeof finishOrDoubleOut === "boolean"
+    ? (finishOrDoubleOut ? "double_out" : "straight_out")
+    : finishOrDoubleOut;
   const next = current - scored;
-  if (next < 0 || (doubleOut && next === 1)) {
+  if (next < 0) return { next: current, bust: true, finished: false };
+  if (finish !== "straight_out" && next === 1) return { next: current, bust: true, finished: false };
+  if (next === 0 && finish === "double_out" && !isDoubleOrTriple && scored !== 50) {
     return { next: current, bust: true, finished: false };
   }
   return { next, bust: false, finished: next === 0 };
 }
 
-export function scoreWizardRound(bid: number, tricks: number): number {
-  if (bid === tricks) return 20 + tricks * 10;
-  return -Math.abs(bid - tricks) * 10;
+export function calcThreeDartAverage(totalScored: number, dartsThrown: number): number {
+  if (dartsThrown <= 0) return 0;
+  return Math.round((totalScored / dartsThrown) * 30) / 10;
 }
 
-export type SchafkopfGameType = "sauspiel" | "wenz" | "geier" | "solo" | "ramsch";
+export function scoreWizardRound(bid: number, tricks: number, variant: WizardScoringVariant = "classic"): number {
+  const diff = Math.abs(bid - tricks);
+  if (variant === "anniversary") {
+    return diff === 0 ? 30 + tricks * 10 : -diff * 10;
+  }
+  if (variant === "lenient") {
+    if (diff === 0) return 20 + tricks * 10;
+    return -diff * 5;
+  }
+  if (variant === "extreme") {
+    if (diff === 0) return 20 + tricks * 15;
+    return -diff * 20;
+  }
+  return diff === 0 ? 20 + tricks * 10 : -diff * 10;
+}
 
 export function scoreSchafkopfHand(
   gameType: SchafkopfGameType,
@@ -88,11 +134,22 @@ export function scoreSchafkopfHand(
   schneider = false,
   schwarz = false,
   laufende = 0,
+  opts?: Partial<SchafkopfOptions>,
 ): number {
   if (gameType === "ramsch") return won ? -20 : 10;
-  const base = gameType === "sauspiel" ? 10 : gameType === "wenz" || gameType === "geier" ? 20 : 50;
-  const bonus = (schneider ? 10 : 0) + (schwarz ? 10 : 0) + Math.max(0, laufende) * 10;
-  return (won ? 1 : -1) * (base + bonus);
+  const base =
+    gameType === "sauspiel" ? 10
+    : gameType === "wenz" || gameType === "geier" ? 20
+    : gameType === "farbwenz" ? 30
+    : 50;
+  let total = base + (schneider ? 10 : 0) + (schwarz ? 10 : 0) + Math.max(0, laufende) * 10;
+  if (opts?.tout) total *= 2;
+  if (opts?.sie) total *= 4;
+  if (opts?.bock) total *= 2;
+  if (opts?.muss) total += 10;
+  if (opts?.stock) total += 10;
+  const signed = (won ? 1 : -1) * total;
+  return opts?.euroTariff ? Math.round(signed) / 100 : signed;
 }
 
 export const KNIFFEL_CATEGORIES = [
@@ -113,17 +170,16 @@ export const KNIFFEL_CATEGORIES = [
 
 export type KniffelCategoryId = (typeof KNIFFEL_CATEGORIES)[number]["id"];
 
-export function scoreKniffelTotal(upperSum: number, lowerSum: number): { upperBonus: number; total: number } {
+export function scoreKniffelTotal(upperSum: number, lowerSum: number, bonusYahtzees = 0): { upperBonus: number; total: number } {
   const upperBonus = upperSum >= 63 ? 35 : 0;
-  return { upperBonus, total: upperSum + upperBonus + lowerSum };
+  const yahtzeeBonus = Math.max(0, bonusYahtzees) * 100;
+  return { upperBonus, total: upperSum + upperBonus + lowerSum + yahtzeeBonus };
 }
 
-export function calcKniffelScorecard(card: Partial<Record<KniffelCategoryId, number>>): {
-  upperSum: number;
-  upperBonus: number;
-  lowerSum: number;
-  total: number;
-} {
+export function calcKniffelScorecard(
+  card: Partial<Record<KniffelCategoryId, number>>,
+  bonusYahtzees = 0,
+): { upperSum: number; upperBonus: number; lowerSum: number; yahtzeeBonus: number; total: number } {
   let upperSum = 0;
   let lowerSum = 0;
   for (const cat of KNIFFEL_CATEGORIES) {
@@ -132,8 +188,9 @@ export function calcKniffelScorecard(card: Partial<Record<KniffelCategoryId, num
     if (cat.section === "upper") upperSum += val;
     else lowerSum += val;
   }
-  const { upperBonus, total } = scoreKniffelTotal(upperSum, lowerSum);
-  return { upperSum, upperBonus, lowerSum, total };
+  const yahtzeeBonus = Math.max(0, bonusYahtzees) * 100;
+  const { upperBonus, total } = scoreKniffelTotal(upperSum, lowerSum, bonusYahtzees);
+  return { upperSum, upperBonus, lowerSum, yahtzeeBonus, total };
 }
 
 export function scoreQwixxRow(marks: number): number {
@@ -154,26 +211,44 @@ export function scorePhase10Round(cardPoints: number, completedPhase: boolean): 
 
 export function getScoreboardRuleSummary(id: ScoreboardId): string {
   switch (id) {
-    case "volleyball": return "DVV Bo5 (25/15) & BVV (3×25 all 3 sets) with signatures & PDF export.";
+    case "volleyball": return "DVV Bo5 (25/15) & BVV (3×25 all 3 sets) with rosters, league pts & PDF export.";
     case "volleyball_beach": return "Beach Bo3 (21/15) with auto side-switch every 7/5 pts & PDF export.";
-    case "darts": return "Countdown 301/501 with S/D/T darts, double-out bust & checkout hints.";
-    case "wizard": return "Exact bid: +20 + 10/trick · Miss: -10 per trick off.";
-    case "schafkopf": return "Sauspiel 10 · Wenz/Geier 20 · Solo 50 · Ramsch (+10 Laufende/Schneider/Schwarz), 4P zero-sum.";
-    case "arschloch": return "Round ranks: President (+2), Vice (+1), Neutral (0), Vice-Asshole (-1), Asshole (-2) + card exchange.";
-    case "kniffel": return "13 categories; upper total >= 63 earns +35 bonus.";
-    case "qwixx": return "4 color rows triangular n(n+1)/2, lock at 5+ crosses, minus 5 per misthrow.";
+    case "darts": return "Countdown 301/501 with S/D/T darts, Straight/Double/Master finish & 3-dart avg.";
+    case "wizard": return "Exact bid: +20 + 10/trick · Variants: lenient, extreme, anniversary & Stichregel.";
+    case "schafkopf": return "Sauspiel, Wenz, Farbwenz, Geier, Solo, Ramsch + Tout/Sie/Stock/Bock/Muss & Euro tariff.";
+    case "arschloch": return "Round ranks with customizable titles, swap count prompts & points ladder.";
+    case "kniffel": return "13 categories; upper total >= 63 earns +35 bonus; bonus Yahtzee +100.";
+    case "qwixx": return "Per-player tabbed sheets, classic/mixedColors/mixedNumbers, triangular sum & lock bonus.";
     case "romme": return "Leftover hand values; double if winner had Hand-Rommé.";
-    case "phase10": return "Complete Phases 1–10 while keeping penalty points lowest.";
+    case "phase10": return "Complete Phases 1–10 (Classic, Masters, Level Up, Duel or custom) keeping points lowest.";
     case "generic": return "Custom delta per player, target score & optional lowest-wins ranking.";
   }
 }
 
-export function computeLeaderboards(players: NexScorePlayer[], sessions: NexScoreSession[]): LeaderboardEntry[] {
+export function getRulesModalEntries(): Array<{ id: string; title: string; rules: string }> {
+  return [
+    { id: "wizard", title: "Wizard", rules: "60-card deck (52 + 4 Wizards + 4 Jesters). Play 1..maxRounds. Exact bid = +20 + 10/trick; miss = -10/diff. Wizard wins first played; Jester never wins unless all Jesters." },
+    { id: "schafkopf", title: "Schafkopf", rules: "32 Bavarian cards. Trump order: O > U > Herz (Sauspiel/Solo). Wenz: U only. Geier: O only. 120 Augen total; declarer needs 61 to win (91 Schneider)." },
+    { id: "arschloch", title: "Arschloch", rules: "Shed single or matching rank sets higher than table lead. Full pass cycle clears table. Between rounds, lowest ranks swap best cards with highest ranks." },
+    { id: "kniffel", title: "Kniffel", rules: "13 categories, up to 3 rolls per turn. Upper >= 63 grants +35 bonus. Subsequent 5-of-a-kind gives +100 bonus Yahtzee." },
+    { id: "qwixx", title: "Qwixx", rules: "Cross left-to-right. Passive players may cross white sum. Lock row at end cell with >= 5 crosses (+1 bonus cross). Ends at 2 locked rows or 4 misthrows." },
+    { id: "romme", title: "Rommé", rules: "104 cards + 4 Jokers. Initial meld requires >= 40 pts (runs of 3+ or sets of 3+). After melding, lay off onto table melds." },
+    { id: "phase10", title: "Phase 10", rules: "108 cards (96 numbered + 8 Wilds + 4 Skips). Complete Phases 1–10 in order; keep leftover card points lowest." },
+    { id: "sudoku", title: "Sudoku", rules: "Standard, Diagonal, Hyper & Mini 6x6. Unique solution enforced. Play 21-level Campaign, Co-op room sync, or Vs-Bots." },
+  ];
+}
+
+export function computeLeaderboards(
+  players: NexScorePlayer[],
+  sessions: NexScoreSession[],
+  gameIdFilter?: string,
+): LeaderboardEntry[] {
   const stats = new Map<string, { wins: number; gamesPlayed: number; totalPoints: number }>();
-  for (const p of players) {
-    stats.set(p.id, { wins: 0, gamesPlayed: 0, totalPoints: 0 });
-  }
-  for (const s of sessions) {
+  for (const p of players) stats.set(p.id, { wins: 0, gamesPlayed: 0, totalPoints: 0 });
+  const filtered = gameIdFilter && gameIdFilter !== "all"
+    ? sessions.filter((s) => s.gameId === gameIdFilter || s.gameTitle === gameIdFilter)
+    : sessions;
+  for (const s of filtered) {
     const entries = Object.entries(s.scores);
     if (entries.length === 0) continue;
     let derivedWinner = s.winnerId;
@@ -202,5 +277,6 @@ export function computeLeaderboards(players: NexScorePlayer[], sessions: NexScor
         winRate: st.gamesPlayed > 0 ? Math.round((st.wins / st.gamesPlayed) * 100) : 0,
       };
     })
+    .filter((e) => !gameIdFilter || gameIdFilter === "all" || e.gamesPlayed > 0)
     .sort((a, b) => b.wins - a.wins || b.totalPoints - a.totalPoints);
 }

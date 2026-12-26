@@ -17,12 +17,17 @@ import {
   getSudokuHint,
   isDiagonalCell,
   isHyperCell,
+  loadCampaignProgress,
   loadSudokuStats,
+  recordCampaignWin,
   recordSudokuResult,
+  type SudokuCampaignLevel,
   type SudokuPuzzle,
   type SudokuStats,
 } from "../../lib/nexscore/sudoku";
-import type { SudokuDifficulty, SudokuMode, SudokuTheme, SudokuVariant } from "../../lib/nexscore/types";
+import type { SyncedSudokuClaim } from "../../lib/nexscore/syncEngine";
+import type { SudokuDifficulty, SudokuMode, SudokuMultiplayerMode, SudokuTheme, SudokuVariant } from "../../lib/nexscore/types";
+import { SudokuModesBar } from "./SudokuModesBar";
 
 const THEME_STYLES: Record<SudokuTheme, string> = {
   aether: "border-sky-400/30 bg-surface/60 text-text",
@@ -42,7 +47,15 @@ const THEMES: SudokuTheme[] = ["aether", "zen", "midnight", "cyberpunk"];
 const TIME_ATTACK_SEC = 300;
 const MAX_MISTAKES = 3;
 
-export function SudokuPanel() {
+export function SudokuPanel({
+  coopClaims = {},
+  onSendClaim,
+  onStatsSync,
+}: {
+  coopClaims?: Record<number, SyncedSudokuClaim>;
+  onSendClaim?: (claim: { cell: number; row?: number; col?: number; value?: number | null }) => void;
+  onStatsSync?: (stats: SudokuStats) => void;
+}) {
   const { t } = useI18n();
   const initialFromHash = useMemo(
     () => (typeof window !== "undefined" ? decodeSudokuHash(window.location.hash) : null),
@@ -55,6 +68,12 @@ export function SudokuPanel() {
   const [customPuzzle, setCustomPuzzle] = useState<SudokuPuzzle | null>(null);
   const [seedOverride, setSeedOverride] = useState<number | undefined>(initialFromHash?.seed);
   const [mode, setMode] = useState<SudokuMode>("classic");
+  const [mpMode, setMpMode] = useState<SudokuMultiplayerMode>("solo");
+  const [campaignOpen, setCampaignOpen] = useState(false);
+  const [activeCampaignLvl, setActiveCampaignLvl] = useState<number | null>(null);
+  const [completedLevels, setCompletedLevels] = useState<number[]>(() => loadCampaignProgress());
+  const [botScore, setBotScore] = useState(0);
+  const [humanScore, setHumanScore] = useState(0);
   const [theme, setTheme] = useState<SudokuTheme>("aether");
   const [selected, setSelected] = useState<number | null>(null);
   const [notesMode, setNotesMode] = useState(false);
@@ -108,10 +127,42 @@ export function SudokuPanel() {
   useEffect(() => {
     const key = `${puzzle.variant}:${puzzle.seed}:${solved ? "w" : gameOver ? "l" : ""}`;
     if ((solved || gameOver) && recordedKey !== key) {
-      setStats(recordSudokuResult(solved, elapsed));
+      const nextStats = recordSudokuResult(solved, elapsed);
+      setStats(nextStats);
+      onStatsSync?.(nextStats);
+      if (solved && activeCampaignLvl !== null) {
+        setCompletedLevels(recordCampaignWin(activeCampaignLvl));
+      }
       setRecordedKey(key);
     }
-  }, [solved, gameOver, puzzle, elapsed, recordedKey]);
+  }, [solved, gameOver, puzzle, elapsed, recordedKey, activeCampaignLvl, onStatsSync]);
+
+  // Apply incoming Co-op claims onto the board
+  useEffect(() => {
+    if (mpMode !== "coop") return;
+    const entries = Object.values(coopClaims);
+    if (entries.length === 0) return;
+    setBoard((prev) => {
+      let changed = false;
+      const next = [...prev];
+      for (const c of entries) {
+        if (!c.release && c.cell >= 0 && c.cell < next.length && typeof c.value === "number" && puzzle.givens[c.cell] === 0 && next[c.cell] !== c.value) {
+          next[c.cell] = c.value;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [coopClaims, mpMode, puzzle]);
+
+  // Vs-Bots periodic fill when enabled
+  useEffect(() => {
+    if (mpMode !== "vs_bots" || solved || gameOver || creatorOpen) return;
+    const id = window.setInterval(() => {
+      setBotScore((b) => b + 1);
+    }, 9000);
+    return () => window.clearInterval(id);
+  }, [mpMode, solved, gameOver, creatorOpen]);
 
   const setCellValue = (val: number) => {
     if (selected === null) return;
@@ -131,6 +182,12 @@ export function SudokuPanel() {
     setUndoStack((u) => [...u, board]);
     setRedoStack([]);
     setBoard((prev) => prev.map((c, idx) => (idx === selected ? val : c)));
+    if (mpMode === "coop" && val > 0) {
+      onSendClaim?.({ cell: selected, row: Math.floor(selected / puzzle.size), col: selected % puzzle.size, value: val });
+    }
+    if (val > 0 && puzzle.solution[selected] === val && mpMode === "vs_bots") {
+      setHumanScore((h) => h + 1);
+    }
     if (val > 0 && puzzle.solution[selected] !== val && mode === "classic") {
       setMistakes((m) => m + 1);
     }
@@ -232,8 +289,30 @@ export function SudokuPanel() {
   const displaySeconds = mode === "timeAttack" ? Math.max(0, TIME_ATTACK_SEC - elapsed) : elapsed;
   const activeGrid = creatorOpen ? creatorGrid : board;
 
+  const handleSelectCampaign = (lvl: SudokuCampaignLevel) => {
+    setCustomPuzzle(null);
+    setSeedOverride(lvl.level * 1237 + lvl.variant.length * 91);
+    setVariant(lvl.variant);
+    setDifficulty(lvl.difficulty);
+    setLevel(Math.min(20, lvl.level));
+    setActiveCampaignLvl(lvl.level);
+    setCampaignOpen(false);
+    setHintMsg(`Campaign ${lvl.level}/21: ${lvl.name}`);
+  };
+
   return (
     <div className="space-y-3">
+      <SudokuModesBar
+        mpMode={mpMode}
+        onMpModeChange={(m) => { setMpMode(m); setBotScore(0); setHumanScore(0); }}
+        campaignOpen={campaignOpen}
+        onToggleCampaign={() => setCampaignOpen((o) => !o)}
+        completedLevels={completedLevels}
+        onSelectCampaignLevel={handleSelectCampaign}
+        botScore={botScore}
+        humanScore={humanScore}
+        coopClaimsCount={Object.keys(coopClaims).length}
+      />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Sudoku variants">
           {VARIANTS.map((v) => (

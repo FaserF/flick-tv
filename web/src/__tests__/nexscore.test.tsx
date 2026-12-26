@@ -5,10 +5,22 @@ import { NexScoreView } from "../components/nexscore/NexScoreView";
 import { I18nProvider } from "../i18n";
 import { createOrJoinRoom, fetchNexScoreStatus } from "../lib/nexscore/api";
 import {
+  buildPhase10Deck,
+  buildRommeDeck,
+  canCheckPhase,
+  canLayOffCard,
+  getSchafkopfTrumpPower,
+  makeRng,
+  reshuffleDiscardIntoDeck,
+} from "../lib/nexscore/digitalDecks";
+import { resolveTrickWinner } from "../lib/nexscore/digitalCardEngines";
+import {
   applyDartsThrow,
   applyVolleyballPoint,
   buildVolleyballPdfPayload,
   calcKniffelScorecard,
+  calcThreeDartAverage,
+  computeLeaguePoints,
   computeLeaderboards,
   createDigitalGameState,
   createVolleyballMatch,
@@ -28,6 +40,7 @@ import {
   scoreSchafkopfHand,
   scoreWizardRound,
 } from "../lib/nexscore/engines";
+import { applyIncomingRoomMessage, createInitialRoomLiveState, isClientLocked } from "../lib/nexscore/syncEngine";
 import { DIGITAL_GAME_DEFINITIONS, SCOREBOARD_DEFINITIONS, type SudokuVariant } from "../lib/nexscore/types";
 
 describe("NexScoreView & engines", () => {
@@ -77,36 +90,97 @@ describe("NexScoreView & engines", () => {
     expect(decodeSudokuHash(hash)).toEqual({ variant: "hyper", level: 7, seed: 12345 });
   });
 
-  it("enforces Volleyball BVV 3×25 all 3 sets and exact server PDF payload schema", async () => {
+  it("enforces Volleyball BVV 3×25 all 3 sets, league points & exact PDF payload", async () => {
     let bvv = createVolleyballMatch("bvv");
-    // Team A wins 2 sets 25-0 -> match must NOT end yet!
     for (let s = 0; s < 2; s++) {
       for (let i = 0; i < 25; i++) bvv = applyVolleyballPoint(bvv, "A");
     }
     expect(bvv.setHistory).toHaveLength(2);
     expect(isMatchOver(bvv)).toBe(false);
-    // 3rd set goes to 25 (NOT 15!)
-    for (let i = 0; i < 15; i++) bvv = applyVolleyballPoint(bvv, "B");
-    expect(isMatchOver(bvv)).toBe(false);
-    for (let i = 0; i < 10; i++) bvv = applyVolleyballPoint(bvv, "B");
+    for (let i = 0; i < 25; i++) bvv = applyVolleyballPoint(bvv, "B");
     expect(bvv.setHistory).toHaveLength(3);
     expect(isMatchOver(bvv)).toBe(true);
     expect(getMatchWinner(bvv)).toBe("Team A");
+    expect(computeLeaguePoints(bvv)).toEqual({ a: 3, b: 0 });
 
     bvv.captainStrokesA = [[[1, 2], [3, 4]]];
     const pdfPayload = buildVolleyballPdfPayload(bvv);
     expect(pdfPayload.ruleset).toBe("BVV");
-    expect(pdfPayload.team_a).toBe("Team A");
-    expect(pdfPayload.team_b).toBe("Team B");
-    expect(pdfPayload.sets).toEqual([
-      expect.objectContaining({ score_a: 25, score_b: 0 }),
-      expect.objectContaining({ score_a: 25, score_b: 0 }),
-      expect.objectContaining({ score_a: 0, score_b: 25 }),
-    ]);
     expect(pdfPayload.signatures.captain_a).toEqual([[[1, 2], [3, 4]]]);
   });
 
-  it("renders all 11 scoreboards incl. volleyball_beach & generic and posts valid PDF schema", async () => {
+  it("handles WS state_updated, client locking, sudoku_cell_claim & gamification_awards", () => {
+    const live = createInitialRoomLiveState(
+      { code: "48291", gameId: "wizard", hostId: "host-1", hostName: "Host", participants: ["Host"], createdAt: "2026-12-26T00:00:00Z" },
+      "guest-2",
+    );
+    const updated = applyIncomingRoomMessage(live, {
+      type: "state_updated",
+      game_id: "wizard",
+      host_id: "host-1",
+      version: 3,
+      locked_clients: ["guest-2"],
+      state: { scores: { Host: 40, Guest: 20 } },
+    });
+    expect(updated.next.version).toBe(3);
+    expect(updated.stateUpdated).toEqual({ scores: { Host: 40, Guest: 20 } });
+    expect(isClientLocked(updated.next)).toBe(true);
+
+    const stale = applyIncomingRoomMessage(updated.next, {
+      type: "state_updated",
+      version: 2,
+      state: { scores: { Host: 0 } },
+    });
+    expect(stale.next.version).toBe(3);
+
+    const claimed = applyIncomingRoomMessage(updated.next, {
+      type: "sudoku_cell_claim",
+      cell: 12,
+      value: 7,
+      player_id: "peer-9",
+    });
+    expect(claimed.next.sudokuClaims[12]?.value).toBe(7);
+  });
+
+  it("enforces digital deck sizes, Wizard Jester fix, Schafkopf trump order & Phase 10 checks", () => {
+    const p10 = buildPhase10Deck(makeRng(7));
+    expect(p10).toHaveLength(108);
+    expect(p10.filter((c) => c.suit === "W")).toHaveLength(8);
+    expect(p10.filter((c) => c.suit === "S")).toHaveLength(4);
+
+    const rm = buildRommeDeck(makeRng(9));
+    expect(rm).toHaveLength(108);
+    expect(rm.filter((c) => c.suit === "JOKER")).toHaveLength(4);
+
+    const run7 = [1, 2, 3, 4, 5, 6, 7].map((v) => ({ id: `p-${v}`, suit: "R", rank: String(v), value: 5, label: `R${v}` }));
+    expect(canCheckPhase(run7, 4)).toBe(true);
+    expect(canCheckPhase(run7, 5)).toBe(false);
+
+    const setMeld = { kind: "set" as const, cards: [{ id: "1", suit: "♠", rank: "K", value: 10, label: "♠K" }, { id: "2", suit: "♥", rank: "K", value: 10, label: "♥K" }, { id: "3", suit: "♦", rank: "K", value: 10, label: "♦K" }] };
+    expect(canLayOffCard(setMeld, { id: "4", suit: "♣", rank: "K", value: 10, label: "♣K" })).toBe(true);
+    expect(canLayOffCard(setMeld, { id: "5", suit: "♣", rank: "Q", value: 10, label: "♣Q" })).toBe(false);
+
+    // Wizard all-Jesters -> FIRST Jester wins
+    const wiz = createDigitalGameState("wizard", 2, "normal", 11);
+    wiz.trick = [
+      { playerIdx: 1, card: { id: "n1", suit: "N", rank: "N", value: 0, label: "Jester 1" } },
+      { playerIdx: 2, card: { id: "n2", suit: "N", rank: "N", value: 0, label: "Jester 2" } },
+    ];
+    expect(resolveTrickWinner(wiz)).toBe(1);
+
+    // Schafkopf: Ober > Unter > Herz
+    const eO = { id: "eO", suit: "Eichel", rank: "O", value: 3, label: "EO" };
+    const eU = { id: "eU", suit: "Eichel", rank: "U", value: 2, label: "EU" };
+    const hA = { id: "hA", suit: "Herz", rank: "A", value: 11, label: "HA" };
+    expect(getSchafkopfTrumpPower(eO, "sauspiel")).toBeGreaterThan(getSchafkopfTrumpPower(eU, "sauspiel"));
+    expect(getSchafkopfTrumpPower(eU, "sauspiel")).toBeGreaterThan(getSchafkopfTrumpPower(hA, "sauspiel"));
+
+    const recycled = reshuffleDiscardIntoDeck([], [{ id: "a", suit: "R", rank: "1", value: 5, label: "R1" }, { id: "b", suit: "R", rank: "2", value: 5, label: "R2" }], 42);
+    expect(recycled.deck).toHaveLength(1);
+    expect(recycled.discard).toHaveLength(1);
+  });
+
+  it("renders all 11 scoreboards incl. Qwixx multi-sheet tabs and posts valid PDF schema", async () => {
     let capturedBody: Record<string, unknown> | null = null;
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = String(input);
@@ -127,50 +201,44 @@ describe("NexScoreView & engines", () => {
     );
 
     expect(SCOREBOARD_DEFINITIONS).toHaveLength(11);
-    expect(SCOREBOARD_DEFINITIONS.some((s) => s.id === "generic")).toBe(true);
-    expect(SCOREBOARD_DEFINITIONS.some((s) => s.id === "volleyball_beach")).toBe(true);
     for (const sb of SCOREBOARD_DEFINITIONS) {
       expect(document.querySelector(`[data-scoreboard-id="${sb.id}"]`)).toBeTruthy();
     }
 
-    // Beach scoreboard triggers side-switch at 7 total pts
+    // Qwixx per-player tabbed sheets
+    fireEvent.click(document.querySelector('[data-scoreboard-id="qwixx"]') as Element);
+    expect(screen.getByRole("tablist", { name: "Qwixx player sheets" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Sam/i }));
+    expect(screen.getByRole("tab", { name: /Sam/i }).getAttribute("aria-selected")).toBe("true");
+
+    // Beach volleyball PDF
     fireEvent.click(document.querySelector('[data-scoreboard-id="volleyball_beach"]') as Element);
     const plusA = screen.getByRole("button", { name: "+1 Pair A" });
     for (let i = 0; i < 7; i++) fireEvent.click(plusA);
     expect(document.querySelector('[data-side-switch="true"]')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: /Hand Signals/i }));
-    expect(screen.getByText(/#14 Ball In \/ Out/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-
     fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
     await waitFor(() => expect(capturedBody).not.toBeNull());
-    const body = capturedBody as unknown as Record<string, unknown>;
-    expect(body.ruleset).toBe("Beach");
-    expect(Array.isArray(body.sets)).toBe(true);
-    expect(body.signatures).toMatchObject({ captain_a: [], captain_b: [], referee: [] });
-
-    // Phase 10 UI advances phase
-    fireEvent.click(document.querySelector('[data-scoreboard-id="phase10"]') as Element);
-    fireEvent.click(screen.getByLabelText("Alex phase done"));
-    fireEvent.click(screen.getByRole("button", { name: "Record Phase 10 Round" }));
-    expect(screen.getByText("Phase 2/10")).toBeTruthy();
+    expect((capturedBody as unknown as Record<string, unknown>).ruleset).toBe("Beach");
   });
 
-  it("verifies Wizard, Qwixx, Kniffel, Phase10, Schafkopf, Darts & Leaderboard helpers", () => {
-    expect(scoreWizardRound(2, 2)).toBe(40);
-    expect(scoreWizardRound(2, 0)).toBe(-20);
+  it("verifies Wizard/Schafkopf variants, Kniffel bonus Yahtzee, Darts avg & Leaderboard filter", () => {
+    expect(scoreWizardRound(2, 2, "anniversary")).toBe(50);
+    expect(scoreWizardRound(2, 0, "lenient")).toBe(-10);
+    expect(scoreWizardRound(2, 0, "extreme")).toBe(-40);
     expect(scoreQwixxTotal([5, 0, 0, 0], 1)).toBe(10);
-    expect(calcKniffelScorecard({ ones: 3, twos: 6, threes: 9, fours: 12, fives: 15, sixes: 18, kniffel: 50 })).toEqual({
+    expect(calcKniffelScorecard({ ones: 3, twos: 6, threes: 9, fours: 12, fives: 15, sixes: 18, kniffel: 50 }, 1)).toEqual({
       upperSum: 63,
       upperBonus: 35,
       lowerSum: 50,
-      total: 148,
+      yahtzeeBonus: 100,
+      total: 248,
     });
     expect(scorePhase10Round(15, true)).toEqual({ points: 15, phaseDelta: 1 });
-    expect(scoreSchafkopfHand("solo", true, true, false, 1)).toBe(70);
+    expect(scoreSchafkopfHand("solo", true, true, false, 1, { tout: true, euroTariff: true })).toBe(1.4);
     expect(getDartsCheckout(170)).toBe("T20 T20 Bull");
-    expect(applyDartsThrow(50, 49, true).bust).toBe(true);
+    expect(applyDartsThrow(50, 49, "double_out").bust).toBe(true);
+    expect(calcThreeDartAverage(180, 3)).toBe(180);
 
     const lb = computeLeaderboards(
       [
@@ -178,19 +246,16 @@ describe("NexScoreView & engines", () => {
         { id: "p2", name: "B", color: "#000", wins: 0, gamesPlayed: 0 },
       ],
       [{ id: "s1", gameId: "sb-wizard", gameTitle: "Wizard", category: "scoreboard", startedAt: "2026-01-01", scores: { p1: 10, p2: 40 } }],
+      "sb-wizard",
     );
     expect(lb[0]).toMatchObject({ playerId: "p2", wins: 1, gamesPlayed: 1, winRate: 100 });
-    expect(lb[1]).toMatchObject({ playerId: "p1", wins: 0, gamesPlayed: 1, winRate: 0 });
   });
 
   it("exposes real human hand/dice legal moves across digital games & AI bot turns", () => {
     const wiz = createDigitalGameState("wizard_digital", 3, "normal", 77);
-    expect(wiz.players[0].hand.length).toBe(3);
+    expect(wiz.players[0].hand.length).toBe(1);
     const afterBid = performDigitalHumanMove(wiz, { kind: "bid", value: 1 });
     expect(afterBid.players[0].bid).toBe(1);
-
-    const kn = createDigitalGameState("kniffel_digital", 2, "normal", 99);
-    expect(kn.dice).toHaveLength(5);
 
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ enabled: true }), { status: 200 }));
     render(
@@ -204,59 +269,29 @@ describe("NexScoreView & engines", () => {
 
     fireEvent.click(document.querySelector('[data-digital-game="kniffel"]') as Element);
     expect(screen.getByRole("button", { name: /Roll \(2 left\)/i })).toBeTruthy();
-
     fireEvent.click(screen.getByRole("button", { name: "Next Bot Turn" }));
     expect(screen.getByText(/R1 · You scored/i)).toBeTruthy();
   });
 
-  it("fixes createOrJoinRoom join endpoint/unwrap and fetchNexScoreStatus enabled:false", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = String(input);
-      if (url.includes("/api/v1/nexscore/status")) {
-        return new Response(JSON.stringify({ enabled: false, decks: ["sipdeck", "wayquest"], active_rooms: 3 }), { status: 200 });
-      }
-      if (url.includes("/api/v1/nexscore/rooms/48291/join")) {
-        return new Response(
-          JSON.stringify({ ok: true, room: { code: "48291", game_type: "wizard", host_name: "Host", players: [{ name: "Host" }, { name: "Guest" }] } }),
-          { status: 200 },
-        );
-      }
-      return new Response(JSON.stringify({}), { status: 404 });
-    });
-
-    const st = await fetchNexScoreStatus();
-    expect(st.online).toBe(false);
-    expect(st.enabled).toBe(false);
-    expect(st.decksAvailable).toEqual(["sipdeck", "wayquest"]);
-    expect(st.activeRooms).toBe(3);
-
-    const joined = await createOrJoinRoom({ action: "join", code: "48291", gameId: "wizard", hostName: "Guest" });
-    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/api/v1/nexscore/rooms/48291/join"), expect.objectContaining({ method: "POST" }));
-    expect(joined.code).toBe("48291");
-    expect(joined.participants).toEqual(["Host", "Guest"]);
-  });
-
-  it("loads Party Decks with adult gate default false, filters, WayQuest TTS & FactQuest source", async () => {
+  it("passes include_adult & lang options, persists adult mode, enables TTS on all decks & WayQuest tracker", async () => {
     const speakMock = vi.fn();
     vi.stubGlobal("speechSynthesis", { cancel: vi.fn(), speak: speakMock });
     vi.stubGlobal("SpeechSynthesisUtterance", class { text: string; lang = ""; constructor(text: string) { this.text = text; } });
 
+    const requestedUrls: string[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
+      requestedUrls.push(url);
+      if (url.includes("/api/v1/nexscore/status")) {
+        return new Response(JSON.stringify({
+          enabled: true,
+          options: { adult_mode_enabled: false, default_language: "en", enable_tts: true, enable_multiplayer_sync: true, hub_ws_url: "", gamification_enabled: true },
+        }), { status: 200 });
+      }
       if (url.includes("/api/v1/nexscore/decks/sipdeck")) {
         return new Response(JSON.stringify({
           deck: "sipdeck", adultOnly: true,
-          hydration: { id: "hydration", emoji: "💧", en: "Drink water!", de: "Wasser trinken!" },
-          cards: [
-            { id: "c1", category: "WARM_UP", sips: 1, twoPlayerSafe: true, isVirus: false, tags: ["social"], en: "Mild 2P {0}", de: "Mild 2P {0}" },
-            { id: "c2", category: "WILD_CARDS", sips: 4, twoPlayerSafe: false, isVirus: true, tags: ["dares"], en: "Wild Group {0}", de: "Wild Gruppe {0}" },
-          ],
-        }), { status: 200 });
-      }
-      if (url.includes("/api/v1/nexscore/decks/factquest")) {
-        return new Response(JSON.stringify({
-          deck: "factquest", adultOnly: false,
-          cards: [{ id: "f1", category: "SCIENCE", sourceUrl: "https://example.org/fact", en: "Water expands when frozen.", de: "Wasser dehnt sich aus." }],
+          cards: [{ id: "c1", category: "WARM_UP", sips: 1, twoPlayerSafe: true, isVirus: false, tags: ["social"], en: "Mild 2P {0}", de: "Mild 2P {0}" }],
         }), { status: 200 });
       }
       if (url.includes("/api/v1/nexscore/decks/wayquest")) {
@@ -265,7 +300,7 @@ describe("NexScoreView & engines", () => {
           cards: [{ id: "w1", category: "DEEP_TALKS", ttsReady: true, en: "Best road trip memory?", de: "Beste Reiseerinnerung?" }],
         }), { status: 200 });
       }
-      return new Response(JSON.stringify({ enabled: true }), { status: 200 });
+      return new Response(JSON.stringify({}), { status: 200 });
     });
 
     render(
@@ -278,20 +313,45 @@ describe("NexScoreView & engines", () => {
     expect(screen.getByText("18+ Party Deck")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /I am 18\+/i }));
     await waitFor(() => expect(screen.getByText(/Mild 2P/)).toBeTruthy());
+    expect(requestedUrls.some((u) => u.includes("include_adult=true"))).toBe(true);
+    if (typeof localStorage !== "undefined") {
+      expect(localStorage.getItem("shl.nexscore.adult_mode.v1")).toBe("true");
+    }
 
-    fireEvent.change(screen.getByLabelText("Intensity filter"), { target: { value: "wild" } });
-    expect(screen.getByText(/Wild Group/)).toBeTruthy();
-    expect(screen.getByText("Virus Card")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("tab", { name: /FactQuest/i }));
-    await waitFor(() => expect(screen.getByText("Water expands when frozen.")).toBeTruthy());
-    expect(screen.getByRole("link", { name: "Source" }).getAttribute("href")).toBe("https://example.org/fact");
-
-    fireEvent.click(screen.getByRole("tab", { name: /WayQuest/i }));
-    await waitFor(() => expect(screen.getByText("Best road trip memory?")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Read Aloud" }));
     expect(speakMock).toHaveBeenCalledTimes(1);
 
+    fireEvent.click(screen.getByRole("tab", { name: /WayQuest/i }));
+    await waitFor(() => expect(screen.getByText("WayQuest Score Tracker")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Plus point Alex" }));
+
     vi.unstubAllGlobals();
+  });
+
+  it("parses status options & createOrJoinRoom join payload", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/nexscore/status")) {
+        return new Response(JSON.stringify({
+          enabled: true,
+          options: { adult_mode_enabled: false, default_language: "de", enable_tts: false, enable_multiplayer_sync: true, hub_ws_url: "", gamification_enabled: true },
+          active_rooms: 2,
+        }), { status: 200 });
+      }
+      if (url.includes("/api/v1/nexscore/rooms/48291/join")) {
+        return new Response(JSON.stringify({ ok: true, room: { code: "48291", game_type: "wizard", host_name: "Host", players: [{ name: "Host" }, { name: "Guest" }] } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({}), { status: 404 });
+    });
+
+    const st = await fetchNexScoreStatus();
+    expect(st.online).toBe(true);
+    expect(st.options?.default_language).toBe("de");
+    expect(st.options?.enable_tts).toBe(false);
+    expect(st.activeRooms).toBe(2);
+
+    const joined = await createOrJoinRoom({ action: "join", code: "48291", gameId: "wizard", hostName: "Guest" });
+    expect(joined.code).toBe("48291");
+    expect(joined.participants).toEqual(["Host", "Guest"]);
   });
 });

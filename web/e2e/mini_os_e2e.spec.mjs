@@ -170,6 +170,26 @@ async function verifyHubUi(browser) {
     }
   }
 
+  // Deep NexScore Web UI check: tabs & Career/XP panel
+  const nxBtn = page.getByRole("button", { name: /NexScore/i }).first();
+  if (await nxBtn.isVisible().catch(() => false)) {
+    await nxBtn.click({ timeout: 5000 });
+    await page.waitForTimeout(400);
+    const careerTab = page.getByRole("tab", { name: /Career & XP/i }).first();
+    if (await careerTab.isVisible().catch(() => false)) {
+      await careerTab.click({ timeout: 5000 });
+      await page.waitForTimeout(300);
+      const careerText = await page.evaluate(() => document.body.innerText);
+      assert.ok(careerText.includes("Daily Quests") || careerText.includes("Achievements"), "NexScore Career tab missing expected sections");
+    }
+  }
+
+  // /about route assertion
+  await page.goto(`${HUB_URL}/about`, { waitUntil: "domcontentloaded", timeout: 20000 });
+  await page.waitForTimeout(500);
+  const aboutText = await page.evaluate(() => document.body.innerText);
+  assert.ok(aboutText.trim().length > 20, "/about route rendered empty body");
+
   assert.equal(errors.length, 0, `Hub UI errors:\n${errors.join("\n")}`);
   await context.close();
   console.log("[hub-ui] OK (0 console/page errors)");

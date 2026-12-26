@@ -1,13 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export type QwixxColor = "red" | "yellow" | "green" | "blue";
+import type { DigitalCard, QwixxColor, SchafkopfContract } from "./digitalTypes";
 
-export interface DigitalCard {
-  id: string;
-  suit: string;
-  rank: string;
-  value: number;
-  label: string;
-}
+export type { DigitalCard, QwixxColor };
 
 export const KNIFFEL_ORDER = [
   "ones", "twos", "threes", "fours", "fives", "sixes",
@@ -26,6 +20,9 @@ export const QWIXX_NUMBERS: Record<QwixxColor, number[]> = {
   green: [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2],
   blue: [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2],
 };
+
+export const SCHAFKOPF_SUIT_RANK: Record<string, number> = { Eichel: 4, Gras: 3, Herz: 2, Schellen: 1 };
+const SCHAFKOPF_NON_TRUMP_RANK: Record<string, number> = { A: 6, "10": 5, K: 4, "9": 3, "8": 2, "7": 1 };
 
 export function makeRng(seed: number): () => number {
   let s = seed >>> 0;
@@ -48,6 +45,17 @@ export function shuffle<T>(arr: T[], rand: () => number): T[] {
 
 export function rollDie(): number {
   return 1 + Math.floor(Math.random() * 6);
+}
+
+export function reshuffleDiscardIntoDeck(
+  deck: DigitalCard[],
+  discard: DigitalCard[],
+  seed = Date.now(),
+): { deck: DigitalCard[]; discard: DigitalCard[] } {
+  if (deck.length > 0 || discard.length <= 1) return { deck, discard };
+  const top = discard[discard.length - 1];
+  const recycled = shuffle(discard.slice(0, -1), makeRng(seed));
+  return { deck: recycled, discard: [top] };
 }
 
 export function buildWizardDeck(rand: () => number): DigitalCard[] {
@@ -73,6 +81,33 @@ export function buildSchafkopfDeck(rand: () => number): DigitalCard[] {
   return shuffle(cards, rand);
 }
 
+export function getSchafkopfTrumpSuit(contract: SchafkopfContract = "sauspiel"): string {
+  if (contract === "solo_eichel") return "Eichel";
+  if (contract === "solo_gras") return "Gras";
+  if (contract === "solo_schellen") return "Schellen";
+  if (contract === "wenz" || contract === "geier") return "";
+  return "Herz";
+}
+
+export function isSchafkopfTrump(card: DigitalCard, contract: SchafkopfContract = "sauspiel"): boolean {
+  if (contract === "wenz") return card.rank === "U";
+  if (contract === "geier") return card.rank === "O";
+  return card.rank === "O" || card.rank === "U" || card.suit === getSchafkopfTrumpSuit(contract);
+}
+
+/** Strict Bavarian Schafkopf strength: Ober (E>G>H>S) > Unter (E>G>H>S) > Trump suit (A>10>K>9>8>7). */
+export function getSchafkopfTrumpPower(card: DigitalCard, contract: SchafkopfContract = "sauspiel"): number {
+  if (!isSchafkopfTrump(card, contract)) return 0;
+  const sRank = SCHAFKOPF_SUIT_RANK[card.suit] ?? 0;
+  if (card.rank === "O") return 300 + sRank;
+  if (card.rank === "U") return 200 + sRank;
+  return 100 + (SCHAFKOPF_NON_TRUMP_RANK[card.rank] ?? 0);
+}
+
+export function getSchafkopfPlainPower(card: DigitalCard): number {
+  return SCHAFKOPF_NON_TRUMP_RANK[card.rank] ?? 0;
+}
+
 export function buildArschlochDeck(rand: () => number): DigitalCard[] {
   const suits = ["♠", "♥", "♦", "♣"];
   const ranks = ["7", "8", "9", "10", "J", "Q", "K", "A"];
@@ -81,21 +116,33 @@ export function buildArschlochDeck(rand: () => number): DigitalCard[] {
   return shuffle(cards, rand);
 }
 
+/** Canonical 104-card + 4 Joker Rommé deck (108 cards total). */
 export function buildRommeDeck(rand: () => number): DigitalCard[] {
   const suits = ["♠", "♥", "♦", "♣"];
   const ranks: Array<[string, number]> = [["A", 11], ["2", 2], ["3", 3], ["4", 4], ["5", 5], ["6", 6], ["7", 7], ["8", 8], ["9", 9], ["10", 10], ["J", 10], ["Q", 10], ["K", 10]];
   const cards: DigitalCard[] = [];
-  suits.forEach((s) => ranks.forEach(([r, v]) => cards.push({ id: `rm-${s}-${r}`, suit: s, rank: r, value: v, label: `${s}${r}` })));
+  for (const copy of ["a", "b"]) {
+    suits.forEach((s) => ranks.forEach(([r, v]) => cards.push({ id: `rm-${s}-${r}-${copy}`, suit: s, rank: r, value: v, label: `${s}${r}` })));
+  }
+  for (let j = 1; j <= 4; j++) {
+    cards.push({ id: `rm-JOKER-${j}`, suit: "JOKER", rank: "JK", value: 25, label: `★${j}` });
+  }
   return shuffle(cards, rand);
 }
 
+/** Canonical 108-card Phase 10 deck: 2×(4×1..12 = 96) + 8 Wilds + 4 Skips. */
 export function buildPhase10Deck(rand: () => number): DigitalCard[] {
   const colors = ["R", "B", "G", "Y"];
   const cards: DigitalCard[] = [];
-  for (const c of colors) {
-    for (let v = 1; v <= 12; v++) cards.push({ id: `p10-${c}-${v}-a`, suit: c, rank: String(v), value: v <= 9 ? 5 : 10, label: `${c}${v}` });
+  for (const copy of ["a", "b"]) {
+    for (const c of colors) {
+      for (let v = 1; v <= 12; v++) {
+        cards.push({ id: `p10-${c}-${v}-${copy}`, suit: c, rank: String(v), value: v <= 9 ? 5 : 10, label: `${c}${v}` });
+      }
+    }
   }
-  for (let i = 1; i <= 4; i++) cards.push({ id: `p10-W-${i}`, suit: "W", rank: "Wild", value: 25, label: "Wild" });
+  for (let i = 1; i <= 8; i++) cards.push({ id: `p10-W-${i}`, suit: "W", rank: "Wild", value: 25, label: "Wild" });
+  for (let i = 1; i <= 4; i++) cards.push({ id: `p10-S-${i}`, suit: "S", rank: "Skip", value: 15, label: "Skip" });
   return shuffle(cards, rand);
 }
 
@@ -120,35 +167,145 @@ export function calcKniffelCategoryScore(dice: number[], cat: string): number {
   return sum;
 }
 
-export function canCheckPhase(hand: DigitalCard[], phase: number): boolean {
-  const byRank = new Map<string, number>();
-  const bySuit = new Map<string, number>();
+function canFormTwoSets(hand: DigitalCard[], aNeed: number, bNeed: number): boolean {
+  const counts = new Map<string, number>();
   let wilds = 0;
   for (const c of hand) {
+    if (c.suit === "S") continue;
     if (c.suit === "W") wilds += 1;
-    else {
-      byRank.set(c.rank, (byRank.get(c.rank) ?? 0) + 1);
-      bySuit.set(c.suit, (bySuit.get(c.suit) ?? 0) + 1);
+    else counts.set(c.rank, (counts.get(c.rank) ?? 0) + 1);
+  }
+  const ranks = Array.from(counts.entries());
+  if (ranks.length === 0) return wilds >= aNeed + bNeed;
+  for (let i = 0; i < ranks.length; i++) {
+    const needA = Math.max(0, aNeed - ranks[i][1]);
+    if (needA > wilds) continue;
+    const remWilds = wilds - needA;
+    for (let j = 0; j < ranks.length; j++) {
+      if (i === j) continue;
+      if (Math.max(0, bNeed - ranks[j][1]) <= remWilds) return true;
+    }
+    if (bNeed <= remWilds) return true;
+  }
+  return false;
+}
+
+function canFormRun(hand: DigitalCard[], length: number, wildBudget: number): boolean {
+  const nums = new Set(hand.filter((c) => c.suit !== "W" && c.suit !== "S").map((c) => Number(c.rank)));
+  for (let start = 1; start <= 13 - length; start++) {
+    let missing = 0;
+    for (let v = start; v < start + length; v++) {
+      if (!nums.has(v)) missing += 1;
+    }
+    if (missing <= wildBudget) return true;
+  }
+  return false;
+}
+
+function canFormSetAndRun(hand: DigitalCard[], setSize: number, runLen: number): boolean {
+  const byRank = new Map<string, number>();
+  let wilds = 0;
+  for (const c of hand) {
+    if (c.suit === "S") continue;
+    if (c.suit === "W") wilds += 1;
+    else byRank.set(c.rank, (byRank.get(c.rank) ?? 0) + 1);
+  }
+  for (const [rank, cnt] of byRank.entries()) {
+    const needW = Math.max(0, setSize - cnt);
+    if (needW > wilds) continue;
+    const leftCards = hand.filter((c) => c.suit !== "W" && c.suit !== "S" && c.rank !== rank);
+    if (canFormRun(leftCards, runLen, wilds - needW)) return true;
+  }
+  return wilds >= setSize && canFormRun(hand, runLen, wilds - setSize);
+}
+
+/** Exact validator for all 10 canonical Phase 10 phases. */
+export function canCheckPhase(hand: DigitalCard[], phase: number): boolean {
+  const wilds = hand.filter((c) => c.suit === "W").length;
+  if (phase === 1) return canFormTwoSets(hand, 3, 3);
+  if (phase === 2) return canFormSetAndRun(hand, 3, 4);
+  if (phase === 3) return canFormSetAndRun(hand, 4, 4);
+  if (phase === 4) return canFormRun(hand, 7, wilds);
+  if (phase === 5) return canFormRun(hand, 8, wilds);
+  if (phase === 6) return canFormRun(hand, 9, wilds);
+  if (phase === 7) return canFormTwoSets(hand, 4, 4);
+  if (phase === 8) {
+    const bySuit = new Map<string, number>();
+    hand.filter((c) => c.suit !== "W" && c.suit !== "S").forEach((c) => bySuit.set(c.suit, (bySuit.get(c.suit) ?? 0) + 1));
+    return Math.max(0, ...Array.from(bySuit.values())) + wilds >= 7;
+  }
+  if (phase === 9) return canFormTwoSets(hand, 5, 2);
+  if (phase === 10) return canFormTwoSets(hand, 5, 3);
+  return false;
+}
+
+const ROMME_RANK_NUM: Record<string, number> = { A: 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10, J: 11, Q: 12, K: 13 };
+
+export function findRommeMelds(hand: DigitalCard[]): Array<{ kind: "set" | "run"; cards: DigitalCard[]; points: number }> {
+  const melds: Array<{ kind: "set" | "run"; cards: DigitalCard[]; points: number }> = [];
+  const usedIds = new Set<string>();
+  const jokers = hand.filter((c) => c.suit === "JOKER");
+  let jokerIdx = 0;
+
+  // 1. Find sets (3+ same rank, distinct suits)
+  const byRank = new Map<string, DigitalCard[]>();
+  hand.filter((c) => c.suit !== "JOKER").forEach((c) => byRank.set(c.rank, [...(byRank.get(c.rank) ?? []), c]));
+  for (const [, group] of byRank) {
+    const uniqueSuit: DigitalCard[] = [];
+    const seenSuits = new Set<string>();
+    for (const c of group) {
+      if (!seenSuits.has(c.suit) && !usedIds.has(c.id)) {
+        seenSuits.add(c.suit);
+        uniqueSuit.push(c);
+      }
+    }
+    if (uniqueSuit.length >= 3) {
+      uniqueSuit.forEach((c) => usedIds.add(c.id));
+      melds.push({ kind: "set", cards: uniqueSuit, points: uniqueSuit.reduce((s, c) => s + c.value, 0) });
+    } else if (uniqueSuit.length === 2 && jokerIdx < jokers.length) {
+      const jk = jokers[jokerIdx++];
+      const setCards = [...uniqueSuit, jk];
+      uniqueSuit.forEach((c) => usedIds.add(c.id));
+      melds.push({ kind: "set", cards: setCards, points: uniqueSuit.reduce((s, c) => s + c.value, 0) + uniqueSuit[0].value });
     }
   }
-  const sets = Array.from(byRank.values()).sort((a, b) => b - a);
-  const maxSuit = Math.max(0, ...Array.from(bySuit.values())) + wilds;
-  const nums = Array.from(new Set(hand.filter((c) => c.suit !== "W").map((c) => Number(c.rank)))).sort((a, b) => a - b);
-  let longestRun = nums.length > 0 ? 1 : 0;
-  let cur = 1;
-  for (let i = 1; i < nums.length; i++) {
-    if (nums[i] === nums[i - 1] + 1) { cur += 1; longestRun = Math.max(longestRun, cur); }
-    else cur = 1;
+
+  // 2. Find runs (3+ consecutive same suit)
+  const bySuit = new Map<string, DigitalCard[]>();
+  hand.filter((c) => c.suit !== "JOKER" && !usedIds.has(c.id)).forEach((c) => bySuit.set(c.suit, [...(bySuit.get(c.suit) ?? []), c]));
+  for (const [, suitCards] of bySuit) {
+    const sorted = [...suitCards].sort((a, b) => (ROMME_RANK_NUM[a.rank] ?? 0) - (ROMME_RANK_NUM[b.rank] ?? 0));
+    const dedup: DigitalCard[] = [];
+    for (const c of sorted) {
+      if (dedup.length === 0 || dedup[dedup.length - 1].rank !== c.rank) dedup.push(c);
+    }
+    let run: DigitalCard[] = [];
+    for (const c of dedup) {
+      if (run.length === 0 || ROMME_RANK_NUM[c.rank] === ROMME_RANK_NUM[run[run.length - 1].rank] + 1) {
+        run.push(c);
+      } else {
+        if (run.length >= 3) melds.push({ kind: "run", cards: run, points: run.reduce((s, x) => s + x.value, 0) });
+        run = [c];
+      }
+    }
+    if (run.length >= 3) melds.push({ kind: "run", cards: run, points: run.reduce((s, x) => s + x.value, 0) });
   }
-  longestRun += wilds;
-  if (phase === 1) return (sets[0] ?? 0) + (sets[1] ?? 0) + wilds >= 6 || (hand.length >= 6 && (sets[0] ?? 0) + wilds >= 3 && (sets[1] ?? 0) >= 2);
-  if (phase === 2 || phase === 3) return (sets[0] ?? 0) + wilds >= 3 && longestRun >= 4;
-  if (phase === 8) return maxSuit >= 7;
-  return longestRun >= 4 || (sets[0] ?? 0) + wilds >= 4;
+  return melds;
 }
 
 export function hasRommeMeld(hand: DigitalCard[]): boolean {
-  const byRank = new Map<string, DigitalCard[]>();
-  hand.forEach((c) => byRank.set(c.rank, [...(byRank.get(c.rank) ?? []), c]));
-  return Array.from(byRank.values()).some((g) => g.length >= 3);
+  return findRommeMelds(hand).length > 0;
+}
+
+export function canLayOffCard(meld: { kind: "set" | "run"; cards: DigitalCard[] }, card: DigitalCard): boolean {
+  if (card.suit === "JOKER") return true;
+  if (meld.kind === "set") {
+    const base = meld.cards.find((c) => c.suit !== "JOKER");
+    return Boolean(base && base.rank === card.rank && !meld.cards.some((c) => c.suit === card.suit) && meld.cards.length < 4);
+  }
+  const nonJokers = meld.cards.filter((c) => c.suit !== "JOKER");
+  if (nonJokers.length === 0 || card.suit !== nonJokers[0].suit) return false;
+  const nums = nonJokers.map((c) => ROMME_RANK_NUM[c.rank] ?? 0).sort((a, b) => a - b);
+  const v = ROMME_RANK_NUM[card.rank] ?? 0;
+  return v === nums[0] - 1 || v === nums[nums.length - 1] + 1;
 }

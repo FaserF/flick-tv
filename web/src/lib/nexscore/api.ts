@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { apiJson, apiUrl } from "../api";
 import type {
+  NexScoreActiveSave,
   NexScoreGroup,
+  NexScoreOptions,
   NexScorePlayer,
   NexScoreRoom,
   NexScoreSession,
@@ -12,6 +14,9 @@ import type {
   VolleyballMatchState,
 } from "./types";
 import { buildVolleyballPdfPayload } from "./volleyball";
+import { FALLBACK_DECKS } from "./fallbackDecks";
+
+export { FALLBACK_DECKS };
 
 const STORAGE_KEY = "shl.nexscore.state.v1";
 
@@ -21,89 +26,6 @@ export const DEFAULT_PLAYERS: NexScorePlayer[] = [
   { id: "p-3", name: "Jamie", color: "#f59e0b", wins: 0, gamesPlayed: 0 },
   { id: "p-4", name: "Robin", color: "#a78bfa", wins: 0, gamesPlayed: 0 },
 ];
-
-export const FALLBACK_DECKS: Record<PartyDeckId, PartyDeckPayload> = {
-  sipdeck: {
-    deck: "sipdeck",
-    adultOnly: true,
-    hydration: {
-      id: "hydration",
-      emoji: "💧",
-      en: "Stay Hydrated! Everyone drinks a big glass of water.",
-      de: "Hydratisieren! Alle trinken ein großes Glas Wasser.",
-    },
-    cards: [
-      {
-        id: "sd-fb-1", category: "WARM_UP", emoji: "🔵", sips: 2, minPlayers: 2, twoPlayerSafe: true, isVirus: false, adultOnly: true, tags: ["dares"],
-        en: "{0}, name three blue things around you. Fail? Take 2 sips.",
-        de: "{0}, nenne drei blaue Dinge in deiner Nähe. Fail? 2 Schlücke.",
-      },
-      {
-        id: "sd-fb-2", category: "WILD_CARDS", emoji: "🏴‍☠️", sips: 3, minPlayers: 2, twoPlayerSafe: true, isVirus: true, adultOnly: true, tags: ["social", "dares"],
-        en: "{0} must speak like a pirate for 3 rounds or take 3 sips.",
-        de: "{0} muss 3 Runden wie ein Pirat sprechen oder 3 Schlücke trinken.",
-      },
-      {
-        id: "sd-fb-3", category: "WARM_UP", emoji: "🌊", sips: 1, minPlayers: 3, twoPlayerSafe: false, isVirus: false, adultOnly: true, tags: ["social", "physical"],
-        en: "Waterfall! {0} starts, everyone follows until {1} stops.",
-        de: "Wasserfall! {0} startet, alle folgen bis {1} stoppt.",
-      },
-    ],
-  },
-  buzztap: {
-    deck: "buzztap",
-    adultOnly: true,
-    cards: [
-      {
-        id: "bt-fb-1", category: "WARMUP", emoji: "📱", sips: 2, minPlayers: 2, twoPlayerSafe: true, adultOnly: true, tags: ["social"],
-        en: "{0}, show the last photo you saved. Embarrassing? 2 sips.",
-        de: "{0}, zeige dein zuletzt gespeichertes Foto. Peinlich? 2 Schlücke.",
-      },
-      {
-        id: "bt-fb-2", category: "PARTY", emoji: "💃", sips: 3, minPlayers: 2, twoPlayerSafe: true, adultOnly: true, tags: ["physical"],
-        en: "{0}, show your best dance move with {1}. Nobody joins? 3 sips.",
-        de: "{0}, zeig deinen besten Tanzmove mit {1}. Niemand macht mit? 3 Schlücke.",
-      },
-    ],
-  },
-  factquest: {
-    deck: "factquest",
-    adultOnly: false,
-    cards: [
-      {
-        id: "fq-fb-1", category: "RANDOM_FACTS", emoji: "🍯", tags: ["science"],
-        sourceUrl: "https://www.nationalgeographic.com/animals/article/honey-never-spoils",
-        en: "Honey never spoils.", de: "Honig verdirbt nie.",
-        explanationEn: "Archaeologists found 3,000-year-old honey in Egyptian tombs that was still edible.",
-        explanationDe: "Archäologen fanden 3.000 Jahre alten Honig in ägyptischen Gräbern, der noch essbar war.",
-      },
-      {
-        id: "fq-fb-2", category: "SPACE", emoji: "🪐", tags: ["space"],
-        sourceUrl: "https://www.nasa.gov/solar-system/planets/venus/",
-        en: "A day on Venus is longer than a year on Venus.", de: "Ein Tag auf der Venus ist länger als ein Jahr auf der Venus.",
-        explanationEn: "Venus takes 243 Earth days to rotate once and 225 Earth days to orbit the Sun.",
-        explanationDe: "Die Venus braucht 243 Erdtage für eine Drehung und 225 Tage für einen Umlauf.",
-      },
-    ],
-  },
-  wayquest: {
-    deck: "wayquest",
-    adultOnly: false,
-    ttsReady: true,
-    cards: [
-      {
-        id: "wq-fb-1", category: "DEEP_TALKS", emoji: "🧭", minPlayers: 1, ttsReady: true, tags: ["reflection"],
-        en: "If you could go back in time, which moment would you relive?",
-        de: "Wenn du in der Zeit zurückreisen könntest, welchen Moment würdest du noch mal erleben?",
-      },
-      {
-        id: "wq-fb-2", category: "ROAD_CHALLENGES", emoji: "🚗", minPlayers: 1, ttsReady: true, tags: ["travel"],
-        en: "First one to spot a yellow car picks the next song!",
-        de: "Wer zuerst ein gelbes Auto sieht, darf das nächste Lied wählen!",
-      },
-    ],
-  },
-};
 
 export function loadLocalState(): NexScoreSyncPayload {
   try {
@@ -119,6 +41,8 @@ export function loadLocalState(): NexScoreSyncPayload {
       players: Array.isArray(parsed.players) && parsed.players.length > 0 ? parsed.players : DEFAULT_PLAYERS,
       groups: Array.isArray(parsed.groups) ? parsed.groups : [],
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+      active_saves: Array.isArray(parsed.active_saves) ? parsed.active_saves : undefined,
+      sudoku_stats: parsed.sudoku_stats && typeof parsed.sudoku_stats === "object" ? parsed.sudoku_stats : undefined,
       updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : new Date().toISOString(),
     };
   } catch {
@@ -130,10 +54,18 @@ export function saveLocalState(
   players: NexScorePlayer[],
   groups: NexScoreGroup[],
   sessions: NexScoreSession[],
+  extra?: { active_saves?: NexScoreActiveSave[]; sudoku_stats?: Record<string, unknown> },
 ): void {
   try {
     if (typeof localStorage === "undefined") return;
-    const payload: NexScoreSyncPayload = { players, groups, sessions, updatedAt: new Date().toISOString() };
+    const payload: NexScoreSyncPayload = {
+      players,
+      groups,
+      sessions,
+      active_saves: extra?.active_saves,
+      sudoku_stats: extra?.sudoku_stats,
+      updatedAt: new Date().toISOString(),
+    };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   } catch {
     // Ignore storage quota errors
@@ -150,12 +82,24 @@ interface ServerStatusShape {
   activeRooms?: number;
   pdf_engine?: string;
   pdfReady?: boolean;
+  options?: Partial<NexScoreOptions>;
+  gamification_enabled?: boolean;
 }
 
 export async function fetchNexScoreStatus(): Promise<NexScoreStatus> {
   try {
     const res = await apiJson<ServerStatusShape>("/api/v1/nexscore/status");
-    const isEnabled = res.enabled === false ? false : (res.enabled === true || res.online === true);
+    const isEnabled = res.enabled === false ? false : res.enabled === true || res.online === true;
+    const options: NexScoreOptions | undefined = res.options
+      ? {
+          adult_mode_enabled: Boolean(res.options.adult_mode_enabled),
+          default_language: res.options.default_language === "de" ? "de" : "en",
+          enable_tts: res.options.enable_tts ?? true,
+          enable_multiplayer_sync: res.options.enable_multiplayer_sync ?? true,
+          hub_ws_url: String(res.options.hub_ws_url ?? ""),
+          gamification_enabled: res.options.gamification_enabled ?? true,
+        }
+      : undefined;
     return {
       online: isEnabled,
       enabled: isEnabled,
@@ -163,6 +107,8 @@ export async function fetchNexScoreStatus(): Promise<NexScoreStatus> {
       decksAvailable: res.decks ?? res.decksAvailable ?? Object.keys(FALLBACK_DECKS),
       activeRooms: res.active_rooms ?? res.activeRooms ?? 0,
       pdfReady: res.pdfReady ?? Boolean(res.pdf_engine),
+      options,
+      gamificationEnabled: res.gamification_enabled ?? options?.gamification_enabled ?? true,
     };
   } catch {
     return { online: false, enabled: false, decksAvailable: Object.keys(FALLBACK_DECKS), pdfReady: false, activeRooms: 0 };
@@ -181,28 +127,36 @@ export async function fetchNexScoreDecks(): Promise<string[]> {
   return Object.keys(FALLBACK_DECKS);
 }
 
-export async function fetchPartyDeck(deckId: PartyDeckId): Promise<{ payload: PartyDeckPayload; offline: boolean }> {
+export async function fetchPartyDeck(
+  deckId: PartyDeckId,
+  opts?: { includeAdult?: boolean; lang?: "en" | "de" },
+): Promise<{ payload: PartyDeckPayload; offline: boolean }> {
+  const qs = new URLSearchParams();
+  if (opts?.includeAdult !== undefined) qs.set("include_adult", String(opts.includeAdult));
+  if (opts?.lang) qs.set("lang", opts.lang);
+  const query = qs.toString() ? `?${qs.toString()}` : "";
   try {
-    const res = await apiJson<PartyDeckPayload>(`/api/v1/nexscore/decks/${encodeURIComponent(deckId)}`);
+    const res = await apiJson<PartyDeckPayload>(`/api/v1/nexscore/decks/${encodeURIComponent(deckId)}${query}`);
     if (res && Array.isArray(res.cards) && res.cards.length > 0) {
       return { payload: res, offline: false };
     }
   } catch {
     // Fallback below
   }
-  return { payload: FALLBACK_DECKS[deckId], offline: true };
+  const fb = FALLBACK_DECKS[deckId];
+  const cards = opts?.includeAdult === false ? fb.cards.filter((c) => !c.adultOnly) : fb.cards;
+  return { payload: { ...fb, cards }, offline: true };
 }
 
 interface ServerSyncResponse {
   ok?: boolean;
-  data?: {
-    players?: NexScorePlayer[];
-    groups?: NexScoreGroup[];
-    sessions?: NexScoreSession[];
-  };
+  data?: Partial<NexScoreSyncPayload>;
   players?: NexScorePlayer[];
   groups?: NexScoreGroup[];
   sessions?: NexScoreSession[];
+  active_saves?: NexScoreActiveSave[];
+  sudoku_stats?: Record<string, unknown>;
+  gamification?: Record<string, unknown>[];
   updatedAt?: string;
 }
 
@@ -210,13 +164,20 @@ export async function syncNexScoreState(
   payload: NexScoreSyncPayload,
 ): Promise<{ ok: boolean; offline: boolean; data?: NexScoreSyncPayload }> {
   const nowMs = Date.now();
-  const stamped = {
+  const stamped: NexScoreSyncPayload = {
     players: payload.players.map((p) => ({ ...p, updated_at_ms: p.updated_at_ms ?? nowMs })),
     groups: payload.groups.map((g) => ({ ...g, updated_at_ms: g.updated_at_ms ?? nowMs })),
     sessions: payload.sessions.map((s) => ({ ...s, updated_at_ms: s.updated_at_ms ?? nowMs })),
+    active_saves: payload.active_saves?.map((sv) => ({ ...sv, updated_at_ms: sv.updated_at_ms ?? nowMs })),
+    sudoku_stats: payload.sudoku_stats,
+    leaderboards: payload.leaderboards,
+    gamification: payload.gamification,
     updatedAt: new Date(nowMs).toISOString(),
   };
-  saveLocalState(stamped.players, stamped.groups, stamped.sessions);
+  saveLocalState(stamped.players, stamped.groups, stamped.sessions, {
+    active_saves: stamped.active_saves,
+    sudoku_stats: stamped.sudoku_stats,
+  });
   try {
     const res = await apiJson<ServerSyncResponse>("/api/v1/nexscore/sync", {
       method: "POST",
@@ -227,23 +188,51 @@ export async function syncNexScoreState(
       players: Array.isArray(inner?.players) && inner.players.length > 0 ? inner.players : stamped.players,
       groups: Array.isArray(inner?.groups) ? inner.groups : stamped.groups,
       sessions: Array.isArray(inner?.sessions) ? inner.sessions : stamped.sessions,
+      active_saves: Array.isArray(inner?.active_saves) ? inner.active_saves : stamped.active_saves,
+      sudoku_stats: inner?.sudoku_stats ?? stamped.sudoku_stats,
+      gamification: Array.isArray(inner?.gamification) ? inner.gamification : stamped.gamification,
       updatedAt: res?.updatedAt ?? new Date().toISOString(),
     };
-    saveLocalState(merged.players, merged.groups, merged.sessions);
+    saveLocalState(merged.players, merged.groups, merged.sessions, {
+      active_saves: merged.active_saves,
+      sudoku_stats: merged.sudoku_stats,
+    });
     return { ok: true, offline: false, data: merged };
   } catch {
     return { ok: true, offline: true, data: stamped };
   }
 }
 
+export async function deleteSyncRecord(
+  collection: "players" | "groups" | "sessions" | "active_saves",
+  itemId: string,
+  updatedAtMs = Date.now(),
+): Promise<boolean> {
+  try {
+    await apiJson(`/api/v1/nexscore/sync/${encodeURIComponent(collection)}/${encodeURIComponent(itemId)}?updated_at_ms=${updatedAtMs}`, {
+      method: "DELETE",
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 interface ServerRoomShape {
   code?: string;
   game_type?: string;
+  game_id?: string;
   gameId?: string;
+  host_id?: string;
+  hostId?: string;
   host_name?: string;
   hostName?: string;
+  version?: number;
+  locked_clients?: string[];
   players?: Array<{ name?: string; id?: string }>;
   participants?: string[];
+  player_count?: number;
+  connected_count?: number;
   state?: Record<string, unknown>;
   created_at?: string;
   createdAt?: string;
@@ -257,12 +246,36 @@ function normalizeRoom(raw: ServerRoomShape, fallbackGameId: string, fallbackHos
       : [fallbackHost || "Host"];
   return {
     code: String(raw.code ?? ""),
-    gameId: raw.game_type ?? raw.gameId ?? fallbackGameId,
+    gameId: raw.game_id ?? raw.game_type ?? raw.gameId ?? fallbackGameId,
+    hostId: raw.host_id ?? raw.hostId,
     hostName: raw.host_name ?? raw.hostName ?? fallbackHost,
     participants,
+    playerCount: raw.player_count ?? participants.length,
+    connectedCount: raw.connected_count ?? 0,
+    version: typeof raw.version === "number" ? raw.version : 1,
+    lockedClients: Array.isArray(raw.locked_clients) ? raw.locked_clients.map(String) : [],
     state: raw.state,
     createdAt: raw.created_at ?? raw.createdAt ?? new Date().toISOString(),
   };
+}
+
+export async function listRooms(): Promise<NexScoreRoom[]> {
+  try {
+    const res = await apiJson<{ rooms?: ServerRoomShape[] }>("/api/v1/nexscore/rooms");
+    if (!Array.isArray(res?.rooms)) return [];
+    return res.rooms.map((r) => normalizeRoom(r, r.game_type ?? "generic", r.host_name ?? "Host"));
+  } catch {
+    return [];
+  }
+}
+
+export async function deleteRoom(code: string): Promise<boolean> {
+  try {
+    await apiJson(`/api/v1/nexscore/rooms/${encodeURIComponent(code)}`, { method: "DELETE" });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function createOrJoinRoom(input: {
@@ -298,13 +311,17 @@ export async function createOrJoinRoom(input: {
     gameId: input.gameId,
     hostName: input.hostName || "Host",
     participants: [input.hostName || "Host"],
+    version: 1,
+    lockedClients: [],
     createdAt: new Date().toISOString(),
     localOnly: true,
   };
 }
 
 export interface RoomSocketHandle {
-  sendState: (state: Record<string, unknown>, replace?: boolean) => void;
+  sendState: (state: Record<string, unknown>, opts?: { replace?: boolean; lockedClients?: string[]; gameId?: string; version?: number }) => void;
+  sendSudokuClaim: (claim: { cell: number; row?: number; col?: number; value?: number | null; release?: boolean }) => void;
+  sendEvent: (event: string, payload?: Record<string, unknown>) => void;
   close: () => void;
 }
 
@@ -312,6 +329,8 @@ export function connectRoomSocket(
   roomCode: string,
   callbacks: {
     playerName?: string;
+    playerId?: string;
+    hubWsUrl?: string;
     onOpen?: () => void;
     onClose?: () => void;
     onMessage?: (msg: Record<string, unknown>) => void;
@@ -321,12 +340,16 @@ export function connectRoomSocket(
   const cleanCode = roomCode.replace(/[^0-9A-Za-z]/g, "").slice(0, 5);
   if (typeof WebSocket === "undefined" || !cleanCode) {
     callbacks.onError?.();
-    return { sendState: () => {}, close: () => {} };
+    return { sendState: () => {}, sendSudokuClaim: () => {}, sendEvent: () => {}, close: () => {} };
   }
   const proto = typeof window !== "undefined" && window.location.protocol === "https:" ? "wss:" : "ws:";
   const host = typeof window !== "undefined" ? window.location.host : "localhost";
-  const qs = callbacks.playerName ? `?player_name=${encodeURIComponent(callbacks.playerName)}` : "";
-  const url = `${proto}//${host}/api/v1/nexscore/rooms/${cleanCode}/ws${qs}`;
+  const qs = new URLSearchParams();
+  if (callbacks.playerName) qs.set("player_name", callbacks.playerName);
+  if (callbacks.playerId) qs.set("player_id", callbacks.playerId);
+  const query = qs.toString() ? `?${qs.toString()}` : "";
+  const base = callbacks.hubWsUrl ? callbacks.hubWsUrl.replace(/\/$/, "") : `${proto}//${host}`;
+  const url = `${base}/api/v1/nexscore/rooms/${cleanCode}/ws${query}`;
   let ws: WebSocket | null = null;
   try {
     ws = new WebSocket(url);
@@ -335,8 +358,7 @@ export function connectRoomSocket(
     ws.onerror = () => callbacks.onError?.();
     ws.onmessage = (ev) => {
       try {
-        const parsed = JSON.parse(String(ev.data)) as Record<string, unknown>;
-        callbacks.onMessage?.(parsed);
+        callbacks.onMessage?.(JSON.parse(String(ev.data)) as Record<string, unknown>);
       } catch {
         // Ignore malformed frame
       }
@@ -344,11 +366,27 @@ export function connectRoomSocket(
   } catch {
     callbacks.onError?.();
   }
+  const sendJson = (obj: Record<string, unknown>) => {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(obj));
+    }
+  };
   return {
-    sendState(state: Record<string, unknown>, replace = false) {
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: "state_update", state, replace }));
-      }
+    sendState(state, opts) {
+      sendJson({
+        type: "state_update",
+        state,
+        replace: Boolean(opts?.replace),
+        locked_clients: opts?.lockedClients,
+        game_id: opts?.gameId,
+        version: opts?.version,
+      });
+    },
+    sendSudokuClaim(claim) {
+      sendJson({ type: "sudoku_cell_claim", ...claim });
+    },
+    sendEvent(event, payload = {}) {
+      sendJson({ type: "event", event, payload });
     },
     close() {
       ws?.close();
@@ -369,9 +407,7 @@ export async function exportVolleyballPdf(match: VolleyballMatchState): Promise<
     credentials: "same-origin",
     body: JSON.stringify(payload),
   });
-  if (!resp.ok) {
-    throw new Error(`HTTP ${resp.status}`);
-  }
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   const blob = await resp.blob();
   const filename = `volleyball-${match.preset}-${new Date().toISOString().slice(0, 10)}.pdf`;
   if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function" && typeof document !== "undefined") {
