@@ -13,7 +13,6 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
-
 from server.bootstrap_config import (
     build_client_bootstrap_payload,
     load_server_config_state,

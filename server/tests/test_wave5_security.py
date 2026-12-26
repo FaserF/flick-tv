@@ -12,7 +12,6 @@ from types import SimpleNamespace
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
-
 from server.gateway import MEDIA_HUB_PREFIXES, create_gateway_app, resolve_upstream
 from server.hermes_hub import agy_routes
 from server.hermes_hub.music_extensions_runtime import _exec_sandbox

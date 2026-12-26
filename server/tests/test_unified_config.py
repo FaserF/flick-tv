@@ -9,7 +9,6 @@ from pathlib import Path
 
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
-
 from server.config import (
     FEATURE_FLAG_KEYS,
     IDENTITY_FILE,

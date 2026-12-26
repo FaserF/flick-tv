@@ -10,7 +10,6 @@ import re
 from typing import Any
 
 import httpx
-
 from server.shared_omniroute import (
     DEFAULT_CACHE_TTL_S,
     LYRICS_TRANSLATION_CACHE,

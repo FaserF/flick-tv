@@ -13,7 +13,6 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
 from server.gateway import resolve_upstream
 from server.nexscore import (
     NexScoreRoomManager,

@@ -15,7 +15,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
 from server.media_hub.auth import AuthPrincipal
 from server.media_hub.routes_cinema import register_cinema_routes
 from server.media_hub.routes_ecosystem import build_ecosystem_router

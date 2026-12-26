@@ -187,7 +187,6 @@ def test_pwa_apps_lww_merge_and_deleted_tombstone() -> None:
 def test_v2_fastapi_and_disk_persistence_roundtrip(tmp_path: Path) -> None:
     from fastapi import FastAPI, HTTPException, Request
     from fastapi.testclient import TestClient
-
     from server.media_hub.auth import AuthPrincipal
 
     def _get_user(request: Request) -> AuthPrincipal:

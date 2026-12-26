@@ -11,7 +11,6 @@ import re
 from typing import Any
 
 import httpx
-
 from server.config import APP_DISPLAY_NAME as _APP_NAME
 
 from .cast_airplay import AirPlayCastAdapter

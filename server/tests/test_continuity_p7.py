@@ -14,7 +14,6 @@ os.environ.setdefault("HUB_SESSION_SECRET", "test-secret-for-unit-tests-only")
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
 from server.hermes_hub import calls as hub_calls
 from server.media_hub.auth import AuthManager, AuthPrincipal
 from server.media_hub.cast import HybridCastManager
@@ -217,7 +216,6 @@ def test_call_transfer_hook() -> None:
 def test_webrtc_continuity_camera_mode() -> None:
     from aiohttp import web
     from aiohttp.test_utils import make_mocked_request
-
     from server.hermes_hub import webrtc_remote
 
     req = make_mocked_request("POST", "/api/v1/remote/webrtc/session")

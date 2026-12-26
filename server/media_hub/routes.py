@@ -20,7 +20,6 @@ from fastapi import (
     WebSocketDisconnect,
 )
 from fastapi.responses import Response
-
 from server.morphe import build_morphe_router
 from server.nexscore import build_nexscore_router
 from server.switchcraft import build_switchcraft_router
@@ -38,9 +37,11 @@ from .routes_extensions import build_extensions_router
 from .routes_handoff import build_handoff_router
 from .routes_library import build_library_router
 from .routes_lyrics import build_lyrics_router
+from .routes_music_parity import build_music_parity_router
 from .routes_music_pro import build_music_pro_router
 from .routes_playback import build_playback_router
 from .routes_plugin_sync import build_plugin_sync_router
+from .routes_podcasts import build_podcasts_router
 from .routes_radio import build_radio_router
 from .routes_settings import build_settings_router
 from .routes_shared_sessions import build_shared_sessions_router
@@ -88,9 +89,11 @@ def build_router(state: Any) -> APIRouter:
     router.include_router(build_video_router(state, _get_user))
     router.include_router(build_shorts_router(state, _get_user))
     router.include_router(build_radio_router(_get_user))
+    router.include_router(build_podcasts_router(_get_user))
     router.include_router(build_lyrics_meaning_router(_get_user))
     router.include_router(build_lyrics_router(state, _get_user))
     router.include_router(build_music_pro_router(state, _get_user))
+    router.include_router(build_music_parity_router(state, _get_user))
     router.include_router(build_accounts_router(state, _get_user))
     router.include_router(build_switchcraft_router(state, _get_user))
     router.include_router(build_morphe_router(state, _get_user))

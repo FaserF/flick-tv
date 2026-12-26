@@ -13,7 +13,6 @@ os.environ.setdefault("HUB_SESSION_SECRET", "test-secret-key-for-unit-tests-only
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
-
 from server.hermes_hub import ha_domain_sources as ha_domains
 from server.hermes_hub import ha_mail_hub_translator as mail_tx
 from server.hermes_hub import ha_notification_client as ha_client

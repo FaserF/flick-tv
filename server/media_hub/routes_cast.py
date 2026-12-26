@@ -12,7 +12,6 @@ from typing import Any
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
-
 from server.config import APP_DISPLAY_NAME
 
 from .auth import AuthPrincipal

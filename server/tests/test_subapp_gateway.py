@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
-
 from server.gateway import create_gateway_app
 from server.subapps import (
     SUBAPP_CATALOG,

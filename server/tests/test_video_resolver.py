@@ -13,7 +13,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
 from server.media_hub.auth import AuthPrincipal
 from server.media_hub.routes_ecosystem import build_ecosystem_router
 from server.media_hub.routes_video import build_video_router

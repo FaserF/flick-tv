@@ -297,7 +297,8 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
-          (cd web && npm ci && npm run build)
+          sh scripts/install_frontend_with_fallback.sh web "${NODE_AUTH_TOKEN:-}"
+          (cd web && npm run build)
           node demo-site/build.mjs
           node --test demo-site/demo-site.test.mjs
 

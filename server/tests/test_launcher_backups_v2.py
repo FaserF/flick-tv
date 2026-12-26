@@ -7,7 +7,6 @@ from types import SimpleNamespace
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
 from server.media_hub.routes_backups import build_backups_router
 
 

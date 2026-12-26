@@ -13,7 +13,6 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
-
 from server.config import APP_DISPLAY_NAME, DEFAULT_PORT
 
 from .account_sync import AccountSyncStore
@@ -43,6 +42,7 @@ from .routes_auth_helpers import (
     has_public_streaming_plugin as _has_public_streaming_plugin,
 )
 from .routes_cinema import build_cinema_router
+from .routes_cinema_vault import build_cinema_vault_router
 from .routes_ha_bridge import build_ha_bridge_router
 from .routes_mcp import build_mcp_router
 from .routes_public import build_public_router
@@ -53,6 +53,7 @@ from .sync_revision import SyncRevisionTracker
 from .together_rooms import TogetherRoomManager
 from .users import UserStateManager
 from .vault import ProviderVault
+from .watch_party_relay import build_watch_party_relay_router
 
 DATA_DIR = Path(os.getenv("DATA_DIR", "/data"))
 PORT = int(os.getenv("PORT", str(DEFAULT_PORT)))
@@ -334,6 +335,8 @@ def _get_media_user(request: Request) -> AuthPrincipal:
 
 app.include_router(build_router(state))
 app.include_router(build_cinema_router(state, _get_media_user))
+app.include_router(build_cinema_vault_router(state, _get_media_user))
+app.include_router(build_watch_party_relay_router(state))
 app.include_router(build_public_router(state))
 app.include_router(build_ha_bridge_router(state))
 app.include_router(build_mcp_router(state))

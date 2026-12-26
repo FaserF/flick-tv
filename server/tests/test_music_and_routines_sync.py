@@ -20,7 +20,6 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from fastapi import FastAPI
 from fastapi.testclient import TestClient as FastApiTestClient
-
 from server.hermes_hub.routes_routines import (
     generate_automation_rule_fallback,
     register_routine_routes,

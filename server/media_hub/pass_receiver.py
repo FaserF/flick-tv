@@ -18,7 +18,6 @@ import qrcode
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-
 from server.config import APP_DISPLAY_NAME
 
 _LOGGER = logging.getLogger("media_hub.pass")

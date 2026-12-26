@@ -8,7 +8,6 @@ import os
 
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
-
 from server.config import get_stream_gateway_url
 from server.gateway import create_gateway_app
 

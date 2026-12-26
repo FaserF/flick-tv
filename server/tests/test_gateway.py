@@ -11,7 +11,6 @@ from pathlib import Path
 import aiohttp
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
-
 from server.gateway import (
     _redact_url,
     create_gateway_app,

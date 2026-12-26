@@ -11,7 +11,6 @@ os.environ.setdefault("HUB_SESSION_SECRET", "test-secret-key-for-unit-tests-only
 
 import pytest
 from aiohttp.test_utils import make_mocked_request
-
 from server.hermes_hub import (
     aegisbot_client,
     autopilot,

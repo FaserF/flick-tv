@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 import yaml
 from aiohttp.test_utils import TestClient, TestServer
-
 from e2e.fixtures.mock_servers.ha_oidc_server import HaOidcFixture
 from e2e.fixtures.mock_servers.jellyfin_mock import build_jellyfin_mock_app
 from e2e.fixtures.mock_servers.media_mock import build_media_mock_app

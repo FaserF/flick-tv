@@ -12,7 +12,6 @@ os.environ.setdefault("HUB_SESSION_SECRET", "test-secret-key-for-unit-tests-only
 
 import pytest
 from aiohttp.test_utils import make_mocked_request
-
 from server.gateway import resolve_upstream
 from server.hermes_hub import shorts_vector_routes as vec_mod
 from server.media_hub import routes_shorts as media_mod

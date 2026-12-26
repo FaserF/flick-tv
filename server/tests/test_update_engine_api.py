@@ -13,7 +13,6 @@ from faserf_update_core import (
     UpdateEngine,
     UpdateProviderCapabilities,
 )
-
 from server.hermes_hub import update_engine_api
 
 

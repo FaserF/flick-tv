@@ -10,7 +10,6 @@ from types import SimpleNamespace
 from fastapi import FastAPI, HTTPException
 from fastapi.params import Depends as DependsParam
 from fastapi.testclient import TestClient
-
 from server.media_hub.system_info_routes import build_system_info_router
 
 

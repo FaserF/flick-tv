@@ -12,7 +12,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 import httpx
-
 from server.shared_omniroute import (
     DEFAULT_CACHE_TTL_S,
     MUSIC_RECS_CACHE,

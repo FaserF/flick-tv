@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends
-
 from server.config import get_app_identity, get_feature_flags
 
 _LOGGER = logging.getLogger(__name__)

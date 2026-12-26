@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
-
 from server.hermes_hub import update_engine_api, update_scheduler
 
 

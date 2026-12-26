@@ -7,7 +7,6 @@ import asyncio
 import json
 
 import httpx
-
 from server.config import get_app_identity
 from server.media_hub.http_resilience import (
     HostCircuitGuard,

@@ -215,7 +215,6 @@ def test_bridge_media_hub_extensions_syncs_toggle_uninstall_and_discovery() -> N
 def test_plugin_sync_fastapi_requires_auth_and_roundtrips(tmp_path: Path) -> None:
     from fastapi import FastAPI, HTTPException, Request
     from fastapi.testclient import TestClient
-
     from server.media_hub.auth import AuthPrincipal
 
     def _get_user(request: Request) -> AuthPrincipal:
@@ -257,7 +256,6 @@ def test_plugin_sync_fastapi_requires_auth_and_roundtrips(tmp_path: Path) -> Non
 
 def test_hermes_hub_plugin_sync_requires_auth() -> None:
     from aiohttp.test_utils import TestClient, TestServer
-
     from server.hermes_hub.main import create_app
 
     async def _run() -> None:

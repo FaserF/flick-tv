@@ -11,7 +11,6 @@ from unittest.mock import patch
 import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
 from server.media_hub.auth import AuthPrincipal
 from server.media_hub.cinema_streamhub import clear_streamhub_caches
 from server.media_hub.routes_cinema import build_cinema_router

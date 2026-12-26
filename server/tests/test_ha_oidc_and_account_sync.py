@@ -8,7 +8,6 @@ from types import SimpleNamespace
 
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
-
 from server.media_hub.account_sync import AccountSyncStore
 from server.media_hub.auth import AuthManager, AuthPrincipal, require_principal
 from server.media_hub.oidc import oidc_config_summary

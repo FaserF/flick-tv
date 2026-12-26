@@ -22,7 +22,6 @@ from typing import Any
 from urllib.parse import urlparse
 
 import httpx
-
 from server.config import get_app_identity
 
 _LOGGER = logging.getLogger("media_hub.http_resilience")

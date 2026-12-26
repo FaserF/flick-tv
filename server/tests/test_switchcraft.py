@@ -18,7 +18,6 @@ from aiohttp.test_utils import TestClient as AioTestClient
 from aiohttp.test_utils import TestServer as AioTestServer
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
 from server.gateway import create_gateway_app
 from server.switchcraft import build_switchcraft_router, load_packaging_core
 from server.switchcraft.storage import SwitchCraftStore

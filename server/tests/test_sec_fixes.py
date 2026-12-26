@@ -9,7 +9,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import make_mocked_request
-
 from server.hermes_hub import ha_exec
 from server.hermes_hub.automation_engine import automation_xml_to_flow
 from server.hermes_hub.main import _is_trusted_cors_origin, security_headers

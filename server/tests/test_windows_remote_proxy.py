@@ -11,7 +11,6 @@ import httpx
 import pytest
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
-
 from server.gateway import MEDIA_HUB_PREFIXES, resolve_upstream
 from server.media_hub.auth import AuthPrincipal
 from server.media_hub.windows_remote_routes import (

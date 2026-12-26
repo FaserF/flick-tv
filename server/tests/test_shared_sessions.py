@@ -8,7 +8,6 @@ from types import SimpleNamespace
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
 from server.media_hub.routes_shared_sessions import build_shared_sessions_router
 from server.media_hub.shared_sessions import SharedSessionManager
 
