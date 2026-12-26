@@ -11,27 +11,28 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,34 +41,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.flick.tv.R
 import de.faserf.common.M3ExpressiveTokens
 import de.faserf.common.SmartFeedCard
 import de.faserf.common.notify.LauncherNotificationHub
-import de.faserf.designsystem.tokens.FaserfDarkColors
+import java.util.Locale
+import kotlinx.coroutines.delay
 
-private enum class NoticeFilter(val label: String) {
-    ALL("All"),
-    URGENT("Urgent"),
-    SMART_HOME("Home & Timers"),
-    MESSAGES("Messages"),
-    CALENDAR("Calendar"),
+private enum class NoticeFilter(val en: String, val de: String) {
+    ALL("All", "Alle"),
+    URGENT("Urgent", "Wichtig"),
+    SMART_HOME("Home", "Zuhause"),
+    MESSAGES("Messages", "Nachrichten"),
+    CALENDAR("Calendar", "Kalender"),
 }
 
 /**
- * Right-side frosted Liquid-Glass Notification Center drawer backed directly by
- * [LauncherNotificationHub.inbox] (synced bi-directionally with HA & Screensavers).
+ * Google TV 16 / Android 18 Beta inspired floating frosted-glass Notification Center sheet,
+ * backed directly by [LauncherNotificationHub.inbox] and Smart Feed HA/Calendar items.
  */
 @Composable
 fun NotificationCenterDrawer(
@@ -80,90 +80,156 @@ fun NotificationCenterDrawer(
 ) {
     BackHandler(onBack = onDismiss)
     val context = LocalContext.current
+    val german = remember { Locale.getDefault().language.startsWith("de") }
     LaunchedEffect(context) { LauncherNotificationHub.ensureInitialized(context) }
-    val closeRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { closeRequester.requestFocus() } }
 
+    val firstFilterFocus = remember { FocusRequester() }
+    val closeFocus = remember { FocusRequester() }
     val inboxItems by LauncherNotificationHub.inbox.items.collectAsState()
     var filter by remember { mutableStateOf(NoticeFilter.ALL) }
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
-    val filteredNotices = remember(inboxItems, filter) {
-        inboxItems.filter { env ->
-            when (filter) {
-                NoticeFilter.ALL -> true
-                NoticeFilter.URGENT -> env.isUrgentOrCritical || env.cameraEntityId.isNotBlank()
-                NoticeFilter.SMART_HOME -> env.topic.equals("smarthome", true) || env.liveCard != null
-                NoticeFilter.MESSAGES -> env.isMessagingTopic
-                NoticeFilter.CALENDAR -> env.topic.equals("calendar", true)
-            }
+    LaunchedEffect(Unit) {
+        runCatching { firstFilterFocus.requestFocus() }
+        while (true) {
+            delay(30_000L)
+            nowMs = System.currentTimeMillis()
         }
     }
-    val alerts = remember(smartFeed, filter) {
-        if (filter == NoticeFilter.ALL || filter == NoticeFilter.URGENT || filter == NoticeFilter.SMART_HOME) {
-            smartFeed.filter { it.id == "ha_alert" }
-        } else emptyList()
+
+    val allAlerts = remember(smartFeed) { smartFeed.filter { it.id == "ha_alert" } }
+    val allCalendars = remember(smartFeed) { smartFeed.filter { it.id == "ha_calendar" } }
+
+    fun matchesFilter(tab: NoticeFilter, env: de.faserf.notify.NotificationEnvelope): Boolean = when (tab) {
+        NoticeFilter.ALL -> true
+        NoticeFilter.URGENT -> env.isUrgentOrCritical || env.cameraEntityId.isNotBlank()
+        NoticeFilter.SMART_HOME -> env.topic.equals("smarthome", true) || env.liveCard != null
+        NoticeFilter.MESSAGES -> env.isMessagingTopic
+        NoticeFilter.CALENDAR -> env.topic.equals("calendar", true)
     }
-    val calendars = remember(smartFeed, filter) {
-        if (filter == NoticeFilter.ALL || filter == NoticeFilter.CALENDAR) {
-            smartFeed.filter { it.id == "ha_calendar" }
-        } else emptyList()
+
+    val countByFilter = remember(inboxItems, allAlerts, allCalendars) {
+        NoticeFilter.entries.associateWith { tab ->
+            val envCount = inboxItems.count { matchesFilter(tab, it) }
+            val alertCount = if (tab == NoticeFilter.ALL || tab == NoticeFilter.URGENT || tab == NoticeFilter.SMART_HOME) allAlerts.size else 0
+            val calCount = if (tab == NoticeFilter.ALL || tab == NoticeFilter.CALENDAR) allCalendars.size else 0
+            envCount + alertCount + calCount
+        }
     }
+
+    val filteredNotices = remember(inboxItems, filter) { inboxItems.filter { matchesFilter(filter, it) } }
+    val urgentNotices = remember(filteredNotices) { filteredNotices.filter { it.isUrgentOrCritical || it.cameraEntityId.isNotBlank() || it.liveCard != null } }
+    val recentNotices = remember(filteredNotices) { filteredNotices.filterNot { it.isUrgentOrCritical || it.cameraEntityId.isNotBlank() || it.liveCard != null } }
+    val alerts = remember(allAlerts, filter) {
+        if (filter == NoticeFilter.ALL || filter == NoticeFilter.URGENT || filter == NoticeFilter.SMART_HOME) allAlerts else emptyList()
+    }
+    val calendars = remember(allCalendars, filter) {
+        if (filter == NoticeFilter.ALL || filter == NoticeFilter.CALENDAR) allCalendars else emptyList()
+    }
+    val totalCount = countByFilter[NoticeFilter.ALL] ?: 0
+    val sheetShape = RoundedCornerShape(28.dp)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0x99020617))
+            .background(Color(0x78020612))
             .clickable(onClick = onDismiss),
     ) {
         Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .width(420.dp)
+                .padding(top = 16.dp, bottom = 16.dp, end = 16.dp)
+                .width(476.dp)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(topStart = 32.dp, bottomStart = 32.dp))
-                .background(Color(0xE00B1221))
-                .border(1.dp, M3ExpressiveTokens.GlassHairline, RoundedCornerShape(topStart = 32.dp, bottomStart = 32.dp))
+                .clip(sheetShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xE80C1528), Color(0xE0080E1B)),
+                    ),
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.14f), sheetShape)
                 .clickable(enabled = false) {}
                 .padding(horizontal = 22.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.Notifications, null, tint = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.size(20.dp))
-                    Text(stringResource(R.string.ui_notifications), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.18f))
+                            .border(1.dp, M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.38f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.Notifications, null, tint = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.size(20.dp))
+                    }
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                stringResource(R.string.ui_notifications),
+                                color = Color.White,
+                                fontSize = 23.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            if (totalCount > 0) {
+                                Text(
+                                    totalCount.toString(),
+                                    color = Color(0xFF070C18),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(M3ExpressiveTokens.AccentPrimary)
+                                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                        Text(
+                            if (german) "Live-Mitteilungen & Smart Home" else "Live alerts & Smart Home",
+                            color = Color.White.copy(alpha = 0.56f),
+                            fontSize = 11.sp,
+                        )
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (inboxItems.isNotEmpty()) {
-                        DrawerActionChip("Clear All", onClick = { LauncherNotificationHub.dismissAll() })
+                        DrawerIconCircleButton(
+                            icon = Icons.Rounded.DeleteSweep,
+                            contentDescription = if (german) "Alle löschen" else "Clear all",
+                            onClick = { LauncherNotificationHub.dismissAll() },
+                        )
                     }
-                    Surface(
+                    DrawerIconCircleButton(
+                        icon = Icons.Rounded.Settings,
+                        contentDescription = if (german) "Einstellungen" else "Settings",
+                        onClick = { onDismiss(); onOpenSettings() },
+                    )
+                    DrawerIconCircleButton(
+                        icon = Icons.Rounded.Close,
+                        contentDescription = if (german) "Schließen" else "Close",
                         onClick = onDismiss,
-                        modifier = Modifier.size(34.dp).focusRequester(closeRequester),
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
-                        colors = ClickableSurfaceDefaults.colors(
-                            containerColor = Color(0x33FFFFFF),
-                            contentColor = Color.White,
-                            focusedContainerColor = Color.White,
-                            focusedContentColor = M3ExpressiveTokens.SurfaceBase,
-                        ),
-                    ) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Close, "Close", modifier = Modifier.size(16.dp))
-                        }
-                    }
+                        modifier = Modifier.focusRequester(closeFocus),
+                    )
                 }
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                NoticeFilter.entries.forEach { tab ->
-                    DrawerFilterChip(tab.label, selected = filter == tab) { filter = tab }
+                NoticeFilter.entries.forEachIndexed { idx, tab ->
+                    DrawerFilterChip(
+                        label = if (german) tab.de else tab.en,
+                        count = countByFilter[tab] ?: 0,
+                        selected = filter == tab,
+                        onClick = { filter = tab },
+                        modifier = if (idx == 0) Modifier.focusRequester(firstFilterFocus) else Modifier,
+                    )
                 }
             }
 
@@ -172,23 +238,46 @@ fun NotificationCenterDrawer(
                 contentPadding = PaddingValues(bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (filteredNotices.isEmpty() && alerts.isEmpty() && calendars.isEmpty()) {
+                if (urgentNotices.isEmpty() && recentNotices.isEmpty() && alerts.isEmpty() && calendars.isEmpty()) {
                     item(key = "empty") {
                         Column(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x441E293B)).padding(24.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 28.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(Color.White.copy(alpha = 0.06f))
+                                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(22.dp))
+                                .padding(horizontal = 24.dp, vertical = 32.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Icon(Icons.Default.NotificationsOff, null, tint = FaserfDarkColors.TextSubtle, modifier = Modifier.size(32.dp))
-                            Text(stringResource(R.string.ui_all_caught_up), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                            Text(stringResource(R.string.ui_no_ha_alerts), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape)
+                                    .background(M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Rounded.NotificationsOff, null, tint = M3ExpressiveTokens.AccentPrimary, modifier = Modifier.size(28.dp))
+                            }
+                            Text(stringResource(R.string.ui_all_caught_up), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.ui_no_ha_alerts), color = Color.White.copy(alpha = 0.62f), fontSize = 12.5.sp)
                         }
                     }
                 } else {
-                    if (filteredNotices.isNotEmpty()) {
-                        items(filteredNotices, key = { "env_${it.effectiveId}" }) { env ->
+                    if (urgentNotices.isNotEmpty()) {
+                        item(key = "hdr_urgent") {
+                            DrawerSectionHeader(
+                                label = if (german) "Kritisch & Live" else "Critical & Live",
+                                count = urgentNotices.size,
+                                accent = M3ExpressiveTokens.AccentDanger,
+                            )
+                        }
+                        items(urgentNotices, key = { "urg_${it.effectiveId}" }) { env ->
                             UnifiedEnvelopeCard(
                                 envelope = env,
+                                nowMs = nowMs,
+                                german = german,
                                 onOpenCamera = { title, eid -> onDismiss(); onOpenCamera(title, eid) },
                                 onOpenHa = { onDismiss(); onOpenHa() },
                                 onSnooze = { LauncherNotificationHub.snoozeTopic(env.effectiveSnoozeTopic) },
@@ -198,49 +287,65 @@ fun NotificationCenterDrawer(
                     }
                     if (alerts.isNotEmpty()) {
                         item(key = "hdr_alerts") {
-                            Text(stringResource(R.string.ui_ha_alerts_badge), color = M3ExpressiveTokens.AccentDanger, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            DrawerSectionHeader(
+                                label = stringResource(R.string.ui_ha_alerts_badge),
+                                count = alerts.size,
+                                accent = M3ExpressiveTokens.AccentDanger,
+                            )
                         }
-                        items(alerts, key = { it.id + it.target }) { card ->
-                            Column(
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x551E293B))
-                                    .border(1.dp, Color(0x55FB7185), RoundedCornerShape(14.dp)).padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(card.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(card.subtitle, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 11.5.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    DrawerActionChip("Open HA", onClick = { onDismiss(); onOpenHa() })
-                                    DrawerActionChip("2h Snooze", onClick = { if (card.target.isNotBlank()) onSnoozeAlert(card.target) })
-                                }
-                            }
+                        items(alerts, key = { "ha_${it.id}_${it.target}" }) { card ->
+                            SmartFeedNoticeCard(
+                                card = card,
+                                isCalendar = false,
+                                german = german,
+                                onOpen = { onDismiss(); onOpenHa() },
+                                onSnooze = card.target.takeIf { it.isNotBlank() }?.let { t -> { onSnoozeAlert(t) } },
+                            )
+                        }
+                    }
+                    if (recentNotices.isNotEmpty()) {
+                        item(key = "hdr_recent") {
+                            DrawerSectionHeader(
+                                label = if (german) "Aktuell" else "Recent",
+                                count = recentNotices.size,
+                                accent = M3ExpressiveTokens.AccentPrimary,
+                            )
+                        }
+                        items(recentNotices, key = { "rec_${it.effectiveId}" }) { env ->
+                            UnifiedEnvelopeCard(
+                                envelope = env,
+                                nowMs = nowMs,
+                                german = german,
+                                onOpenCamera = { title, eid -> onDismiss(); onOpenCamera(title, eid) },
+                                onOpenHa = { onDismiss(); onOpenHa() },
+                                onSnooze = { LauncherNotificationHub.snoozeTopic(env.effectiveSnoozeTopic) },
+                                onDismiss = { LauncherNotificationHub.dismiss(env.effectiveId) },
+                            )
                         }
                     }
                     if (calendars.isNotEmpty()) {
                         item(key = "hdr_cal") {
-                            Spacer(Modifier.height(4.dp))
-                            Text(stringResource(R.string.ui_calendar_reminders), color = Color(0xFFA78BFA), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            DrawerSectionHeader(
+                                label = stringResource(R.string.ui_calendar_reminders),
+                                count = calendars.size,
+                                accent = Color(0xFFA78BFA),
+                            )
                         }
-                        items(calendars, key = { it.id }) { card ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x551E293B))
-                                    .border(1.dp, Color(0x44A78BFA), RoundedCornerShape(14.dp)).padding(14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.Top,
-                            ) {
-                                Icon(Icons.Default.CalendarMonth, null, tint = Color(0xFFA78BFA), modifier = Modifier.size(18.dp))
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(card.badge, color = Color(0xFFA78BFA), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                    Text(card.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                    Text(card.subtitle, color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 11.5.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
+                        items(calendars, key = { "cal_${it.id}_${it.title}" }) { card ->
+                            SmartFeedNoticeCard(
+                                card = card,
+                                isCalendar = true,
+                                german = german,
+                                onOpen = { onDismiss(); onOpenHa() },
+                            )
                         }
                     }
                 }
             }
 
             DrawerActionChip(
-                label = "Notification & Screensaver Settings",
+                label = if (german) "Benachrichtigungs- & Bildschirmschoner-Einstellungen" else "Notification & Screensaver Settings",
+                icon = Icons.Rounded.Settings,
                 onClick = { onDismiss(); onOpenSettings() },
                 modifier = Modifier.fillMaxWidth(),
             )
