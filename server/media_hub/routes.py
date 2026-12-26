@@ -119,20 +119,11 @@ def build_router(state: Any) -> APIRouter:
         """Web SPA alias listing backup metadata for SmartHomeView."""
         from pathlib import Path as _Path
 
-        safe_dev = "".join(c for c in device_id.strip() if c.isalnum() or c in "._-")[:64] or "default"
-        base_dir = _Path(_os.getenv("DATA_DIR", "/data")) / "launcher_backups" / safe_dev
-        items: list[dict[str, Any]] = []
-        if base_dir.is_dir():
-            import json as _json
+        from .routes_backups import _list_device_backups
 
-            for meta_path in sorted(base_dir.glob("*.json"), reverse=True):
-                try:
-                    meta = _json.loads(meta_path.read_text(encoding="utf-8"))
-                    if isinstance(meta, dict):
-                        items.append(meta)
-                except (OSError, ValueError):
-                    continue
-        return {"device_id": safe_dev, "backups": items}
+        safe_dev = "".join(c for c in device_id.strip() if c.isalnum() or c in "._-")[:64] or "default"
+        base_dir = _Path(_os.getenv("DATA_DIR", "/data")) / "launcher_backups"
+        return {"device_id": safe_dev, "backups": _list_device_backups(base_dir, safe_dev)}
 
     @router.get("/api/v1/guides/custom-extension", dependencies=admin_auth)
     async def get_custom_extension_guide() -> dict[str, Any]:
