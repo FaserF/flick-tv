@@ -4,6 +4,7 @@ package app.flick.tv
 import android.content.Intent
 import app.flick.tv.apps.AndroidCataloguePolicy
 import app.flick.tv.home.UnifiedMediaSourceKind
+import app.flick.tv.home.computeChannelGutterAlphas
 import app.flick.tv.home.resolveUnifiedMediaSource
 import de.faserf.common.FaserfRuntimeConfig
 import org.junit.Assert.assertEquals
@@ -84,5 +85,13 @@ class TvStabilityAndMediaPolicyTest {
             "Not connected · local buddy mode",
             buildCompanionStatusSummary(0, 0, 0, 0, 0, hasPendingAlert = false, configured = false, musicPlaying = false, cinemaPlaying = false, de = false),
         )
+    }
+
+    @Test
+    fun channelGutterAlphasStaySubtleUntilFocusedOrReordering() {
+        assertEquals(0.0f to 0.03f, computeChannelGutterAlphas(isReordering = false, gutterFocused = false, isRowActive = false))
+        assertEquals(0.0f to 0.14f, computeChannelGutterAlphas(isReordering = false, gutterFocused = false, isRowActive = true))
+        assertEquals(1.0f to 0.0f, computeChannelGutterAlphas(isReordering = false, gutterFocused = true, isRowActive = true))
+        assertEquals(1.0f to 0.0f, computeChannelGutterAlphas(isReordering = true, gutterFocused = false, isRowActive = false))
     }
 }

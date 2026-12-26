@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -65,8 +66,24 @@ import de.faserf.common.TvHomeChannelConfig
 
 internal val PROJECTIVY_GUTTER_WIDTH: Dp = 44.dp
 
+internal fun computeChannelGutterAlphas(
+    isReordering: Boolean,
+    gutterFocused: Boolean,
+    isRowActive: Boolean,
+): Pair<Float, Float> {
+    val expanded = gutterFocused || isReordering
+    val controlsAlpha = if (expanded) 1.0f else 0.0f
+    val whisperAlpha = when {
+        expanded -> 0.0f
+        isRowActive -> 0.14f
+        else -> 0.03f
+    }
+    return controlsAlpha to whisperAlpha
+}
+
 /**
- * Projectivy-Launcher-style row shell providing inline left-gutter controls:
+ * Projectivy-Launcher-style row shell providing subtle left-gutter controls that stay
+ * nearly invisible until the user navigates left onto them (or while reordering):
  * - Move handle (`▲/▼` live row reorder with D-Pad Up/Down, OK/Back to save)
  * - Tune button (`⚙` opens channel editor for this row)
  * - Quick-hide button (`👁` hides row immediately)
@@ -77,6 +94,7 @@ internal fun TvChannelRowShell(
     isReordering: Boolean,
     showGutter: Boolean,
     enabled: Boolean,
+    isRowActive: Boolean = false,
     reorderFocusRequester: FocusRequester? = null,
     onStartReorder: () -> Unit,
     onMoveDelta: (Int) -> Unit,
@@ -88,14 +106,26 @@ internal fun TvChannelRowShell(
     content: @Composable (contentStartPad: Dp) -> Unit,
 ) {
     var gutterFocused by remember { mutableStateOf(false) }
-    val gutterAlpha by animateFloatAsState(
-        targetValue = when {
-            isReordering -> 1.0f
-            gutterFocused -> 1.0f
-            else -> 0.28f
-        },
+    val (targetControlsAlpha, targetWhisperAlpha) = computeChannelGutterAlphas(
+        isReordering = isReordering,
+        gutterFocused = gutterFocused,
+        isRowActive = isRowActive,
+    )
+    val controlsVisible = gutterFocused || isReordering
+    val controlsAlpha by animateFloatAsState(
+        targetValue = targetControlsAlpha,
         animationSpec = tween(160),
-        label = "gutterAlpha_${channel.id}",
+        label = "gutterControlsAlpha_${channel.id}",
+    )
+    val controlsScale by animateFloatAsState(
+        targetValue = if (controlsVisible) 1.0f else 0.84f,
+        animationSpec = tween(160),
+        label = "gutterControlsScale_${channel.id}",
+    )
+    val whisperAlpha by animateFloatAsState(
+        targetValue = targetWhisperAlpha,
+        animationSpec = tween(180),
+        label = "gutterWhisper_${channel.id}",
     )
     val borderColor by animateColorAsState(
         targetValue = if (isReordering) M3ExpressiveTokens.AccentPrimary else Color.Transparent,
@@ -134,38 +164,57 @@ internal fun TvChannelRowShell(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showGutter) {
-                Column(
+                Box(
                     modifier = Modifier
                         .width(PROJECTIVY_GUTTER_WIDTH)
-                        .padding(start = 8.dp)
-                        .onFocusChanged { gutterFocused = it.hasFocus },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                        .padding(start = 6.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    GutterIconButton(
-                        icon = if (isReordering) Icons.Rounded.Check else Icons.Rounded.SwapVert,
-                        contentDescription = if (isReordering) "Done moving" else "Reorder row",
-                        active = isReordering,
-                        enabled = enabled,
-                        idleAlpha = gutterAlpha,
-                        modifier = if (reorderFocusRequester != null) Modifier.focusRequester(reorderFocusRequester) else Modifier,
-                        onClick = { if (isReordering) onFinishReorder() else onStartReorder() },
-                    )
-                    GutterIconButton(
-                        icon = Icons.Rounded.Tune,
-                        contentDescription = "Customize channel",
-                        enabled = enabled && !isReordering,
-                        idleAlpha = gutterAlpha,
-                        onClick = onEditChannel,
-                    )
-                    if (channel.id != "your_apps") {
-                        GutterIconButton(
-                            icon = Icons.Rounded.VisibilityOff,
-                            contentDescription = "Hide channel",
-                            enabled = enabled && !isReordering,
-                            idleAlpha = gutterAlpha,
-                            onClick = onHideChannel,
+                    if (whisperAlpha > 0.005f) {
+                        Box(
+                            modifier = Modifier
+                                .width(2.5.dp)
+                                .height(18.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color.White.copy(alpha = whisperAlpha)),
                         )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .onFocusChanged { gutterFocused = it.hasFocus }
+                            .graphicsLayer {
+                                alpha = controlsAlpha
+                                scaleX = controlsScale
+                                scaleY = controlsScale
+                            },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        GutterIconButton(
+                            icon = if (isReordering) Icons.Rounded.Check else Icons.Rounded.SwapVert,
+                            contentDescription = if (isReordering) "Done moving" else "Reorder row",
+                            active = isReordering,
+                            enabled = enabled,
+                            idleAlpha = 1f,
+                            modifier = if (reorderFocusRequester != null) Modifier.focusRequester(reorderFocusRequester) else Modifier,
+                            onClick = { if (isReordering) onFinishReorder() else onStartReorder() },
+                        )
+                        GutterIconButton(
+                            icon = Icons.Rounded.Tune,
+                            contentDescription = "Customize channel",
+                            enabled = enabled && !isReordering,
+                            idleAlpha = 1f,
+                            onClick = onEditChannel,
+                        )
+                        if (channel.id != "your_apps") {
+                            GutterIconButton(
+                                icon = Icons.Rounded.VisibilityOff,
+                                contentDescription = "Hide channel",
+                                enabled = enabled && !isReordering,
+                                idleAlpha = 1f,
+                                onClick = onHideChannel,
+                            )
+                        }
                     }
                 }
             }

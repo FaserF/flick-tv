@@ -128,6 +128,7 @@ internal fun LazyListScope.renderFlickHomeRows(
                 isReordering = isReorderingThis,
                 showGutter = showGutter,
                 enabled = ctx.backgroundEnabled,
+                isRowActive = isRowActive,
                 onStartReorder = { ctx.onStartReorder(ch.id) },
                 onMoveDelta = { delta -> ctx.onMoveChannelDelta(ch.id, delta) },
                 onFinishReorder = ctx.onFinishReorder,
