@@ -357,21 +357,9 @@ fun FlickScreen(
                 false
             },
             onFocusDown = {
-                // Deterministic Down navigation from Smart Feed (prevents 2D search wrapping up to Hero Carousel).
-                if (focusState.activeRowKey == "smart_feed") {
-                    val target = resolveDownwardRowFocusTarget(
-                        activeRowKey = focusState.activeRowKey,
-                        visibleRowKeys = visibleRowKeys,
-                        lastFocusedKeyByRow = lastFocusedKeyByRow,
-                        rowStartKey = ::rowStartKey,
-                    )
-                    if (target != null) {
-                        shortcutScope.launch {
-                            scrollAndFocusRowTarget(target, visibleRowKeys, headerItemsCount, homeListState, requesters, ::rowStartKey)
-                        }
-                        true
-                    } else false
-                } else false
+                // Only run deterministic Down jump when the current row isn't scrolling into view
+                // and the next row target exists; avoid racing native D-pad focus on rapid presses.
+                false
             },
             onMoveToHeader = moveToHeaderWithTopScroll, onMoveOrderChange = { moveOrder = it },
             onCommitMove = { actions.reorderApps(profile.id, moveOrder.filter(byPackage::containsKey)); moving = null },

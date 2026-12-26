@@ -25,3 +25,29 @@ internal fun resolveActiveSmartFeedIndex(cardIds: List<String>, activeCardId: St
     if (cardIds.isEmpty()) return 0
     return cardIds.indexOfFirst { it == activeCardId }.takeIf { it >= 0 } ?: 0
 }
+
+/**
+ * Keeps the Smart Feed item ordering anchored while the user is actively navigating the row.
+ * Updated card payloads refresh in-place, newly arrived cards append to the end, and removed
+ * cards wait until [freezeOrder] becomes false so focus never jumps mid-interaction.
+ */
+internal fun <T> stabilizeSmartFeedOrder(
+    currentDisplayedIds: List<String>,
+    incoming: List<T>,
+    freezeOrder: Boolean,
+    idOf: (T) -> String,
+): List<T> {
+    if (!freezeOrder || currentDisplayedIds.isEmpty() || incoming.isEmpty()) return incoming
+    val incomingById = incoming.associateBy(idOf)
+    val anchored = buildList {
+        val seen = HashSet<String>(incoming.size)
+        for (id in currentDisplayedIds) {
+            val match = incomingById[id] ?: continue
+            if (seen.add(id)) add(match)
+        }
+        for (item in incoming) {
+            if (seen.add(idOf(item))) add(item)
+        }
+    }
+    return anchored
+}

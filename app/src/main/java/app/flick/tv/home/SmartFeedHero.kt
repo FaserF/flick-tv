@@ -103,8 +103,21 @@ fun SmartFeedHeroRow(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var activeCardId by remember { mutableStateOf(cards.first().id) }
-    val safeIndex = resolveActiveSmartFeedIndex(cards.map { it.id }, activeCardId)
-    val activeCard = cards[safeIndex]
+    var displayedCards by remember { mutableStateOf(cards) }
+    var displayedIds by remember { mutableStateOf(cards.map { it.id }) }
+    LaunchedEffect(cards, rowFocused) {
+        val next = stabilizeSmartFeedOrder(
+            currentDisplayedIds = displayedIds,
+            incoming = cards,
+            freezeOrder = rowFocused,
+            idOf = { it.id },
+        )
+        displayedCards = next
+        displayedIds = next.map { it.id }
+    }
+    val renderCards = if (displayedCards.isNotEmpty()) displayedCards else cards
+    val safeIndex = resolveActiveSmartFeedIndex(renderCards.map { it.id }, activeCardId)
+    val activeCard = renderCards[safeIndex]
     val progressAnim = remember { Animatable(0f) }
     val rowState = rememberLazyListState()
     val powerSave = remember(context) {
@@ -112,17 +125,17 @@ fun SmartFeedHeroRow(
     }
 
     // Pre-warm upcoming inline QR bitmaps off the UI thread so card switches feel instantaneous.
-    LaunchedEffect(cards, inlineQrEnabled) {
+    LaunchedEffect(renderCards, inlineQrEnabled) {
         if (!inlineQrEnabled) return@LaunchedEffect
-        cards.take(5).forEach { c ->
+        renderCards.take(5).forEach { c ->
             if (c.qrUrl.isNotBlank() && QrBitmap.peek(c.qrUrl) == null) {
                 QrBitmap.generateAsync(c.qrUrl)
             }
         }
     }
 
-    val shouldRotate = rotateSeconds > 0 && cards.size > 1 && !rowFocused && !isIdle && !powerSave && isRowProminent
-    LaunchedEffect(lifecycleOwner, shouldRotate, activeCard.id, rotateSeconds, cards.size) {
+    val shouldRotate = rotateSeconds > 0 && renderCards.size > 1 && !rowFocused && !isIdle && !powerSave && isRowProminent
+    LaunchedEffect(lifecycleOwner, shouldRotate, activeCard.id, rotateSeconds, renderCards.size) {
         progressAnim.snapTo(0f)
         if (!shouldRotate) return@LaunchedEffect
         val dwellMultiplier = if (activeCard.id == "ha_alert" || activeCard.iconKey == "alert" || activeCard.dwellMultiplier > 1f) 2 else 1
@@ -132,19 +145,17 @@ fun SmartFeedHeroRow(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = durationMs, easing = LinearEasing),
             )
-            activeCardId = cards[(safeIndex + 1) % cards.size].id
+            activeCardId = renderCards[(safeIndex + 1) % renderCards.size].id
         }
     }
 
-    LaunchedEffect(safeIndex, rowFocused, cards.size) {
-        if (rowFocused && safeIndex >= 0 && cards.size > 1) {
-            rowState.animateScrollToItem(safeIndex)
-        }
-    }
+    // Do NOT call rowState.animateScrollToItem(safeIndex) while rowFocused is true:
+    // Compose's LazyRow brings the focused item into view naturally, and forcing
+    // animateScrollToItem snaps every focused card to index 0, causing wild jumping.
 
     // Calm fixed-width editorial telemetry rail powered by centralized FaserfSmartChannelKit.
-    val displayItems = remember(cards) {
-        cards.map { card ->
+    val displayItems = remember(renderCards) {
+        renderCards.map { card ->
             val accent = runCatching { Color(android.graphics.Color.parseColor(card.accentHex)) }
                 .getOrDefault(M3ExpressiveTokens.AccentPrimary)
             val badgeParts = card.badge.split("·").map { it.trim() }
@@ -169,7 +180,7 @@ fun SmartFeedHeroRow(
             )
         }
     }
-    val cardsById = remember(cards) { cards.associateBy { it.id } }
+    val cardsById = remember(renderCards) { renderCards.associateBy { it.id } }
     de.faserf.designsystem.channels.SmartChannelRail(
         items = displayItems,
         enabled = enabled,
@@ -181,7 +192,10 @@ fun SmartFeedHeroRow(
             val card = cardsById[item.id]
             if (card != null) {
                 bodyModifier(index, card).onFocusChanged { fs ->
-                    if (fs.hasFocus) activeCardId = resolveSmartFeedFocus(activeCardId, card.id)
+                    if (fs.isFocused) {
+                        val nextId = resolveSmartFeedFocus(activeCardId, card.id)
+                        if (nextId != activeCardId) activeCardId = nextId
+                    }
                 }
             } else Modifier
         },
