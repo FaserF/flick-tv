@@ -40,7 +40,7 @@ def main():
         r"|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}"
         r")\b"
     )
-    home_path = re.compile(r"(?<![A-Za-z0-9_.-])(?:[A-Za-z]:[/\\]{1,2}Users[/\\]{1,2}|/Users/|/home/)")
+    home_path = re.compile(r"(?<![A-Za-z0-9_.-])(?:[A-Za-z]:[/\\]{1,2}Users[/\\]{1,2}|/Users/|/home/|/root/)")
     personal_email = re.compile(
         r"\b[A-Za-z0-9._%+-]+@(?:gmail\.com|googlemail\.com|yahoo\.(?:com|de)|gmx\.(?:de|net)|web\.de|outlook\.com|hotmail\.com)\b",
         re.IGNORECASE,
@@ -84,7 +84,13 @@ def main():
             if result.returncode:
                 failures.append("Gitleaks reported a source finding; inspect its redacted output locally.")
         else:
-            failures.append("Gitleaks not found in PATH, /usr/local/bin, or ~/.local/bin; pattern checks completed above.")
+            import os
+
+            msg = "Gitleaks not found in PATH, /usr/local/bin, or ~/.local/bin; pattern checks completed above."
+            if os.environ.get("CI", "").lower() in {"1", "true"}:
+                failures.append(msg)
+            else:
+                print(f"WARN: {msg}")
     if scanner and run("git", "rev-parse", "--verify", "HEAD").returncode == 0:
         result = run(scanner, "git", ".", "--log-opts=HEAD", "--no-banner", "--redact", "--log-level", "error")
         if result.returncode:

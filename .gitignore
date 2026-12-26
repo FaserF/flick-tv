@@ -36,9 +36,11 @@ playwright-report/
 
 # Crash dumps & core artifacts
 core.[0-9]*
+core.*.[0-9]*
 *.core
 hs_err_pid*
 replay_pid*
+demo-site/dist/
 
 # OmniDesk Rust sidecar build artifacts
 desktop/omnidesk/target/

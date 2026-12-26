@@ -12,6 +12,7 @@ import de.faserf.common.FaserfLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import kotlin.coroutines.resume
 
@@ -87,7 +88,8 @@ class WebViewJsChallengeSolver(
                 }.also { webView = it }
                 val now = System.currentTimeMillis()
                 if (loadedScriptUrl != scriptUrl || now - loadedAtMs >= cacheTtlMs) {
-                    evaluate(wv, scriptBody)
+                    val exportShim = "(function(){try{if(typeof _yt_player==='object'&&_yt_player){window._yt_player=_yt_player;}}catch(e){}})();"
+                    evaluate(wv, scriptBody + "\n" + exportShim)
                     loadedScriptUrl = scriptUrl
                     loadedAtMs = now
                 }
@@ -98,12 +100,14 @@ class WebViewJsChallengeSolver(
         }
 
     private suspend fun evaluate(wv: WebView, script: String): String? =
-        suspendCancellableCoroutine { cont ->
-            wv.evaluateJavascript(script) { raw ->
-                val unquoted = raw?.takeIf { it != "null" && it != "undefined" }?.let {
-                    runCatching { JSONObject("{\"v\":$it}").optString("v") }.getOrDefault(it.trim('"'))
+        withTimeoutOrNull(4_000L) {
+            suspendCancellableCoroutine { cont ->
+                wv.evaluateJavascript(script) { raw ->
+                    val unquoted = raw?.takeIf { it != "null" && it != "undefined" }?.let {
+                        runCatching { JSONObject("{\"v\":$it}").optString("v") }.getOrDefault(it.trim('"'))
+                    }
+                    if (cont.isActive) cont.resume(unquoted)
                 }
-                if (cont.isActive) cont.resume(unquoted)
             }
         }
 

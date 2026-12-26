@@ -57,5 +57,8 @@
         <receiver
             android:name="de.faserf.hermesjarvis.fleet.FleetTelephonySmsReceiver"
             tools:node="remove" />
+        <receiver
+            android:name="de.faserf.hermesjarvis.fleet.FleetPhoneStateReceiver"
+            tools:node="remove" />
     </application>
 </manifest>

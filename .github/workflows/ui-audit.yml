@@ -22,12 +22,12 @@ concurrency:
 
 jobs:
   ui-audit:
-    uses: FaserF/repo-template/.github/workflows/reusable-ui-audit.yml@main
+    uses: FaserF/repo-template/.github/workflows/reusable-ui-audit.yml@v11
     with:
       working_dir: web
       dist_dir: web/dist
       mode: web-spa
       check_pwa: true
       build_cmd: npm run build
-      template_ref: main
+      template_ref: v11
     secrets: inherit

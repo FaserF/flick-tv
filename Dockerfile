@@ -1,7 +1,7 @@
 # Multi-stage Dockerfile for Smart Home Launcher Super-App Hub
 # Builds unified React 19 EN+DE Web PWA + Python Media Hub (FastAPI) & Hermes Hub (aiohttp) gateway.
 
-ARG PYTHON_VERSION=3.15
+ARG PYTHON_VERSION=3.14
 FROM --platform=$BUILDPLATFORM node:24-alpine AS web-builder
 COPY app-identity.json /app-identity.json
 WORKDIR /web
@@ -13,9 +13,24 @@ COPY server/subapps_catalog.json /server/subapps_catalog.json
 COPY web/ ./
 RUN npm run build
 
-FROM python:${PYTHON_VERSION}-slim AS runtime
-COPY --from=node:24-slim /usr/local/bin/node /usr/local/bin/node
+FROM python:${PYTHON_VERSION}-slim AS python-builder
 ENV PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      gcc \
+      g++ \
+      git \
+      libffi-dev \
+      libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+COPY server/requirements.txt /tmp/requirements.txt
+RUN python3 -m venv /opt/venv \
+    && /opt/venv/bin/pip install --upgrade pip \
+    && /opt/venv/bin/pip install -r /tmp/requirements.txt
+
+FROM python:${PYTHON_VERSION}-slim AS runtime
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     DEBIAN_FRONTEND=noninteractive \
     HUB_HOST=0.0.0.0 \
@@ -34,22 +49,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       curl \
       default-jre-headless \
       ffmpeg \
-      gcc \
-      g++ \
-      git \
-      libffi-dev \
-      libssl-dev \
+      libatomic1 \
+      libstdc++6 \
       openssh-client \
       p7zip-full \
       poppler-utils \
       zipalign \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /srv
-COPY server/requirements.txt ./server/requirements.txt
-RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir -r server/requirements.txt
+COPY --from=node:24-slim /usr/local/bin/node /usr/local/bin/node
+COPY --from=python-builder /opt/venv /opt/venv
+RUN node --version
 
+WORKDIR /srv
 COPY app-identity.json ./app-identity.json
 COPY server/ ./server/
 COPY plugins/ ./plugins/

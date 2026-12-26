@@ -4,9 +4,9 @@
 
 # Smart Home Launcher
 
-> **Mini-OS Control Center for everything at home — built modularly with 38 plugins.**
+> **Mini-OS Control Center for everything at home — built modularly with 58 official plugins.**
 
-One open-source (`GPL-3.0-only`) **Mini-OS Super-App** uniting **Android TV**, **Android Phones & Tablets**, **Windows Desktop (`.exe`)**, **Web PWA / Telegram Mini App**, and a **Docker / Home Assistant Hub**. Everything except the core shell runs as one of **38 official modular plugins** (`schema_version: "2.0"`) — **`1` core OS** (`app-store`), **`33` default-on**, and **`4` opt-in** (`omnidesk-peripherals`, `switchcraft`, `morphe`, `nexscore`) across `10` hybrid, `10` virtual_app, `10` interface, and `8` system_feature plugins including the **Generic PWA App Host (`pwa-apps`)**.
+One open-source (`GPL-3.0-only`) **Mini-OS Super-App** uniting **Android TV**, **Android Phones & Tablets**, **Windows Desktop (`.exe`)**, **Web PWA / Telegram Mini App**, and a **Docker / Home Assistant Hub**. Everything except the core shell runs as one of **58 official modular plugins** (`schema_version: "2.0"`) — **`1` core OS** (`app-store`), **`47` default-on**, and **`10` opt-in** (across `10` hybrid, `10` virtual_app, `10` interface, `8` system_feature, `10` notification_source, `6` update_source, and `4` autonomous_assistant plugins, including the **Generic PWA App Host (`pwa-apps`)**).
 
 [![CI](https://img.shields.io/github/actions/workflow/status/FaserF/smarthome-launcher/ci.yml?label=CI&style=flat-square)](https://github.com/FaserF/smarthome-launcher/actions/workflows/ci.yml)
 [![Build](https://img.shields.io/github/actions/workflow/status/FaserF/smarthome-launcher/build.yml?label=Android%20%26%20Desktop&style=flat-square)](https://github.com/FaserF/smarthome-launcher/actions/workflows/build.yml)
@@ -81,13 +81,13 @@ flowchart TB
 | **Music & Video** | 100% native **Music Hub** across Spotify, YouTube Music, Jellyfin/Emby, SoundCloud & Radio (gapless dual-deck, synced karaoke lyrics, SponsorBlock, Android Auto). **4-tier Video Bridge** (`SmartTube → Morphe YT → ReVanced YT → Official YT`), **Streaming Hub** (TMDB/Seerr Watch-Next), and **Shorts Hub** (Shorts/Reels/TikTok with focus limits). |
 | **Cross-Device Control** | **AES-256-GCM Encrypted Cast** (`_faserf-cast._tcp.` `:48640`, ECDH + 6-digit SAS), dual-transport **TV Remote** (`:8765` WebSocket + Wireless ADB with Safety Rule 1 debloat & APK sideload), **Universal Handoff & Clipboard Sync** (incl. NFC `faserf-handoff://tap`), and **Phone Link** (screen stream, calls, SMS, files, photos). |
 | **Messaging & AI** | Unified **WhatsApp / Telegram / Signal** inbox (optional TDLib, contacts enrichment, encrypted 50-msg ring buffer, TV privacy blur, Kids blocking), **Hermes AI Command Center**, **Antigravity Agents** (quota failover, Android 17 AVF), **Pixel AI / AppFunctions**, **AI Notification Hub**, and **Coding Fleet** (Paseo/OpenCode). |
-| **Store & Plugin Platform** | Unified **Store Hub** (`F-Droid`, `GitHub Releases`, `WinGet`, Play intents / opt-in `gplayapi`), **38 modular built-in plugins** (`37` soft-uninstallable, `app-store` core-protected; incl. opt-in `nexscore` & `switchcraft`), **Generic PWA Host (`pwa-apps`)**, **4 runnable reference examples**, embedded **Mozilla Rhino `1.7.15`** + **Node.js 24** (`node:vm`) sandboxes, and E2EE **AES-256-GCM** `PluginFleetSyncEngine`. |
+| **Store & Plugin Platform** | Unified **Store Hub** (`F-Droid`, `GitHub Releases`, `WinGet`, Play intents / opt-in `gplayapi`), **58 official built-in plugins** (`57` soft-uninstallable, `app-store` core-protected; incl. 16 notification/update sources & 4 autonomous assistants), **Generic PWA Host (`pwa-apps`)**, **4 runnable reference examples**, embedded **Mozilla Rhino `1.7.15`** + **Node.js 24** (`node:vm`) sandboxes, and E2EE **AES-256-GCM** `PluginFleetSyncEngine`. |
 
 ---
 
-## Modular Plugin Platform (38 Built-In · 4 Platforms)
+## Modular Plugin Platform (58 Official Built-In · 4 Platforms)
 
-SmartHome Launcher separates its lightweight **Mini-OS Kernel** from **38 official `schema_version: "2.0"` plugins** (`1` core OS: `app-store`, `33` default-on, and `4` opt-in: `omnidesk-peripherals`, `switchcraft`, `morphe`, `nexscore` — all 4 default to `false` outside `faserf_default`). Only `app-store` is core-protected (`removable: false`); the other **37** plugins can be soft-uninstalled and restored anytime.
+SmartHome Launcher separates its lightweight **Mini-OS Kernel** from **58 official `schema_version: "2.0"` plugins** (`38` primary + `16` notification/update sources + `4` autonomous assistants; lifecycle: `1` core OS `app-store`, `47` default-on, and `10` opt-in). Only `app-store` is core-protected (`removable: false`); the other **57** plugins can be soft-uninstalled and restored anytime.
 
 | Kind | Count | Included Plugins |
 | :--- | :---: | :--- |
@@ -210,10 +210,10 @@ pytest server/tests
 | [Native Android Capabilities](docs/native-android-capabilities.md) | QS Tiles, Glance Widgets, DreamServices, Assistant, Auto, Flavors |
 | [Web PWA & Server Hub](docs/web-and-server-hub.md) | React 19 PWA, Gateway `:8198`, feature flags, Node 24 sandbox & Docker |
 | [Cinema, Music, Video & Cast](docs/cinema-music-video-cast.md) | `libmpv` pipeline, shaders, HDR/DV, Music Hub, Video Bridge & Cast |
-| [Plugins & Catalog](docs/plugins.md) | 38 modular plugins ([catalog](docs/reference/plugins-catalog.md)), [Architecture](docs/plugin-architecture.md), [Developer Guide](docs/plugin-developer-guide.md), [SPI v2.0](docs/plugin-spi-reference.md) |
+| [Plugins & Catalog](docs/plugins.md) | 58 official plugins ([catalog](docs/reference/plugins-catalog.md)), [Architecture](docs/plugin-architecture.md), [Developer Guide](docs/plugin-developer-guide.md), [SPI v2.0](docs/plugin-spi-reference.md) |
 | [Windows Desktop](docs/windows-desktop.md) | Compose Desktop, `libmpv-2.dll`, HDR/display matching, DPAPI & packaging |
 | [Setup Guide](SETUP.md) | Installation, profiles, wallpapers, Home Assistant, themes & backups |
-| [Architecture](ARCHITECTURE.md) | All 21 local modules, shared packages & security policy |
+| [Architecture](ARCHITECTURE.md) | All 23 local Gradle modules, shared packages & security policy |
 | [ADB Settings Reference](docs/adb-settings.md) | `FaserfConfigReceiver` commands & tuning keys |
 | [HA Protocol](docs/home-assistant-protocol.md) · [Examples](docs/home-assistant-examples.md) | WebSocket Protocol 1, notifications & dashboard templates |
 | [Screensaver & Wallpapers](docs/screensaver-and-dynamic-wallpaper.md) | Dynamic media wallpapers, dimming & rich widgets |

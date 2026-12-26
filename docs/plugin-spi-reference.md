@@ -25,7 +25,7 @@ all **6 Provider Facets**, and their sandboxed JavaScript hooks.
 | `kind` | `PluginKind` | Yes | Primary plugin classification (see section 3). |
 | `platforms` | `PluginPlatform[]` | Yes | Non-empty unique subset of supported client surfaces (see section 4). |
 | `facets` | `Facet[]` | Yes | Zero or more provider facets implemented by this plugin (see section 5). |
-| `builtin` | `bool` | Yes | `true` for the 38 official plugins (`1` core OS + `33` default-on + `4` opt-in); `false` for community/example plugins. |
+| `builtin` | `bool` | Yes | `true` for the 58 official plugins (`1` core OS + `47` default-on + `10` opt-in); `false` for community/example plugins. |
 | `availability` | `"default_on" \| "opt_in"` | Optional (default `"default_on"`) | Controls preset rollout. `default_on` requires `default_enabled: true`; `opt_in` requires `preset_defaults` covering all 3 presets. |
 | `default_enabled` | `bool` | Yes | Initial enabled state (`true` for core OS + 33 default-on; `false` for the 4 opt-in plugins: `morphe`, `omnidesk-peripherals`, `switchcraft`, `nexscore`). |
 | `preset_defaults` | `map<preset, bool>` | Required if `availability: "opt_in"` | Per-preset enablement covering `minimal_standalone`, `default`, and `faserf_default` with boolean values. |
@@ -98,7 +98,7 @@ python3 scripts/validate-plugins.py --self-test
 python3 scripts/validate-plugins.py
 ```
 
-`validate-plugins.py` checks `repository.json`, all **38 official plugins** (`1` core OS, `33` default-on, `4` opt-in), all **4 reference examples**
+`validate-plugins.py` checks `repository.json`, all **58 official plugins** (`1` core OS, `47` default-on, `10` opt-in), all **4 reference examples**
 under `plugins/examples/` (including required JS hook functions), SVG validity, YAML option/schema parity,
 `availability`/`preset_defaults`/`platform_capabilities`/`companion_requirements` contracts,
 `core_protected`/`removable` invariants, and EN/DE translation parity.

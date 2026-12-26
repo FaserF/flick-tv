@@ -1,4 +1,4 @@
-# Plugin Architecture — Mini-OS Kernel & 38 Modular Plugins
+# Plugin Architecture — Mini-OS Kernel & 58 Official Plugins
 
 SmartHome Launcher uses a **Mini-OS Kernel + Modular Plugin** architecture (`schema_version: "2.0"`).
 Instead of shipping a monolithic launcher, the host runtime provides only the core shell, navigation chrome,
@@ -15,7 +15,7 @@ flowchart TB
     Sandboxes["Mozilla Rhino 1.7.15 (JVM) & Node.js 24 (node:vm)"]
     Store["app-store (core_protected: true, removable: false)"]
   end
-  subgraph Plugins["38 Official Modular Plugins (removable: true × 37)"]
+  subgraph Plugins["58 Official Modular Plugins (removable: true × 57)"]
     HY["10 Hybrid\nmedia-hub, jellyfin, homeassistant, antigravity, ..."]
     VA["10 Virtual App\nseerr, app-store, shorts-hub, switchcraft*, nexscore*, ..."]
     IF["10 Interface / Connector\nmqtt-bridge, tailscale, paperless, morphe*, ..."]
@@ -38,8 +38,8 @@ flowchart TB
 | Tier | Count | `builtin` | `default_enabled` | `core_protected` | `removable` | Behavior |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | **Core OS Store** (`app-store`) | 1 | `true` | `true` | `true` | `false` | Required recovery path to reinstall or restore plugins. |
-| **Default-On Modular Plugins** | 33 | `true` | `true` | `false` | `true` | Enabled by default across presets; soft-uninstall and restore anytime from `app-store`. |
-| **Opt-In Modular Plugins** (`morphe`, `omnidesk-peripherals`, `switchcraft`, `nexscore`) | 4 | `true` | `false` | `false` | `true` | `availability: "opt_in"` — off in `minimal_standalone` and `default`, enabled in `faserf_default` or manually in Store. |
+| **Default-On Modular Plugins** | 47 | `true` | `true` | `false` | `true` | Enabled by default across presets; soft-uninstall and restore anytime from `app-store`. |
+| **Opt-In Modular Plugins** (`antigravity`, `morphe`, `omnidesk-peripherals`, `switchcraft`, `nexscore`, + 5 sources) | 10 | `true` | `false` | `false` | `true` | `availability: "opt_in"` — off by default outside opt-in presets or manual Store enable. |
 | **Examples & Third-Party** | 4+ | `false` | `true` | `false` | `true` | Installed from GitHub or AI Studio; fully removable with tombstone sync. |
 
 ---

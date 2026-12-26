@@ -14,11 +14,11 @@ flowchart LR
   Phone <-->|"MQTT · REST · WS · Cast :48640 · ADB :5555"| Home
 ```
 
-## Local Modules (21 Gradle Modules + Server + Web)
+## Local Modules (23 Gradle Modules + Server + Web)
 
 | Module | Responsibility |
 | --- | --- |
-| `:app` | Lifecycle, `MainActivity`, `EcosystemDeepLinkRouter`, `FaserfEcosystemHost`, `FaserfOverlayHost`, `PluginRuntimeBinder` (all 38 official plugins: 1 core OS, 33 default-on, 4 opt-in), `GoogleHomeHaFallback`, `FaserfConfigReceiver`, launcher aliases |
+| `:app` | Lifecycle, `MainActivity`, `EcosystemDeepLinkRouter`, `FaserfEcosystemHost`, `FaserfOverlayHost`, `PluginRuntimeBinder` (all 58 official plugins: 38 primary + 16 notification/update sources + 4 autonomous assistants; 1 core OS, 47 default-on, 10 opt-in), `GoogleHomeHaFallback`, `FaserfConfigReceiver`, launcher aliases |
 | `:core:ambilight-core` | Pure-JVM spatial color math, dynamic brightness, neutral room presets & HA light client |
 | `:core:faserf-common` | Encrypted runtime config (`EcosystemConfigStore`), `TuningConfigStore`, `DeviceModeHelper`, redacted JSON logger |
 | `:core:cinema-engine` | V3 native `libmpv`/Media3 engine, 13 GLSL shaders, AFR/HDR/DV output policy, ambient glow |
@@ -40,19 +40,20 @@ flowchart LR
 | `:feature:hermes-jarvis` | `HermesSuperAppScreen`, 12 Hermes domain virtual apps, Voice Assistant, 2 DreamServices, 4 QS tiles, Glance widget |
 | `:feature:launcher-ux` | VirtualApps specs, managed-icon suppression, `TvRemoteScreen`, backup sync |
 | `:feature:nexscore` | Opt-in NexScore plugin (`nexscore`): tabletop scoreboards, Volleyball DVV/BVV/Beach PDF reports, AI-bot card games, party decks, Sudoku & Hub multiplayer |
+| `:feature:tv-remote` | Dual-transport TV remote (`:8765` WebSocket + Wireless ADB), companion actions & Windows PC remote bridge |
 | `:app-desktop` (`desktop/app`) | Compose Desktop super-app: MPV Cinema, Music, Unified Hubs, `DesktopRelayClient`, `winget`, Rhino sandbox, `PluginFleetSyncEngine`, DPAPI |
 | `server/` | Supervised `gateway.py` (`:8198`), `media_hub` FastAPI (`:8199`), `hermes_hub` aiohttp (`:8091`), Node.js 24 `sandbox_host.mjs`, opt-in `switchcraft` / `morphe` / `nexscore` routes |
 | `web/` | React 19 + TypeScript + Vite PWA & Telegram Mini App (`Overview`, `Media`, `SmartHome`, `RoutineStudio`, `Hermes`, `Comms`, `Antigravity`, `PluginsSync`, `SwitchCraft`, `NexScore`, `Morphe`, `PwaApps`, `Settings`) |
 
 ## Shared Packages (`FaserF/repo-template/android-packages`)
 
-`settings.gradle.kts` auto-substitutes `../repo-template/android-packages` via `includeBuild`; standalone builds pull `de.faserf:*:10.0.0` on Android (with `app-control-core:10.1.0`) and `de.faserf:*:10.1.0` on Desktop from GitHub Packages:
+`settings.gradle.kts` auto-substitutes `../repo-template/android-packages` via `includeBuild`; standalone builds pull `de.faserf:*:11.x` (`11.2.0`/`11.3.0`) on Android and Desktop from GitHub Packages:
 
-- **Core & Plugins:** `plugin-core` (pure-JVM **Mozilla Rhino `1.7.15`**, `PluginFleetSyncEngine`, `PluginSecretCrypto`), `virtual-apps-core` (**25 Virtual Apps** registry), `ecosystem-core`, `network-core`, `ai-transport-core`, `integration-core`
-- **Hub Domains:** `streaming-hub-core`, `messaging-hub-core`, `app-store-core`, `google-home-core`, `agy-core`, `privatedns-core`, `pixel-ai-core`, `shorts-core`, `wellbeing-core`, `recommendation-core`, `universal-search-core`
-- **Media & Control:** `cast-core`, `cinema-protocol-core`, `video-bridge-core`, `media-core`, `tv-remote-core`, `app-control-core`, `automation-core`, `hermes-virtual-apps`, `pwa-engine-core`
+- **Core & Plugins:** `plugin-core` (pure-JVM **Mozilla Rhino `1.7.15`**, `PluginFleetSyncEngine`, `PluginSecretCrypto`, `PluginHttpSecurity`), `virtual-apps-core` (**25 Virtual Apps** registry), `ecosystem-core`, `network-core`, `ai-transport-core`, `integration-core`, `mini-os-kernel`, `config-backup-core`, `device-mesh-core`
+- **Hub Domains:** `streaming-hub-core`, `messaging-hub-core`, `app-store-core`, `google-home-core`, `agy-core` (`AgyExecutionMode` / `AgyRelayFallback`), `privatedns-core`, `pixel-ai-core`, `shorts-core`, `wellbeing-core`, `recommendation-core`, `universal-search-core`, `nexscore-core`
+- **Media & Control:** `cast-core`, `cinema-protocol-core`, `video-bridge-core`, `media-core`, `tv-remote-core`, `remote-control-core`, `remote-settings-core`, `app-control-core`, `automation-core`, `hermes-virtual-apps`, `pwa-engine-core`
 - **UI & Platform:** `compose-designsystem`, `design-tokens`, `settings-ui`, `wallpaper-style-core`, `notify-core`, `notify-android`, `issue-reporter-core`, `updater-core/-ui/-shizuku/-root`
-- **Desktop (`desktop-packages`):** `desktop-shell-core`, `desktop-windows-core`
+- **Desktop (`desktop-packages`):** `desktop-shell-core`, `desktop-windows-core`, `desktop-remote-agent`
 
 ## Security, Privacy & Energy Policy
 

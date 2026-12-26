@@ -1,7 +1,7 @@
 # Built-In Plugins Catalog (Schema v2.0)
 
-All **38 official modular plugins** (`10` `hybrid`, `10` `virtual_app`, `10` `interface`, `8` `system_feature`).
-Lifecycle split: **1 core OS** (`app-store`, `core_protected: true`, `removable: false`), **33 default-on** (`default_enabled: true`, `removable: true`), and **4 opt-in** (`availability: "opt_in"`, `default_enabled: false`, `removable: true`, enabled automatically only in `faserf_default`).
+All **58 official modular plugins** (`10` `hybrid`, `10` `virtual_app`, `10` `interface`, `8` `system_feature`, plus `10` `notification_source`, `6` `update_source`, and `4` `autonomous_assistant`).
+Lifecycle split: **1 core OS** (`app-store`, `core_protected: true`, `removable: false`), **47 default-on** (`default_enabled: true`, `removable: true`), and **10 opt-in** (`availability: "opt_in"`, `default_enabled: false`, `removable: true`).
 
 | Plugin | Slug | Kind | Availability | Platforms | Removable | Description |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -9,7 +9,7 @@ Lifecycle split: **1 core OS** (`app-store`, `core_protected: true`, `removable:
 | **Jellyfin & Emby** | `jellyfin` | `hybrid` | `default_on` | android_tv, android_phone, windows, web | Yes | Native V3 libmpv Cinema client with multi-server Jellyfin and Emby vault, Live TV EPG, offline sync, and HDR/DV. |
 | **Seerr** | `seerr` | `virtual_app` | `default_on` | android_tv, android_phone, windows, web | Yes | Discover movies and series with 1-click and advanced 4K or per-season requests tied to connected libraries. |
 | **Home Assistant** | `homeassistant` | `hybrid` | `default_on` | android_tv, android_phone, windows, web | Yes | Smart home dashboard, MQTT discovery bridge, and LAN/VPN companion remote integration. |
-| **Antigravity Agents** | `antigravity` | `hybrid` | `default_on` | android_tv, android_phone, windows, web | Yes | Opt-in agent control center, native chat, smart quota failover, Android 17 AVF node control, and Zero-G companion. |
+| **Antigravity Agents** | `antigravity` | `hybrid` | `opt_in` | android_tv, android_phone, windows, web | Yes | Opt-in agent control center, native chat, smart quota failover, Android 17 AVF node control, and Zero-G companion. |
 | **Streaming Hub** | `streaming-hub` | `hybrid` | `default_on` | android_tv, android_phone, windows | Yes | Unified hub for Disney+, Prime Video, and Netflix with Watch Next integration, MediaSession continuity, and TMDB discovery. |
 | **Messaging Hub** | `messaging-hub` | `hybrid` | `default_on` | android_tv, android_phone, windows | Yes | Unified WhatsApp, Telegram, and Signal inbox with inline reply, privacy blur, Kids-profile blocking, and optional TDLib mode. |
 | **Native App Store** | `app-store` | `virtual_app` | `core_os` | android_tv, android_phone, windows, web | No (core) | Core-protected unified App Store combining Google Play intents, F-Droid, GitHub Releases, WinGet, and plugin distribution. |

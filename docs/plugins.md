@@ -4,11 +4,11 @@ SmartHome Launcher (`GPL-3.0-only`) is built on a **Mini-OS Kernel + Modular Plu
 (`schema_version: "2.0"`) spanning **Android TV**, **Android Phones & Tablets**, **Windows Desktop**,
 and **Web PWA / Hub Server**.
 
-All **38 official modular plugins** ship with `builtin: true`. Only `app-store` is core-protected
-(`core_protected: true`, `removable: false`, `default_enabled: true`); **33** plugins are default-on
-(`default_enabled: true`, `removable: true`); and **4** plugins are opt-in (`availability: "opt_in"`,
-`default_enabled: false`, `removable: true`, enabled automatically only in `faserf_default`):
-`morphe`, `omnidesk-peripherals`, `switchcraft`, and `nexscore`.
+All **58 official modular plugins** (`38` primary + `10` `notification_source` + `6` `update_source` + `4` `autonomous_assistant`) ship with `builtin: true`. Only `app-store` is core-protected
+(`core_protected: true`, `removable: false`, `default_enabled: true`); **47** plugins are default-on
+(`default_enabled: true`, `removable: true`); and **10** plugins are opt-in (`availability: "opt_in"`,
+`default_enabled: false`, `removable: true`): `antigravity`, `ha-foodsharing-alerts`, `ha-kadermanager-events`,
+`ha-mail-hub-notify`, `ha-mydealz-deals`, `morphe`, `nexscore`, `omnidesk-peripherals`, `switchcraft`, and `update-source-morphe`.
 
 ---
 
@@ -16,7 +16,7 @@ All **38 official modular plugins** ship with `builtin: true`. Only `app-store` 
 
 ```text
 plugins/
-├── repository.json                # Schema v2.0 index (38 official plugins, channels, extensions)
+├── repository.json                # Schema v2.0 index (58 official plugins, channels, extensions)
 ├── audio-extensions/
 │   └── index.json                 # First-party audio source & bridge catalog
 ├── examples/                      # 4 runnable schema v2.0 reference plugins (plugin.js + manifest)
@@ -36,7 +36,7 @@ plugins/
 
 ---
 
-## Official Plugin Groups (38 Modular Plugins)
+## Official Plugin Groups (58 Official Plugins)
 
 | Kind | Count | Included Plugins |
 | :--- | :---: | :--- |
@@ -48,8 +48,8 @@ plugins/
 ### Lifecycle Split
 
 - **Core OS (`1`):** `app-store` (`core_protected: true`, `removable: false`)
-- **Default-On (`33`):** `default_enabled: true`, `removable: true`
-- **Opt-In (`4`):** `morphe`, `omnidesk-peripherals`, `switchcraft`, `nexscore` (`availability: "opt_in"`, `default_enabled: false`, `preset_defaults: { minimal_standalone: false, default: false, faserf_default: true }`)
+- **Default-On (`47`):** `default_enabled: true`, `removable: true`
+- **Opt-In (`10`):** `antigravity`, `ha-foodsharing-alerts`, `ha-kadermanager-events`, `ha-mail-hub-notify`, `ha-mydealz-deals`, `morphe`, `nexscore`, `omnidesk-peripherals`, `switchcraft`, `update-source-morphe` (`availability: "opt_in"`, `default_enabled: false`)
 
 See the complete table in [Built-In Plugins Catalog](reference/plugins-catalog.md).
 

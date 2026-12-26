@@ -19,6 +19,9 @@
     "feature/messaging-hub/src/main",
     "feature/app-store/src/main",
     "feature/google-home/src/main",
+    "feature/shorts-hub/src/main",
+    "feature/nexscore/src/main",
+    "feature/tv-remote/src/main",
     "desktop/app/src/main"
   ],
   "ignore_paths": [],

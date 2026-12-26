@@ -13,7 +13,7 @@
 ### Start Here
 
 - [Setup Guide (`SETUP.md`)](../SETUP.md) — Install on Android TV, Phone, Windows Desktop, or Docker; runtime ADB config, profiles, wallpapers, Home Assistant, themes & backups
-- [Architecture Overview (`ARCHITECTURE.md`)](../ARCHITECTURE.md) — All 21 local modules, shared packages, Mermaid diagram & security policy
+- [Architecture Overview (`ARCHITECTURE.md`)](../ARCHITECTURE.md) — All 23 local Gradle modules, shared packages, Mermaid diagram & security policy
 - [Unified Super-App Architecture](super-app-architecture.md) — Surface layout, `HUB_ENABLE_*` flags, i18n & cutover checklist
 
 ### Complete Feature & Interface Catalogs
@@ -25,8 +25,8 @@
 ### Media, Plugins & Platforms
 
 - [Cinema, Music, Video & Encrypted Cast](cinema-music-video-cast.md) — Native `libmpv` (`:player` process), HDR/DV, AFR, 13 GLSL shaders, multi-provider Music, 4-tier Video Bridge & AES-256-GCM Cast
-- [Plugins Standard & Store Hub](plugins.md) — Unified Store, 38 modular plugins (`1` core OS, `33` default-on, `4` opt-in), Mozilla Rhino `1.7.15` & Node.js 24 sandboxes, E2EE Fleet Sync
-- [Built-In Plugins Catalog](reference/plugins-catalog.md) — Complete reference of all 38 official plugins & 4 examples
+- [Plugins Standard & Store Hub](plugins.md) — Unified Store, 58 official plugins (`1` core OS, `47` default-on, `10` opt-in), Mozilla Rhino `1.7.15` & Node.js 24 sandboxes, E2EE Fleet Sync
+- [Built-In Plugins Catalog](reference/plugins-catalog.md) — Complete reference of all 58 official plugins & 4 examples
 - [Windows Desktop (`:app-desktop`)](windows-desktop.md) — Compose Desktop, `libmpv-2.dll`, HDR/display matching, `XInput`, DPAPI & installers
 - [Web PWA & Unified Server Hub](web-and-server-hub.md) — React 19 PWA, Telegram Mini App, HA Ingress, `gateway.py` (`:8198`), `media_hub` (`:8199`), `hermes_hub` (`:8091`), Docker & flags
 - [Streaming & FFmpeg Offload Guide](STREAMING_OFFLOAD.md) — Offloading remux/transcoding outside Home Assistant Core
@@ -51,7 +51,7 @@
 | :--- | :--- |
 | **Client & Server Surfaces** | 5 (Android TV, Android Phone, Windows Desktop, Web PWA / Telegram Mini App, Docker / HA Add-on) |
 | **Virtual Apps** | **25** (`13 Core` + `12 Hermes Domain`) |
-| **Official Modular Plugins** | **38** (`1` core OS: `app-store`, `33` default-on, `4` opt-in: `omnidesk-peripherals`, `switchcraft`, `morphe`, `nexscore`) |
+| **Official Modular Plugins** | **58** (`1` core OS: `app-store`, `47` default-on, `10` opt-in; incl. `16` notification/update sources & `4` autonomous assistants) |
 | **Home / Network Connectors** | **9** (Tailscale, DBF, FinanceHub, MailHub, OpenWrt/WoL, ShieldDNS, AegisBot, Paperless-ngx, Cloud Phone) |
 | **Native Android QS Tiles / Widgets** | **8** Quick Settings Tiles · **6** Glance Widget Providers · **2** DreamServices · **1** Live Wallpaper |
 | **Sandboxed Plugin Runtimes** | Pure-JVM Mozilla Rhino `1.7.15` (Android/Desktop) + Node.js 24 `node:vm` (Server) |
