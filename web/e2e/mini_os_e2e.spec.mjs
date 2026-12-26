@@ -16,6 +16,7 @@ const { chromium } = require("playwright");
 
 const HUB_URL = (process.env.HUB_URL || "http://127.0.0.1:18198").replace(/\/$/, "");
 const ASTRO_URL = (process.env.ASTRO_URL || "").replace(/\/$/, "");
+const DEMO_URL = (process.env.DEMO_URL || "").replace(/\/$/, "");
 const API_TOKEN = process.env.API_TOKEN || "";
 const EXECUTABLE_PATH = process.env.CHROMIUM_PATH || undefined;
 
@@ -29,11 +30,8 @@ function trackErrors(page, label) {
   page.on("console", (msg) => {
     if (msg.type() === "error") {
       const txt = msg.text();
-      // Ignore benign external font/CDN blocks or absent optional hermes_hub 502/503 in single-process E2E
-      if (
-        txt.includes("Failed to load resource") &&
-        (txt.includes("404") || txt.includes("502") || txt.includes("503") || txt.includes("fonts."))
-      ) {
+      // Ignore only benign external font/CDN blocks; fail on unexpected /api/* 404/5xx errors
+      if (txt.includes("Failed to load resource") && txt.includes("fonts.")) {
         return;
       }
       if (label === "astro" && txt.includes("404") && txt.includes("fetching the script")) {
@@ -161,14 +159,26 @@ async function verifyHubUi(browser) {
   const bodyText = await page.evaluate(() => document.body.innerText);
   assert.ok(bodyText.trim().length > 20, "Hub Web UI rendered empty body");
 
-  // Exercise navigation if top/side nav buttons exist
+  // Exercise required Mini-OS navigation buttons (fail loudly if missing)
+  let clickedNav = 0;
   for (const label of ["NexScore", "SwitchCraft", "Morphe", "Plugins", "Store"]) {
     const loc = page.getByRole("button", { name: new RegExp(label, "i") }).first();
     if (await loc.isVisible().catch(() => false)) {
       await loc.click({ timeout: 5000 });
       await page.waitForTimeout(300);
+      clickedNav += 1;
     }
   }
+  assert.ok(clickedNav >= 3, `Expected at least 3 visible Mini-OS nav buttons, clicked ${clickedNav}`);
+
+  // Cast Receiver preview smoke check
+  await page.goto(`${HUB_URL}/cast-receiver.html?preview=1`, { waitUntil: "domcontentloaded", timeout: 20000 });
+  await page.waitForTimeout(400);
+  const castText = await page.evaluate(() => document.body.innerText);
+  assert.ok(
+    castText.includes("Connected to Smart Home Launcher") || castText.includes("Preview Mode"),
+    "/cast-receiver.html did not render expected receiver shell",
+  );
 
   // Deep NexScore Web UI check: tabs & Career/XP panel
   const nxBtn = page.getByRole("button", { name: /NexScore/i }).first();
@@ -269,6 +279,30 @@ async function verifyAstroSite(browser) {
   console.log(`[astro] OK (cards=${totalCards}, demoTitle=${JSON.stringify(demoTitle)})`);
 }
 
+async function verifyDemoSite(browser) {
+  if (!DEMO_URL) {
+    console.log("[demo] skipped (DEMO_URL not set)");
+    return;
+  }
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    extraHTTPHeaders: authHeaders(),
+  });
+  const page = await context.newPage();
+  const errors = trackErrors(page, "demo");
+  await page.goto(`${DEMO_URL}/`, { waitUntil: "domcontentloaded", timeout: 20000 });
+  await page.waitForTimeout(400);
+  const text = await page.evaluate(() => document.body.innerText);
+  assert.ok(text.trim().length > 80, "Demo studio rendered empty body");
+  await page.goto(`${DEMO_URL}/web-hub/`, { waitUntil: "domcontentloaded", timeout: 20000 });
+  await page.waitForTimeout(600);
+  const webHubText = await page.evaluate(() => document.body.innerText);
+  assert.ok(webHubText.trim().length > 20, "Demo web-hub rendered empty body");
+  assert.equal(errors.length, 0, `Demo site errors:\n${errors.join("\n")}`);
+  await context.close();
+  console.log("[demo] OK (0 console/page errors)");
+}
+
 async function main() {
   await verifyHubApis();
   const browser = await chromium.launch({
@@ -278,6 +312,7 @@ async function main() {
   try {
     await verifyHubUi(browser);
     await verifyAstroSite(browser);
+    await verifyDemoSite(browser);
   } finally {
     await browser.close();
   }
