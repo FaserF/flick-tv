@@ -6,14 +6,14 @@
 
 > **Mini-OS Control Center for everything at home — built modularly with 38 plugins.**
 
-One open-source (`GPL-3.0-only`) **Mini-OS Super-App** uniting **Android TV**, **Android Phones & Tablets**, **Windows Desktop (`.exe`)**, **Web PWA / Telegram Mini App**, and a **Docker / Home Assistant Hub**. Everything except the core shell and the **core-protected `app-store`** runs as one of **36 modular built-in plugins** (`schema_version: "2.0"`) — `18` Virtual App / Hybrid plugins, `10` External Interface / Connector plugins, and `8` OS System Feature plugins including the **Generic PWA App Host (`pwa-apps`)**.
+One open-source (`GPL-3.0-only`) **Mini-OS Super-App** uniting **Android TV**, **Android Phones & Tablets**, **Windows Desktop (`.exe`)**, **Web PWA / Telegram Mini App**, and a **Docker / Home Assistant Hub**. Everything except the core shell runs as one of **38 official modular plugins** (`schema_version: "2.0"`) — **`1` core OS** (`app-store`), **`33` default-on**, and **`4` opt-in** (`omnidesk-peripherals`, `switchcraft`, `morphe`, `nexscore`) across `10` hybrid, `10` virtual_app, `10` interface, and `8` system_feature plugins including the **Generic PWA App Host (`pwa-apps`)**.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/FaserF/smarthome-launcher/ci.yml?label=CI&style=flat-square)](https://github.com/FaserF/smarthome-launcher/actions/workflows/ci.yml)
 [![Build](https://img.shields.io/github/actions/workflow/status/FaserF/smarthome-launcher/build.yml?label=Android%20%26%20Desktop&style=flat-square)](https://github.com/FaserF/smarthome-launcher/actions/workflows/build.yml)
 [![GitHub Release](https://img.shields.io/github/v/release/FaserF/smarthome-launcher?style=flat-square)](https://github.com/FaserF/smarthome-launcher/releases)
 [![License](https://img.shields.io/badge/license-GPL--3.0--only-blue?style=flat-square)](LICENSE)
 
-[Website & Docs](https://faserf.github.io/smarthome-launcher/) · [Showcase](#-showcase) · [Why It's More Than a Launcher](#-everything-in-one-hub) · [25 Virtual Apps](#-25-virtual-apps) · [Interfaces](#-interfaces--connectors) · [Native Android](#-native-android-capabilities) · [Quickstart](#-quickstart) · [Downloads](#-downloads)
+[Website & Docs](https://faserf.github.io/smarthome-launcher/) · [Live Demo](https://faserf.github.io/smarthome-launcher/demo/) · [Showcase](#-showcase) · [Why It's More Than a Launcher](#-everything-in-one-hub) · [25 Virtual Apps](#-25-virtual-apps) · [Interfaces](#-interfaces--connectors) · [Native Android](#-native-android-capabilities) · [Quickstart](#-quickstart) · [Downloads](#-downloads)
 
 > [!NOTE]
 > **Configurable & Standalone-Ready (`GPL-3.0-only`):** Runs completely standalone out of the box with zero hardcoded personal hosts or entities, or connects to your own Home Assistant, Media Hub, and AI stack via first-run Setup Wizards, 3 built-in presets, and a one-time bootstrap config. Clean, universal Pull Requests are welcome.
@@ -87,20 +87,21 @@ flowchart TB
 
 ## Modular Plugin Platform (38 Built-In · 4 Platforms)
 
-SmartHome Launcher separates its lightweight **Mini-OS Kernel** from **38 official `schema_version: "2.0"` plugins** (`builtin: true`; opt-in plugins including `nexscore`, `switchcraft`, `omnidesk-peripherals`, and `morphe` default to off outside `faserf_default`). Only `app-store` is core-protected (`removable: false`); all other **37** plugins can be soft-uninstalled and restored anytime.
+SmartHome Launcher separates its lightweight **Mini-OS Kernel** from **38 official `schema_version: "2.0"` plugins** (`1` core OS: `app-store`, `33` default-on, and `4` opt-in: `omnidesk-peripherals`, `switchcraft`, `morphe`, `nexscore` — all 4 default to `false` outside `faserf_default`). Only `app-store` is core-protected (`removable: false`); the other **37** plugins can be soft-uninstalled and restored anytime.
 
-| Group | Count | Included Plugins |
+| Kind | Count | Included Plugins |
 | :--- | :---: | :--- |
-| **Virtual App / Hybrid** | 18 | `media-hub`, `jellyfin`, `seerr`, `homeassistant`, `antigravity`, `streaming-hub`, `messaging-hub`, `app-store` (core), `google-home`, `video-hub`, `shorts-hub`, `hermes-ai`, `routines`, `tv-remote`, `private-dns`, `virtual-android`, `integrations-hub`, `updates-hub` |
-| **Interface / Connector** | 10 | `mqtt-bridge`, `tailscale`, `paperless`, `shielddns`, `aegisbot`, `dbf-transit`, `finance-hub`, `openwrt`, `morphe`, `omniroute` |
-| **OS System Feature** | 8 | `pwa-apps` (Generic PWA App Host), `ambilight-spatial`, `eye-care-wellbeing`, `soundscapes`, `cast-handoff`, `notification-blocker`, `kids-profiles`, `omnidesk-peripherals` |
+| **`hybrid`** | 10 | `media-hub`, `jellyfin`, `homeassistant`, `antigravity`, `streaming-hub`, `messaging-hub`, `google-home`, `video-hub`, `hermes-ai`, `private-dns` |
+| **`virtual_app`** | 10 | `seerr`, `app-store` (core OS), `shorts-hub`, `routines`, `tv-remote`, `virtual-android`, `integrations-hub`, `updates-hub`, `switchcraft` (opt-in), `nexscore` (opt-in) |
+| **`interface`** | 10 | `mqtt-bridge`, `tailscale`, `paperless`, `shielddns`, `aegisbot`, `dbf-transit`, `finance-hub`, `openwrt`, `morphe` (opt-in), `omniroute` |
+| **`system_feature`** | 8 | `pwa-apps` (Generic PWA App Host), `ambilight-spatial`, `eye-care-wellbeing`, `soundscapes`, `cast-handoff`, `notification-blocker`, `kids-profiles`, `omnidesk-peripherals` (opt-in) |
 
-| Platform | ID | Tailored Plugins |
+| Platform | ID | Tailored & Opt-In Plugins |
 | :--- | :--- | :--- |
-| **Android TV** | `android_tv` | `ambilight-spatial`, `kids-profiles`, `morphe`, `pwa-apps`, media & smart-home hubs |
-| **Android Phone** | `android_phone` | `notification-blocker`, `kids-profiles`, `morphe`, `tv-remote`, `pwa-apps` |
-| **Windows Desktop** | `windows` | `omnidesk-peripherals`, `ambilight-spatial`, `tv-remote`, `pwa-apps` |
-| **Web PWA / Hub** | `web` | `pwa-apps`, `media-hub`, `jellyfin`, `hermes-ai`, `integrations-hub` & connectors |
+| **Android TV** | `android_tv` | `ambilight-spatial`, `kids-profiles`, `morphe` (opt-in), `nexscore` (opt-in), `pwa-apps`, media & smart-home hubs |
+| **Android Phone** | `android_phone` | `notification-blocker`, `kids-profiles`, `morphe` (opt-in), `nexscore` (opt-in), `tv-remote`, `pwa-apps` |
+| **Windows Desktop** | `windows` | `omnidesk-peripherals` (opt-in), `switchcraft` (opt-in), `nexscore` (opt-in), `ambilight-spatial`, `tv-remote`, `pwa-apps` |
+| **Web PWA / Hub** | `web` | `pwa-apps`, `media-hub`, `jellyfin`, `hermes-ai`, `nexscore` (opt-in), `switchcraft` (opt-in relay), `morphe` (opt-in relay), `omnidesk-peripherals` (opt-in relay) |
 
 Start building plugins: [Plugin Architecture](docs/plugin-architecture.md) · [Developer Guide](docs/plugin-developer-guide.md) · [SPI v2.0 Reference](docs/plugin-spi-reference.md) · [4 Examples](plugins/examples/) · `scripts/scaffold-plugin.py`.
 

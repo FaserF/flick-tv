@@ -1,6 +1,6 @@
 # Features & Virtual Apps Catalog
 
-**Smart Home Launcher** (`de.fabiseitz.launcher`, `GPL-3.0-only`) is **not just a launcher** — it is a unified **Home Control Center & Super-App Hub** spanning **25 registered Virtual Apps**, **9 built-in plugins**, **9 home/network/cloud connectors**, and **native OS services** across Android TV, Android smartphones/tablets, Windows Desktop, and the React Web PWA.
+**Smart Home Launcher** (`de.fabiseitz.launcher`, `GPL-3.0-only`) is a **Mini-OS Control Center & Super-App Hub** spanning **25 registered Virtual Apps**, **38 modular official plugins** (`1` core OS, `33` default-on, `4` opt-in: `omnidesk-peripherals`, `switchcraft`, `morphe`, `nexscore`), **9 home/network/cloud connectors**, Generic PWA Host (`pwa-apps`), and **native OS services** across Android TV, Android smartphones/tablets, Windows Desktop, and the React Web PWA.
 
 > **Source of truth:** `VirtualAppRegistry.kt` (`de.faserf:virtual-apps-core`), `EcosystemDeepLinkRouter.kt`, and `EcosystemOverlay.kt`.
 
@@ -125,4 +125,4 @@ The router intercepts supported public media and messaging links directly on And
 - [Integrations & Interfaces](integrations-and-interfaces.md) — All 9 connectors, Home Assistant, Cast, Phone Link, APIs
 - [Native Android Capabilities](native-android-capabilities.md) — QS Tiles, Glance Widgets, DreamServices, Assistant, Shizuku
 - [Cinema, Music, Video & Cast](cinema-music-video-cast.md) — Playback engines, shaders, HDR/DV, Audio & Video Bridge
-- [Plugins & Store Hub](plugins.md) — 9 built-in plugins, Rhino/Node 24 sandboxes & fleet sync
+- [Plugins & Store Hub](plugins.md) — 38 official plugins (`1` core OS, `33` default-on, `4` opt-in), Rhino/Node 24 sandboxes & fleet sync

@@ -1,4 +1,4 @@
-# Plugin Architecture — Mini-OS Kernel & 36 Modular Plugins
+# Plugin Architecture — Mini-OS Kernel & 38 Modular Plugins
 
 SmartHome Launcher uses a **Mini-OS Kernel + Modular Plugin** architecture (`schema_version: "2.0"`).
 Instead of shipping a monolithic launcher, the host runtime provides only the core shell, navigation chrome,
@@ -15,14 +15,16 @@ flowchart TB
     Sandboxes["Mozilla Rhino 1.7.15 (JVM) & Node.js 24 (node:vm)"]
     Store["app-store (core_protected: true, removable: false)"]
   end
-  subgraph Plugins["36 Official Built-In Plugins (removable: true × 35)"]
-    VA["18 Virtual App / Hybrid\nmedia-hub, jellyfin, seerr, hermes-ai, ..."]
-    IF["10 Interface / Connector\nmqtt-bridge, tailscale, paperless, openwrt, ..."]
-    SYS["8 OS System Feature\npwa-apps, ambilight-spatial, soundscapes, ..."]
+  subgraph Plugins["38 Official Modular Plugins (removable: true × 37)"]
+    HY["10 Hybrid\nmedia-hub, jellyfin, homeassistant, antigravity, ..."]
+    VA["10 Virtual App\nseerr, app-store, shorts-hub, switchcraft*, nexscore*, ..."]
+    IF["10 Interface / Connector\nmqtt-bridge, tailscale, paperless, morphe*, ..."]
+    SYS["8 System Feature\npwa-apps, ambilight-spatial, omnidesk-peripherals*, ..."]
   end
   subgraph Ext["Third-Party & Reference Examples"]
     Ex["plugins/examples/* & GitHub Repositories"]
   end
+  Kernel --> HY
   Kernel --> VA
   Kernel --> IF
   Kernel --> SYS
@@ -35,8 +37,9 @@ flowchart TB
 
 | Tier | Count | `builtin` | `default_enabled` | `core_protected` | `removable` | Behavior |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Core Store** (`app-store`) | 1 | `true` | `true` | `true` | `false` | Required recovery path to reinstall or restore plugins. |
-| **Official Modular Plugins** | 35 | `true` | `true` | `false` | `true` | Enabled by default; users can disable or soft-uninstall and restore anytime from `app-store`. |
+| **Core OS Store** (`app-store`) | 1 | `true` | `true` | `true` | `false` | Required recovery path to reinstall or restore plugins. |
+| **Default-On Modular Plugins** | 33 | `true` | `true` | `false` | `true` | Enabled by default across presets; soft-uninstall and restore anytime from `app-store`. |
+| **Opt-In Modular Plugins** (`morphe`, `omnidesk-peripherals`, `switchcraft`, `nexscore`) | 4 | `true` | `false` | `false` | `true` | `availability: "opt_in"` — off in `minimal_standalone` and `default`, enabled in `faserf_default` or manually in Store. |
 | **Examples & Third-Party** | 4+ | `false` | `true` | `false` | `true` | Installed from GitHub or AI Studio; fully removable with tombstone sync. |
 
 ---
@@ -47,10 +50,10 @@ Every plugin declares a non-empty `platforms` array from the 4 supported surface
 
 | Platform ID | Surface | Example Exclusive / Tailored Plugins |
 | :--- | :--- | :--- |
-| `android_tv` | Android TV / Google TV (10-ft D-Pad) | `ambilight-spatial`, `kids-profiles`, `morphe` |
-| `android_phone` | Android Phone / Tablet (M3 Expressive) | `notification-blocker`, `kids-profiles`, `morphe` |
-| `windows` | Windows Desktop (`.exe`, Compose + `libmpv-2.dll`) | `omnidesk-peripherals`, `ambilight-spatial` |
-| `web` | React 19 Web PWA / Telegram Mini App / HA Ingress | `pwa-apps`, `media-hub`, `jellyfin`, `hermes-ai` |
+| `android_tv` | Android TV / Google TV (10-ft D-Pad) | `ambilight-spatial`, `kids-profiles`, `morphe` (opt-in), `nexscore` (opt-in) |
+| `android_phone` | Android Phone / Tablet (M3 Expressive) | `notification-blocker`, `kids-profiles`, `morphe` (opt-in), `nexscore` (opt-in) |
+| `windows` | Windows Desktop (`.exe`, Compose + `libmpv-2.dll`) | `omnidesk-peripherals` (opt-in), `switchcraft` (opt-in), `nexscore` (opt-in), `ambilight-spatial` |
+| `web` | React 19 Web PWA / Telegram Mini App / HA Ingress | `pwa-apps`, `nexscore` (opt-in native), `morphe`/`switchcraft`/`omnidesk-peripherals` (opt-in `remote_relay`) |
 
 Plugins whose `platforms` list omits the current runtime surface remain cataloged in `repository.json`
 and sync normally across the fleet, but do not activate host hooks on unsupported devices.
@@ -87,4 +90,4 @@ Uninstalling a built-in (non-core) or third-party plugin performs a **soft-unins
 
 - [Plugin Developer Guide](plugin-developer-guide.md) — Scaffold, test, and publish a plugin
 - [Plugin SPI v2.0 Reference](plugin-spi-reference.md) — Complete schema, kinds, platforms, facets, and JS hooks
-- [Built-In Plugins Catalog](reference/plugins-catalog.md) — All 36 official plugins & 4 examples
+- [Built-In Plugins Catalog](reference/plugins-catalog.md) — All 38 official plugins & 4 examples

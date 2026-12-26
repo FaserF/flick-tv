@@ -4,9 +4,11 @@ SmartHome Launcher (`GPL-3.0-only`) is built on a **Mini-OS Kernel + Modular Plu
 (`schema_version: "2.0"`) spanning **Android TV**, **Android Phones & Tablets**, **Windows Desktop**,
 and **Web PWA / Hub Server**.
 
-All **36 official built-in plugins** ship with `builtin: true` and `default_enabled: true`. Only
-`app-store` is core-protected (`core_protected: true`, `removable: false`); the other **35** plugins
-are modular (`removable: true`) and can be soft-uninstalled and restored anytime from the Store.
+All **38 official modular plugins** ship with `builtin: true`. Only `app-store` is core-protected
+(`core_protected: true`, `removable: false`, `default_enabled: true`); **33** plugins are default-on
+(`default_enabled: true`, `removable: true`); and **4** plugins are opt-in (`availability: "opt_in"`,
+`default_enabled: false`, `removable: true`, enabled automatically only in `faserf_default`):
+`morphe`, `omnidesk-peripherals`, `switchcraft`, and `nexscore`.
 
 ---
 
@@ -14,7 +16,7 @@ are modular (`removable: true`) and can be soft-uninstalled and restored anytime
 
 ```text
 plugins/
-├── repository.json                # Schema v2.0 index (36 built-in plugins, channels, extensions)
+├── repository.json                # Schema v2.0 index (38 official plugins, channels, extensions)
 ├── audio-extensions/
 │   └── index.json                 # First-party audio source & bridge catalog
 ├── examples/                      # 4 runnable schema v2.0 reference plugins (plugin.js + manifest)
@@ -34,13 +36,20 @@ plugins/
 
 ---
 
-## Official Plugin Groups (36 Built-In)
+## Official Plugin Groups (38 Modular Plugins)
 
-| Group | Count | Highlights |
+| Kind | Count | Included Plugins |
 | :--- | :---: | :--- |
-| **Virtual App / Hybrid** | 18 | `media-hub`, `jellyfin`, `seerr`, `homeassistant`, `antigravity`, `streaming-hub`, `messaging-hub`, `app-store` (**core-protected**), `google-home`, `video-hub`, `shorts-hub`, `hermes-ai`, `routines`, `tv-remote`, `private-dns`, `virtual-android`, `integrations-hub`, `updates-hub` |
-| **External Interface / Connector** | 10 | `mqtt-bridge`, `tailscale`, `paperless`, `shielddns`, `aegisbot`, `dbf-transit`, `finance-hub`, `openwrt`, `morphe`, `omniroute` |
-| **OS System Feature** | 8 | `pwa-apps` (Generic PWA App Host — all 4 platforms), `ambilight-spatial`, `eye-care-wellbeing`, `soundscapes`, `cast-handoff`, `notification-blocker`, `kids-profiles`, `omnidesk-peripherals` |
+| **`hybrid`** | 10 | `media-hub`, `jellyfin`, `homeassistant`, `antigravity`, `streaming-hub`, `messaging-hub`, `google-home`, `video-hub`, `hermes-ai`, `private-dns` |
+| **`virtual_app`** | 10 | `seerr`, `app-store` (**core OS**), `shorts-hub`, `routines`, `tv-remote`, `virtual-android`, `integrations-hub`, `updates-hub`, `switchcraft` (**opt-in**), `nexscore` (**opt-in**) |
+| **`interface`** | 10 | `mqtt-bridge`, `tailscale`, `paperless`, `shielddns`, `aegisbot`, `dbf-transit`, `finance-hub`, `openwrt`, `morphe` (**opt-in**), `omniroute` |
+| **`system_feature`** | 8 | `pwa-apps` (Generic PWA App Host), `ambilight-spatial`, `eye-care-wellbeing`, `soundscapes`, `cast-handoff`, `notification-blocker`, `kids-profiles`, `omnidesk-peripherals` (**opt-in**) |
+
+### Lifecycle Split
+
+- **Core OS (`1`):** `app-store` (`core_protected: true`, `removable: false`)
+- **Default-On (`33`):** `default_enabled: true`, `removable: true`
+- **Opt-In (`4`):** `morphe`, `omnidesk-peripherals`, `switchcraft`, `nexscore` (`availability: "opt_in"`, `default_enabled: false`, `preset_defaults: { minimal_standalone: false, default: false, faserf_default: true }`)
 
 See the complete table in [Built-In Plugins Catalog](reference/plugins-catalog.md).
 
@@ -50,10 +59,10 @@ See the complete table in [Built-In Plugins Catalog](reference/plugins-catalog.m
 
 | Surface | ID | Notes |
 | :--- | :--- | :--- |
-| **Android TV / Google TV** | `android_tv` | 10-ft D-Pad leanback experience (`ambilight-spatial`, `kids-profiles`, `pwa-apps`, media & home hubs) |
-| **Android Phone / Tablet** | `android_phone` | Material 3 Expressive (`notification-blocker`, `tv-remote`, `kids-profiles`, `pwa-apps`) |
-| **Windows Desktop** | `windows` | Compose Desktop + `libmpv-2.dll` (`omnidesk-peripherals`, `ambilight-spatial`, `pwa-apps`) |
-| **Web PWA / Hub Server** | `web` | React 19 PWA & HA Ingress (`pwa-apps`, media, smart home, AI, and connector plugins) |
+| **Android TV / Google TV** | `android_tv` | 10-ft D-Pad leanback experience (`ambilight-spatial`, `kids-profiles`, `morphe` opt-in, `nexscore` opt-in, `pwa-apps`, media & home hubs) |
+| **Android Phone / Tablet** | `android_phone` | Material 3 Expressive (`notification-blocker`, `tv-remote`, `kids-profiles`, `morphe` opt-in, `nexscore` opt-in, `pwa-apps`) |
+| **Windows Desktop** | `windows` | Compose Desktop + `libmpv-2.dll` (`omnidesk-peripherals` opt-in, `switchcraft` opt-in, `nexscore` opt-in, `ambilight-spatial`, `pwa-apps`) |
+| **Web PWA / Hub Server** | `web` | React 19 PWA & HA Ingress (`pwa-apps`, `nexscore` opt-in, remote-relay UIs for `switchcraft`/`morphe`/`omnidesk-peripherals`, media, smart home & AI) |
 
 ---
 
@@ -78,9 +87,9 @@ python3 scripts/scaffold-plugin.py --self-test
 
 ## Developer & Architecture Documentation
 
-- [Plugin Architecture](plugin-architecture.md) — Mini-OS kernel, 36 plugins, tombstones & E2EE secrets
+- [Plugin Architecture](plugin-architecture.md) — Mini-OS kernel, 38 plugins, tombstones & E2EE secrets
 - [Plugin Developer Guide](plugin-developer-guide.md) — Scaffolding, sandbox rules, testing & publishing
-- [Plugin SPI v2.0 Reference](plugin-spi-reference.md) — Schema fields, `PluginKind`, `PluginPlatform` & 6 facets
-- [Built-In Plugins Catalog](reference/plugins-catalog.md) — Full listing of all 36 built-in plugins & 4 examples
+- [Plugin SPI v2.0 Reference](plugin-spi-reference.md) — Schema fields, `availability`, `preset_defaults`, `platform_capabilities`, `companion_requirements` & 6 facets
+- [Built-In Plugins Catalog](reference/plugins-catalog.md) — Full listing of all 38 official plugins & 4 examples
 - [Integrations & Interfaces](integrations-and-interfaces.md) — Connector APIs & transport security
 - [Web PWA & Unified Server Hub](web-and-server-hub.md) — Server-side Node.js 24 sandbox & sync endpoints

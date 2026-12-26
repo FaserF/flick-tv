@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * Smart Home Launcher Live Demo Fixture Generator.
- * Parses real Kotlin sources, plugin manifests, and docs into synthetic,
- * privacy-safe JSON fixtures for the Multi-Device Live /demo/ Studio
- * and generates docs/reference/plugins-catalog.md.
+ * Parses real Kotlin sources and plugins/repository.json into synthetic,
+ * privacy-safe JSON fixtures for the Multi-Device Live /demo/ Studio.
+ * NOTE: docs/reference/plugins-catalog.md is maintained separately and never overwritten here.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -31,7 +31,22 @@ function parsePlugins() {
       version: verMatch ? verMatch[1].trim() : p.version,
       description: p.description,
       engine: p.engine,
+      kind: p.kind || "virtual_app",
+      category: p.category || "system",
+      virtualAppId: p.virtual_app_id || "",
+      platforms: p.platforms || [],
+      platformCapabilities: p.platform_capabilities || {},
+      companionRequirements: p.companion_requirements || [],
+      facets: p.facets || [],
       builtin: Boolean(p.builtin),
+      defaultEnabled: p.default_enabled !== false,
+      availability: p.core_protected ? "core_os" : (p.availability || "default_on"),
+      presetDefaults: p.preset_defaults || {
+        minimal_standalone: p.availability !== "opt_in",
+        default: p.availability !== "opt_in",
+        faserf_default: true,
+      },
+      coreProtected: Boolean(p.core_protected),
       removable: Boolean(p.removable),
       channel: p.channel || "stable",
       hasDocs: docs.trim().length > 0,
@@ -151,24 +166,155 @@ function buildWebHubFixtures(plugins) {
         msg_id: "m-3",
         thread_id: "thr-code",
         role: "assistant",
-        content: `Loaded ${plugins.length} built-in plugins (${plugins.map((p) => p.slug).join(", ")}). This project is vibe-coded for personal use — fork freely!`,
+        content: `Loaded ${plugins.length} modular plugins (${plugins.filter((p) => p.availability === "opt_in").length} opt-in: SwitchCraft, NexScore, Morphe, OmniDesk). Standalone-ready with 3 presets (GPL-3.0-only).`,
         resolved_by: "demo-assistant",
         created_at: nowSec - 120,
       },
     ],
   };
 
+  const syncPlugins = plugins.map((p) => ({
+    id: p.slug,
+    slug: p.slug,
+    name: p.name,
+    version: p.version,
+    description: p.description,
+    engine: p.engine,
+    kind: p.kind,
+    category: p.category,
+    virtual_app_id: p.virtualAppId,
+    platforms: p.platforms,
+    platform_capabilities: p.platformCapabilities,
+    companion_requirements: p.companionRequirements,
+    facets: p.facets,
+    builtin: p.builtin,
+    enabled: p.defaultEnabled,
+    default_enabled: p.defaultEnabled,
+    availability: p.availability,
+    preset_defaults: p.presetDefaults,
+    core_protected: p.coreProtected,
+    removable: p.removable,
+    channel: p.channel,
+  }));
+
+  const setupPayload = {
+    ok: true,
+    setup_completed: true,
+    instance_name: "Smart Home Launcher Demo",
+    preset: "default",
+    default_locale: "en",
+    multi_user_enabled: false,
+    allow_local_auth: true,
+    telegram_auth: false,
+    local_auth: true,
+    integrations: {
+      home_assistant: "",
+      jellyfin: "",
+      seerr: "",
+      omniroute: "",
+    },
+    smarthome: { entities: {} },
+  };
+
   return {
     "GET /api/health": {
       status: "ok",
-      service: "smarthome-launcher-web-demo",
-      features: { media: true, hermes: true, webhooks: true, calls: false, finance: false, ocr: false, shop: false },
+      service: "smarthome-launcher-web-preview",
+      features: {
+        media: true,
+        hermes: true,
+        webhooks: true,
+        calls: false,
+        finance: false,
+        ocr: false,
+        shop: false,
+        switchcraft: false,
+        morphe: false,
+        nexscore: false,
+      },
       upstreams: {
         home_assistant_demo: { ok: true, status: 200 },
         cinema_libmpv_demo: { ok: true, status: 200 },
         music_hub_demo: { ok: true, status: 200 },
         cast_ecdh_demo: { ok: true, status: 200 },
       },
+    },
+    "GET /api/v1/setup": setupPayload,
+    "POST /api/v1/setup": { ok: true, config: setupPayload },
+    "GET /api/v1/client-bootstrap": {
+      ok: true,
+      schema_version: 2,
+      preset: "default",
+      instance_name: "Smart Home Launcher Demo",
+      default_locale: "en",
+      capabilities: {
+        media: true,
+        hermes: true,
+        webhooks: true,
+        calls: false,
+        finance: false,
+        ocr: false,
+        shop: false,
+        switchcraft: false,
+        morphe: false,
+        nexscore: false,
+      },
+      client_defaults: {
+        common: { pwa_host_enabled: true },
+        web: { hide_unavailable_features: false },
+      },
+      smarthome_entities: {},
+      automation_templates: [],
+      updated_at: nowSec,
+    },
+    "GET /api/v1/launcher/plugins/sync": {
+      synced: true,
+      last_synced_at: new Date(nowSec * 1000).toISOString(),
+      updated_at_ms: nowSec * 1000,
+      tombstones: {},
+      plugins: syncPlugins,
+      pwa_apps: [
+        { id: "demo-docs", name: "Launcher Docs", url: "https://faserf.github.io/smarthome-launcher/docs/", category: "docs" },
+      ],
+    },
+    "GET /api/v1/switchcraft/status": {
+      enabled: false,
+      available: false,
+      companion_required: "local_windows_agent",
+      windows_agent_online: false,
+      mode: "remote_relay",
+    },
+    "GET /api/v1/switchcraft/community-switches": {
+      switches: [
+        { id: "7zip", name: "7-Zip", installer_type: "nsis", silent_args: "/S", source: "demo" },
+        { id: "vlc", name: "VLC media player", installer_type: "nsis", silent_args: "/S", source: "demo" },
+      ],
+      total: 2,
+    },
+    "GET /api/v1/nexscore/status": {
+      online: true,
+      enabled: false,
+      pdfReady: false,
+      decksAvailable: ["truth-or-dare", "would-you-rather", "charades"],
+    },
+    "GET /api/v1/nexscore/decks": {
+      decks: [
+        { id: "truth-or-dare", title: "Truth or Dare (Demo)", count: 24 },
+        { id: "would-you-rather", title: "Would You Rather (Demo)", count: 24 },
+        { id: "charades", title: "Charades (Demo)", count: 24 },
+      ],
+    },
+    "GET /api/v1/morphe/status": {
+      enabled: false,
+      available: false,
+      storage_mode: "local",
+      has_feed_token: false,
+      mode: "remote_relay",
+    },
+    "GET /api/v1/morphe/catalog.json": {
+      apps: [
+        { id: "youtube-morphe", name: "Morphe Video Client (Demo)", package: "app.morphe.youtube", version: "demo", channel: "stable" },
+      ],
     },
     "GET /api/agents": { agents: [{ id: "hermes-demo", status: "ready", mode: "synthetic" }] },
     "GET /api/updates/status": { channel: "stable", installed: "demo", latest: "demo", update_available: false },
@@ -210,25 +356,6 @@ function buildWebHubFixtures(plugins) {
   };
 }
 
-function writePluginsDoc(plugins) {
-  const lines = [
-    "# Built-In Plugins Catalog",
-    "",
-    "Auto-generated from `plugins/repository.json` and `plugins/*/config.yaml`.",
-    "",
-    "| Plugin | Slug | Version | Engine | Built-in | Removable |",
-    "| :--- | :--- | :--- | :--- | :--- | :--- |",
-    ...plugins.map((p) => `| **${p.name}** | \`${p.slug}\` | \`${p.version}\` | \`${p.engine}\` | ${p.builtin ? "Yes" : "No"} | ${p.removable ? "Yes" : "No"} |`),
-    "",
-  ];
-  for (const p of plugins) {
-    lines.push(`## ${p.name} (\`${p.slug}\`)`, "", p.description, "");
-  }
-  const dest = path.join(ROOT, "docs/reference/plugins-catalog.md");
-  fs.mkdirSync(path.dirname(dest), { recursive: true });
-  fs.writeFileSync(dest, `${lines.join("\n").trim()}\n`, "utf-8");
-}
-
 function main() {
   const layoutKt = readText("feature/launcher-ux/src/main/java/de/faserf/launcherux/DefaultAppLayoutPolicy.kt");
   const plugins = parsePlugins();
@@ -236,9 +363,33 @@ function main() {
   const tvTabs = ["For you", "Movies & TV", "Home Assistant", "Hermes AI", "Apps"];
   const slots = parseDefaultSlots(layoutKt);
   const videoTiers = parseVideoTiers(layoutKt);
+  const optInPlugins = plugins.filter((p) => p.availability === "opt_in").map((p) => p.slug);
 
   const launcherData = {
-    notice: "100% synthetic demo data — vibe-coded personal Smart Home project (GPL-3.0-only).",
+    notice: "100% synthetic demo data — Standalone-ready Mini-OS with 38 modular plugins & 3 presets (GPL-3.0-only).",
+    presets: [
+      { id: "minimal_standalone", label: "Minimal Standalone", summary: "Local launcher, Generic PWA Host & core controls — zero external services." },
+      { id: "default", label: "Default", summary: "Media Hub, Smart Home & webhooks ready for home servers (opt-in plugins off)." },
+      { id: "faserf_default", label: "Full Ecosystem (faserf_default)", summary: "Enables Hermes AI, agents, templates & all 4 opt-in plugins." },
+    ],
+    pluginSummary: {
+      total: plugins.length,
+      coreOs: plugins.filter((p) => p.coreProtected).length,
+      defaultOn: plugins.filter((p) => p.defaultEnabled && !p.coreProtected).length,
+      optIn: optInPlugins.length,
+      optInSlugs: optInPlugins,
+      byKind: {
+        hybrid: plugins.filter((p) => p.kind === "hybrid").length,
+        virtual_app: plugins.filter((p) => p.kind === "virtual_app").length,
+        interface: plugins.filter((p) => p.kind === "interface").length,
+        system_feature: plugins.filter((p) => p.kind === "system_feature").length,
+      },
+    },
+    standaloneInfo: {
+      pwaHostSlug: "pwa-apps",
+      hideUnavailableKey: "shl.hideUnavailableFeatures",
+      bootstrapPath: "/data/import/server-config.yaml",
+    },
     coreSix,
     tvTabs,
     slots: slots.length ? slots : coreSix.map((v, i) => ({ slot: i + 1, name: v.name, primary: v.id, fallbacks: [], virtual: true })),
@@ -272,11 +423,10 @@ function main() {
 
   const demoDir = path.join(ROOT, "demo-site");
   fs.mkdirSync(demoDir, { recursive: true });
-  fs.writeFileSync(path.join(demoDir, "demo-fixture.json"), `${JSON.stringify(fixtureOut, null, 2)}\n`, "utf-8");
-  fs.writeFileSync(path.join(demoDir, "demo-data.json"), `${JSON.stringify(launcherData, null, 2)}\n`, "utf-8");
-  writePluginsDoc(plugins);
+  fs.writeFileSync(path.join(demoDir, "demo-fixture.json"), `${JSON.stringify(fixtureOut)}\n`, "utf-8");
+  fs.writeFileSync(path.join(demoDir, "demo-data.json"), `${JSON.stringify(launcherData)}\n`, "utf-8");
 
-  console.log(`Generated launcher demo fixtures (${coreSix.length} virtual apps, ${launcherData.slots.length} slots, ${videoTiers.length} video tiers, ${plugins.length} plugins).`);
+  console.log(`Generated launcher demo fixtures (${coreSix.length} virtual apps, ${launcherData.slots.length} slots, ${videoTiers.length} video tiers, ${plugins.length} plugins, ${optInPlugins.length} opt-in).`);
 }
 
 main();

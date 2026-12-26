@@ -18,7 +18,7 @@ flowchart LR
 
 | Module | Responsibility |
 | --- | --- |
-| `:app` | Lifecycle, `MainActivity`, `EcosystemDeepLinkRouter`, `FaserfEcosystemHost`, `FaserfOverlayHost`, `PluginRuntimeBinder` (all 9 built-ins), `GoogleHomeHaFallback`, `FaserfConfigReceiver`, launcher aliases |
+| `:app` | Lifecycle, `MainActivity`, `EcosystemDeepLinkRouter`, `FaserfEcosystemHost`, `FaserfOverlayHost`, `PluginRuntimeBinder` (all 38 official plugins: 1 core OS, 33 default-on, 4 opt-in), `GoogleHomeHaFallback`, `FaserfConfigReceiver`, launcher aliases |
 | `:core:ambilight-core` | Pure-JVM spatial color math, dynamic brightness, neutral room presets & HA light client |
 | `:core:faserf-common` | Encrypted runtime config (`EcosystemConfigStore`), `TuningConfigStore`, `DeviceModeHelper`, redacted JSON logger |
 | `:core:cinema-engine` | V3 native `libmpv`/Media3 engine, 13 GLSL shaders, AFR/HDR/DV output policy, ambient glow |
@@ -39,9 +39,10 @@ flowchart LR
 | `:feature:ha-mqtt-bridge` | HA MQTT bridge, `TvCompanionServer` (`:8765`), Phone Link, Device Controls, NotificationListener, Accessibility, 3 Routine QS tiles |
 | `:feature:hermes-jarvis` | `HermesSuperAppScreen`, 12 Hermes domain virtual apps, Voice Assistant, 2 DreamServices, 4 QS tiles, Glance widget |
 | `:feature:launcher-ux` | VirtualApps specs, managed-icon suppression, `TvRemoteScreen`, backup sync |
+| `:feature:nexscore` | Opt-in NexScore plugin (`nexscore`): tabletop scoreboards, Volleyball DVV/BVV/Beach PDF reports, AI-bot card games, party decks, Sudoku & Hub multiplayer |
 | `:app-desktop` (`desktop/app`) | Compose Desktop super-app: MPV Cinema, Music, Unified Hubs, `DesktopRelayClient`, `winget`, Rhino sandbox, `PluginFleetSyncEngine`, DPAPI |
-| `server/` | Supervised `gateway.py` (`:8198`), `media_hub` FastAPI (`:8199`), `hermes_hub` aiohttp (`:8091`), Node.js 24 `sandbox_host.mjs` |
-| `web/` | React 19 + TypeScript + Vite PWA & Telegram Mini App (`Overview`, `Media`, `SmartHome`, `RoutineStudio`, `Hermes`, `Comms`, `Antigravity`, `PluginsSync`, `Settings`) |
+| `server/` | Supervised `gateway.py` (`:8198`), `media_hub` FastAPI (`:8199`), `hermes_hub` aiohttp (`:8091`), Node.js 24 `sandbox_host.mjs`, opt-in `switchcraft` / `morphe` / `nexscore` routes |
+| `web/` | React 19 + TypeScript + Vite PWA & Telegram Mini App (`Overview`, `Media`, `SmartHome`, `RoutineStudio`, `Hermes`, `Comms`, `Antigravity`, `PluginsSync`, `SwitchCraft`, `NexScore`, `Morphe`, `PwaApps`, `Settings`) |
 
 ## Shared Packages (`FaserF/repo-template/android-packages`)
 

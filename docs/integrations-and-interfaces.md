@@ -100,7 +100,7 @@ See [Cinema, Music, Video & Cast](cinema-music-video-cast.md) for pipeline detai
 
 ## Related Documentation
 
-- [Plugins Standard & Catalog](plugins.md) — All 9 built-in plugins & sandbox runtimes
+- [Plugins Standard & Catalog](plugins.md) — All 38 official plugins (`1` core OS, `33` default-on, `4` opt-in) & sandbox runtimes
 - [Web PWA & Server Hub](web-and-server-hub.md) — Gateway routing, Docker image & feature flags
 - [Home Assistant Protocol](home-assistant-protocol.md) — WebSocket Protocol 1 reference
 - [ADB Settings Reference](adb-settings.md) — `FaserfConfigReceiver` commands & tuning keys

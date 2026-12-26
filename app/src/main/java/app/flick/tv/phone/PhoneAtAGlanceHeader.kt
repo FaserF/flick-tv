@@ -306,23 +306,15 @@ fun PhoneAtAGlanceHeader(
 
     val onChipTap: (SmartSpaceTelemetryChip) -> Unit = { chip ->
         when (chip.action) {
-            SmartSpaceChipAction.OPEN_SMART_HOME -> {
-                personalizationStore.recordTap(SmartSpaceProviderId.SMART_HOME)
-                onOpenAtAGlance()
-            }
-            SmartSpaceChipAction.OPEN_NOTIFICATIONS -> {
-                personalizationStore.recordTap(SmartSpaceProviderId.MEDIA_CONTINUITY_AI)
-                eco?.openOverlay(EcosystemOverlay.AiNotificationHub())
-            }
+            SmartSpaceChipAction.OPEN_SMART_HOME -> { personalizationStore.recordTap(SmartSpaceProviderId.SMART_HOME); onOpenAtAGlance() }
+            SmartSpaceChipAction.OPEN_NOTIFICATIONS -> { personalizationStore.recordTap(SmartSpaceProviderId.MEDIA_CONTINUITY_AI); eco?.openOverlay(EcosystemOverlay.AiNotificationHub()) }
             SmartSpaceChipAction.OPEN_BATTERY -> {
                 personalizationStore.recordTap(SmartSpaceProviderId.DEVICE_SYSTEM)
-                runCatching { context.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    .onFailure { overviewCustomize = false; showOverview = true }
+                runCatching { context.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { overviewCustomize = false; showOverview = true }
             }
             SmartSpaceChipAction.OPEN_AIRPLANE -> {
                 personalizationStore.recordTap(SmartSpaceProviderId.DEVICE_SYSTEM)
-                runCatching { context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    .onFailure { overviewCustomize = false; showOverview = true }
+                runCatching { context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { overviewCustomize = false; showOverview = true }
             }
             SmartSpaceChipAction.OPEN_ALARM -> {
                 personalizationStore.recordTap(SmartSpaceProviderId.CALENDAR_ALARM)
@@ -332,14 +324,8 @@ fun PhoneAtAGlanceHeader(
                 personalizationStore.recordTap(SmartSpaceProviderId.CALENDAR_ALARM)
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, CalendarContract.CONTENT_URI.buildUpon().appendPath("time").build()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
-            SmartSpaceChipAction.OPEN_WEATHER -> {
-                personalizationStore.recordTap(SmartSpaceProviderId.WEATHER)
-                onOpenDiscover?.invoke() ?: run { overviewCustomize = false; showOverview = true }
-            }
-            SmartSpaceChipAction.OPEN_HERMES -> {
-                personalizationStore.recordTap(SmartSpaceProviderId.MEDIA_CONTINUITY_AI)
-                onOpenHermes?.invoke() ?: eco?.openOverlay(EcosystemOverlay.Agents())
-            }
+            SmartSpaceChipAction.OPEN_WEATHER -> { personalizationStore.recordTap(SmartSpaceProviderId.WEATHER); onOpenDiscover?.invoke() ?: run { overviewCustomize = false; showOverview = true } }
+            SmartSpaceChipAction.OPEN_HERMES -> { personalizationStore.recordTap(SmartSpaceProviderId.MEDIA_CONTINUITY_AI); onOpenHermes?.invoke() ?: eco?.openOverlay(EcosystemOverlay.Agents()) }
         }
     }
 
@@ -361,18 +347,11 @@ fun PhoneAtAGlanceHeader(
             val card = cards.getOrNull(page) ?: return@HorizontalPager
             if (smartCfg.surfaceStyle == SmartSpaceSurfaceStyle.RICH_SMART_CARD) {
                 SmartSpaceGlassCard(
-                    card = card,
-                    weather = weather,
-                    clockStyle = clockStyle,
-                    timeLabel = timeLabel,
-                    fontScale = smartCfg.fontScale,
-                    palette = palette,
-                    onClick = { onCardTap(card) },
-                    onLongClick = { overviewCustomize = true; showOverview = true },
+                    card = card, weather = weather, clockStyle = clockStyle, timeLabel = timeLabel,
+                    fontScale = smartCfg.fontScale, palette = palette,
+                    onClick = { onCardTap(card) }, onLongClick = { overviewCustomize = true; showOverview = true },
                     onChipClick = onChipTap,
-                    onDismissCard = if (card.dismissible) {
-                        { personalizationStore.snoozeCard(card.id) }
-                    } else null,
+                    onDismissCard = if (card.dismissible) ({ personalizationStore.snoozeCard(card.id) }) else null,
                 )
             } else {
                 SmartSpaceCardSurface(
@@ -480,18 +459,12 @@ private fun SmartSpaceCardSurface(
                 ) {
                     card.chips.take(3).forEach { chip ->
                         Text(
-                            text = chip.label,
-                            color = palette.primaryText.copy(alpha = 0.92f),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .clip(LauncherShapeTokens.Pill)
+                            text = chip.label, color = palette.primaryText.copy(alpha = 0.92f),
+                            fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clip(LauncherShapeTokens.Pill)
                                 .background(if (palette.useDarkText) Color(0xFF0F172A).copy(alpha = 0.12f) else Color(0xFF0B1120).copy(alpha = 0.42f))
                                 .border(0.75.dp, if (palette.useDarkText) Color(0xFF0F172A).copy(alpha = 0.16f) else Color.White.copy(alpha = 0.16f), LauncherShapeTokens.Pill)
-                                .clickable { onChipClick(chip) }
-                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                                .clickable { onChipClick(chip) }.padding(horizontal = 8.dp, vertical = 3.dp),
                         )
                     }
                 }

@@ -1,6 +1,6 @@
 site:
   title: Smart Home Launcher
-  description: Not just a launcher — a unified Home Control Center & Super-App Hub for Android TV, Smartphones, Windows & Web across 25 Virtual Apps, 9 built-in plugins, 9 home connectors, Cinema (libmpv), Music, Video, Home Assistant MQTT & encrypted Cast.
+  description: Mini-OS Control Center & Super-App Hub for Android TV, Smartphones, Windows & Web — 38 modular plugins (1 core OS, 33 default-on, 4 opt-in), Generic PWA Host, 3 presets, single-Docker quickstart, Home Assistant MQTT, Cinema (libmpv), Music & encrypted Cast.
   url: https://faserf.github.io/smarthome-launcher/
   base_path: /smarthome-launcher
   repo_url: https://github.com/FaserF/smarthome-launcher
@@ -26,6 +26,9 @@ site:
     - label: Downloads
       href: /#downloads
       i18n_key: nav.downloads
+    - label: Live Demo
+      href: /demo/
+      i18n_key: nav.demo
     - label: Docs
       href: /docs/
       i18n_key: nav.docs
@@ -42,12 +45,12 @@ theme:
   eco: app
 
 hero:
-  status_pill: Not Just a Launcher · GPL-3.0-only
+  status_pill: Mini-OS Control Center · GPL-3.0-only
   status_tone: ok
   status_icon: home
-  title: Your Unified Home Control Center for
+  title: Your Unified Mini-OS Hub for
   highlight: TV, Phone, Desktop & Web
-  subtitle: More than a home screen — one Super-App Hub uniting 25 Virtual Apps, 9 built-in plugins, 9 home/network connectors, native Android OS services, Home Assistant MQTT, Google Home & Matter, Cinema (libmpv), Music, 4-tier Video, Phone Link, TV Remote & AI agents.
+  subtitle: One open-source Mini-OS uniting 38 modular plugins (1 core OS + 33 default-on + 4 opt-in: OmniDesk, SwitchCraft, Morphe, NexScore), 25 Virtual Apps, Generic PWA Host, 3 built-in presets, single-Docker quickstart, Home Assistant MQTT, Cinema (libmpv), Music, 4-tier Video & AI agents.
   light_image: docs/assets/screenshots/tv-home.webp
   dark_image: docs/assets/screenshots/tv-home.webp
   image_alt: Smart Home Launcher Compose TV home screen with apps dock and wallpapers
@@ -68,11 +71,11 @@ hero:
       external: true
 
 notice:
-  badge: Honest Project Notice · Vibe-Coded
-  title: Built for Fabian's Private Smart Home — Fork Freely, No Support Offered
-  body: This project is vibe-coded and built specifically for Fabian's own private Smart Home. You are free to use it, fork it, and let your own AI customize it under GPL-3.0-only. NO support and NO feature requests are offered — only clean, universal Pull Requests are accepted.
-  icon: code
-  tone: warn
+  badge: Standalone-Ready · Single-Docker Quickstart
+  title: Configurable Mini-OS With 3 Presets — Zero Hardcoded Personal Data
+  body: Runs completely standalone out of the box or connects to your own Home Assistant, Media Hub, and AI stack via the First-Run Setup Wizard, one-time /data/import/server-config.yaml bootstrap, and 3 presets (minimal_standalone, default, faserf_default). Start locally with docker compose -f docker-compose.example.yml up -d. Licensed under GPL-3.0-only; clean, universal Pull Requests are welcome.
+  icon: server
+  tone: info
   links:
     - label: Contributing Guidelines
       href: https://github.com/FaserF/smarthome-launcher/blob/main/CONTRIBUTING.md
@@ -130,7 +133,7 @@ showcase_tabs:
       subtitle: 13 Core apps plus 12 Hermes domain apps — Chats, Monitor, Routines, News, Coding, Agora, Memory, Finance, GameSeerr, Shop Studio, OmniDesk & Web Apps.
       bullets:
         - Native drawer icons, TV banners & faserf-app:// deep links
-        - Unified Store with 9 built-in plugins & AI Studio
+        - Unified Store with 38 modular plugins & AI Studio
         - Sandboxed Rhino 1.7.15 & Node.js 24 plugin runtimes
       light_image: docs/assets/screenshots/phone-hermes-apps.png
       dark_image: docs/assets/screenshots/phone-hermes-apps.png
@@ -212,8 +215,8 @@ bento:
       dark_image: docs/assets/screenshots/web-hermes-dark.webp
       image_alt: Smart Home Launcher Web Hub Hermes view
     - eyebrow: Plugin Platform
-      title: 9 Built-In Plugins & JS Sandboxes
-      body: Embedded Mozilla Rhino 1.7.15 (Android/Desktop) & Node.js 24 (Server) sandboxes, AI Plugin Studio, and AES-256-GCM E2EE Fleet Sync via Launcher Login.
+      title: 38 Modular Plugins & Generic PWA Host
+      body: 1 core OS (app-store), 33 default-on, and 4 opt-in plugins (omnidesk-peripherals, switchcraft, morphe, nexscore), Generic PWA Host (pwa-apps), Rhino 1.7.15 & Node.js 24 sandboxes, and AES-256-GCM E2EE Fleet Sync.
       icon: sliders
       col_span: 4
       href: /docs/plugins/
@@ -292,23 +295,24 @@ i18n:
       showcase: Showcase
       features: Features
       downloads: Downloads
+      demo: Live Demo
       docs: Docs
     footer:
       imprint: Imprint (§ 5 DDG)
       privacy: Privacy Policy (DSGVO)
     hero:
-      status_pill: Not Just a Launcher · GPL-3.0-only
-      title: Your Unified Home Control Center for
+      status_pill: Mini-OS Control Center · GPL-3.0-only
+      title: Your Unified Mini-OS Hub for
       highlight: TV, Phone, Desktop & Web
-      subtitle: More than a home screen — one Super-App Hub uniting 25 Virtual Apps, 9 built-in plugins, 9 home/network connectors, native Android OS services, Home Assistant MQTT, Google Home & Matter, Cinema (libmpv), Music, 4-tier Video, Phone Link, TV Remote & AI agents.
+      subtitle: One open-source Mini-OS uniting 38 modular plugins (1 core OS + 33 default-on + 4 opt-in: OmniDesk, SwitchCraft, Morphe, NexScore), 25 Virtual Apps, Generic PWA Host, 3 built-in presets, single-Docker quickstart, Home Assistant MQTT, Cinema (libmpv), Music, 4-tier Video & AI agents.
       action:
         "0": Download Releases
         "1": Read Docs
         "2": Fork on GitHub
     notice:
-      badge: Honest Project Notice · Vibe-Coded
-      title: Built for Fabian's Private Smart Home — Fork Freely, No Support Offered
-      body: This project is vibe-coded and built specifically for Fabian's own private Smart Home. You are free to use it, fork it, and let your own AI customize it under GPL-3.0-only. NO support and NO feature requests are offered — only clean, universal Pull Requests are accepted.
+      badge: Standalone-Ready · Single-Docker Quickstart
+      title: Configurable Mini-OS With 3 Presets — Zero Hardcoded Personal Data
+      body: Runs standalone out of the box or connects to your own Home Assistant, Media Hub, and AI stack via the First-Run Setup Wizard, one-time /data/import/server-config.yaml bootstrap, and 3 presets (minimal_standalone, default, faserf_default). Start with docker compose -f docker-compose.example.yml up -d. GPL-3.0-only; universal Pull Requests welcome.
       link:
         "0": Contributing Guidelines
         "1": GPL-3.0 License
@@ -371,8 +375,8 @@ i18n:
         body: MQTT Auto-Discovery, REST drawer, Google Home + Matter, Gemini for Home, Hermes & Antigravity Agents.
       "6":
         eyebrow: Plugin Platform
-        title: 9 Built-In Plugins & JS Sandboxes
-        body: Mozilla Rhino 1.7.15 & Node.js 24 sandboxes, AI Plugin Studio, and AES-256-GCM E2EE Fleet Sync.
+        title: 38 Modular Plugins & Generic PWA Host
+        body: 1 core OS, 33 default-on, 4 opt-in (OmniDesk, SwitchCraft, Morphe, NexScore), Rhino 1.7.15 & Node.js 24 sandboxes, and E2EE Fleet Sync.
         link_label: Plugin docs
       "7":
         eyebrow: Cross-Device Security
@@ -385,23 +389,24 @@ i18n:
       showcase: Einblicke
       features: Funktionen
       downloads: Downloads
+      demo: Live-Demo
       docs: Doku
     footer:
       imprint: Impressum (§ 5 DDG)
       privacy: Datenschutz (DSGVO)
     hero:
-      status_pill: Nicht nur ein Launcher · GPL-3.0-only
-      title: Deine zentrale Steuerstelle für
+      status_pill: Mini-OS-Steuerzentrale · GPL-3.0-only
+      title: Dein zentraler Mini-OS-Hub für
       highlight: TV, Smartphone, Desktop & Web
-      subtitle: Mehr als ein Startbildschirm — ein Super-App-Hub mit 25 virtuellen Apps, 9 Built-in-Plugins, 9 Heim-/Netzwerk-Konnektoren, nativen Android-Systemdiensten, Home Assistant MQTT, Google Home & Matter, Cinema (libmpv), Musik, 4-Stufen-Video, Phone Link, TV-Remote & KI-Agenten.
+      subtitle: Ein modulares Mini-OS mit 38 Plugins (1 Core-OS + 33 Standard + 4 Opt-in: OmniDesk, SwitchCraft, Morphe, NexScore), 25 virtuellen Apps, Generic PWA Host, 3 Presets, Single-Docker-Quickstart, Home Assistant MQTT, Cinema (libmpv), Musik, 4-Stufen-Video & KI-Agenten.
       action:
         "0": Releases herunterladen
         "1": Doku lesen
         "2": Auf GitHub forken
     notice:
-      badge: Ehrlicher Projekt-Hinweis · Vibe-Coded
-      title: Für Fabians privates Smart Home gebaut — Frei forkbar, kein Support
-      body: Dieses Projekt ist vibe-coded und gezielt für Fabians eigenes privates Smart Home entstanden. Jeder darf es frei nutzen, forken und mit eigener KI anpassen (GPL-3.0-only). Es gibt ausdrücklich KEINEN Support und KEINE Feature-Requests — angenommen werden ausschließlich saubere, universelle Pull Requests.
+      badge: Standalone-Ready · Single-Docker-Quickstart
+      title: Konfigurierbares Mini-OS mit 3 Presets — ohne feste Privatdaten
+      body: Läuft sofort standalone oder mit eigenem Home Assistant, Media Hub und KI-Stack über den Ersteinrichtungs-Assistenten, einmaligen /data/import/server-config.yaml-Bootstrap und 3 Presets (minimal_standalone, default, faserf_default). Start via docker compose -f docker-compose.example.yml up -d. GPL-3.0-only; universelle Pull Requests willkommen.
       link:
         "0": Contributing-Hinweise
         "1": GPL-3.0-Lizenz
@@ -464,8 +469,8 @@ i18n:
         body: MQTT Auto-Discovery, REST-Drawer, Google Home + Matter, Gemini for Home, Hermes & Antigravity Agents.
       "6":
         eyebrow: Plugin-Plattform
-        title: 9 Built-In-Plugins & JS-Sandboxes
-        body: Mozilla Rhino 1.7.15 & Node.js 24 Sandboxes, AI Plugin Studio & AES-256-GCM E2EE Fleet Sync.
+        title: 38 modulare Plugins & Generic PWA Host
+        body: 1 Core-OS, 33 Standard, 4 Opt-in (OmniDesk, SwitchCraft, Morphe, NexScore), Rhino 1.7.15 & Node.js 24 Sandboxes & E2EE Fleet Sync.
         link_label: Plugin-Doku
       "7":
         eyebrow: Geräteübergreifend

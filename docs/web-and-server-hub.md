@@ -31,17 +31,22 @@ Built with **React 19**, **TypeScript**, **Vite**, **Tailwind CSS v4**, and `@fa
 
 | View | File | Capabilities |
 | :--- | :--- | :--- |
-| **Overview** | `OverviewView.tsx` | System status, active sessions, paired devices & quick actions |
+| **Overview** | `OverviewView.tsx` | System status, active sessions, paired devices, setup state & quick actions |
+| **First-Run Setup Wizard** | `SetupWizardModal.tsx` | Preset picker (`minimal_standalone`, `default`, `faserf_default`), instance name, locale, auth mode & optional integration URLs (re-openable from Settings) |
 | **Media Suite** | `MediaView.tsx` | Unified tabs: Home, Library, Search, Live Radio, Cinema (Jellyfin/Emby + Seerr + Live TV EPG + Watch Party), Video Hub, Audio Lab, Karaoke Lyrics, Listening Stats, Cast Modal, Provider Vault |
 | **Smart Home** | `SmartHomeView.tsx` | Room/domain entity controls, scenes & scripts, TV Remote card (`TvRemoteCard.tsx`) |
 | **Routine Studio** | `RoutineStudioView.tsx` | Visual trigger/condition/action editor (`routines/RoutineVisualEditor.tsx`) |
 | **Hermes AI** | `HermesView.tsx` | Multi-thread AI chat & specialist workspaces |
 | **Comms** | `CommsView.tsx` | Notifications, unified messages & WebRTC call controls |
 | **Antigravity** | `AntigravityView.tsx` | Agent monitoring & showcase card |
-| **Plugins & Sync** | `PluginsSyncView.tsx` | Built-in plugins, audio extensions & fleet sync management |
+| **Plugins & Sync** | `PluginsSyncView.tsx` | All 38 modular plugins (incl. opt-in badges), audio extensions & fleet sync management |
+| **Generic PWA Apps** | `PwaAppsPanel.tsx` | Install, pin, and launch arbitrary web apps as first-class tiles across all 4 platforms |
+| **Morphe (Opt-In)** | `MorpheAppsPanel.tsx` | Video patcher status, catalog, build runs & Android relay handoff (`MORPHE_ENABLED`) |
+| **SwitchCraft (Opt-In)** | `switchcraft/SwitchCraftView.tsx` | Windows installer analyzer, silent switches, Intune/Exchange, WinGet & Windows relay (`SWITCHCRAFT_ENABLED`) |
+| **NexScore (Opt-In)** | `nexscore/NexScoreView.tsx` | Tabletop scoreboards (incl. Volleyball PDF reports), AI-bot card games, party decks, Sudoku & 5-digit Hub multiplayer (`NEXSCORE_ENABLED`) |
 | **Suite Apps** | `miniapps/SuiteAppsView.tsx` | Quick access to Hermes domain apps inside the browser |
 | **Phone Link** | `phonelink/WebPhoneLinkPanel.tsx` | Remote phone notifications, files, photos & screen preview |
-| **Settings** | `SettingsView.tsx` | Theme, language (`EN`/`DE`), media/provider & hub settings |
+| **Settings** | `SettingsView.tsx` | Theme, language (`EN`/`DE`), hide/gray unavailable standalone features toggle, Setup Wizard launcher, media/provider & hub settings |
 | **Global Shell** | `GlobalCommandPalette.tsx` (`Ctrl`/`Cmd+K`), `ContinuityDockBar`, `ActiveHandoffBar`, `ProximityHandoffBanner`, `WanApprovalDialog`, `cast-receiver.html` | Instant search/navigation, cross-device handoff, clipboard sync & Web Cast receiver |
 
 ---
@@ -74,14 +79,47 @@ Bidirectional sync between Launcher clients and Media Hub runs through `GET/POST
 | `HUB_ENABLE_FINANCE` | `false` | Opt-in finance, trading webhooks & tax classification |
 | `HUB_ENABLE_OCR` | `false` | Opt-in document OCR bridge |
 | `HUB_ENABLE_SHOP` | `false` | Opt-in shop publishing workflow |
+| `SWITCHCRAFT_ENABLED` | `false` | Opt-in SwitchCraft installer analysis, WinGet, Intune & Windows relay routes (`/api/v1/switchcraft/*`) |
+| `MORPHE_ENABLED` | `false` | Opt-in Morphe video patcher catalog, build runs & deploy routes (`/api/v1/morphe/*`) |
+| `NEXSCORE_ENABLED` | `false` | Opt-in NexScore scoreboards, party decks, sync & multiplayer room routes (`/api/v1/nexscore/*`) |
 
 Identity overrides (`APP_DISPLAY_NAME`, `APP_SHORT_NAME`, `APP_SLUG`, `APP_SERVICE_ID`, `APP_IMAGE_REPO`, `APP_REPO_SLUG`, `APP_PACKAGE_ID`, `APP_MDNS_SERVICE`) read from `app-identity.json` by default. See [Renaming Guide](RENAMING.md).
 
 ---
 
+## Standalone Mode, 3 Presets & One-Time Bootstrap
+
+The hub runs cleanly with **zero external backends required** and grays out unconfigured integrations instead of crashing (users can optionally hide unavailable entries via **Settings → Hide unavailable features** / `shl.hideUnavailableFeatures`).
+
+| Preset | Purpose | Opt-In Plugins (`morphe`, `omnidesk-peripherals`, `switchcraft`, `nexscore`) |
+| :--- | :--- | :---: |
+| `minimal_standalone` | Local launcher, PWA host & core controls without external services | Off |
+| `default` | Media Hub, Smart Home & webhooks ready for home servers | Off |
+| `faserf_default` | Full ecosystem including Hermes AI, agents, automation templates & opt-in modules | On |
+
+### One-Time Bootstrap Config (`/data/import/`)
+
+Drop `server-config.yaml` (or `.yml` / `.json`) into `./data/import/` (mapped to `/data/import/` inside the container). On startup the server imports it once and archives it to `/data/import/processed/<stem>.<timestamp>.imported.<ext>` (or `.failed.<ext>` with `.failed.error.txt`).
+
+- **Client bootstrap endpoint:** `GET /api/v1/client-bootstrap` returns the active `preset`, `capabilities`, `client_defaults`, `smarthome_entities`, and `automation_templates`.
+- **Setup Wizard endpoints:** `GET/POST /api/v1/setup` persists `setup_completed`, `preset`, `instance_name`, `default_locale`, auth mode, and optional integration URLs.
+
+---
+
 ## Deployment & Local Development
 
-### Docker (Multi-Arch `linux/amd64`, `linux/arm64`)
+### Single-Docker Quickstart (`docker-compose.example.yml`)
+
+```bash
+mkdir -p ./data/import
+cp runtime-config/server-config.example.yaml ./data/import/server-config.yaml
+# Optional: edit preset or integration URLs before first start
+docker compose -f docker-compose.example.yml up -d
+```
+
+`HUB_SESSION_SECRET` is auto-generated and persisted at `/data/.session_secret` if unset. Open `http://127.0.0.1:8198` to run the **First-Run Setup Wizard**.
+
+Or run directly with `docker run`:
 
 ```bash
 docker run -d --name smarthome-launcher-hub \

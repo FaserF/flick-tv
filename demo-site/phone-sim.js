@@ -26,6 +26,14 @@
       { title: 'Glass Horizon', artist: 'Cinema Ambient Trio', provider: 'Jellyfin Demo' },
       { title: 'Lo-Fi Living Room', artist: 'Open Sound Stream', provider: 'Radio Demo' },
     ];
+    var activePreset = 'default';
+    var presets = (data.presets || []).length
+      ? data.presets
+      : [
+          { id: 'minimal_standalone', label: 'Minimal Standalone' },
+          { id: 'default', label: 'Default' },
+          { id: 'faserf_default', label: 'faserf_default' },
+        ];
     var videoTierIdx = 0;
     var tiers = (data.videoTiers || []).length
       ? data.videoTiers.map(function (t) { return t.tier; })
@@ -95,21 +103,56 @@
         ]),
       ]);
 
+      var allPlugins = data.plugins || [];
+      var optInPlugins = allPlugins.filter(function (p) { return p.availability === 'opt_in'; });
+      var pSummary = data.pluginSummary || {
+        total: allPlugins.length,
+        coreOs: allPlugins.filter(function (p) { return p.coreProtected; }).length || 1,
+        defaultOn: allPlugins.filter(function (p) { return p.defaultEnabled && !p.coreProtected; }).length,
+        optIn: optInPlugins.length,
+      };
       var sideCards = el('div', { style: 'display:grid;gap:1rem;' }, [
         el('div', { className: 'phone-card' }, [
-          el('h3', {}, ['Core-6 Virtual Apps']),
+          el('h3', {}, ['Mini-OS Presets & Standalone Graying']),
+          el('div', { className: 'row-actions', style: 'margin:0.4rem 0 0.6rem;flex-wrap:wrap;' },
+            presets.map(function (pr) {
+              return el('button', {
+                type: 'button',
+                className: pr.id === activePreset ? 'studio-btn-primary' : 'studio-btn-ghost',
+                onClick: function () { activePreset = pr.id; render(); },
+              }, [pr.label]);
+            })
+          ),
+          el('p', { className: 'studio-sub' }, [
+            'Opt-in modules (' + optInPlugins.length + '):',
+          ]),
+          el('ul', { style: 'margin:0.35rem 0 0;padding-left:1.1rem;font-size:0.84rem;line-height:1.65;' },
+            optInPlugins.map(function (p) {
+              var on = p.presetDefaults ? Boolean(p.presetDefaults[activePreset]) : activePreset === 'faserf_default';
+              return el('li', { style: on ? 'color:var(--text);' : 'color:var(--muted);opacity:0.55;' }, [
+                el('strong', {}, [p.name + ' [OPT-IN]']),
+                ' — ' + (on ? 'Enabled in ' + activePreset : 'Grayed out (standalone)'),
+              ]);
+            })
+          ),
+        ]),
+        el('div', { className: 'phone-card' }, [
+          el('h3', {}, ['Core-6 Virtual Apps & Generic PWA Host']),
           el('ul', { style: 'margin:0;padding-left:1.1rem;color:var(--muted);font-size:0.86rem;line-height:1.65;' },
             (data.coreSix || []).map(function (v) {
               return el('li', {}, [el('strong', { style: 'color:var(--text);' }, [v.name + ': ']), v.summary]);
             })
           ),
+          el('p', { className: 'studio-sub', style: 'margin-top:0.5rem;' }, [
+            'Generic PWA Host (pwa-apps): install & launch arbitrary web apps as native launcher icons across all 4 platforms.',
+          ]),
         ]),
         el('div', { className: 'phone-card' }, [
-          el('h3', {}, ['Built-In Plugins & Audio']),
-          el('p', { className: 'studio-sub' }, ['Music providers: ' + (data.musicProviders || []).join(' · ')]),
-          el('p', { className: 'studio-sub', style: 'margin-top:0.4rem;' }, [
-            'Official plugins: ' + (data.plugins || []).map(function (p) { return p.name + ' (v' + p.version + ')'; }).join(', '),
+          el('h3', {}, [pSummary.total + ' Modular Plugins & Audio']),
+          el('p', { className: 'studio-sub' }, [
+            pSummary.coreOs + ' core OS · ' + pSummary.defaultOn + ' default-on · ' + pSummary.optIn + ' opt-in (SwitchCraft, NexScore, Morphe, OmniDesk)',
           ]),
+          el('p', { className: 'studio-sub', style: 'margin-top:0.35rem;' }, ['Music providers: ' + (data.musicProviders || []).join(' · ')]),
         ]),
       ]);
 

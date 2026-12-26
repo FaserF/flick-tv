@@ -10,6 +10,9 @@ on:
       - "SECURITY.md"
       - "docs/**"
       - "plugins/**"
+      - "demo-site/**"
+      - "web/**"
+      - "scripts/generate_launcher_demo.mjs"
       - ".github/workflows/pages.yml"
   release:
     types: [published]

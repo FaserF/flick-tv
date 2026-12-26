@@ -22,8 +22,24 @@
     var tabIndex = 0;
     var tileIndex = 0;
     var focusZone = 'tiles'; // 'tabs' | 'tiles'
+    var activePreset = 'default';
+    var presets = (data.presets || []).length
+      ? data.presets
+      : [
+          { id: 'minimal_standalone', label: 'Minimal Standalone', summary: 'Core controls & PWA Host only.' },
+          { id: 'default', label: 'Default', summary: 'Media & Smart Home ready; opt-in plugins off.' },
+          { id: 'faserf_default', label: 'faserf_default', summary: 'Full ecosystem with all 4 opt-in plugins.' },
+        ];
     var statusText = 'Use Arrow keys + Enter/Esc or click tiles to navigate the 10-ft D-Pad UI.';
     var tabs = data.tvTabs || ['For you', 'Movies & TV', 'Home Assistant', 'Hermes AI', 'Apps'];
+
+    function pluginEnabledInPreset(p) {
+      if (p.coreProtected) return true;
+      if (p.presetDefaults && typeof p.presetDefaults[activePreset] === 'boolean') {
+        return p.presetDefaults[activePreset];
+      }
+      return p.availability !== 'opt_in';
+    }
 
     function getItemsForTab(idx) {
       var tab = tabs[idx];
@@ -57,12 +73,15 @@
       }
       if (tab === 'Hermes AI') {
         return (data.plugins || []).map(function (p) {
+          var enabled = pluginEnabledInPreset(p);
+          var badge = p.coreProtected ? 'CORE OS' : (p.availability === 'opt_in' ? 'OPT-IN' : (p.slug === 'pwa-apps' ? 'PWA HOST' : 'DEFAULT-ON'));
           return {
-            tag: 'Plugin · ' + p.channel,
+            tag: badge + ' · ' + (p.kind || 'plugin') + (enabled ? '' : ' · Grayed'),
             name: p.name,
-            meta: 'v' + p.version + (p.builtin ? ' · Built-in' : ''),
+            meta: 'v' + p.version + (enabled ? ' · Active in ' + activePreset : ' · Disabled in ' + activePreset),
+            grayed: !enabled,
             action: function () {
-              statusText = p.name + ' (' + p.engine + '): ' + p.description;
+              statusText = p.name + ' [' + badge + '] (' + p.engine + '): ' + (enabled ? p.description : 'Grayed out in ' + activePreset + ' standalone preset; enable in Store or switch to faserf_default.');
               render();
             },
           };
@@ -124,7 +143,7 @@
     function render() {
       var items = getItemsForTab(tabIndex);
       if (tileIndex >= items.length) tileIndex = 0;
-      mount.innerHTML = '';
+      mount.replaceChildren();
 
       var tabRow = el('div', { className: 'tv-tabs', role: 'tablist', 'aria-label': 'TV Navigation Tabs' },
         tabs.map(function (t, i) {
@@ -145,12 +164,27 @@
           return el('button', {
             type: 'button',
             className: cls,
+            style: item.grayed ? 'opacity:0.5;border-style:dashed;' : undefined,
             onClick: function () { focusZone = 'tiles'; tileIndex = idx; item.action(); },
           }, [
             el('span', { className: 'tv-tile__tag' }, [item.tag]),
             el('span', { className: 'tv-tile__name' }, [item.name]),
             el('span', { className: 'tv-tile__meta' }, [item.meta]),
           ]);
+        })
+      );
+
+      var presetBar = el('div', { className: 'dpad-btns', style: 'margin-bottom:0.6rem;flex-wrap:wrap;' },
+        presets.map(function (pr) {
+          return el('button', {
+            type: 'button',
+            className: pr.id === activePreset ? 'studio-btn-primary' : 'studio-btn-ghost',
+            onClick: function () {
+              activePreset = pr.id;
+              statusText = 'Preset switched to ' + pr.label + ' — ' + pr.summary;
+              render();
+            },
+          }, [pr.label]);
         })
       );
 
@@ -167,7 +201,8 @@
       ]);
 
       mount.appendChild(el('div', { className: 'tv-shell' }, [
-        el('div', { className: 'tv-topbar' }, [tabRow, el('span', { className: 'tv-clock' }, ['Google TV 16 · 1920x1080 · 10-ft D-Pad · v11 Demo'])]),
+        el('div', { className: 'tv-topbar' }, [tabRow, el('span', { className: 'tv-clock' }, ['Google TV 16 · ' + (data.plugins || []).length + '-Plugin Mini-OS · ' + activePreset])]),
+        presetBar,
         grid,
         el('div', { className: 'tv-status', role: 'status' }, [statusText]),
         dpad,

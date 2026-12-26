@@ -113,6 +113,9 @@ Checklist before publishing:
 - Every key in `translations/en.yaml` exists in `translations/de.yaml` (100% parity).
 - `icon.svg` parses as valid XML with an `<svg>` root element.
 - No personal domains, RFC1918/Tailscale IPs, secrets, or forbidden upstream brand tokens appear anywhere.
+- `core_protected: true` is reserved exclusively for `app-store`.
+- If `availability: "opt_in"`, set `default_enabled: false` and declare `preset_defaults` for all 3 presets (`minimal_standalone`, `default`, `faserf_default`).
+- Optional `platform_capabilities` maps each surface to `native`, `remote_relay`, or `unsupported`; optional `companion_requirements` lists required local sidecars/agents (e.g. `local_windows_agent`, `local_windows_sidecar`).
 
 ---
 
@@ -140,9 +143,22 @@ Host one or more plugins in any public GitHub repository with a root `repository
       "category": "community",
       "virtual_app_id": "weather_board",
       "platforms": ["android_tv", "android_phone", "windows", "web"],
+      "platform_capabilities": {
+        "android_tv": "native",
+        "android_phone": "native",
+        "windows": "native",
+        "web": "native"
+      },
+      "companion_requirements": [],
       "facets": ["virtual_app", "home_shelves"],
       "builtin": false,
+      "availability": "default_on",
       "default_enabled": true,
+      "preset_defaults": {
+        "minimal_standalone": true,
+        "default": true,
+        "faserf_default": true
+      },
       "core_protected": false,
       "removable": true,
       "channel": "stable"

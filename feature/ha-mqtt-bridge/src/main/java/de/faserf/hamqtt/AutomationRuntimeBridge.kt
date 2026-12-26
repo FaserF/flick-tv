@@ -136,17 +136,10 @@ object AutomationRuntimeBridge {
         evaluateAsync(AutomationEvent(mediaTitleOrText = combined, hourOfDay = currentHour()))
     }
 
-    fun dispatchNetworkTransport(transport: String, ssid: String = "", atHome: Boolean = false) {
+    fun dispatchNetworkTransport(transport: String, ssid: String = "", atHome: Boolean = false) =
         evaluateAsync(
-            AutomationEvent(
-                networkTransport = transport,
-                wifiSsid = ssid,
-                isAtHomeWifi = atHome,
-                tailscaleConnected = HomePresenceMonitor.lastTailnetActive,
-                hourOfDay = currentHour(),
-            ),
+            AutomationEvent(networkTransport = transport, wifiSsid = ssid, isAtHomeWifi = atHome, tailscaleConnected = HomePresenceMonitor.lastTailnetActive, hourOfDay = currentHour()),
         )
-    }
 
     fun dispatchBatteryState(percent: Int, isCharging: Boolean) {
         evaluateAsync(AutomationEvent(batteryPercent = percent, isCharging = isCharging, hourOfDay = currentHour()))
@@ -202,30 +195,15 @@ object AutomationRuntimeBridge {
         evaluateAsync(AutomationEvent(quickTileSlot = slot, hourOfDay = currentHour()))
     }
 
-    fun dispatchAlarmClockEvent(event: AlarmEventKind, packageName: String, label: String = "") {
+    fun dispatchAlarmClockEvent(event: AlarmEventKind, packageName: String, label: String = "") =
         evaluateAsync(
-            AutomationEvent(
-                alarmEvent = event,
-                alarmPackage = packageName,
-                alarmLabel = label,
-                isAtHomeWifi = HomePresenceMonitor.lastAtHome,
-                wifiSsid = HomePresenceMonitor.lastSsid,
-                hourOfDay = currentHour(),
-            ),
+            AutomationEvent(alarmEvent = event, alarmPackage = packageName, alarmLabel = label, isAtHomeWifi = HomePresenceMonitor.lastAtHome, wifiSsid = HomePresenceMonitor.lastSsid, hourOfDay = currentHour()),
         )
-    }
 
     fun dispatchHaEntityState(entityId: String, state: String) {
         if (entityId.isBlank()) return
         evaluateAsync(
-            AutomationEvent(
-                haEntityId = entityId,
-                haEntityState = state,
-                isAtHomeWifi = HomePresenceMonitor.lastAtHome,
-                wifiSsid = HomePresenceMonitor.lastSsid,
-                dayOfWeek = AutomationSystemMonitors.currentDayOfWeekToken(),
-                hourOfDay = currentHour(),
-            ),
+            AutomationEvent(haEntityId = entityId, haEntityState = state, isAtHomeWifi = HomePresenceMonitor.lastAtHome, wifiSsid = HomePresenceMonitor.lastSsid, dayOfWeek = AutomationSystemMonitors.currentDayOfWeekToken(), hourOfDay = currentHour()),
         )
     }
 
