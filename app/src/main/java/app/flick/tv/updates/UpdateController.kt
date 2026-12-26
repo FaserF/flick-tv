@@ -167,33 +167,19 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
             val includePre = prefs.includePrerelease || UpdatePreferencesStore.isPrereleaseVersion(installedVersionName)
             mutableState.update {
                 it.copy(
-                    currentVersion = installedVersionName,
-                    phase = UpdatePhase.Checking,
-                    message = "Checking for updates…",
-                    includePrerelease = includePre,
+                    currentVersion = installedVersionName, phase = UpdatePhase.Checking,
+                    message = "Checking for updates…", includePrerelease = includePre,
                     ignoredVersion = prefs.ignoredVersion,
                 )
             }
-            val deviceAbi = BuildConfig.TARGET_ABI.takeIf { it != "universal" }
-                ?: ApkSafetyChecker.preferredDeviceAbi()
-            val ecoCfg = EcosystemConfigStore.get(app).current
-            val ownerRepo = ecoCfg.launcherRepo.trim().ifBlank { "FaserF/smarthome-launcher" }
-            val channel = if (UpdatePreferencesStore.isPrereleaseVersion(installedVersionName)) {
-                UpdateChannel.DEV
-            } else {
-                otaSettings.channel
-            }
+            val deviceAbi = BuildConfig.TARGET_ABI.takeIf { it != "universal" } ?: ApkSafetyChecker.preferredDeviceAbi()
+            val ownerRepo = EcosystemConfigStore.get(app).current.launcherRepo.trim().ifBlank { "FaserF/smarthome-launcher" }
+            val channel = if (UpdatePreferencesStore.isPrereleaseVersion(installedVersionName)) UpdateChannel.DEV else otaSettings.channel
             val checked = withTimeout(30_000) {
                 repository.check(
-                    ownerRepo = ownerRepo,
-                    installedVersion = installedVersionName,
-                    channel = channel,
-                    force = true,
-                    bypassCooldown = true,
-                    isTv = BuildConfig.TV_ONLY,
-                    flavor = if (BuildConfig.FULL_FLEET) "fullfleet" else null,
-                    abi = deviceAbi,
-                    requireAsset = true,
+                    ownerRepo = ownerRepo, installedVersion = installedVersionName, channel = channel,
+                    force = true, bypassCooldown = true, isTv = BuildConfig.TV_ONLY,
+                    flavor = if (BuildConfig.FULL_FLEET) "fullfleet" else null, abi = deviceAbi, requireAsset = true,
                 )
             }
             when (checked) {
@@ -201,49 +187,32 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
                     val asset = checked.asset
                     val sha = checked.sha256
                     val parsedEntries = ChangelogParser.fromReleases(checked.between)
-                    val betweenMd = checked.between.joinToString("\n\n---\n\n") { rel ->
-                        "## ${rel.tagName}\n\n${rel.body.trim()}"
-                    }
+                    val betweenMd = checked.between.joinToString("\n\n---\n\n") { "## ${it.tagName}\n\n${it.body.trim()}" }
                     when {
                         !VersionPrecedence.isNewer(checked.target.tagName, installedVersionName) -> {
                             prefs.rememberLatestSeen(installedVersionName, includePre)
                             mutableState.update {
                                 it.copy(
-                                    currentVersion = installedVersionName,
-                                    phase = UpdatePhase.Current,
+                                    currentVersion = installedVersionName, phase = UpdatePhase.Current,
                                     message = "Up to date (v$installedVersionName · ${channel.wire}).",
-                                    source = checked.source.wire,
-                                    stale = checked.stale,
+                                    source = checked.source.wire, stale = checked.stale,
                                 )
                             }
                         }
-                        asset == null -> {
-                            throw UpdateException("Found ${checked.target.tagName}, but no matching APK asset for this device (${if (BuildConfig.TV_ONLY) "tv" else "phone"}/${deviceAbi ?: "unknown"}).")
-                        }
-                        sha == null -> {
-                            throw UpdateException("Found ${checked.target.tagName} (${asset.name}), but its SHA-256 checksum is missing.")
-                        }
+                        asset == null -> throw UpdateException("Found ${checked.target.tagName}, but no matching APK asset for this device (${if (BuildConfig.TV_ONLY) "tv" else "phone"}/${deviceAbi ?: "unknown"}).")
+                        sha == null -> throw UpdateException("Found ${checked.target.tagName} (${asset.name}), but its SHA-256 checksum is missing.")
                         else -> {
                             val rel = UpdateRelease(
-                                version = checked.target.tagName.removePrefix("v"),
-                                tag = checked.target.tagName,
-                                assetUrl = asset.browserDownloadUrl,
-                                sha256 = sha,
-                                size = asset.size,
-                                publishedAt = checked.target.publishedAt,
-                                channel = channel.wire,
+                                version = checked.target.tagName.removePrefix("v"), tag = checked.target.tagName,
+                                assetUrl = asset.browserDownloadUrl, sha256 = sha, size = asset.size,
+                                publishedAt = checked.target.publishedAt, channel = channel.wire,
                             )
                             prefs.rememberLatestSeen(rel.version, checked.target.prerelease)
                             mutableState.update {
                                 it.copy(
-                                    currentVersion = installedVersionName,
-                                    phase = UpdatePhase.Available,
-                                    release = rel,
-                                    message = "Update v${rel.version} is available.",
-                                    changelog = betweenMd.ifBlank { null },
-                                    changelogEntries = parsedEntries,
-                                    source = checked.source.wire,
-                                    stale = checked.stale,
+                                    currentVersion = installedVersionName, phase = UpdatePhase.Available, release = rel,
+                                    message = "Update v${rel.version} is available.", changelog = betweenMd.ifBlank { null },
+                                    changelogEntries = parsedEntries, source = checked.source.wire, stale = checked.stale,
                                 )
                             }
                         }
@@ -441,30 +410,16 @@ class UpdateController(context: Context, private val scope: CoroutineScope, priv
             }
             val pending = withContext(Dispatchers.IO) { installer.pending() }
             if (pending != null) {
-                val finished = installer.finished()
-                val committed = if (finished) false else installer.committed()
-                if (generation.get() != epoch) return@start
-                when {
-                    finished -> {
-                        if (!installer.clear(pending)) return@start
-                        activeSession = null
-                        deleteReadyFile()
-                        mutableState.value = UpdateState(phase = UpdatePhase.Current)
-                    }
-                    committed -> {
-                        activeSession = pending
-                        mutableState.update { it.copy(phase = UpdatePhase.Installing) }
-                    }
-                    else -> {
-                        if (!installer.abandon(pending) || generation.get() != epoch) return@start
-                        activeSession = null
-                        mutableState.update { it.copy(phase = if (it.release == null) UpdatePhase.Idle else UpdatePhase.Available,
-                            message = "Installation was not completed. You can try again.") }
-                    }
-                }
-            } else if (state.value.phase == UpdatePhase.Ready && installer.allowed()) {
-                mutableState.update { it.copy(message = null) }
-            }
+                UpdateSilentInstallHelper.reconcilePendingSession(
+                    installer = installer, pending = pending, isCurrentEpoch = { generation.get() == epoch },
+                    onClearActive = { activeSession = null }, onSetActive = { activeSession = it },
+                    onFinished = { deleteReadyFile(); mutableState.value = UpdateState(phase = UpdatePhase.Current) },
+                    onCommitted = { mutableState.update { it.copy(phase = UpdatePhase.Installing) } },
+                    onAbandoned = {
+                        mutableState.update { it.copy(phase = if (it.release == null) UpdatePhase.Idle else UpdatePhase.Available, message = "Installation was not completed. You can try again.") }
+                    },
+                )
+            } else if (state.value.phase == UpdatePhase.Ready && installer.allowed()) mutableState.update { it.copy(message = null) }
         }
     }
 

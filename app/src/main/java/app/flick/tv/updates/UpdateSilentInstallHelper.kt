@@ -169,4 +169,35 @@ internal object UpdateSilentInstallHelper {
             }
         }
     }
+
+    suspend fun reconcilePendingSession(
+        installer: UpdateInstaller,
+        pending: PendingUpdate,
+        isCurrentEpoch: () -> Boolean,
+        onClearActive: () -> Unit,
+        onSetActive: (PendingUpdate) -> Unit,
+        onFinished: suspend () -> Unit,
+        onCommitted: () -> Unit,
+        onAbandoned: () -> Unit,
+    ) {
+        val finished = installer.finished()
+        val committed = if (finished) false else installer.committed()
+        if (!isCurrentEpoch()) return
+        when {
+            finished -> {
+                if (!installer.clear(pending)) return
+                onClearActive()
+                onFinished()
+            }
+            committed -> {
+                onSetActive(pending)
+                onCommitted()
+            }
+            else -> {
+                if (!installer.abandon(pending) || !isCurrentEpoch()) return
+                onClearActive()
+                onAbandoned()
+            }
+        }
+    }
 }
