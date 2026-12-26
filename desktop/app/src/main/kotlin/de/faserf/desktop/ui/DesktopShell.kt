@@ -66,10 +66,12 @@ fun DesktopShell(
         DesktopSuperAppTheme(tvMode = state.preferences.forceTvMode) {
             val palette = LocalFaserfPalette.current
             var sidebarExpanded by remember { mutableStateOf(true) }
+            var showSetupWizard by remember { mutableStateOf(false) }
+            var setupDismissed by remember { mutableStateOf(false) }
             val musicCtl = controller.musicController
             val musicState by musicCtl.state.collectAsState()
 
-            val sections = desktopNavSections()
+            val sections = desktopNavSections(state.preferences)
 
             Box(
                 modifier = Modifier
@@ -175,6 +177,7 @@ fun DesktopShell(
                             state = state,
                             controller = controller,
                             scope = scope,
+                            onOpenSetupWizard = { showSetupWizard = true },
                         )
                     }
                 }
@@ -201,6 +204,17 @@ fun DesktopShell(
 
                 if (state.showQuickSearch) {
                     DesktopGlobalSearchDialog(controller = controller, onDismiss = { controller.toggleQuickSearch(false) })
+                }
+
+                if (showSetupWizard || (!state.preferences.setupCompleted && !setupDismissed)) {
+                    DesktopSetupWizardDialog(
+                        prefs = state.preferences,
+                        controller = controller,
+                        onDismiss = {
+                            showSetupWizard = false
+                            setupDismissed = true
+                        },
+                    )
                 }
 
                 if (handoffOpen || state.showCastSheet) {

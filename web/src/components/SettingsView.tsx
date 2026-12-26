@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { APP_IDENTITY } from "../config/appIdentity";
 import { useI18n, type LangMode } from "../i18n";
-import type { HubHealth } from "../lib/api";
+import type { HubHealth, PresetId } from "../lib/api";
 import { saveRuntimeFeatureFlag } from "../lib/ecosystemApi";
 import {
   FaserfGithubLinks,
@@ -45,11 +45,21 @@ export function SettingsView({
   featureOverrides,
   onFeatureChange,
   onOpenPlugins,
+  activePreset = "default",
+  hideUnavailableFeatures = false,
+  onPresetChange,
+  onHideUnavailableChange,
+  onOpenSetupWizard,
 }: {
   health: HubHealth | null;
   featureOverrides?: Record<string, boolean>;
   onFeatureChange?: (featureId: string, enabled: boolean) => void;
   onOpenPlugins?: () => void;
+  activePreset?: PresetId;
+  hideUnavailableFeatures?: boolean;
+  onPresetChange?: (preset: PresetId) => void;
+  onHideUnavailableChange?: (value: boolean) => void;
+  onOpenSetupWizard?: () => void;
 }) {
   const { mode, setMode, t } = useI18n();
   const [theme, setTheme] = useState<ThemeMode>(readStoredTheme);
@@ -218,6 +228,70 @@ export function SettingsView({
               ))}
             </div>
           </div>
+          <div className="space-y-3 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-5 backdrop-blur-xl lg:col-span-2">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-[var(--faserf-text)]">{t("settings.preset_title")}</h3>
+                <p className="text-xs text-[var(--faserf-text-muted)]">{t("settings.preset_subtitle")}</p>
+              </div>
+              {onOpenSetupWizard && (
+                <button
+                  type="button"
+                  onClick={onOpenSetupWizard}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[var(--faserf-accent)] px-4 text-xs font-semibold text-[var(--faserf-on-accent)]"
+                >
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t("settings.open_setup_wizard")}</span>
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {([
+                { id: "minimal_standalone", title: t("settings.preset_minimal"), desc: t("settings.preset_minimal_desc") },
+                { id: "default", title: t("settings.preset_default"), desc: t("settings.preset_default_desc") },
+                { id: "faserf_default", title: t("settings.preset_faserf"), desc: t("settings.preset_faserf_desc") },
+              ] as const).map((preset) => {
+                const selected = activePreset === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => onPresetChange?.(preset.id)}
+                    className={`rounded-2xl border p-3 text-left transition ${
+                      selected
+                        ? "border-[var(--faserf-accent)] bg-[var(--faserf-accent)]/10"
+                        : "border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-2)] hover:bg-[var(--faserf-glass-surface-3)]"
+                    }`}
+                  >
+                    <div className="text-xs font-semibold text-[var(--faserf-text)]">{preset.title}</div>
+                    <div className="mt-0.5 text-[11px] text-[var(--faserf-text-muted)]">{preset.desc}</div>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--faserf-glass-border)] pt-3">
+              <div>
+                <div className="text-xs font-semibold text-[var(--faserf-text)]">{t("settings.hide_unavailable")}</div>
+                <div className="text-[11px] text-[var(--faserf-text-muted)]">{t("settings.hide_unavailable_desc")}</div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={hideUnavailableFeatures}
+                aria-label={t("settings.hide_unavailable")}
+                onClick={() => onHideUnavailableChange?.(!hideUnavailableFeatures)}
+                className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                  hideUnavailableFeatures
+                    ? "bg-emerald-500/20 text-ok ring-1 ring-emerald-400/30"
+                    : "bg-surface-2 text-text-muted hover:text-text"
+                }`}
+              >
+                {hideUnavailableFeatures ? t("common.enabled") : t("common.disabled")}
+              </button>
+            </div>
+          </div>
+
           <div className="space-y-2 border-t border-[var(--faserf-glass-border)] pt-4">
             <div className="text-xs font-semibold uppercase tracking-wider text-[var(--faserf-text-muted)]">
               {t("settings.spatial_depth")}

@@ -18,13 +18,14 @@ import de.faserf.desktop.i18n.tr
 import de.faserf.desktop.state.DesktopAppController
 import de.faserf.desktop.state.DesktopUiState
 
-/** Desktop Spatial Room Ambilight & configurable HA lamp editor (defaults to Schlafzimmer). */
+/** Desktop Spatial Room Ambilight & configurable HA lamp editor (defaults to Living Room). */
 @Composable
 fun DesktopSpatialLightsPanel(state: DesktopUiState, controller: DesktopAppController) {
     val ambCfg by controller.roomAmbilight.config.collectAsState()
     val ambActive by controller.roomAmbilight.active.collectAsState()
     val monitors = remember { WindowsScreenCapture.listMonitors() }
     val lamps = remember(ambCfg.roomProfile, ambCfg.lampsJson) { ambCfg.resolvedLamps() }
+    val activeRoomProfile = de.faserf.desktop.state.DesktopPreferences.normalizeRoomProfile(ambCfg.roomProfile)
 
     fun applyConfig(next: de.faserf.desktop.ambilight.DesktopAmbilightConfig) {
         controller.roomAmbilight.updateConfig(next)
@@ -47,7 +48,7 @@ fun DesktopSpatialLightsPanel(state: DesktopUiState, controller: DesktopAppContr
                 Column {
                     Text(tr("desk_ambilight_title"), fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Aktiv: ${if (ambActive) "JA" else "NEIN"} · Profil: ${ambCfg.roomProfile} · Modus: ${ambCfg.captureMode.label}",
+                        "Active: ${if (ambActive) "YES" else "NO"} · Profile: $activeRoomProfile · Mode: ${ambCfg.captureMode.label}",
                         color = DesktopColors.TextMuted,
                     )
                 }
@@ -55,9 +56,9 @@ fun DesktopSpatialLightsPanel(state: DesktopUiState, controller: DesktopAppContr
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("schlafzimmer" to "Schlafzimmer", "wohnzimmer" to "Wohnzimmer", "custom" to "Custom").forEach { (id, label) ->
+                listOf("living_room" to "Living Room", "bedroom" to "Bedroom", "custom" to "Custom").forEach { (id, label) ->
                     FilterChip(
-                        selected = ambCfg.roomProfile.equals(id, true),
+                        selected = activeRoomProfile.equals(id, true),
                         onClick = { applyConfig(ambCfg.copy(roomProfile = id, lampsJson = if (id == "custom") RoomPresets.encodeLamps(lamps) else "")) },
                         label = { Text(label) },
                     )

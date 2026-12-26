@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Ready-to-run self-hosted Compose file for Smart Home Launcher Hub.
+#
+# One-time bootstrap config lifecycle:
+#   1. mkdir -p ./data/import
+#   2. cp runtime-config/server-config.example.yaml ./data/import/server-config.yaml
+#   3. Edit ./data/import/server-config.yaml (optional: set preset & integration URLs)
+#   4. docker compose -f docker-compose.example.yml up -d
+# On startup, the server imports /data/import/server-config.yaml once and moves it to
+# /data/import/processed/<stem>.<timestamp>.imported.yaml (or .failed.yaml + .error.txt).
+# HUB_SESSION_SECRET is auto-generated and persisted at /data/.session_secret if unset.
+
+services:
+  smarthome-launcher-hub:
+    image: ghcr.io/faserf/smarthome-launcher-hub:latest
+    container_name: smarthome-launcher-hub
+    restart: unless-stopped
+    ports:
+      - "8198:8198"
+    volumes:
+      - ./data:/data
+    environment:
+      HUB_DATA_DIR: /data
+      # Optional: preset override (minimal_standalone | default | faserf_default)
+      HUB_PRESET: "default"
+      HUB_ENABLE_MEDIA: "true"
+      HUB_ENABLE_HERMES: "false"
+      ENABLE_LOCAL_AUTH: "true"
+      # Optional integration credentials (referenced via ${ENV_VAR} in server-config.yaml):
+      # HASS_URL: "https://YOUR_HA_HOST:8123"
+      # HASS_TOKEN: ""
+      # JELLYFIN_INTERNAL_URL: "https://YOUR_JELLYFIN_HOST"
+      # JELLYFIN_API_KEY: ""
+      # JELLYSEERR_INTERNAL_URL: "https://YOUR_SEERR_HOST"
+      # JELLYSEERR_API_KEY: ""
+      # OMNIROUTE_INTERNAL_URL: "https://YOUR_OMNIROUTE_HOST/v1"
+      # OMNIROUTE_KEY: ""
+      # HERMES_INTERNAL_URL: "https://YOUR_HERMES_HOST"
+      # Optional explicit session secret (auto-generated in /data/.session_secret when omitted):
+      # HUB_SESSION_SECRET: ""
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8198/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

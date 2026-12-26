@@ -119,7 +119,7 @@ export async function callSmartHomeService(
   });
 }
 
-export async function sendTvRemoteCommand(command: string, entityId = "remote.smart_tv_pro"): Promise<{ ok?: boolean }> {
+export async function sendTvRemoteCommand(command: string, entityId = "remote.living_room_tv"): Promise<{ ok?: boolean }> {
   return apiJson<{ ok?: boolean }>("/api/smarthome/remote/command", {
     method: "POST",
     body: JSON.stringify({ command, entity_id: entityId }),

@@ -42,6 +42,7 @@ export function TvRemoteCard({
         <input
           value={remoteEntity}
           onChange={(e) => onChangeEntity(e.target.value)}
+          placeholder="remote.living_room_tv"
           aria-label={t("smarthome.remote_target")}
           className="w-44 rounded-lg border border-border bg-bg/70 px-2 py-1 font-mono text-[11px] text-text-muted"
         />

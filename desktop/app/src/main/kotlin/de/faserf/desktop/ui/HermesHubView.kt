@@ -93,7 +93,7 @@ fun HermesHubView(controller: DesktopAppController) {
     }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-        SectionHeader("Super-App Hub", "All 14 Jarvis Mini-Apps, Phone Link & OmniDesk")
+        SectionHeader("Super-App Hub", "Unified mini-apps, Phone Link & OmniDesk")
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

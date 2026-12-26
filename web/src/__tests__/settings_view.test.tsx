@@ -25,9 +25,12 @@ describe("SettingsView", () => {
     vi.restoreAllMocks();
   });
 
-  it("toggles runtime feature flags, switches theme, and triggers plugin sync", async () => {
+  it("toggles runtime feature flags, switches theme, preset, hide-unavailable, wizard, and triggers plugin sync", async () => {
     const onFeatureChange = vi.fn();
     const onOpenPlugins = vi.fn();
+    const onPresetChange = vi.fn();
+    const onHideUnavailableChange = vi.fn();
+    const onOpenSetupWizard = vi.fn();
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ synced: true, last_synced_at: "2026-12-24T08:00:00Z", tombstones: [], plugins: [] }), { status: 200 }),
     );
@@ -36,14 +39,28 @@ describe("SettingsView", () => {
       <I18nProvider>
         <SettingsView
           health={{ status: "ok", service: "hub", features: { finance: false, media: true }, upstreams: {} }}
+          activePreset="default"
+          hideUnavailableFeatures={false}
           onFeatureChange={onFeatureChange}
           onOpenPlugins={onOpenPlugins}
+          onPresetChange={onPresetChange}
+          onHideUnavailableChange={onHideUnavailableChange}
+          onOpenSetupWizard={onOpenSetupWizard}
         />
       </I18nProvider>,
     );
 
     fireEvent.click(screen.getByText("Light"));
     expect(document.documentElement.dataset.theme).toBe("light");
+
+    fireEvent.click(screen.getByText("Minimal Standalone"));
+    expect(onPresetChange).toHaveBeenCalledWith("minimal_standalone");
+
+    fireEvent.click(screen.getByRole("switch", { name: "Hide unavailable features" }));
+    expect(onHideUnavailableChange).toHaveBeenCalledWith(true);
+
+    fireEvent.click(screen.getByText("Open Setup Wizard"));
+    expect(onOpenSetupWizard).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("switch", { name: "Finance & Portfolio" }));
     expect(onFeatureChange).toHaveBeenCalledWith("finance", true);

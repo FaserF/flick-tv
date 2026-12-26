@@ -45,6 +45,13 @@ def main():
         r"\b[A-Za-z0-9._%+-]+@(?:gmail\.com|googlemail\.com|yahoo\.(?:com|de)|gmx\.(?:de|net)|web\.de|outlook\.com|hotmail\.com)\b",
         re.IGNORECASE,
     )
+    personal_domain = re.compile(r"fabiseitz\.de", re.IGNORECASE)
+    allowed_package_id = re.compile(r"de\.fabiseitz\.launcher", re.IGNORECASE)
+    personal_tokens = re.compile(
+        r"(?:649657901|\bzorneding\b|\bebersberg\b|\bstarnberg\b|\bottobrunn\b"
+        r"|007007427c18|yeelink_bslamp2_22e2|/opt/docker/stacks/jarvis)",
+        re.IGNORECASE,
+    )
     scan_exts = {".kt", ".kts", ".md", ".json", ".xml", ".yml", ".yaml", ".properties", ".py", ".mjs", ".js", ".ts", ".tsx"}
     with tempfile.TemporaryDirectory(prefix="flick-privacy-") as temporary:
         target = Path(temporary)
@@ -61,11 +68,17 @@ def main():
                 value = source.read_text(encoding="utf-8", errors="replace")
                 # Scanner rules are literal patterns; do not scan this file against itself.
                 if source != Path(__file__).resolve():
-                    is_unit_test = "/test/" in name or "/tests/" in name
+                    is_unit_test = "/test/" in name or "/tests/" in name or "/__tests__/" in name
                     if (not is_unit_test and private_address.search(value)) or home_path.search(value):
                         failures.append(f"Private address, Tailscale IP, or home path: {name}")
                     if personal_email.search(value):
                         failures.append(f"Personal email address: {name}")
+                    if not is_unit_test:
+                        scrubbed = allowed_package_id.sub("", value)
+                        if personal_domain.search(scrubbed):
+                            failures.append(f"Personal domain reference: {name}")
+                        if personal_tokens.search(value):
+                            failures.append(f"Personal token/location/hardware/stack path: {name}")
         if scanner:
             result = subprocess.run([scanner, "dir", ".", "--no-banner", "--redact", "--log-level", "error"], check=False, cwd=str(target), capture_output=True)
             if result.returncode:

@@ -154,9 +154,11 @@ class DesktopAppController(
                 autoTurnOnDark = initialPrefs.lightingAutoTurnOnDark,
             ),
         )
-        scope.launch {
-            omnideskSidecar.ensureStarted()
-            refreshOmniDeskStatus()
+        if (initialPrefs.omnideskEnabled) {
+            scope.launch {
+                omnideskSidecar.ensureStarted()
+                refreshOmniDeskStatus()
+            }
         }
         scope.launch { reconnectRelay() }
         scope.launch { pollPlaybackLoopImpl() }

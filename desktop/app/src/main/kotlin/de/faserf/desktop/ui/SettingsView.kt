@@ -63,7 +63,11 @@ import java.io.File
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
+fun SettingsView(
+    state: DesktopUiState,
+    controller: DesktopAppController,
+    onOpenSetupWizard: () -> Unit = {},
+) {
     val cinema = state.preferences.cinema
     val pairedPeers by controller.cast.pairedPeers.collectAsState()
     val i18nBundle = LocalDesktopI18n.current
@@ -171,6 +175,48 @@ fun SettingsView(state: DesktopUiState, controller: DesktopAppController) {
 
             DesktopSettingsPillarId.LAUNCHER_SETTINGS -> {
                 de.faserf.desktop.style.DesktopWallpaperStylePanel()
+
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Configuration Preset", fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
+                            OutlinedButton(
+                                modifier = Modifier.testTag("action/open_setup_wizard"),
+                                onClick = onOpenSetupWizard,
+                            ) { Text("Open Setup Wizard") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for ((presetId, label) in listOf(
+                                "minimal_standalone" to "Minimal Standalone",
+                                "default" to "Default",
+                                "faserf_default" to "FaserF Default",
+                            )) {
+                                ProviderPill(label, selected = state.preferences.activePreset.equals(presetId, true)) {
+                                    controller.updatePreferences {
+                                        it.copy(
+                                            activePreset = presetId,
+                                            omnideskEnabled = presetId == "faserf_default",
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        ToggleRow(
+                            "Hide unavailable sidebar items",
+                            state.preferences.hideUnavailableFeatures,
+                            tag = "setting/hideUnavailableFeatures",
+                        ) { v -> controller.updatePreferences { it.copy(hideUnavailableFeatures = v) } }
+                        ToggleRow(
+                            "Enable OmniDesk hardware sidecar",
+                            state.preferences.omnideskEnabled,
+                            tag = "setting/omnideskEnabled",
+                        ) { v -> controller.updatePreferences { it.copy(omnideskEnabled = v) } }
+                    }
+                }
 
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -44,6 +44,7 @@ class DesktopScreensTest {
         tempDir = Files.createTempDirectory("shl-ui-test-")
         DesktopCache.dataDirOverride = tempDir
         controller = DesktopAppController(settingsStore = DesktopSettingsStore(tempDir))
+        controller.updatePreferences { it.copy(setupCompleted = true) }
     }
 
     @After

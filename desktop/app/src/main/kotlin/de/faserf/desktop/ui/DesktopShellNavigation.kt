@@ -57,6 +57,7 @@ import de.faserf.desktop.shell.FaserfNavItem
 import de.faserf.desktop.shell.FaserfNavSection
 import de.faserf.desktop.shell.LocalFaserfPalette
 import de.faserf.desktop.state.DesktopAppController
+import de.faserf.desktop.state.DesktopPreferences
 import de.faserf.desktop.state.DesktopRoute
 import de.faserf.desktop.state.DesktopUiState
 import de.faserf.googlehome.GoogleHomeSnapshot
@@ -65,53 +66,58 @@ import de.faserf.streaming.StreamingConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
+private fun routeRequirementHint(route: DesktopRoute, prefs: DesktopPreferences): String? {
+    val isMinimal = prefs.activePreset.equals("minimal_standalone", ignoreCase = true)
+    val hasHub = prefs.launcherAccountBaseUrl.isNotBlank() || prefs.mediaHubBaseUrl.isNotBlank()
+    val hasHa = prefs.haUrl.isNotBlank()
+    return when (route) {
+        DesktopRoute.OMNIDESK -> if (!prefs.omnideskEnabled) "Off" else null
+        DesktopRoute.GOOGLE_HOME, DesktopRoute.ROUTINES, DesktopRoute.TV_REMOTE ->
+            if (!hasHa && isMinimal) "HA" else null
+        DesktopRoute.HERMES_CHAT, DesktopRoute.AGENTS ->
+            if (!hasHub && !prefs.activePreset.equals("faserf_default", ignoreCase = true)) "Hub" else null
+        else -> null
+    }
+}
+
 @Composable
-internal fun desktopNavSections(): List<FaserfNavSection> = listOf(
-    FaserfNavSection(
-        id = "media",
-        title = "Medien",
-        items = listOf(
-            navItemFor(DesktopRoute.CINEMA),
-            navItemFor(DesktopRoute.MUSIC),
-            navItemFor(DesktopRoute.VIDEO),
-            navItemFor(DesktopRoute.STREAMING),
+internal fun desktopNavSections(prefs: DesktopPreferences = DesktopPreferences()): List<FaserfNavSection> {
+    @Composable
+    fun buildItems(routes: List<DesktopRoute>): List<FaserfNavItem> = routes.mapNotNull { route ->
+        val req = routeRequirementHint(route, prefs)
+        if (req != null && prefs.hideUnavailableFeatures) null else navItemFor(route, req)
+    }
+
+    return listOf(
+        FaserfNavSection(
+            id = "media",
+            title = "Media",
+            items = buildItems(listOf(DesktopRoute.CINEMA, DesktopRoute.MUSIC, DesktopRoute.VIDEO, DesktopRoute.STREAMING)),
         ),
-    ),
-    FaserfNavSection(
-        id = "smarthome",
-        title = "Smart Home",
-        items = listOf(
-            navItemFor(DesktopRoute.GOOGLE_HOME),
-            navItemFor(DesktopRoute.ROUTINES),
-            navItemFor(DesktopRoute.OMNIDESK),
-            navItemFor(DesktopRoute.TV_REMOTE),
+        FaserfNavSection(
+            id = "smarthome",
+            title = "Smart Home",
+            items = buildItems(listOf(DesktopRoute.GOOGLE_HOME, DesktopRoute.ROUTINES, DesktopRoute.OMNIDESK, DesktopRoute.TV_REMOTE)),
         ),
-    ),
-    FaserfNavSection(
-        id = "connectivity",
-        title = "Konnektivität",
-        items = listOf(
-            navItemFor(DesktopRoute.PHONE_LINK),
-            navItemFor(DesktopRoute.MESSAGING),
-            navItemFor(DesktopRoute.STORE),
+        FaserfNavSection(
+            id = "connectivity",
+            title = "Connectivity",
+            items = buildItems(listOf(DesktopRoute.PHONE_LINK, DesktopRoute.MESSAGING, DesktopRoute.STORE)),
         ),
-    ),
-    FaserfNavSection(
-        id = "ai_hub",
-        title = "KI & Hub",
-        items = listOf(
-            navItemFor(DesktopRoute.HUB),
-            navItemFor(DesktopRoute.HERMES_CHAT),
-            navItemFor(DesktopRoute.AGENTS),
+        FaserfNavSection(
+            id = "ai_hub",
+            title = "AI & Hub",
+            items = buildItems(listOf(DesktopRoute.HUB, DesktopRoute.HERMES_CHAT, DesktopRoute.AGENTS)),
         ),
-    ),
-)
+    ).filter { it.items.isNotEmpty() }
+}
 
 @Composable
 internal fun DesktopRouteContent(
     state: DesktopUiState,
     controller: DesktopAppController,
     scope: CoroutineScope,
+    onOpenSetupWizard: () -> Unit = {},
 ) {
     val pluginStore by controller.pluginHost.state.collectAsState()
     val relayThreads by controller.relayClient.messagingThreads.collectAsState()
@@ -222,7 +228,7 @@ internal fun DesktopRouteContent(
         DesktopRoute.OMNIDESK -> OmniDeskAndLightsView(controller)
         DesktopRoute.TV_REMOTE -> TvRemoteView(state, controller)
         DesktopRoute.HUB -> HermesHubView(controller)
-        DesktopRoute.SETTINGS -> SettingsView(state, controller)
+        DesktopRoute.SETTINGS -> SettingsView(state, controller, onOpenSetupWizard = onOpenSetupWizard)
     }
 }
 
@@ -306,7 +312,7 @@ internal fun FooterNavRow(
 }
 
 @Composable
-private fun navItemFor(route: DesktopRoute): FaserfNavItem {
+private fun navItemFor(route: DesktopRoute, requirementHint: String? = null): FaserfNavItem {
     val icon = when (route) {
         DesktopRoute.CINEMA -> Icons.Default.Movie
         DesktopRoute.MUSIC -> Icons.Default.MusicNote
@@ -324,9 +330,11 @@ private fun navItemFor(route: DesktopRoute): FaserfNavItem {
         DesktopRoute.HUB -> Icons.Default.Home
         DesktopRoute.SETTINGS -> Icons.Default.Settings
     }
+    val baseLabel = routeLabelFor(route)
+    val label = if (requirementHint != null) "$baseLabel · $requirementHint" else baseLabel
     return FaserfNavItem(
         id = route.name,
-        label = routeLabelFor(route),
+        label = label,
         icon = icon,
         testTag = "route/${route.name.lowercase()}",
     )

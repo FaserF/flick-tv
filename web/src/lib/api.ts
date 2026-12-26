@@ -1,8 +1,62 @@
+export type PresetId = "minimal_standalone" | "default" | "faserf_default";
+
 export interface HubHealth {
   status: string;
   service: string;
   features: Record<string, boolean>;
   upstreams: Record<string, { ok: boolean; status?: number; error?: string }>;
+}
+
+export interface SetupConfig {
+  ok?: boolean;
+  setup_completed: boolean;
+  instance_name: string;
+  preset?: PresetId;
+  default_locale: string;
+  multi_user_enabled?: boolean;
+  allow_local_auth?: boolean;
+  public_url?: string;
+  telegram_auth?: boolean;
+  local_auth?: boolean;
+  integrations?: Record<string, string>;
+  smarthome?: { entities?: Record<string, string> };
+}
+
+export interface ClientBootstrapPayload {
+  ok: boolean;
+  schema_version: number;
+  preset: PresetId;
+  instance_name: string;
+  default_locale: string;
+  capabilities: Record<string, boolean>;
+  client_defaults: {
+    common?: Record<string, unknown>;
+    web?: { hide_unavailable_features?: boolean };
+    [key: string]: unknown;
+  };
+  smarthome_entities: Record<string, string>;
+  automation_templates: Array<Record<string, unknown>>;
+  updated_at: number;
+}
+
+const HIDE_UNAVAILABLE_KEY = "shl.hideUnavailableFeatures";
+
+export function readHideUnavailable(): boolean {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem(HIDE_UNAVAILABLE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function writeHideUnavailable(value: boolean): void {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(HIDE_UNAVAILABLE_KEY, value ? "true" : "false");
+    }
+  } catch {
+    // Ignore storage errors in restricted contexts
+  }
 }
 
 function getTelegramInitData(): string {
@@ -46,6 +100,13 @@ export function isPreviewMode(): Promise<boolean> {
 }
 
 export const fetchHealth = () => apiJson<HubHealth>("/api/health");
+export const fetchSetupStatus = () => apiJson<SetupConfig>("/api/v1/setup");
+export const saveSetupConfig = (payload: Partial<SetupConfig> & { setup_completed?: boolean }) =>
+  apiJson<{ ok: boolean; config?: SetupConfig }>("/api/v1/setup", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+export const fetchClientBootstrap = () => apiJson<ClientBootstrapPayload>("/api/v1/client-bootstrap");
 export const fetchAgents = () => apiJson<unknown>("/api/agents");
 export const fetchUpdates = () => apiJson<unknown>("/api/updates/status");
 export const fetchBackups = () => apiJson<unknown>("/api/backups/list");

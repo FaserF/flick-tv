@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Generic starter bootstrap config for self-hosted Smart Home Launcher Hub.
+# Copy to ./data/import/server-config.yaml before starting the container.
+# On startup the server imports this file once, writes persistent state to /data,
+# and moves the file to ./data/import/processed/<name>.<timestamp>.imported.yaml.
+#
+# Never commit real passwords, API keys, or tokens — use ${ENV_VAR} references.
+
+schema_version: 1
+preset: default # minimal_standalone | default | faserf_default
+
+instance:
+  instance_name: "My Smart Home Hub"
+  default_locale: "en" # en | de
+  public_url: "https://YOUR_HUB_HOST"
+
+features:
+  media: true
+  hermes: false
+  webhooks: true
+  calls: false
+  finance: false
+  ocr: false
+  shop: false
+
+integrations:
+  home_assistant_url: "https://YOUR_HA_HOST:8123"
+  jellyfin_url: ""
+  seerr_url: ""
+  omniroute_url: ""
+  hermes_url: ""
+  # Optional secret references resolved from container environment variables:
+  home_assistant_token: "${HASS_TOKEN}"
+
+smarthome:
+  entities:
+    living_room_light: "light.living_room"
+    living_room_climate: "climate.living_room"
+    tv_remote: "remote.living_room_tv"
+    weather: "weather.home"
+  custom_integrations: []
+  systemd_allowlist: []
+
+client_defaults:
+  common:
+    active_preset: "default"
+    hide_unavailable_features: false
+    topic_prefix: "smarthome"
+    app_store_enabled: true
+  desktop:
+    omnidesk_enabled: false
+    lighting_room_profile: "living_room"
+  web:
+    hide_unavailable_features: false

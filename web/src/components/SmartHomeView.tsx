@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
-import { Archive, Download, Lightbulb, RefreshCw, Thermometer, Trash2, UploadCloud } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Archive, Download, Lightbulb, RefreshCw, Settings, Thermometer, Trash2, UploadCloud } from "lucide-react";
 import { useI18n } from "../i18n";
+import { fetchClientBootstrap } from "../lib/api";
 import { TvRemoteCard } from "./TvRemoteCard";
 import { HandoffActionButton } from "./handoff/HandoffActionButton";
 import type { UniversalHandoffPayload } from "../lib/handoffTypes";
@@ -22,19 +23,43 @@ import {
 interface EntityCardSpec {
   key: string;
   entityId: string;
-  labelKey: string;
+  label: string;
   kind: "toggle" | "sensor";
 }
 
-const DEFAULT_ENTITIES: EntityCardSpec[] = [
-  { key: "gaming_pc_power", entityId: "input_boolean.fabian_pc_strom", labelKey: "smarthome.entity_pc_power", kind: "toggle" },
-  { key: "power_watts", entityId: "sensor.shellypro3em_007007427c18_leistung", labelKey: "smarthome.entity_power_watts", kind: "sensor" },
-  { key: "weather_ebersberg", entityId: "weather.ebersberg_ebersberg", labelKey: "smarthome.entity_weather", kind: "sensor" },
-  { key: "washing_machine", entityId: "sensor.washing_machine_mode", labelKey: "smarthome.entity_washing", kind: "sensor" },
-  { key: "commute_s6", entityId: "sensor.zorneding_departures_via_starnberg_nord", labelKey: "smarthome.entity_commute", kind: "sensor" },
-];
+const KNOWN_LABEL_KEYS: Record<string, string> = {
+  living_room_light: "smarthome.entity_living_light",
+  desk_light: "smarthome.entity_desk_light",
+  living_room_climate: "smarthome.entity_climate",
+  primary_pc_power: "smarthome.entity_pc_power",
+  gaming_pc_power: "smarthome.entity_pc_power",
+  power_watts: "smarthome.entity_power_watts",
+  weather: "smarthome.entity_weather",
+  washing_machine: "smarthome.entity_washing",
+  commute: "smarthome.entity_commute",
+};
 
-export function SmartHomeView({ onHandoff }: { onHandoff?: (payload: UniversalHandoffPayload) => void } = {}) {
+const TOGGLE_DOMAINS = ["light.", "switch.", "input_boolean.", "fan.", "scene.", "script."];
+
+function humanizeKey(key: string): string {
+  return key.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function inferKind(entityId: string, stateValue?: string): "toggle" | "sensor" {
+  if (TOGGLE_DOMAINS.some((prefix) => entityId.startsWith(prefix))) return "toggle";
+  if (stateValue === "on" || stateValue === "off") return "toggle";
+  return "sensor";
+}
+
+export function SmartHomeView({
+  onHandoff,
+  onOpenSettings,
+  bootstrapEntities,
+}: {
+  onHandoff?: (payload: UniversalHandoffPayload) => void;
+  onOpenSettings?: () => void;
+  bootstrapEntities?: Record<string, string>;
+} = {}) {
   const { t } = useI18n();
   const [entityStates, setEntityStates] = useState<Record<string, string>>({});
   const [entityIds, setEntityIds] = useState<Record<string, string>>({});
@@ -42,32 +67,59 @@ export function SmartHomeView({ onHandoff }: { onHandoff?: (payload: UniversalHa
   const [targetTemp, setTargetTemp] = useState(21);
   const [backups, setBackups] = useState<BackupEntry[]>([]);
   const [updates, setUpdates] = useState<UpdateStatus | null>(null);
-  const [remoteEntity, setRemoteEntity] = useState("remote.smart_tv_pro");
+  const [remoteEntity, setRemoteEntity] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
-    const [ecoRes, backupsRes, updatesRes] = await Promise.allSettled([
+    const [ecoRes, bootRes, backupsRes, updatesRes] = await Promise.allSettled([
       fetchEcosystemSnapshot(),
+      fetchClientBootstrap(),
       listLauncherBackups("default"),
       fetchFleetUpdateStatus(),
     ]);
-    if (ecoRes.status === "fulfilled") {
-      setEntityStates(ecoRes.value.states ?? {});
-      setEntityIds(ecoRes.value.entities ?? {});
+    const bootMap =
+      bootRes.status === "fulfilled" && bootRes.value?.smarthome_entities
+        ? bootRes.value.smarthome_entities
+        : bootstrapEntities ?? {};
+    const ecoEntities = ecoRes.status === "fulfilled" ? (ecoRes.value.entities ?? {}) : {};
+    const ecoStates = ecoRes.status === "fulfilled" ? (ecoRes.value.states ?? {}) : {};
+    const mergedIds = { ...bootMap, ...ecoEntities };
+    setEntityIds(mergedIds);
+    setEntityStates(ecoStates);
+    const discoveredRemote = mergedIds.tv_remote || mergedIds.remote_entity || "";
+    if (discoveredRemote) {
+      setRemoteEntity((prev) => prev || discoveredRemote);
     }
     if (backupsRes.status === "fulfilled") setBackups(backupsRes.value);
     if (updatesRes.status === "fulfilled") setUpdates(updatesRes.value);
     setLoading(false);
-  }, []);
+  }, [bootstrapEntities]);
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
 
+  const dynamicEntities: EntityCardSpec[] = useMemo(() => {
+    const keys = Array.from(new Set([...Object.keys(entityIds), ...Object.keys(entityStates)]));
+    return keys
+      .filter((k) => k !== "tv_remote" && k !== "remote_entity")
+      .map((key) => {
+        const entityId = entityIds[key] ?? "";
+        const labelKey = KNOWN_LABEL_KEYS[key];
+        return {
+          key,
+          entityId,
+          label: labelKey ? t(labelKey) : humanizeKey(key),
+          kind: inferKind(entityId, entityStates[key]),
+        };
+      });
+  }, [entityIds, entityStates, t]);
+
   const handleToggle = async (key: string, fallbackId: string) => {
     const eid = entityIds[key] ?? fallbackId;
+    if (!eid) return;
     const prev = entityStates[key] ?? "off";
     setEntityStates((s) => ({ ...s, [key]: prev === "on" ? "off" : "on" }));
     try {
@@ -79,8 +131,10 @@ export function SmartHomeView({ onHandoff }: { onHandoff?: (payload: UniversalHa
 
   const handleBrightness = async (value: number) => {
     setBrightness(value);
+    const lightEntity = entityIds.living_room_light || entityIds.light;
+    if (!lightEntity) return;
     try {
-      await callSmartHomeService("light.living_room", "turn_on", { brightness_pct: value });
+      await callSmartHomeService(lightEntity, "turn_on", { brightness_pct: value });
     } catch {
       // Offline graceful degradation
     }
@@ -88,8 +142,10 @@ export function SmartHomeView({ onHandoff }: { onHandoff?: (payload: UniversalHa
 
   const handleTemp = async (value: number) => {
     setTargetTemp(value);
+    const climateEntity = entityIds.living_room_climate || entityIds.climate;
+    if (!climateEntity) return;
     try {
-      await callSmartHomeService("climate.living_room", "set_temperature", { temperature: value });
+      await callSmartHomeService(climateEntity, "set_temperature", { temperature: value });
     } catch {
       // Offline graceful degradation
     }
@@ -98,7 +154,7 @@ export function SmartHomeView({ onHandoff }: { onHandoff?: (payload: UniversalHa
   const handleRemote = async (cmd: string) => {
     setFeedback(t("smarthome.remote_sent", { cmd }));
     try {
-      await sendTvRemoteCommand(cmd, remoteEntity);
+      await sendTvRemoteCommand(cmd, remoteEntity || "remote.living_room_tv");
     } catch {
       // Keep confirmation unobtrusive when TV offline
     }
@@ -181,34 +237,50 @@ export function SmartHomeView({ onHandoff }: { onHandoff?: (payload: UniversalHa
           </h2>
 
           <div className="space-y-2">
-            {DEFAULT_ENTITIES.map((item) => {
-              const rawState = entityStates[item.key];
-              const isOn = rawState === "on";
-              return (
-                <div
-                  key={item.key}
-                  className="flex items-center justify-between rounded-xl border border-border bg-bg/60 px-3.5 py-2.5 text-xs"
-                >
-                  <span className="font-medium text-text">{t(item.labelKey)}</span>
-                  {item.kind === "toggle" ? (
-                    <button
-                      type="button"
-                      onClick={() => void handleToggle(item.key, item.entityId)}
-                      aria-label={`${t("smarthome.toggle")} ${t(item.labelKey)}`}
-                      className={`rounded-lg px-3 py-1 font-semibold transition ${
-                        isOn ? "bg-emerald-500 text-on-accent" : "border border-border bg-surface text-text-muted"
-                      }`}
-                    >
-                      {isOn ? t("smarthome.state_on") : t("smarthome.state_off")}
-                    </button>
-                  ) : (
-                    <span className="font-mono text-text-muted">
-                      {loading ? t("common.loading") : rawState || t("smarthome.state_unavailable")}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
+            {dynamicEntities.length === 0 && !loading ? (
+              <div className="rounded-xl border border-dashed border-border bg-bg/40 p-4 text-xs text-text-muted space-y-3">
+                <p>{t("smarthome.standalone_hint")}</p>
+                {onOpenSettings && (
+                  <button
+                    type="button"
+                    onClick={onOpenSettings}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 font-semibold text-on-accent hover:bg-sky-400"
+                  >
+                    <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t("smarthome.configure_ha")}
+                  </button>
+                )}
+              </div>
+            ) : (
+              dynamicEntities.map((item) => {
+                const rawState = entityStates[item.key];
+                const isOn = rawState === "on";
+                return (
+                  <div
+                    key={item.key}
+                    className="flex items-center justify-between rounded-xl border border-border bg-bg/60 px-3.5 py-2.5 text-xs"
+                  >
+                    <span className="font-medium text-text">{item.label}</span>
+                    {item.kind === "toggle" ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleToggle(item.key, item.entityId)}
+                        aria-label={`${t("smarthome.toggle")} ${item.label}`}
+                        className={`rounded-lg px-3 py-1 font-semibold transition ${
+                          isOn ? "bg-emerald-500 text-on-accent" : "border border-border bg-surface text-text-muted"
+                        }`}
+                      >
+                        {isOn ? t("smarthome.state_on") : t("smarthome.state_off")}
+                      </button>
+                    ) : (
+                      <span className="font-mono text-text-muted">
+                        {loading ? t("common.loading") : rawState || t("smarthome.state_unavailable")}
+                      </span>
+                    )}
+                  </div>
+                );
+              })
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-1">

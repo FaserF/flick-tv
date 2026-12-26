@@ -107,7 +107,7 @@ data class DesktopPreferences(
     val haUrl: String = "",
     val companionEnabled: Boolean = true,
     val companionPort: Int = 8765,
-    val lightingRoomProfile: String = "schlafzimmer",
+    val lightingRoomProfile: String = "living_room",
     val lightingLampsJson: String = "",
     val lightingMonitorIndex: Int = 0,
     val lightingCaptureMode: String = "media_only",
@@ -115,6 +115,10 @@ data class DesktopPreferences(
     val lightingNightMaxBrightness: Int = 45,
     val lightingAutoTurnOnDark: Boolean = true,
     val omnideskPort: Int = 17890,
+    val omnideskEnabled: Boolean = false,
+    val activePreset: String = "default",
+    val hideUnavailableFeatures: Boolean = false,
+    val setupCompleted: Boolean = false,
     val mqttHost: String = "",
     val mqttPort: Int = 1883,
     val mqttUsername: String = "",
@@ -149,6 +153,10 @@ data class DesktopPreferences(
         put("lightingNightMaxBrightness", lightingNightMaxBrightness)
         put("lightingAutoTurnOnDark", lightingAutoTurnOnDark)
         put("omnideskPort", omnideskPort)
+        put("omnideskEnabled", omnideskEnabled)
+        put("activePreset", activePreset)
+        put("hideUnavailableFeatures", hideUnavailableFeatures)
+        put("setupCompleted", setupCompleted)
         put("mqttHost", mqttHost)
         put("mqttPort", mqttPort)
         put("mqttUsername", mqttUsername)
@@ -186,7 +194,7 @@ data class DesktopPreferences(
                 haUrl = obj.optString("haUrl", ""),
                 companionEnabled = obj.optBoolean("companionEnabled", true),
                 companionPort = obj.optInt("companionPort", 8765).coerceIn(1, 65535),
-                lightingRoomProfile = obj.optString("lightingRoomProfile", "schlafzimmer").ifBlank { "schlafzimmer" },
+                lightingRoomProfile = normalizeRoomProfile(obj.optString("lightingRoomProfile", "living_room")),
                 lightingLampsJson = obj.optString("lightingLampsJson", ""),
                 lightingMonitorIndex = obj.optInt("lightingMonitorIndex", 0).coerceAtLeast(0),
                 lightingCaptureMode = obj.optString("lightingCaptureMode", "media_only").ifBlank { "media_only" },
@@ -194,6 +202,10 @@ data class DesktopPreferences(
                 lightingNightMaxBrightness = obj.optInt("lightingNightMaxBrightness", 45).coerceIn(15, 100),
                 lightingAutoTurnOnDark = obj.optBoolean("lightingAutoTurnOnDark", true),
                 omnideskPort = obj.optInt("omnideskPort", 17890).coerceIn(1, 65535),
+                omnideskEnabled = obj.optBoolean("omnideskEnabled", false),
+                activePreset = obj.optString("activePreset", "default").ifBlank { "default" },
+                hideUnavailableFeatures = obj.optBoolean("hideUnavailableFeatures", false),
+                setupCompleted = obj.optBoolean("setupCompleted", false),
                 mqttHost = obj.optString("mqttHost", ""),
                 mqttPort = obj.optInt("mqttPort", 1883).coerceIn(1, 65535),
                 mqttUsername = obj.optString("mqttUsername", ""),
@@ -206,6 +218,13 @@ data class DesktopPreferences(
                 autoMuteOnCall = obj.optBoolean("autoMuteOnCall", true),
                 mutedNotificationApps = mutedSet,
             )
+        }
+
+        internal fun normalizeRoomProfile(raw: String?): String = when (raw?.trim()?.lowercase()) {
+            "wohnzimmer", "living_room", "", null -> "living_room"
+            "schlafzimmer", "bedroom" -> "bedroom"
+            "custom" -> "custom"
+            else -> raw.trim().lowercase()
         }
     }
 }

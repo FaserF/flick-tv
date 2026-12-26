@@ -4,15 +4,10 @@ import {
   Compass,
   Disc3,
   Home,
-  LayoutGrid,
   Library,
   MoreHorizontal,
-  PhoneCall,
-  PlaySquare,
-  Puzzle,
   Radio,
   Search,
-  Settings,
   Share2,
   Tv,
 } from "lucide-react";
@@ -25,8 +20,10 @@ import {
 import { GlobalCommandPalette, type PaletteNavCommand } from "./components/GlobalCommandPalette";
 import { useI18n } from "./i18n";
 import { fetchHealth, type HubHealth } from "./lib/api";
+import { useBootstrapState } from "./lib/useBootstrapState";
 import { resolveInitialShellContext, type AppRouteId, type MediaSuiteTab } from "./lib/routeResolver";
 import { payloadFromActivity, resolveRouteFromPayload } from "./lib/appShellHelpers";
+import { buildSidebarNavGroups } from "./lib/appNavBuilder";
 import { applySpatialDepth, applyTheme, readStoredSpatialDepth, readStoredTheme, type ThemeMode } from "./lib/theme";
 import { useHandoffBus } from "./lib/useHandoffBus";
 import { useClipboardSync } from "./lib/useClipboardSync";
@@ -41,6 +38,7 @@ import { CommsView } from "./components/CommsView";
 import { SuiteAppsView } from "./components/miniapps/SuiteAppsView";
 import { AntigravityView } from "./components/AntigravityView";
 import { SettingsView } from "./components/SettingsView";
+import { SetupWizardModal } from "./components/SetupWizardModal";
 import { MoreNavigationSheet } from "./components/MoreNavigationSheet";
 import { HandoffPickerModal } from "./components/handoff/HandoffPickerModal";
 import { ActiveHandoffBar } from "./components/handoff/ActiveHandoffBar";
@@ -68,6 +66,22 @@ function AppShellInner() {
   const [shellMode] = useState(initialCtx.mode);
   const [theme, setTheme] = useState<ThemeMode>(readStoredTheme);
   const [health, setHealth] = useState<HubHealth | null>(null);
+  const refreshHealth = useCallback(() => {
+    fetchHealth().then(setHealth).catch(() => setHealth(null));
+  }, []);
+  const {
+    setupStatus,
+    bootstrap,
+    activePreset,
+    hideUnavailableFeatures,
+    showWizard,
+    openWizard,
+    closeWizard,
+    loadBootstrapState,
+    handleHideUnavailableChange,
+    handlePresetChange,
+    handleSetupCompleted,
+  } = useBootstrapState(refreshHealth);
   const [featureOverrides, setFeatureOverrides] = useState<Record<string, boolean>>({});
   const [pickerPayload, setPickerPayload] = useState<UniversalHandoffPayload | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -76,12 +90,11 @@ function AppShellInner() {
   useEffect(() => {
     applyTheme(readStoredTheme());
     applySpatialDepth(readStoredSpatialDepth());
-    fetchHealth().then(setHealth).catch(() => setHealth(null));
-    const id = window.setInterval(() => {
-      fetchHealth().then(setHealth).catch(() => setHealth(null));
-    }, 30000);
+    refreshHealth();
+    void loadBootstrapState();
+    const id = window.setInterval(refreshHealth, 30000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [loadBootstrapState, refreshHealth]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -161,39 +174,32 @@ function AppShellInner() {
   const commsEnabled = !(features?.calls === false && features?.webhooks === false);
   const appsEnabled = !(features?.finance === false && features?.ocr === false && features?.shop === false);
 
+  const routeRequirement = useMemo<Record<string, string | null>>(
+    () => ({
+      media: mediaEnabled ? null : t("nav.requires_media"),
+      hermes: hermesEnabled ? null : t("nav.requires_hermes"),
+      antigravity: appsEnabled ? null : t("nav.requires_apps"),
+      apps: appsEnabled ? null : t("nav.requires_apps"),
+      comms: commsEnabled ? null : t("nav.requires_comms"),
+    }),
+    [appsEnabled, commsEnabled, hermesEnabled, mediaEnabled, t],
+  );
+
   const navGroups: SidebarNavGroup<string>[] = useMemo(
-    () => [
-      ...(mediaEnabled
-        ? [
-            {
-              id: "media",
-              label: t("nav.media"),
-              items: [
-                { id: "media:discover", label: "Listen Now", icon: <Compass className="h-4 w-4" />, active: route === "media" && mediaTab === "discover", onClick: () => goMedia("discover") },
-                { id: "media:search", label: "Search", icon: <Search className="h-4 w-4" />, active: route === "media" && mediaTab === "search", onClick: () => goMedia("search") },
-                { id: "media:library", label: "Library", icon: <Library className="h-4 w-4" />, active: route === "media" && mediaTab === "library", onClick: () => goMedia("library") },
-                { id: "media:video", label: "Video", icon: <PlaySquare className="h-4 w-4" />, active: route === "media" && mediaTab === "video", onClick: () => goMedia("video") },
-                { id: "media:radio", label: "Live Radio", icon: <Radio className="h-4 w-4" />, active: route === "media" && mediaTab === "radio", onClick: () => goMedia("radio") },
-              ],
-            },
-          ]
-        : []),
-      {
-        id: "hub",
-        label: t("app.title"),
-        items: [
-          { id: "home", label: t("nav.home"), icon: <Home className="h-4 w-4" />, active: route === "home", onClick: () => setRoute("home") },
-          { id: "smarthome", label: t("nav.smarthome"), icon: <Tv className="h-4 w-4" />, active: route === "smarthome", onClick: () => setRoute("smarthome") },
-          ...(hermesEnabled ? [{ id: "hermes", label: t("nav.hermes"), icon: <Bot className="h-4 w-4" />, active: route === "hermes", onClick: () => setRoute("hermes") }] : []),
-          ...(appsEnabled ? [{ id: "antigravity", label: "Antigravity", icon: <Bot className="h-4 w-4" />, active: route === "antigravity", onClick: () => setRoute("antigravity") }] : []),
-          ...(appsEnabled ? [{ id: "apps", label: t("nav.apps"), icon: <LayoutGrid className="h-4 w-4" />, active: route === "apps", onClick: () => setRoute("apps") }] : []),
-          ...(commsEnabled ? [{ id: "comms", label: t("nav.comms"), icon: <PhoneCall className="h-4 w-4" />, active: route === "comms", onClick: () => setRoute("comms") }] : []),
-          { id: "plugins", label: t("nav.plugins"), icon: <Puzzle className="h-4 w-4" />, active: route === "plugins", onClick: () => setRoute("plugins") },
-          { id: "settings", label: t("nav.settings"), icon: <Settings className="h-4 w-4" />, active: route === "settings", onClick: () => setRoute("settings") },
-        ],
-      },
-    ],
-    [appsEnabled, commsEnabled, goMedia, hermesEnabled, mediaEnabled, mediaTab, route, t],
+    () =>
+      buildSidebarNavGroups({
+        t,
+        route,
+        mediaTab,
+        mediaEnabled,
+        hermesEnabled,
+        appsEnabled,
+        commsEnabled,
+        hideUnavailableFeatures,
+        setRoute,
+        goMedia,
+      }),
+    [appsEnabled, commsEnabled, goMedia, hermesEnabled, hideUnavailableFeatures, mediaEnabled, mediaTab, route, t],
   );
 
   const flatNavItems = useMemo(() => navGroups.flatMap((g) => g.items), [navGroups]);
@@ -259,19 +265,23 @@ function AppShellInner() {
   const hasTrack = mp.currentTrack !== null;
 
   useEffect(() => {
+    if (!hideUnavailableFeatures) return;
     const enabled =
       route === "home" ||
       route === "plugins" ||
       route === "smarthome" ||
       route === "settings" ||
+      route === "routines" ||
       (route === "media" && mediaEnabled) ||
       (route === "hermes" && hermesEnabled) ||
       (route === "comms" && commsEnabled) ||
-      (route === "apps" && appsEnabled);
+      ((route === "apps" || route === "antigravity") && appsEnabled);
     if (!enabled) {
       setRoute("home");
     }
-  }, [route, mediaEnabled, hermesEnabled, commsEnabled, appsEnabled]);
+  }, [route, mediaEnabled, hermesEnabled, commsEnabled, appsEnabled, hideUnavailableFeatures]);
+
+  const activeRequirement = routeRequirement[route] ?? null;
 
   return (
     <>
@@ -341,6 +351,18 @@ function AppShellInner() {
         bottomBar={hasTrack ? <MediaPlayerBar variant="bar" /> : undefined}
       >
         <div className="mx-auto w-full max-w-6xl space-y-6">
+          {activeRequirement && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-text">
+              <span>{t("nav.unavailable_banner", { requirement: activeRequirement })}</span>
+              <button
+                type="button"
+                onClick={() => setRoute("settings")}
+                className="rounded-xl bg-amber-500 px-3 py-1 font-semibold text-on-accent"
+              >
+                {t("nav.unavailable_action")}
+              </button>
+            </div>
+          )}
           {route === "home" && <OverviewView health={mergedHealth} onNavigate={setRoute} onHandoff={openHandoffPicker} />}
           {route === "media" && (
             <MediaView
@@ -353,7 +375,13 @@ function AppShellInner() {
           {route === "apps" && <SuiteAppsView onNavigate={setRoute} onHandoff={openHandoffPicker} />}
           {route === "antigravity" && <AntigravityView onHandoff={openHandoffPicker} />}
           {route === "plugins" && <PluginsSyncView onHandoff={openHandoffPicker} />}
-          {route === "smarthome" && <SmartHomeView onHandoff={openHandoffPicker} />}
+          {route === "smarthome" && (
+            <SmartHomeView
+              onHandoff={openHandoffPicker}
+              onOpenSettings={() => setRoute("settings")}
+              bootstrapEntities={bootstrap?.smarthome_entities}
+            />
+          )}
           {route === "routines" && <RoutineStudioView />}
           {route === "hermes" && <HermesView onHandoff={openHandoffPicker} />}
           {route === "comms" && <CommsView health={mergedHealth} onHandoff={openHandoffPicker} />}
@@ -363,6 +391,11 @@ function AppShellInner() {
               featureOverrides={featureOverrides}
               onFeatureChange={(id, enabled) => setFeatureOverrides((prev) => ({ ...prev, [id]: enabled }))}
               onOpenPlugins={() => setRoute("plugins")}
+              activePreset={activePreset}
+              hideUnavailableFeatures={hideUnavailableFeatures}
+              onPresetChange={(p) => void handlePresetChange(p)}
+              onHideUnavailableChange={handleHideUnavailableChange}
+              onOpenSetupWizard={openWizard}
             />
           )}
 
@@ -432,6 +465,12 @@ function AppShellInner() {
       <MediaRightDrawer />
       <MediaCastModal />
       <ShortcutsModal open={mp.shortcutsOpen} onClose={() => mp.setShortcutsOpen(false)} />
+      <SetupWizardModal
+        open={showWizard}
+        initialConfig={setupStatus ?? { preset: activePreset }}
+        onClose={closeWizard}
+        onCompleted={handleSetupCompleted}
+      />
     </>
   );
 }
