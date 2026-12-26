@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib.metadata
 import json
+import logging
 import os
 import platform
 import shutil
@@ -18,6 +19,7 @@ from fastapi import APIRouter, Depends
 
 from server.config import get_app_identity, get_feature_flags
 
+_LOGGER = logging.getLogger(__name__)
 _START_MONOTONIC = time.monotonic()
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _STATS_FILE = _REPO_ROOT / "web" / "src" / "assets" / "project_stats.json"
@@ -40,8 +42,8 @@ def _resolve_commit_id() -> str:
             sha = str(data.get("commit_id") or "").strip()
             if sha and sha != "unknown":
                 return sha[:7]
-        except (OSError, json.JSONDecodeError):
-            pass
+        except (OSError, json.JSONDecodeError) as exc:
+            _LOGGER.debug("Ignoring unreadable stats file %s: %s", _STATS_FILE, exc)
     try:
         res = subprocess.run(
             ["git", "rev-parse", "--short", "HEAD"],
