@@ -275,6 +275,14 @@ def validate_plugin_bundle(
     schema = cfg.get("schema") if isinstance(cfg.get("schema"), dict) else {}
     if set(options.keys()) != set(schema.keys()):
         errors.append(f"{slug}/config.yaml: options keys {sorted(options)} != schema keys {sorted(schema)}")
+    schema_type_re = re.compile(
+        r"^(?:bool|str|url|password|int|float|(?:int|float)\(\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*\)|list\(\s*[^)]+\s*\))\??$",
+        re.IGNORECASE,
+    )
+    for skey, sspec in schema.items():
+        sval = str(sspec).strip()
+        if not schema_type_re.match(sval):
+            errors.append(f"{slug}/config.yaml: invalid schema type '{sval}' for '{skey}' (see PluginYamlParser)")
     if isinstance(cfg.get("default_enabled"), bool) and isinstance(options.get("enabled"), bool):
         if cfg["default_enabled"] != options["enabled"]:
             errors.append(

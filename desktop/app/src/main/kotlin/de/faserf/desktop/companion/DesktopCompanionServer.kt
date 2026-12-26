@@ -85,9 +85,9 @@ class DesktopCompanionServer(
     private var serverExecutor: ExecutorService? = null
     private var wsRouter: CompanionWsRouter? = null
     private var jmdns: JmDNS? = null
-    @Volatile private var activePin: String = rotatePin()
     private val failedPinAttempts = AtomicInteger(0)
     private val pinLockoutUntilMs = AtomicLong(0L)
+    @Volatile private var activePin: String = rotatePin()
     @Volatile var nativeHaConnected: Boolean = false
     @Volatile var boundPort: Int = port
         private set

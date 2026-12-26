@@ -97,6 +97,7 @@ class DesktopCompanionTest {
             deviceId = "win-test-2",
             deviceName = "Test PC",
             onSystemAction = { action, _ -> JSONObject().put("ok", true).put("action", action) },
+            approvalTokenVerifier = { it == "tg-approved-token-1" },
         )
         val pin = srv.rotatePin()
         srv.start()
@@ -109,13 +110,22 @@ class DesktopCompanionTest {
             pairConn.outputStream.use { it.write(JSONObject().put("pin", pin).toString().toByteArray()) }
             val token = JSONObject(pairConn.inputStream.bufferedReader().readText()).getString("token")
 
+            val spoofedSys = (URI("http://127.0.0.1:$freePort/api/v1/system/play_pause").toURL().openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Content-Type", "application/json")
+            }
+            spoofedSys.outputStream.use { it.write("""{"telegram_approved":true}""".toByteArray()) }
+            assertEquals(403, spoofedSys.responseCode)
+
             val okSys = (URI("http://127.0.0.1:$freePort/api/v1/system/play_pause").toURL().openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 doOutput = true
                 setRequestProperty("Authorization", "Bearer $token")
                 setRequestProperty("Content-Type", "application/json")
             }
-            okSys.outputStream.use { it.write("""{"telegram_approved":true}""".toByteArray()) }
+            okSys.outputStream.use { it.write("""{"approval_token":"tg-approved-token-1"}""".toByteArray()) }
             assertEquals(200, okSys.responseCode)
         } finally {
             srv.stop()

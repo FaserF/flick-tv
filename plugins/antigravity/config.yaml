@@ -58,6 +58,6 @@ schema:
   companion_ai_quips_enabled: bool
   proactive_alerts_enabled: bool
   local_android_node_enabled: bool
-  default_mode: string
-  relay_fallback: string
+  default_mode: list(standard|plan|fswarm|swarm-review|deep-sharded|goal|relay-omniroute|relay-agx|relay-paseo)
+  relay_fallback: list(off|omniroute|agx|paseo)
 secrets: []

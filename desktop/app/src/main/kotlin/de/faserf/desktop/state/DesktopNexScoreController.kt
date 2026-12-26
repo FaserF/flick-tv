@@ -393,13 +393,20 @@ class DesktopNexScoreController(
     fun selectGamificationPlayer(playerId: String) { ensureGamificationProfile(playerId); _state.update { it.copy(gamificationSelectedPlayerId = playerId) }; refreshGamificationLeaderboard(_state.value.gamificationLeaderboardMode) }
     fun setPlayerGamificationPreferences(playerId: String, gamificationOptIn: Boolean, leaderboardOptIn: Boolean) {
         val p = ensureGamificationProfile(playerId).copy(gamificationOptedIn = gamificationOptIn, leaderboardOptedIn = leaderboardOptIn)
-        _state.update { it.copy(gamificationProfiles = it.gamificationProfiles + (playerId to p)) }; refreshGamificationLeaderboard(_state.value.gamificationLeaderboardMode); saveToDisk()
+        _state.update {
+            val active = activePlayerIds()
+            val nextSelected = if (it.gamificationSelectedPlayerId.isBlank() || it.gamificationSelectedPlayerId !in active) playerId else it.gamificationSelectedPlayerId
+            it.copy(gamificationSelectedPlayerId = nextSelected, gamificationProfiles = it.gamificationProfiles + (playerId to p))
+        }
+        refreshGamificationLeaderboard(_state.value.gamificationLeaderboardMode); saveToDisk()
     }
     fun selectPlayerTitle(playerId: String, titleId: String) { val p = ensureGamificationProfile(playerId); if (titleId in p.unlockedTitles) { _state.update { it.copy(gamificationProfiles = it.gamificationProfiles + (playerId to p.copy(selectedTitleId = titleId))) }; saveToDisk() } }
     fun selectPlayerFrame(playerId: String, frameId: String) { val p = ensureGamificationProfile(playerId); if (frameId in p.unlockedFrames) { _state.update { it.copy(gamificationProfiles = it.gamificationProfiles + (playerId to p.copy(selectedFrameId = frameId))) }; saveToDisk() } }
     fun refreshGamificationLeaderboard(mode: String = _state.value.gamificationLeaderboardMode) {
-        val reqId = _state.value.gamificationSelectedPlayerId.ifBlank { activePlayerIds().first() }
-        val req = _state.value.gamificationProfiles[reqId] ?: PlayerGamificationProfile(reqId, playerName(reqId))
+        val cur = _state.value
+        val active = activePlayerIds()
+        val reqId = cur.gamificationSelectedPlayerId.takeIf { it.isNotBlank() && (it in cur.gamificationProfiles || it in active) } ?: active.first()
+        val req = cur.gamificationProfiles[reqId] ?: PlayerGamificationProfile(reqId, playerName(reqId))
         _state.update { it.copy(gamificationLeaderboardMode = mode, gamificationLeaderboard = runCatching { gamificationEngine.buildLeaderboard(mode, req, it.gamificationProfiles.values.toList()) }.getOrNull()) }
     }
     fun retroactiveBackfillGamification() {
