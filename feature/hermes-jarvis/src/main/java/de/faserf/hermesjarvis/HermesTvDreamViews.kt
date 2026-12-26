@@ -311,8 +311,8 @@ internal fun Context.renderDreamIntelligence(
     settings: TvDreamSettings,
     intelligence: TvDreamIntelligence,
     vis: DreamLayerVisibility,
-    deckIdx: Int,
-    kpiPage: Int,
+    stage: de.faserf.notify.feed.ScreensaverStageSelection,
+    rotationIndex: Int,
     scenario: String = "ambient",
 ) {
     val showWeather = settings.showWeather && intelligence.weatherFormatted.isNotBlank()
@@ -359,6 +359,7 @@ internal fun Context.renderDreamIntelligence(
     ui.warningChip.visibility = if (vis.showAmbientExtras && intelligence.warning.isNotBlank()) View.VISIBLE else View.GONE
 
     if (vis.showAmbientExtras) {
+        val statusLabels = stage.statusPills.map { it.label }.ifEmpty { intelligence.kpis.take(3) }
         when (scenario) {
             "night-clock" -> {
                 ui.insightsRow.visibility = View.GONE
@@ -366,22 +367,15 @@ internal fun Context.renderDreamIntelligence(
             }
             "media" -> {
                 ui.insightsRow.visibility = View.GONE
-                renderDreamKpis(ui.kpiStripRow, intelligence.kpis, kpiPage)
+                renderDreamKpis(ui.kpiStripRow, statusLabels, 0)
             }
             "energy" -> {
                 renderDreamEnergyBody(ui.insightsRow, intelligence)
-                renderDreamKpis(ui.kpiStripRow, intelligence.kpis, kpiPage)
-            }
-            "news" -> {
-                renderDreamInsights(ui.insightsRow, intelligence.insights, deckIdx, maxVisible = 3)
-                renderDreamKpis(ui.kpiStripRow, intelligence.kpis, kpiPage)
+                renderDreamKpis(ui.kpiStripRow, statusLabels, 0)
             }
             else -> {
-                val list = if (scenario == "morning" && intelligence.commuteStatus.isNotBlank()) {
-                    listOf(TvDreamInsightCard("COMMUTE", "🚆", intelligence.commuteStatus, "Morning transit update", "#38BDF8")) + intelligence.insights
-                } else intelligence.insights
-                renderDreamInsights(ui.insightsRow, list, deckIdx)
-                renderDreamKpis(ui.kpiStripRow, intelligence.kpis, kpiPage)
+                renderDreamSpotlightStage(ui.insightsRow, stage, rotationIndex)
+                renderDreamKpis(ui.kpiStripRow, statusLabels, 0)
             }
         }
         ui.wallpaperCreditTv.visibility = if (ui.wallpaperCreditTv.text.isNotBlank()) View.VISIBLE else View.GONE

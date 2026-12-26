@@ -125,7 +125,7 @@ fun SmartFeedHeroRow(
     LaunchedEffect(lifecycleOwner, shouldRotate, activeCard.id, rotateSeconds, cards.size) {
         progressAnim.snapTo(0f)
         if (!shouldRotate) return@LaunchedEffect
-        val dwellMultiplier = if (activeCard.id == "ha_alert" || activeCard.iconKey == "alert") 2 else 1
+        val dwellMultiplier = if (activeCard.id == "ha_alert" || activeCard.iconKey == "alert" || activeCard.dwellMultiplier > 1f) 2 else 1
         val durationMs = rotateSeconds.coerceIn(5, 120) * 1_000 * dwellMultiplier
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             progressAnim.animateTo(

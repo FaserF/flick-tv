@@ -77,6 +77,18 @@ All settings are exposed in **Settings → Media & Screensaver**, **Phone Settin
 - **Multi-Calendar**: Aggregates all non-utility `calendar.*` entities (filtering out workday/holiday sensors) with time range, location, description, and upcoming events.
 - **Integrations**: Displays real contextual metrics (e.g., `WAN: Online`, `Clients: 14`) instead of generic `"X/Y active"` counters.
 
+## Unified Dual-Engine Screensaver & Notification Architecture
+
+Both the **Home Assistant Ambient Card (`ha-smarthome-launcher`)** and the **Native Android TV Fallback (`HermesTvDreamService`)** share the canonical contracts centralized in `FaserF/repo-template`:
+
+- **Unified Notification Inbox (`UnifiedNotificationInbox` / `LauncherNotificationHub`)**: Coalesces HA WS notices, MQTT HUD alerts, ntfy wake envelopes, live appliance timers, and camera events into one persistent inbox with bi-directional dismiss/snooze sync across Overlay, `NotificationCenterDrawer`, `SmartFeedHeroRow`, Phone `SmartSpace`, and both Screensavers.
+- **Instant Native-First Startup (No Skeleton Flash)**: `HermesTvDreamService` renders the full Native Liquid-Glass Screensaver at `0 ms` from the live inbox + cached snapshot/wallpaper while loading the HA WebView invisibly, then crossfades 1:1 once `faserf-ambient-ready` fires.
+- **Adaptive 1-to-2 Liquid-Glass Spotlight**: Defaults to 1 curated spotlight card + max 3 quiet status pills (with optional subtle fleet pill when tasks are active; non-critical DevOps spam suppressed). Splits into 2 cards only when an urgent/live timer or camera alert is pinned alongside rotating ambient cards.
+- **Living-Room Privacy & Quiet-Hours Guard**: Messaging topics redact raw text on shared TV screens (`living_room_chat_privacy = true`). During active Cinema playback or Night/DND, non-critical pop-up overlays queue silently in the inbox while urgent/critical alerts still break through.
+- **D-Pad Peek Controls**: `DPAD_LEFT` / `DPAD_RIGHT` steps spotlight cards manually (pausing auto-rotate for 20s); `DPAD_CENTER` dismisses/triggers the active notice card; `BACK` / `HOME` / other keys exit cleanly.
+
+---
+
 ## Related Documentation
 
 - [Native Android Capabilities](native-android-capabilities.md) — All DreamServices, Live Wallpaper, QS Tiles & Glance Widgets

@@ -151,6 +151,17 @@ internal object HermesTvDreamSnapshotParser {
                 }
             }
         }
+        json.optJSONArray("active_notices")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val n = arr.optJSONObject(i) ?: continue
+                runCatching {
+                    de.faserf.common.notify.LauncherNotificationHub.upsert(
+                        de.faserf.notify.NotificationEnvelope.fromJson(n),
+                        origin = de.faserf.notify.inbox.UnifiedNotificationInbox.ORIGIN_HA,
+                    )
+                }
+            }
+        }
         val extraAlerts = buildList {
             json.optJSONArray("alerts")?.let { arr ->
                 for (i in 0 until minOf(arr.length(), 3)) {

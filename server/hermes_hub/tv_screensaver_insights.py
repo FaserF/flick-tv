@@ -198,20 +198,17 @@ def build_screensaver_insights_and_kpis(
             }
         )
 
-    if summary_bullets or paseo_running > 0 or containers_down > 0:
+    if containers_down > 0:
         insights.append(
             {
-                "category": "FLEET WARNUNG" if containers_down > 0 else "HERMES & FLEET",
-                "icon": "🚨" if containers_down > 0 else "🤖",
-                "title": f"{containers_down} Container offline • {headline[:70]}" if containers_down > 0 else headline,
-                "subtitle": summary_bullets[0]
-                if summary_bullets
-                else f"{paseo_running} Coding-Agents aktiv • {containers_up}/{containers_total} Container",
-                "accent": "#EF4444" if containers_down > 0 else "#A855F7",
-                "accent_hex": "#EF4444" if containers_down > 0 else "#A855F7",
-                "qr_url": "http://127.0.0.1:8090"
-                if containers_down > 0
-                else "https://hub.example.com",
+                "category": "FLEET CRITICAL",
+                "icon": "🚨",
+                "title": f"{containers_down} Container offline • {headline[:70]}",
+                "subtitle": summary_bullets[0] if summary_bullets else f"{containers_up}/{containers_total} Container online",
+                "triage_tier": "critical",
+                "accent": "#EF4444",
+                "accent_hex": "#EF4444",
+                "qr_url": "https://hub.example.com",
             }
         )
 
@@ -219,20 +216,17 @@ def build_screensaver_insights_and_kpis(
     s6_short_kpi = (
         f"🚆 S6 {next_m['time']} ({'+' + str(next_m['delay']) + 'm' if next_m['delay'] > 0 else 'Pünktlich'})"
         if next_m
-        else "🚆 S6 nach Fahrplan"
+        else ""
     )
-    kpis: list[str] = [
-        f"⚡ {power_str}",
-        f"💡 {lights_label}",
-        s6_short_kpi,
-        f"🐳 {containers_up}/{containers_total} Docker",
-        f"🤖 {paseo_running} Tasks" if paseo_running > 0 else "🤖 Systeme bereit",
-        f"📡 {devices_online}/{devices_total} Nodes",
-    ]
+    kpis: list[str] = [p for p in (f"⚡ {power_str}", f"💡 {lights_label}", s6_short_kpi) if p]
     if media_playing:
         kpis.insert(0, f"🎵 {media_playing[0]}")
-    if appliances:
-        kpis.extend(appliances[:2])
+    kpis = kpis[:3]
+    fleet_pill = (
+        f"🤖 {paseo_running} active"
+        if paseo_running > 0
+        else (f"🚨 {containers_down} down" if containers_down > 0 else "")
+    )
 
     counts = {
         "lights_count": lights_count,
@@ -242,5 +236,6 @@ def build_screensaver_insights_and_kpis(
         "cron_jobs": cron_jobs,
         "devices_online": devices_online,
         "devices_total": devices_total,
+        "fleet_pill": fleet_pill,
     }
     return insights, kpis, counts

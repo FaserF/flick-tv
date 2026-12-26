@@ -73,6 +73,15 @@ class EcosystemConfigStore(context: Context) {
         haScreensaverPath = prefs.getString("ha_screensaver_path", "") ?: "",
         useHaWebViewDream = prefs.getBoolean("use_ha_webview_dream", true),
         spatialDepthMode = de.faserf.tokens.SpatialDepthMode.fromWire(prefs.getString("spatial_depth_mode", "subtle")).wireValue,
+        screensaverShowNotifications = prefs.getBoolean("show_notifications", true),
+        screensaverShowAiBriefing = prefs.getBoolean("show_ai_briefing", true),
+        screensaverShowAppliances = prefs.getBoolean("show_appliances", true),
+        screensaverShowTransit = prefs.getBoolean("show_transit", true),
+        screensaverShowCalendar = prefs.getBoolean("show_calendar", true),
+        screensaverShowNews = prefs.getBoolean("show_news", true),
+        screensaverShowMediaPicks = prefs.getBoolean("show_media_picks", true),
+        screensaverShowFleetPill = prefs.getBoolean("show_fleet_pill", true),
+        livingRoomChatPrivacy = prefs.getBoolean("living_room_chat_privacy", true),
         mediaHubUrl = prefs.getString("media_hub_url", "") ?: "",
         mediaHubPublicUrl = prefs.getString("media_hub_public_url", "") ?: "",
         mediaHubToken = prefs.getString("media_hub_token", "") ?: "",
@@ -239,6 +248,15 @@ class EcosystemConfigStore(context: Context) {
             .putString("ha_screensaver_path", next.haScreensaverPath)
             .putBoolean("use_ha_webview_dream", next.useHaWebViewDream)
             .putString("spatial_depth_mode", de.faserf.tokens.SpatialDepthMode.fromWire(next.spatialDepthMode).wireValue)
+            .putBoolean("show_notifications", next.screensaverShowNotifications)
+            .putBoolean("show_ai_briefing", next.screensaverShowAiBriefing)
+            .putBoolean("show_appliances", next.screensaverShowAppliances)
+            .putBoolean("show_transit", next.screensaverShowTransit)
+            .putBoolean("show_calendar", next.screensaverShowCalendar)
+            .putBoolean("show_news", next.screensaverShowNews)
+            .putBoolean("show_media_picks", next.screensaverShowMediaPicks)
+            .putBoolean("show_fleet_pill", next.screensaverShowFleetPill)
+            .putBoolean("living_room_chat_privacy", next.livingRoomChatPrivacy)
             .putString("media_hub_url", next.mediaHubUrl.trimEnd('/'))
             .putString("media_hub_public_url", next.mediaHubPublicUrl.trimEnd('/'))
             .putString("media_hub_token", next.mediaHubToken)

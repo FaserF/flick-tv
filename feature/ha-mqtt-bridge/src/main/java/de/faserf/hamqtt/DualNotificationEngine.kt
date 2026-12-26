@@ -71,6 +71,7 @@ class DualNotificationEngine(
         val dismissId = payload.optString("dismiss_id").trim()
         if (dismissId.isNotBlank()) {
             dismissById(dismissId)
+            de.faserf.common.notify.LauncherNotificationHub.dismiss(dismissId, origin = de.faserf.notify.inbox.UnifiedNotificationInbox.ORIGIN_HUB)
             if (payload.optString("title").isBlank() && payload.optString("message").isBlank()) return
         }
         val id = payload.optString("replace_tag")
@@ -88,14 +89,18 @@ class DualNotificationEngine(
         val position = payload.optString("position", "top_end")
         val mediaUrl = payload.optString("media_url").trim()
         val postSystem = payload.optBoolean("post_system_notification", true)
+        de.faserf.common.notify.LauncherNotificationHub.ensureInitialized(context)
+        val env = de.faserf.notify.NotificationEnvelope.fromJson(payload)
+        de.faserf.common.notify.LauncherNotificationHub.upsert(env, origin = de.faserf.notify.inbox.UnifiedNotificationInbox.ORIGIN_HUB)
+        val allowOverlay = de.faserf.common.notify.LauncherNotificationHub.shouldShowOverlay(env)
         val actions = parseActions(payload.optJSONArray("actions")).ifEmpty {
             listOf("fb:up" to "👍 OK", "fb:snooze_2h" to "⏰ 2h", "dismiss" to "Schließen")
         }
 
-        if (postSystem) {
+        if (postSystem && allowOverlay) {
             postSystemNotification(id, title, message, badge, payload.optString("channel", CHANNEL_ALERTS))
         }
-        if (Settings.canDrawOverlays(context)) {
+        if (allowOverlay && Settings.canDrawOverlays(context)) {
             showOverlay(id, threadId, title, message, details, occurrenceCount, badge, accentHex, mediaUrl, position, durationMs, actions)
         }
     }

@@ -72,13 +72,30 @@ class NotificationController internal constructor(
         }
     }
 
+    internal fun postEnvelope(envelope: de.faserf.notify.NotificationEnvelope, imageUrl: String? = null) {
+        post(UnifiedNoticeMapper.fromEnvelope(envelope), imageUrl)
+    }
+
     internal fun post(notice: TvNotice, imageUrl: String? = null) {
         val loading = imageUrl?.let { NoticePhoto.Loading() }
         val sanitized = NoticePolicy.sanitize(if (loading == null) notice else notice.copy(photo = loading)) ?: return
+        if (sanitized.clearNotification) {
+            dismiss(sanitized.dismissId.ifBlank { sanitized.id })
+            return
+        }
         val eyeCare = (context as? app.flick.tv.FlickApplication)?.ecosystem?.eyeCare
         val hasCamera = sanitized.actions.any { it.camera != null }
         val snoozeTopic = if (sanitized.persistent || hasCamera) "" else "ha_notices"
         if (snoozeTopic.isNotEmpty() && eyeCare?.snoozeLedger?.isTierTopicSnoozed(snoozeTopic, isUrgentOrCritical = false) == true) {
+            return
+        }
+        if (sanitized.dismissId.isNotBlank()) {
+            dismiss(sanitized.dismissId)
+        }
+        de.faserf.common.notify.LauncherNotificationHub.ensureInitialized(context)
+        val env = UnifiedNoticeMapper.toEnvelope(sanitized, topic = "smarthome", imageUrl = imageUrl)
+        de.faserf.common.notify.LauncherNotificationHub.upsert(env, origin = de.faserf.notify.inbox.UnifiedNotificationInbox.ORIGIN_HA)
+        if (!de.faserf.common.notify.LauncherNotificationHub.shouldShowOverlay(env)) {
             return
         }
         scope.launch(Dispatchers.Main.immediate) {
@@ -116,6 +133,7 @@ class NotificationController internal constructor(
     }
 
     fun dismiss(id: String) {
+        de.faserf.common.notify.LauncherNotificationHub.dismiss(id)
         scope.launch(Dispatchers.Main.immediate) {
             val active = queue.current?.id == id
             removeNotice(id)
@@ -123,7 +141,10 @@ class NotificationController internal constructor(
         }
     }
 
-    fun dismissAll() = clearNotices(includeLauncherCamera = true)
+    fun dismissAll() {
+        de.faserf.common.notify.LauncherNotificationHub.dismissAll()
+        clearNotices(includeLauncherCamera = true)
+    }
 
     internal fun dismissNotifications() = clearNotices(includeLauncherCamera = false)
 

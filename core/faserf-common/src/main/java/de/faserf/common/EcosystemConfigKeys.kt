@@ -157,6 +157,15 @@ object EcosystemConfigKeys {
         "ha_screensaver_path" -> c.haScreensaverPath
         "use_ha_webview_dream" -> c.useHaWebViewDream
         "spatial_depth_mode" -> c.spatialDepthMode
+        "show_notifications" -> c.screensaverShowNotifications
+        "show_ai_briefing" -> c.screensaverShowAiBriefing
+        "show_appliances" -> c.screensaverShowAppliances
+        "show_transit" -> c.screensaverShowTransit
+        "show_calendar" -> c.screensaverShowCalendar
+        "show_news" -> c.screensaverShowNews
+        "show_media_picks" -> c.screensaverShowMediaPicks
+        "show_fleet_pill" -> c.screensaverShowFleetPill
+        "living_room_chat_privacy" -> c.livingRoomChatPrivacy
         "media_hub_url" -> c.mediaHubUrl
         "media_hub_public_url" -> c.mediaHubPublicUrl
         "media_hub_token" -> c.mediaHubToken

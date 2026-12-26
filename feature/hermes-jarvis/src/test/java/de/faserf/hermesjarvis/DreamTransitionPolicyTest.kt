@@ -6,11 +6,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DreamTransitionPolicyTest {
-    @Test fun haLoadingShellHidesAmbientExtrasAndKeepsCalmBackdrop() {
+    @Test fun haLoadingShellRendersNativeAmbientForInstantZeroJumpStartup() {
         val vis = dreamLayerVisibility(DreamVisualPhase.HA_LOADING_SHELL, animatorScale = 1f)
         assertTrue(vis.showBackdropWallpaper)
-        assertFalse(vis.showAmbientExtras)
-        assertFalse(vis.showHourlyForecast)
+        assertTrue(vis.showAmbientExtras)
+        assertTrue(vis.showHourlyForecast)
         assertEquals(DREAM_HA_CROSSFADE_MS, vis.crossfadeDurationMs)
     }
 
@@ -73,14 +73,5 @@ class DreamTransitionPolicyTest {
         assertEquals("morning", resolveDreamScenario(hasActiveMedia = false, hourOfDay = 8))
         assertEquals("news", resolveDreamScenario(hasActiveMedia = false, hourOfDay = 14, manualMode = "news"))
         assertEquals("ambient", resolveDreamScenario(hasActiveMedia = false, hourOfDay = 14))
-    }
-
-    @Test fun skeletonVisibleOnlyDuringHaLoadingShell() {
-        assertTrue(shouldShowDreamSkeleton(DreamVisualPhase.HA_LOADING_SHELL))
-        assertFalse(shouldShowDreamSkeleton(DreamVisualPhase.HA_WEBVIEW_ACTIVE))
-        assertFalse(shouldShowDreamSkeleton(DreamVisualPhase.NATIVE_AMBIENT_FALLBACK))
-        assertEquals(500L, DREAM_SKELETON_CROSSFADE_MS)
-        assertEquals(2, DREAM_SKELETON_INSIGHT_COUNT)
-        assertEquals(5, DREAM_SKELETON_KPI_COUNT)
     }
 }

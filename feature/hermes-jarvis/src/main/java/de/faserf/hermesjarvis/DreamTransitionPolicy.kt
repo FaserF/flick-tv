@@ -27,8 +27,8 @@ internal fun dreamLayerVisibility(
     return when (phase) {
         DreamVisualPhase.HA_LOADING_SHELL -> DreamLayerVisibility(
             showBackdropWallpaper = true,
-            showAmbientExtras = false,
-            showHourlyForecast = false,
+            showAmbientExtras = true,
+            showHourlyForecast = true,
             crossfadeDurationMs = if (animate) DREAM_HA_CROSSFADE_MS else 0L,
         )
         DreamVisualPhase.HA_WEBVIEW_ACTIVE -> DreamLayerVisibility(

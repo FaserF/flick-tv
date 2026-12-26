@@ -233,6 +233,24 @@ async def _compute_tv_screensaver_payload(
         pc_on=pc_on,
     )
 
+    active_notices: list[dict[str, Any]] = []
+    try:
+        from .telegram_notify_state import _SENT_NOTIFICATIONS
+
+        for rec in list(_SENT_NOTIFICATIONS.values())[:10]:
+            if isinstance(rec, dict) and (rec.get("title") or rec.get("body")):
+                active_notices.append(
+                    {
+                        "id": str(rec.get("notice_id") or rec.get("tag") or "hub"),
+                        "topic": str(rec.get("topic") or "assistant"),
+                        "triage_tier": str(rec.get("triage_tier") or "normal"),
+                        "title": str(rec.get("title") or ""),
+                        "message": str(rec.get("body") or ""),
+                    }
+                )
+    except (ImportError, AttributeError, KeyError, TypeError, ValueError) as exc:
+        log.debug("Active notices screensaver enrich skipped: %s", exc)
+
     raw_depth = str(os.getenv("TV_SCREENSAVER_SPATIAL_DEPTH", "subtle")).strip().lower()
     if raw_depth in ("none", "false", "0"):
         spatial_depth = "off"
@@ -242,6 +260,11 @@ async def _compute_tv_screensaver_payload(
         spatial_depth = raw_depth
     else:
         spatial_depth = "subtle"
+
+    fleet_pill = str(counts.get("fleet_pill") or "")
+    spotlight_pills = list(kpis)
+    if fleet_pill and fleet_pill not in spotlight_pills:
+        spotlight_pills.append(fleet_pill)
 
     return {
         "ok": True,
@@ -264,6 +287,13 @@ async def _compute_tv_screensaver_payload(
             "gaming_pc_on": pc_on,
         },
         "appliances": appliance_cards,
+        "active_notices": active_notices,
+        "fleet_pill": fleet_pill,
+        "spotlight_stage": {
+            "items": insights,
+            "status_pills": spotlight_pills[:3],
+            "has_pinned_alert": any(str(i.get("triage_tier") or "") in ("urgent", "critical") for i in insights),
+        },
         "autopilot": {
             "mode": "active",
             "label": "Autopilot",

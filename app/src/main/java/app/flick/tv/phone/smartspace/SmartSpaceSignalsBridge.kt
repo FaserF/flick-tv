@@ -151,6 +151,17 @@ object SmartSpaceSignalsBridge {
                 isWarning = false,
             )
         }
+        val activeUrgent = de.faserf.common.notify.LauncherNotificationHub.inbox.snapshot().firstOrNull { it.isUrgentOrCritical || it.liveCard != null }
+        if (activeUrgent != null) {
+            val eta = activeUrgent.liveCard?.etaText?.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()
+            chips += SmartSpaceTelemetryChip(
+                id = "chip_inbox_urgent",
+                label = "${activeUrgent.title.ifBlank { activeUrgent.badge }.take(18)}$eta",
+                iconKey = if (activeUrgent.isUrgentOrCritical) "warning" else "notifications",
+                action = SmartSpaceChipAction.OPEN_NOTIFICATIONS,
+                isWarning = activeUrgent.isUrgentOrCritical,
+            )
+        }
         if (haEnabled && input.haConfigured && input.showSmartHomeInlineChip) {
             if (input.lightsOnCount > 0) {
                 chips += SmartSpaceTelemetryChip(

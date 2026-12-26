@@ -63,6 +63,8 @@ internal fun rememberSmartFeedCards(
     var hermesHubCard by remember { mutableStateOf<SmartFeedCard?>(null) }
     var omniTip by remember { mutableStateOf<String?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    val inboxItems by de.faserf.common.notify.LauncherNotificationHub.inbox.items.collectAsStateWithLifecycle()
+    val heroExcludedTitles by de.faserf.common.notify.LauncherNotificationHub.activeHeroExcludedTitles.collectAsStateWithLifecycle()
 
     LaunchedEffect(context) {
         val (cachedHa, cachedMusic) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -123,8 +125,13 @@ internal fun rememberSmartFeedCards(
         }
     }
 
-    return remember(ecoCfg, tuning.ambilightEnabled, tuning.ambilightSegmentEntities, tuning.ambilightWholeEntities, isPhoneMode, installedPackages, haCards, aiMusicCard, hermesHubCard, omniTip, playerUi?.track?.id, playerUi?.track?.title, playerUi?.track?.artist, playerUi?.track?.artworkUrl, playerUi?.isPlaying, playerUi?.codecBadge) {
+    return remember(ecoCfg, tuning.ambilightEnabled, tuning.ambilightSegmentEntities, tuning.ambilightWholeEntities, isPhoneMode, installedPackages, haCards, aiMusicCard, hermesHubCard, omniTip, inboxItems, heroExcludedTitles, playerUi?.track?.id, playerUi?.track?.title, playerUi?.track?.artist, playerUi?.track?.artworkUrl, playerUi?.isPlaying, playerUi?.codecBadge) {
         val nowPlayingCard = buildNowPlayingFeedCard(ecoCfg, playerUi)
+        val combinedExcluded = buildSet {
+            addAll(heroExcludedTitles)
+            playerUi?.track?.title?.trim()?.lowercase()?.takeIf(String::isNotEmpty)?.let(::add)
+        }
+        val unifiedInboxCards = de.faserf.common.notify.LauncherNotificationHub.toSmartFeedCards(ecoCfg, excludedTitles = combinedExcluded)
         val base = SmartFeedEngine.buildLocalFeed(
             cfg = ecoCfg,
             isPhone = isPhoneMode,
@@ -133,6 +140,7 @@ internal fun rememberSmartFeedCards(
             ambilightEnabled = tuning.ambilightEnabled,
         )
         val extras = buildList {
+            addAll(unifiedInboxCards)
             nowPlayingCard?.let(::add)
             addAll(haCards)
             aiMusicCard?.takeIf { ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubTabEnabled }?.let(::add)
@@ -151,7 +159,8 @@ internal fun rememberSmartFeedCards(
                 )
             }
         }
-        extras + base
+        (extras + base).filterNot { c -> c.id != "media_now_playing" && c.title.trim().lowercase() in heroExcludedTitles }
+            .distinctBy { it.id }
     }
 }
 

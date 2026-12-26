@@ -32,6 +32,12 @@ data class SmartFeedCard(
     val imageUrl: String = "",
     val iconKey: String = "",
     val quickActions: List<SmartFeedAction> = emptyList(),
+    val liveProgressPercent: Int? = null,
+    val liveEtaLabel: String = "",
+    val cameraEntityId: String = "",
+    val triageTier: String = "normal",
+    val dwellMultiplier: Float = 1f,
+    val topic: String = "",
 )
 
 /**

@@ -19,6 +19,11 @@ class LauncherNtfyWakeReceiver : NtfyUnifiedPushWakeReceiver() {
     override fun onEnvelopeReceived(context: Context?, token: String, envelope: NotificationEnvelope) {
         val ctx = context?.applicationContext ?: return
         FaserfLogger.i(TAG, "UnifiedPush wake received id=${envelope.effectiveId} topic=${envelope.topic}")
+        de.faserf.common.notify.LauncherNotificationHub.ensureInitialized(ctx)
+        de.faserf.common.notify.LauncherNotificationHub.upsert(
+            envelope,
+            origin = de.faserf.notify.inbox.UnifiedNotificationInbox.ORIGIN_NTFY,
+        )
         ctx.sendBroadcast(
             Intent(ACTION_NOTIFY_WAKE).apply {
                 setPackage(ctx.packageName)

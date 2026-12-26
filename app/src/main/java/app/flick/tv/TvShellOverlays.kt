@@ -90,6 +90,9 @@ internal fun TvShellOverlays(
             smartFeed = smartFeed,
             onOpenHa = { onSelectTab(LauncherTab.HomeAssistant) },
             onSnoozeAlert = { eid -> HaAlertInterpreter.snooze(eid); onMessage("Alert snoozed for 2 hours") },
+            onOpenCamera = { title, eid ->
+                (context.applicationContext as? FlickApplication)?.runtime?.notifications?.showCamera(title, eid)
+            },
             onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
             onDismiss = onDismissNotifications,
         )

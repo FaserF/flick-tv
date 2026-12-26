@@ -163,7 +163,7 @@ internal fun applyDreamClockScenarioLayout(
 }
 
 internal const val KPI_PINNED_COUNT = 2
-internal const val KPI_MAX_VISIBLE = 5
+internal const val KPI_MAX_VISIBLE = 3
 
 internal fun parseDreamColorSafe(hex: String, fallback: Int = Color.parseColor("#38BDF8")): Int =
     try { Color.parseColor(hex) } catch (_: Exception) { fallback }

@@ -47,8 +47,9 @@ class HermesTvDreamService : DreamService() {
     private val wallpaperPool = Executors.newSingleThreadExecutor()
     private var nowPlayingBar: DreamNowPlayingBar? = null
     private var mediaHeroView: HermesTvDreamMediaHeroView? = null
-    private var dreamSkeleton: HermesTvDreamSkeleton? = null
     private var nowPlayingJob: Job? = null
+    private var inboxJob: Job? = null
+    private var activeStage: de.faserf.notify.feed.ScreensaverStageSelection = de.faserf.notify.feed.ScreensaverStageSelection()
 
     private var settings = TvDreamSettings()
     private var intelligence = TvDreamIntelligence(wallpapers = HermesTvDreamConfig.FALLBACK_WALLPAPERS)
@@ -196,11 +197,17 @@ class HermesTvDreamService : DreamService() {
 
     private val cardTick = object : Runnable {
         override fun run() {
-            val count = intelligence.insights.size
-            if (count > 2) deckIdx = (deckIdx + 2) % count else if (count == 2) deckIdx = (deckIdx + 1) % count
-            renderDreamInsights(ui.insightsRow, intelligence.insights, deckIdx)
-            spatialController?.refreshInsightCards()
-            handler.postDelayed(this, 30_000L)
+            val rotating = activeStage.rotatingItems
+            val activeItem = activeStage.primaryCard
+            val advanced = de.faserf.common.notify.LauncherNotificationHub.rotation.autoAdvanceIfDue(
+                itemCount = rotating.size,
+                activeItem = activeItem,
+                baseIntervalSec = 18,
+            )
+            if (advanced) {
+                renderIntelligence()
+            }
+            handler.postDelayed(this, 3_000L)
         }
     }
 
@@ -221,19 +228,15 @@ class HermesTvDreamService : DreamService() {
     }
 
     private fun loadAndSwapWallpaper(startIdx: Int) {
-        val pool = mergedWallpaperPool()
-        if (pool.isEmpty()) return
+        val pool = mergedWallpaperPool().ifEmpty { return }
         wallpaperPool.execute {
             for (offset in 0 until minOf(6, pool.size)) {
                 val idx = (startIdx + offset) % pool.size
-                val meta = pool[idx]
-                val bmp = HermesTvDreamConfig.loadBitmapCached(this@HermesTvDreamService, meta.url)
-                if (bmp != null) {
-                    handler.post { wallpaperIdx = idx; swapWallpaper(bmp, meta) }
-                    val preloadIdx = (idx + 1) % pool.size
-                    if (preloadIdx != idx) HermesTvDreamConfig.loadBitmapCached(this@HermesTvDreamService, pool[preloadIdx].url)
-                    return@execute
-                }
+                val bmp = HermesTvDreamConfig.loadBitmapCached(this@HermesTvDreamService, pool[idx].url) ?: continue
+                handler.post { wallpaperIdx = idx; swapWallpaper(bmp, pool[idx]) }
+                val preloadIdx = (idx + 1) % pool.size
+                if (preloadIdx != idx) HermesTvDreamConfig.loadBitmapCached(this@HermesTvDreamService, pool[preloadIdx].url)
+                return@execute
             }
         }
     }
@@ -279,7 +282,8 @@ class HermesTvDreamService : DreamService() {
 
     private fun renderIntelligence() {
         updateStatusChrome()
-        renderDreamIntelligence(ui, settings, intelligence, dreamLayerVisibility(visualPhase, animatorScale()), deckIdx, kpiPage, currentScenario())
+        activeStage = buildDreamSpotlightStage(this, intelligence)
+        renderDreamIntelligence(ui, settings, intelligence, dreamLayerVisibility(visualPhase, animatorScale()), activeStage, de.faserf.common.notify.LauncherNotificationHub.rotation.index, currentScenario())
         spatialController?.refreshInsightCards()
         syncSpatialDepth()
     }
@@ -288,7 +292,8 @@ class HermesTvDreamService : DreamService() {
         super.onAttachedToWindow()
         settings = HermesTvDreamConfig.getSettings(this)
         sessionStartMs = System.currentTimeMillis()
-        isInteractive = false; isFullscreen = true; isScreenBright = !settings.energySaver
+        isInteractive = true; isFullscreen = true; isScreenBright = !settings.energySaver
+        de.faserf.common.notify.LauncherNotificationHub.ensureInitialized(this)
         ui = buildTvDreamViews(settings)
         visualPhase = if (settings.useHaWebViewDream && settings.haUrl.isNotBlank()) {
             DreamVisualPhase.HA_LOADING_SHELL
@@ -298,9 +303,6 @@ class HermesTvDreamService : DreamService() {
         updateStatusChrome()
         if (visualPhase == DreamVisualPhase.HA_LOADING_SHELL) attachHaWebView(ui.root)
         val insertIdx = { ui.root.indexOfChild(ui.powerSaveView).coerceAtLeast(0) }
-        val skel = HermesTvDreamSkeleton(this).also { dreamSkeleton = it }
-        ui.root.addView(skel.view, insertIdx(), skel.layoutParams())
-        if (shouldShowDreamSkeleton(visualPhase)) skel.show(animatorScale())
         val hero = HermesTvDreamMediaHeroView(this).also { mediaHeroView = it }
         ui.root.addView(hero.view, insertIdx(), hero.layoutParams())
         spatialController = DreamSpatialStageController(ui, hero)
@@ -362,7 +364,6 @@ class HermesTvDreamService : DreamService() {
         visualPhase = DreamVisualPhase.HA_WEBVIEW_ACTIVE
         handler.removeCallbacks(webWatchdog); handler.removeCallbacks(haHealthProbeTick); handler.removeCallbacks(silentReloadTimeout)
         stopNativeDreamLoops()
-        dreamSkeleton?.crossfadeOut(animatorScale())
         mediaHeroView?.bind(null)
         nowPlayingBar?.view?.visibility = View.GONE
         updateStatusChrome()
@@ -399,7 +400,7 @@ class HermesTvDreamService : DreamService() {
         }
         handler.post(clockTick); handler.post(refreshTick)
         handler.postDelayed(wallpaperTick, settings.intervalSeconds.coerceIn(15, 900) * 1000L)
-        handler.postDelayed(cardTick, 30_000L); handler.postDelayed(kpiTick, 12_000L)
+        handler.postDelayed(cardTick, 3_000L); handler.postDelayed(kpiTick, 12_000L)
     }
 
     private fun stopNativeDreamLoops() {
@@ -410,7 +411,6 @@ class HermesTvDreamService : DreamService() {
     private fun switchToNativeFallback() {
         webViewModeActive = false; webViewLoaded = false; webViewSilentReloading = false; haDisconnectedSinceMs = 0L
         visualPhase = DreamVisualPhase.NATIVE_AMBIENT_FALLBACK
-        dreamSkeleton?.crossfadeOut(animatorScale())
         handler.removeCallbacks(webWatchdog); handler.removeCallbacks(haConnPollTick); handler.removeCallbacks(silentReloadTimeout)
         val vis = dreamLayerVisibility(visualPhase, animatorScale())
         haWebView?.visibility = View.INVISIBLE; haWebView?.alpha = 0f
@@ -431,9 +431,18 @@ class HermesTvDreamService : DreamService() {
         }
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) { finish(); return true }
-        return super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        handleDreamKeyEvent(event, visualPhase, activeStage, ::stepSpotlight, ::renderIntelligence, ::finish) ||
+            super.dispatchKeyEvent(event)
+
+    private fun stepSpotlight(dir: Int) {
+        if (visualPhase == DreamVisualPhase.HA_WEBVIEW_ACTIVE) {
+            haWebView?.evaluateJavascript("window.dispatchEvent(new CustomEvent('faserf-ambient-step',{detail:{dir:$dir}}));", null)
+            return
+        }
+        val count = activeStage.rotatingItems.size.coerceAtLeast(1)
+        de.faserf.common.notify.LauncherNotificationHub.rotation.step(dir, count)
+        renderIntelligence()
     }
 
     override fun onDreamingStarted() {
@@ -469,6 +478,12 @@ class HermesTvDreamService : DreamService() {
                 if (prev != settings.intervalSeconds && visualPhase != DreamVisualPhase.HA_WEBVIEW_ACTIVE) { handler.removeCallbacks(wallpaperTick); handler.postDelayed(wallpaperTick, settings.intervalSeconds.coerceIn(15, 900) * 1000L) }
             }
         }
+        inboxJob?.cancel()
+        inboxJob = dreamScope.launch {
+            de.faserf.common.notify.LauncherNotificationHub.inbox.items.collect {
+                if (visualPhase != DreamVisualPhase.HA_WEBVIEW_ACTIVE) renderIntelligence()
+            }
+        }
         if (webViewModeActive) {
             handler.postDelayed(webWatchdog, 16_000L)
         } else if (visualPhase == DreamVisualPhase.NATIVE_AMBIENT_FALLBACK && settings.useHaWebViewDream && settings.haUrl.isNotBlank()) {
@@ -478,8 +493,8 @@ class HermesTvDreamService : DreamService() {
 
     override fun onDreamingStopped() {
         _isDreaming.value = false
-        nowPlayingJob?.cancel(); nowPlayingJob = null; wallpaperStoreJob?.cancel(); wallpaperStoreJob = null
-        mediaCoordinator?.release(); spatialController?.release(); dreamSkeleton?.release(); kenBurnsAnim?.cancel()
+        nowPlayingJob?.cancel(); nowPlayingJob = null; wallpaperStoreJob?.cancel(); wallpaperStoreJob = null; inboxJob?.cancel(); inboxJob = null
+        mediaCoordinator?.release(); spatialController?.release(); kenBurnsAnim?.cancel()
         window?.decorView?.animate()?.alpha(0f)?.setDuration(220L)?.start()
         handler.removeCallbacksAndMessages(null); super.onDreamingStopped()
     }

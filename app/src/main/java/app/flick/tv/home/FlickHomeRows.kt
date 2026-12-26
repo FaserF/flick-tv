@@ -221,6 +221,11 @@ internal fun LazyListScope.renderFlickHomeRows(
                 if (!ctx.child && hero != null && hero.items.isNotEmpty()) {
                     val itemKey = "hero-carousel"
                     item(key = itemKey, contentType = "hero_carousel") {
+                        androidx.compose.runtime.LaunchedEffect(hero.items) {
+                            de.faserf.common.notify.LauncherNotificationHub.updateHeroExcludedTitles(
+                                hero.items.map { it.title }.toSet(),
+                            )
+                        }
                         WrapChannel(itemKey) { startPad ->
                             HeroCarouselRow(
                                 items = hero.items,
