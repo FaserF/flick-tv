@@ -449,6 +449,7 @@ fun FlickScreen(
                 actions.removeContinue(item)
                 closePanel()
             },
+            onOpenUnifiedSettings = onOpenUnifiedSettings,
         )
         TvMessage(state.message, actions.dismissMessage)
     }

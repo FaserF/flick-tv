@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 package app.flick.tv.style
 
-import android.os.Build
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -27,8 +26,9 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Wallpaper
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,9 +47,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.flick.tv.R
 import app.flick.tv.phone.LocalMaterialYouIsDark
 import app.flick.tv.phone.PhoneClockStyle
 import app.flick.tv.phone.PhoneHaptics
@@ -62,16 +64,14 @@ import app.flick.tv.wallpaper.WallpaperSettings
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.wallpaperstyle.MaterialYouColorSource
 import de.faserf.wallpaperstyle.MaterialYouContrast
-import de.faserf.wallpaperstyle.MaterialYouPaletteStyle
-import de.faserf.wallpaperstyle.MaterialYouThemeMode
 import de.faserf.wallpaperstyle.MaterialYouTonalEngine
 import de.faserf.wallpaperstyle.SystemWallpaperTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
- * Pixel-grade adaptive Wallpaper & Style hub shared by Phone (vertical scroll + sticky preview)
- * and Android TV (2-pane D-Pad layout with 16:9 live preview).
+ * Android 17 QPR3 / 18 Beta Wallpaper & Style hub with side-by-side Lock/Home previews,
+ * centered Wallpapers pill, and segmented 48dp preview-badge category stack.
  */
 @Composable
 fun WallpaperAndStyleScreen(
@@ -97,6 +97,8 @@ fun WallpaperAndStyleScreen(
     val phonePrefsStore = remember(context) { PhoneLauncherPrefsStore.get(context) }
     val phoneCfg by phonePrefsStore.state.collectAsState()
     var showPickerSheet by remember { mutableStateOf(false) }
+    var activeTab by remember { mutableStateOf(WallpaperStyleTab.HOME) }
+    var expandedId by remember { mutableStateOf<String?>("colors") }
     var backProgress by remember { mutableFloatStateOf(0f) }
 
     val activePreviewModel = currentWallpaperUri
@@ -130,133 +132,46 @@ fun WallpaperAndStyleScreen(
     PhoneMonetTheme(useDynamicColor = ecoCfg.dynamicColorEnabled) {
         val scheme = MaterialTheme.colorScheme
         val isDark = LocalMaterialYouIsDark.current
+        val activePack = WallpaperThemePacks.all.firstOrNull { pack ->
+            styleCfg.colorSource == pack.colorSource &&
+                styleCfg.paletteStyle == pack.paletteStyle &&
+                (pack.colorSource == MaterialYouColorSource.SYSTEM_DYNAMIC || styleCfg.selectedSeedArgb == pack.seedArgb)
+        } ?: WallpaperThemePacks.all.first()
+        val activeSeed = when (styleCfg.colorSource) {
+            MaterialYouColorSource.WALLPAPER_EXTRACT ->
+                styleCfg.extractedSeeds.getOrNull(styleCfg.selectedWallpaperSwatchIndex)
+                    ?: MaterialYouTonalEngine.DEFAULT_SEED_ARGB
+            else -> styleCfg.selectedSeedArgb
+        }
+
+        val categoryIds = remember(isTv) {
+            if (isTv) listOf("theme_pack", "colors", "contrast", "backdrop")
+            else listOf("theme_pack", "colors", "contrast", "icons", "layout", "backdrop")
+        }
+        val toggleSection: (String) -> Unit = { id ->
+            PhoneHaptics.tick(view)
+            expandedId = if (expandedId == id) null else id
+        }
 
         val controlsColumn: @Composable () -> Unit = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                // 1. Wallpaper & Colors
-                StyleSectionCard("Wallpaper & Colors") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Button(
-                            onClick = { showPickerSheet = true },
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(Icons.Rounded.Wallpaper, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_change_wallpaper))
-                        }
-                        FilledTonalButton(
-                            onClick = onNextWallpaper,
-                            shape = RoundedCornerShape(999.dp),
-                        ) {
-                            Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(18.dp))
-                        }
-                    }
-
-                    StyleToggleRow(
-                        title = "Material You Dynamic Color",
-                        subtitle = "Tint launcher surfaces & accents from colors below",
-                        checked = ecoCfg.dynamicColorEnabled,
-                        onCheckedChange = { enabled -> configStore.update { it.copy(dynamicColorEnabled = enabled) } },
-                    )
-
-                    if (ecoCfg.dynamicColorEnabled) {
-                        StylePillRow(
-                            items = buildList {
-                                add(MaterialYouColorSource.WALLPAPER_EXTRACT)
-                                add(MaterialYouColorSource.BASIC_COLOR)
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(MaterialYouColorSource.SYSTEM_DYNAMIC)
-                            },
-                            selected = styleCfg.colorSource,
-                            labelOf = { it.label },
-                            onSelect = { styleStore.setColorSource(it) },
-                        )
-
-                        when (styleCfg.colorSource) {
-                            MaterialYouColorSource.WALLPAPER_EXTRACT -> {
-                                val swatches = styleCfg.extractedSeeds.ifEmpty {
-                                    listOf(MaterialYouTonalEngine.DEFAULT_SEED_ARGB)
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    swatches.forEachIndexed { idx, seed ->
-                                        MonetColorSwatchCircle(
-                                            seedArgb = seed,
-                                            style = styleCfg.paletteStyle,
-                                            contrast = styleCfg.contrast,
-                                            darkTheme = isDark,
-                                            selected = styleCfg.selectedWallpaperSwatchIndex == idx,
-                                            contentDescription = "Wallpaper color ${idx + 1}",
-                                            onClick = { styleStore.selectWallpaperSwatch(idx) },
-                                        )
-                                    }
-                                }
-                            }
-                            MaterialYouColorSource.BASIC_COLOR -> {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    MaterialYouTonalEngine.CURATED_BASIC_SEEDS.forEach { basic ->
-                                        MonetColorSwatchCircle(
-                                            seedArgb = basic.argb,
-                                            style = styleCfg.paletteStyle,
-                                            contrast = styleCfg.contrast,
-                                            darkTheme = isDark,
-                                            selected = styleCfg.selectedSeedArgb == basic.argb,
-                                            contentDescription = basic.name,
-                                            onClick = { styleStore.selectBasicSeed(basic.argb) },
-                                        )
-                                    }
-                                }
-                            }
-                            MaterialYouColorSource.SYSTEM_DYNAMIC -> {
-                                Text(
-                                    "Following Android system Monet palette automatically.",
-                                    color = scheme.onSurfaceVariant,
-                                    fontSize = 12.5.sp,
-                                )
-                            }
-                        }
-
-                        if (styleCfg.colorSource != MaterialYouColorSource.SYSTEM_DYNAMIC) {
-                            Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_palette_style), color = scheme.onSurfaceVariant, fontSize = 12.sp)
-                            StylePillRow(
-                                items = MaterialYouPaletteStyle.entries,
-                                selected = styleCfg.paletteStyle,
-                                labelOf = { it.label },
-                                onSelect = { styleStore.setPaletteStyle(it) },
-                            )
-                            Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_contrast), color = scheme.onSurfaceVariant, fontSize = 12.sp)
-                            StylePillRow(
-                                items = MaterialYouContrast.entries,
-                                selected = styleCfg.contrast,
-                                labelOf = { it.label },
-                                onSelect = { styleStore.setContrast(it) },
-                            )
-                        }
-                    }
-
-                    Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_theme_mode), color = scheme.onSurfaceVariant, fontSize = 12.sp)
-                    StylePillRow(
-                        items = MaterialYouThemeMode.entries,
-                        selected = styleCfg.themeMode,
-                        labelOf = { it.label },
-                        onSelect = { styleStore.setThemeMode(it) },
-                    )
-                    Text("Theme packs", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val lastIdx = categoryIds.lastIndex
+                StylePreviewCategoryRow(
+                    title = "Theme pack",
+                    subtitle = activePack.label,
+                    expanded = expandedId == "theme_pack",
+                    isFirst = true,
+                    isLast = false,
+                    onClick = { toggleSection("theme_pack") },
+                    badge = { ThemePackBadge48(activePack) },
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         WallpaperThemePacks.all.forEach { pack ->
-                            val active = styleCfg.colorSource == pack.colorSource &&
-                                styleCfg.paletteStyle == pack.paletteStyle &&
-                                (pack.colorSource == MaterialYouColorSource.SYSTEM_DYNAMIC || styleCfg.selectedSeedArgb == pack.seedArgb)
-                            androidx.compose.material3.FilterChip(
-                                selected = active,
+                            FilterChip(
+                                selected = pack.id == activePack.id,
                                 onClick = {
                                     configStore.update { it.copy(dynamicColorEnabled = true) }
                                     styleStore.setColorSource(pack.colorSource)
@@ -273,103 +188,105 @@ fun WallpaperAndStyleScreen(
                     }
                 }
 
-                // 2. Icons, Clock & Grid (Phone)
+                StylePreviewCategoryRow(
+                    title = "Colors",
+                    subtitle = "${styleCfg.colorSource.label} · ${styleCfg.paletteStyle.label}",
+                    expanded = expandedId == "colors",
+                    isFirst = false,
+                    isLast = false,
+                    onClick = { toggleSection("colors") },
+                    badge = { ColorsBadge48(activeSeed, styleCfg.paletteStyle, styleCfg.contrast, isDark) },
+                ) {
+                    StyleColorsExpandedContent(
+                        dynamicColorEnabled = ecoCfg.dynamicColorEnabled,
+                        styleCfg = styleCfg,
+                        isDark = isDark,
+                        configStore = configStore,
+                        styleStore = styleStore,
+                    )
+                }
+
+                StylePreviewCategoryRow(
+                    title = "Color contrast",
+                    subtitle = styleCfg.contrast.label,
+                    expanded = expandedId == "contrast",
+                    isFirst = false,
+                    isLast = false,
+                    onClick = { toggleSection("contrast") },
+                    badge = { ContrastBadge48() },
+                ) {
+                    StylePillRow(MaterialYouContrast.entries, styleCfg.contrast, { it.label }) { styleStore.setContrast(it) }
+                }
+
                 if (!isTv) {
-                    StyleSectionCard("Icons, Clock & Layout") {
-                        Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_clock_style), color = scheme.onSurfaceVariant, fontSize = 12.sp)
-                        StylePillRow(
-                            items = PhoneClockStyle.entries,
-                            selected = phoneCfg.clockStyle,
-                            labelOf = { it.label },
-                            onSelect = { st -> phonePrefsStore.update { it.copy(clockStyle = st) } },
-                        )
-                        StyleToggleRow(
-                            title = "Themed icons (Home)",
-                            subtitle = "Tint Home screen icons using your Material You palette",
-                            checked = phoneCfg.themedIcons,
-                            onCheckedChange = { v ->
-                                phonePrefsStore.update { it.copy(themedIcons = v) }
-                                configStore.update { it.copy(phoneThemedIcons = v) }
-                            },
-                        )
-                        StyleToggleRow(
-                            title = "Themed icons (App Drawer)",
-                            subtitle = "Keep full-color icons in Drawer when OFF (Pixel default)",
-                            checked = phoneCfg.themedDrawerIcons,
-                            onCheckedChange = { v -> phonePrefsStore.update { it.copy(themedDrawerIcons = v) } },
-                        )
-                        StyleToggleRow(
-                            title = "AI dock suggestion ring",
-                            subtitle = "Highlight predicted dock apps with a soft tonal ring",
-                            checked = phoneCfg.dockSuggestionRingEnabled,
-                            onCheckedChange = { v -> phonePrefsStore.update { it.copy(dockSuggestionRingEnabled = v) } },
-                        )
-                        Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_icon_shape), color = scheme.onSurfaceVariant, fontSize = 12.sp)
-                        StylePillRow(
-                            items = PhoneIconShape.entries,
-                            selected = phoneCfg.iconShape,
-                            labelOf = { it.label },
-                            onSelect = { sh -> phonePrefsStore.update { it.copy(iconShape = sh) } },
-                        )
-                        Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_app_grid), color = scheme.onSurfaceVariant, fontSize = 12.sp)
-                        StylePillRow(
-                            items = listOf(4 to 4, 4 to 5, 5 to 5, 5 to 6, 6 to 7),
-                            selected = phoneCfg.gridColumns to phoneCfg.gridRows,
-                            labelOf = { "${it.first}×${it.second}" },
-                            onSelect = { (c, r) ->
-                                phonePrefsStore.update { it.copy(autoDpiGrid = false, gridColumns = c, gridRows = r) }
-                            },
-                        )
-                        StyleSliderRow(
-                            label = "Icon Scale",
-                            valueText = "${(phoneCfg.iconScale * 100).toInt()}%",
-                            value = phoneCfg.iconScale,
-                            valueRange = 0.80f..1.20f,
-                            onValueChange = { v -> phonePrefsStore.update { it.copy(iconScale = v) } },
-                        )
-                        StyleToggleRow(
-                            title = "Home App Labels",
-                            checked = phoneCfg.showHomeLabels,
-                            onCheckedChange = { v -> phonePrefsStore.update { it.copy(showHomeLabels = v) } },
-                        )
-                        StyleToggleRow(
-                            title = "Notification Dots",
-                            checked = phoneCfg.showNotificationDots,
-                            onCheckedChange = { v -> phonePrefsStore.update { it.copy(showNotificationDots = v) } },
-                        )
+                    StylePreviewCategoryRow(
+                        title = "Icons",
+                        subtitle = "${if (phoneCfg.themedIcons) "Themed" else "Standard"}, ${phoneCfg.iconShape.label}",
+                        expanded = expandedId == "icons",
+                        isFirst = false,
+                        isLast = false,
+                        onClick = { toggleSection("icons") },
+                        badge = { IconsBadge48(phoneCfg.iconShape, phoneCfg.themedIcons) },
+                    ) {
+                        StyleToggleRow("Themed icons (Home)", "Tint Home screen icons using your Material You palette", phoneCfg.themedIcons) { v ->
+                            phonePrefsStore.update { it.copy(themedIcons = v) }
+                            configStore.update { it.copy(phoneThemedIcons = v) }
+                        }
+                        StyleToggleRow("Themed icons (App Drawer)", "Keep full-color icons in Drawer when OFF (Pixel default)", phoneCfg.themedDrawerIcons) { v ->
+                            phonePrefsStore.update { it.copy(themedDrawerIcons = v) }
+                        }
+                        StyleToggleRow("AI dock suggestion ring", "Highlight predicted dock apps with a soft tonal ring", phoneCfg.dockSuggestionRingEnabled) { v ->
+                            phonePrefsStore.update { it.copy(dockSuggestionRingEnabled = v) }
+                        }
+                        Text(stringResource(R.string.style_icon_shape), color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                        StylePillRow(PhoneIconShape.entries, phoneCfg.iconShape, { it.label }) { sh -> phonePrefsStore.update { it.copy(iconShape = sh) } }
+                        StyleSliderRow("Icon Scale", "${(phoneCfg.iconScale * 100).toInt()}%", phoneCfg.iconScale, 0.80f..1.20f) { v ->
+                            phonePrefsStore.update { it.copy(iconScale = v) }
+                        }
+                        StyleToggleRow("Home App Labels", checked = phoneCfg.showHomeLabels) { v -> phonePrefsStore.update { it.copy(showHomeLabels = v) } }
+                        StyleToggleRow("Notification Dots", checked = phoneCfg.showNotificationDots) { v -> phonePrefsStore.update { it.copy(showNotificationDots = v) } }
                     }
-                    LawnchairStyleSection(phoneCfg = phoneCfg, phonePrefsStore = phonePrefsStore)
+
+                    StylePreviewCategoryRow(
+                        title = "Layout",
+                        subtitle = "${phoneCfg.gridColumns}×${phoneCfg.gridRows} · ${phoneCfg.clockStyle.label}",
+                        expanded = expandedId == "layout",
+                        isFirst = false,
+                        isLast = false,
+                        onClick = { toggleSection("layout") },
+                        badge = { LayoutBadge48() },
+                    ) {
+                        Text(stringResource(R.string.style_clock_style), color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                        StylePillRow(PhoneClockStyle.entries, phoneCfg.clockStyle, { it.label }) { st -> phonePrefsStore.update { it.copy(clockStyle = st) } }
+                        Text(stringResource(R.string.style_app_grid), color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                        StylePillRow(listOf(4 to 4, 4 to 5, 5 to 5, 5 to 6, 6 to 7), phoneCfg.gridColumns to phoneCfg.gridRows, { "${it.first}×${it.second}" }) { (c, r) ->
+                            phonePrefsStore.update { it.copy(autoDpiGrid = false, gridColumns = c, gridRows = r) }
+                        }
+                        LawnchairStyleSection(phoneCfg = phoneCfg, phonePrefsStore = phonePrefsStore)
+                    }
                 }
 
-                // 3. Backdrop & Slideshow (Phone + TV)
-                StyleSectionCard("Backdrop & Slideshow") {
-                    StyleSliderRow(
-                        label = "Dimming",
-                        valueText = "${(wallpaperSettings.dimAmount * 100).toInt()}%",
-                        value = wallpaperSettings.dimAmount,
-                        valueRange = 0f..0.70f,
-                        onValueChange = { v ->
-                            onSaveWallpaperSettings(wallpaperSettings, wallpaperSettings.copy(dimAmount = v))
-                        },
-                    )
-                    StyleSliderRow(
-                        label = "Blur",
-                        valueText = "${(wallpaperSettings.blurAmount * 100).toInt()}%",
-                        value = wallpaperSettings.blurAmount,
-                        valueRange = 0f..1.0f,
-                        onValueChange = { v ->
-                            onSaveWallpaperSettings(wallpaperSettings, wallpaperSettings.copy(blurAmount = v))
-                        },
-                    )
-                    StyleToggleRow(
-                        title = "Shuffle Slideshow",
-                        checked = wallpaperSettings.shuffle,
-                        onCheckedChange = { v ->
-                            onSaveWallpaperSettings(wallpaperSettings, wallpaperSettings.copy(shuffle = v))
-                        },
-                    )
+                StylePreviewCategoryRow(
+                    title = "Backdrop & Slideshow",
+                    subtitle = "Dim ${(wallpaperSettings.dimAmount * 100).toInt()}% · Blur ${(wallpaperSettings.blurAmount * 100).toInt()}%",
+                    expanded = expandedId == "backdrop",
+                    isFirst = false,
+                    isLast = categoryIds.indexOf("backdrop") == lastIdx,
+                    onClick = { toggleSection("backdrop") },
+                    badge = { BackdropBadge48() },
+                ) {
+                    StyleSliderRow("Dimming", "${(wallpaperSettings.dimAmount * 100).toInt()}%", wallpaperSettings.dimAmount, 0f..0.70f) { v ->
+                        onSaveWallpaperSettings(wallpaperSettings, wallpaperSettings.copy(dimAmount = v))
+                    }
+                    StyleSliderRow("Blur", "${(wallpaperSettings.blurAmount * 100).toInt()}%", wallpaperSettings.blurAmount, 0f..1.0f) { v ->
+                        onSaveWallpaperSettings(wallpaperSettings, wallpaperSettings.copy(blurAmount = v))
+                    }
+                    StyleToggleRow("Shuffle Slideshow", checked = wallpaperSettings.shuffle) { v ->
+                        onSaveWallpaperSettings(wallpaperSettings, wallpaperSettings.copy(shuffle = v))
+                    }
                 }
 
+                Spacer(Modifier.height(14.dp))
                 FilledTonalButton(
                     onClick = onOpenHomeSettings,
                     shape = RoundedCornerShape(999.dp),
@@ -377,7 +294,7 @@ fun WallpaperAndStyleScreen(
                 ) {
                     Icon(Icons.Rounded.Tune, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_more_home_settings))
+                    Text(stringResource(R.string.style_more_home_settings))
                 }
                 Spacer(Modifier.height(24.dp))
             }
@@ -404,12 +321,7 @@ fun WallpaperAndStyleScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = scheme.onBackground)
                 }
-                Text(
-                    "Wallpaper & style",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = scheme.onBackground,
-                )
+                Text("Wallpaper & style", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = scheme.onBackground)
             }
 
             if (isTv) {
@@ -417,37 +329,96 @@ fun WallpaperAndStyleScreen(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(24.dp),
                 ) {
-                    Box(modifier = Modifier.weight(0.46f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                        TvWallpaperStylePreview(
-                            wallpaperModel = activePreviewModel,
-                            dimAmount = wallpaperSettings.dimAmount,
-                            blurAmount = wallpaperSettings.blurAmount,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
                     Column(
-                        modifier = Modifier.weight(0.54f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                        modifier = Modifier.weight(0.46f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        TvWallpaperStylePreview(activePreviewModel, wallpaperSettings.dimAmount, wallpaperSettings.blurAmount, Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(14.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            FilledTonalButton(onClick = { showPickerSheet = true }, shape = RoundedCornerShape(999.dp)) {
+                                Icon(Icons.Rounded.Wallpaper, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Wallpapers")
+                            }
+                            FilledTonalIconButton(onClick = onNextWallpaper) { Icon(Icons.Rounded.SkipNext, "Next wallpaper") }
+                        }
+                    }
+                    Column(modifier = Modifier.weight(0.54f).fillMaxHeight().verticalScroll(rememberScrollState())) {
                         controlsColumn()
                     }
                 }
             } else {
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp),
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        PhoneWallpaperStylePreview(
-                            wallpaperModel = activePreviewModel,
-                            dimAmount = wallpaperSettings.dimAmount,
-                            blurAmount = wallpaperSettings.blurAmount,
-                            phoneCfg = phoneCfg,
-                            modifier = Modifier.width(178.dp),
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "Lock screen",
+                                fontSize = 13.5.sp,
+                                fontWeight = if (activeTab == WallpaperStyleTab.LOCK) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (activeTab == WallpaperStyleTab.LOCK) scheme.onBackground else scheme.onSurfaceVariant,
+                            )
+                            PhoneLockScreenStylePreview(
+                                wallpaperModel = activePreviewModel,
+                                dimAmount = wallpaperSettings.dimAmount,
+                                blurAmount = wallpaperSettings.blurAmount,
+                                phoneCfg = phoneCfg,
+                                selected = activeTab == WallpaperStyleTab.LOCK,
+                                onClick = {
+                                    PhoneHaptics.tick(view)
+                                    activeTab = WallpaperStyleTab.LOCK
+                                    expandedId = "backdrop"
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "Home screen",
+                                fontSize = 13.5.sp,
+                                fontWeight = if (activeTab == WallpaperStyleTab.HOME) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (activeTab == WallpaperStyleTab.HOME) scheme.onBackground else scheme.onSurfaceVariant,
+                            )
+                            PhoneWallpaperStylePreview(
+                                wallpaperModel = activePreviewModel,
+                                dimAmount = wallpaperSettings.dimAmount,
+                                blurAmount = wallpaperSettings.blurAmount,
+                                phoneCfg = phoneCfg,
+                                selected = activeTab == WallpaperStyleTab.HOME,
+                                onClick = {
+                                    PhoneHaptics.tick(view)
+                                    activeTab = WallpaperStyleTab.HOME
+                                    expandedId = "colors"
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FilledTonalButton(onClick = { showPickerSheet = true }, shape = RoundedCornerShape(999.dp)) {
+                            Icon(Icons.Rounded.Wallpaper, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Wallpapers")
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        FilledTonalIconButton(onClick = onNextWallpaper) {
+                            Icon(Icons.Rounded.SkipNext, contentDescription = "Next wallpaper")
+                        }
+                    }
+
                     controlsColumn()
                 }
             }
@@ -467,9 +438,7 @@ fun WallpaperAndStyleScreen(
                             val res = WallpaperSystemApplier.applySystemWallpaper(context, builtIn.uri, target)
                             onMessage(res.fold({ "Applied to ${target.label}" }, { "System wallpaper failed: ${it.message}" }))
                         }
-                    } else {
-                        onMessage("Wallpaper set: ${builtIn.title}")
-                    }
+                    } else onMessage("Wallpaper set: ${builtIn.title}")
                 },
                 onUseAllSlideshow = {
                     onSaveWallpaperSettings(
@@ -486,10 +455,7 @@ fun WallpaperAndStyleScreen(
                     }
                 },
                 onAddOnlineUrl = { url ->
-                    onSaveWallpaperSettings(
-                        wallpaperSettings,
-                        wallpaperSettings.copy(photos = wallpaperSettings.photos + WallpaperPhoto(url)),
-                    )
+                    onSaveWallpaperSettings(wallpaperSettings, wallpaperSettings.copy(photos = wallpaperSettings.photos + WallpaperPhoto(url)))
                     onMessage("Online wallpaper added")
                 },
                 onDismiss = { showPickerSheet = false },

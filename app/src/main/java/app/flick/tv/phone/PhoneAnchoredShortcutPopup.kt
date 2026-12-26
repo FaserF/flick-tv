@@ -5,29 +5,52 @@ import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Dock
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -43,7 +66,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.graphics.drawable.toBitmap
 import app.flick.tv.EcosystemOverlay
 import app.flick.tv.FlickApplication
 import app.flick.tv.R
@@ -51,7 +73,6 @@ import app.flick.tv.apps.AppActionUtils
 import app.flick.tv.apps.AppEntry
 import app.flick.tv.apps.AppRunningState
 import app.flick.tv.apps.RunningDetectionSource
-import de.faserf.common.M3ExpressiveTokens
 import de.faserf.hamqtt.LauncherNotificationListenerService
 import de.faserf.hamqtt.PhoneNotificationBadge
 import de.faserf.pwaengine.PwaRegistryStore
@@ -60,9 +81,9 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /**
- * Pixel 18 Expressive anchored split-card popup shown on app long-press:
- * header pill (+ PWA version badge), live notification preview, native shortcuts
- * with 1-tap pin, contextual smart suggestions, and circular action icon bar.
+ * Android 17 QPR3 / 18 Beta inspired split 2-card long-press popup:
+ * Top card = App info, Pause app, Widgets, Remove/Pin, Bubble, expandable More.
+ * Bottom card = Native shortcuts with circular `+` pin buttons.
  */
 @Composable
 fun PhoneAnchoredShortcutPopup(
@@ -90,6 +111,7 @@ fun PhoneAnchoredShortcutPopup(
     val density = LocalDensity.current
     val config = LocalConfiguration.current
     val scope = rememberCoroutineScope()
+    val phoneCfg by remember(context) { PhoneLauncherPrefsStore.get(context) }.state.collectAsState()
     val ecosystem = remember(context) { (context.applicationContext as? FlickApplication)?.ecosystem }
     val isExcludedSystem = remember(app.packageName, context.packageName) {
         AppActionUtils.isExcludedFromSystemActions(app.packageName, context.packageName)
@@ -98,12 +120,16 @@ fun PhoneAnchoredShortcutPopup(
     val suggestions = remember(app.packageName, app.name, badge?.count, isPinnedHome, isPinnedDock) {
         PhoneSmartPopupSuggestions.buildFor(context, app, badge, isPinnedHome, isPinnedDock, limit = 3)
     }
-    var pwaBadge by remember(app.packageName) { mutableStateOf(PhoneSmartPopupSuggestions.resolvePwaVersionBadge(context, app.packageName)) }
+    var pwaBadge by remember(app.packageName) {
+        mutableStateOf(PhoneSmartPopupSuggestions.resolvePwaVersionBadge(context, app.packageName))
+    }
     val metadata = remember(app.packageName) { AppActionUtils.readAppMetadata(context, app.packageName) }
     val versionLabel = remember(metadata.versionName) { AppActionUtils.formatVersionLabel(metadata.versionName) }
     var runningState by remember(app.packageName) {
         mutableStateOf(AppRunningState(isRunning = false, source = RunningDetectionSource.NONE))
     }
+    var showMoreActions by remember { mutableStateOf(false) }
+
     LaunchedEffect(app.packageName, badge?.count, isExcludedSystem) {
         if (!isExcludedSystem) {
             runningState = AppActionUtils.detectBackgroundState(
@@ -113,18 +139,22 @@ fun PhoneAnchoredShortcutPopup(
             )
         }
     }
+
     val popupScale = remember { Animatable(0.86f) }
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
     var popupSize by remember { mutableStateOf(IntSize.Zero) }
-    LaunchedEffect(popupSize.height > 0) { if (popupSize.height > 0) popupScale.animateTo(1f, spring(0.68f, Spring.StiffnessMedium)) }
+    LaunchedEffect(popupSize.height > 0) {
+        if (popupSize.height > 0) popupScale.animateTo(1f, spring(0.68f, Spring.StiffnessMedium))
+    }
 
     val containerWPx = if (containerSize.width > 0) containerSize.width.toFloat() else with(density) { config.screenWidthDp.dp.toPx() }
     val containerHPx = if (containerSize.height > 0) containerSize.height.toFloat() else with(density) { config.screenHeightDp.dp.toPx() }
-    val popupW = 304.dp
+    val popupW = 286.dp
     val popupWPx = if (popupSize.width > 0) popupSize.width.toFloat() else with(density) { popupW.toPx() }
-    val estHeightDp = 120 + (if (badge != null) 72 else 0) + (if (shortcuts.isNotEmpty()) 12 + shortcuts.size * 44 else 0) +
-        (if (suggestions.isNotEmpty()) 28 + suggestions.size * 46 else 0) +
-        (if (!isExcludedSystem) 44 else 0) + (if (!isExcludedSystem && runningState.isRunning && onForceStop != null) 48 else 0)
+    val isVirtual = app.packageName.startsWith("virtual.") || app.packageName.startsWith("de.faserf.virtual.")
+    val showHeaderPill = app.isWorkProfile || pwaBadge != null || phoneCfg.popupShowDiagnostics
+    val estHeightDp = 240 + (if (showHeaderPill) 56 else 0) + (if (badge != null) 70 else 0) +
+        (if (shortcuts.isNotEmpty()) 16 + shortcuts.size * 50 else 0)
     val popupHPx = if (popupSize.height > 0) popupSize.height.toFloat() else with(density) { estHeightDp.dp.toPx() }
 
     val gapPx = with(density) { 10.dp.toPx() }
@@ -151,19 +181,16 @@ fun PhoneAnchoredShortcutPopup(
             PopupSuggestionActionKind.COMPANION_ACTION -> {
                 val resolved = PhoneCompanionBridge.resolveForApp(context, app.packageName, app.name)
                 val action = resolved?.spec?.quickActions?.firstOrNull { it.id == suggestion.companionActionId }
-                if (resolved != null && action != null) {
-                    PhoneCompanionBridge.executeAction(context, resolved, action)
-                }
+                if (resolved != null && action != null) PhoneCompanionBridge.executeAction(context, resolved, action)
                 onDismiss()
             }
             PopupSuggestionActionKind.CHECK_PWA_UPDATE -> scope.launch {
                 val updated = runCatching { PwaRegistryStore.checkForUpdate(context, pwaId) }.getOrNull()
-                if (updated != null) {
+                val msg = if (updated != null) {
                     pwaBadge = "PWA · v${updated.version}"
-                    Toast.makeText(context, "${app.name} is on v${updated.version}", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(context, "Could not check updates for ${app.name}", Toast.LENGTH_SHORT).show()
-                }
+                    "${app.name} is on v${updated.version}"
+                } else "Could not check updates for ${app.name}"
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 onDismiss()
             }
             PopupSuggestionActionKind.MANAGE_PWA -> { ecosystem?.openOverlay(EcosystemOverlay.PwaManager); onDismiss() }
@@ -186,13 +213,12 @@ fun PhoneAnchoredShortcutPopup(
     }
 
     var notifDragX by remember { mutableFloatStateOf(0f) }
-    val isVirtual = app.packageName.startsWith("virtual.") || app.packageName.startsWith("de.faserf.virtual.")
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .onSizeChanged { containerSize = it }
-            .background(Color(0x52020617))
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
             .clickable(onClick = onDismiss),
     ) {
         Column(
@@ -212,8 +238,12 @@ fun PhoneAnchoredShortcutPopup(
                 .clickable(enabled = false) {},
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            PopupHeaderPill(app.name, pwaBadge, app.isWorkProfile) { PhoneHaptics.tick(view); onDismiss() }
-
+            if (showHeaderPill) {
+                PopupHeaderPill(app.name, pwaBadge, app.isWorkProfile) {
+                    PhoneHaptics.tick(view)
+                    onDismiss()
+                }
+            }
             if (badge != null) {
                 PopupNotificationCard(
                     appName = app.name,
@@ -231,56 +261,75 @@ fun PhoneAnchoredShortcutPopup(
                 )
             }
 
+            // Card 1: Clean vertical action list (App info, Pause, Widgets, Remove, Bubble, More)
+            PopupActionListCard(
+                app = app,
+                isExcludedSystem = isExcludedSystem,
+                isVirtual = isVirtual,
+                isPinnedHome = isPinnedHome,
+                isPinnedDock = isPinnedDock,
+                isRunning = runningState.isRunning,
+                showBubbleAction = phoneCfg.popupShowBubbleAction,
+                showDiagnostics = phoneCfg.popupShowDiagnostics,
+                versionLabel = versionLabel,
+                showMoreActions = showMoreActions,
+                onToggleMore = { PhoneHaptics.tick(view); showMoreActions = !showMoreActions },
+                onAppInfo = { PhoneHaptics.tick(view); onAppInfo(); onDismiss() },
+                onPauseApp = { PhoneHaptics.tick(view); openPauseOrWellbeing(context, app, badge); onDismiss() },
+                onWidgets = { PhoneHaptics.tick(view); onOpenWidgetsForApp(); onDismiss() },
+                onToggleHome = { PhoneHaptics.tick(view); onToggleHome(); onDismiss() },
+                onBubble = { PhoneHaptics.tick(view); openAppBubbleSettings(context, app.packageName); onDismiss() },
+                onToggleDock = { PhoneHaptics.tick(view); onToggleDock(); onDismiss() },
+                onMoveToPage = if (isPinnedHome && onMoveToPage != null) {
+                    { PhoneHaptics.tick(view); onDismiss(); onMoveToPage() }
+                } else null,
+                onHideApp = { PhoneHaptics.tick(view); onHideApp(); onDismiss() },
+                onLockApp = onLockApp?.let { lock -> { PhoneHaptics.tick(view); lock(); onDismiss() } },
+                onUninstall = { PhoneHaptics.tick(view); onUninstall(); onDismiss() },
+                onOpenStore = onOpenStore?.let { open -> { PhoneHaptics.tick(view); open(); onDismiss() } },
+                onForceStop = onForceStop?.let { stop -> { PhoneHaptics.confirm(view); onDismiss(); stop() } },
+            )
+
+            // Card 2: Separate native shortcuts card with circular `+` pin buttons
             if (shortcuts.isNotEmpty()) {
-                ExpressiveSplitCard {
-                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                        shortcuts.forEachIndexed { idx, sc ->
-                            val scBmp = remember(sc.id) { sc.icon?.let { runCatching { it.toBitmap(64, 64).asImageBitmap() }.getOrNull() } }
+                PopupShortcutsCard(
+                    shortcuts = shortcuts,
+                    onLaunchShortcut = { sc -> onLaunchShortcut(sc); onDismiss() },
+                    onPinShortcut = { sc -> PhoneHaptics.confirm(view); onPinShortcut(sc); onDismiss() },
+                )
+            }
+
+            if (phoneCfg.popupShowDiagnostics && suggestions.isNotEmpty()) {
+                ExpressivePopupCard {
+                    Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                        Text(
+                            stringResource(R.string.popup_suggested),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                        )
+                        suggestions.forEach { item ->
                             Row(
-                                modifier = Modifier.fillMaxWidth().clickable { onLaunchShortcut(sc); onDismiss() }.padding(horizontal = 14.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { handleSuggestion(item) }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                if (scBmp != null) Image(bitmap = scBmp, contentDescription = null, modifier = Modifier.size(22.dp).clip(CircleShape))
-                                else Icon(Icons.Rounded.Bolt, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                                Text(sc.shortLabel, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
-                                        .size(34.dp)
+                                        .size(28.dp)
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primaryContainer)
-                                        .clickable { PhoneHaptics.confirm(view); onPinShortcut(sc); onDismiss() },
+                                        .background(MaterialTheme.colorScheme.secondaryContainer),
                                 ) {
                                     Icon(
-                                        Icons.Rounded.Add, "Pin shortcut", tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(18.dp),
+                                        suggestionIcon(item),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.size(16.dp),
                                     )
-                                }
-                            }
-                            if (idx < shortcuts.lastIndex) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), modifier = Modifier.padding(horizontal = 14.dp))
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (suggestions.isNotEmpty()) {
-                ExpressiveSplitCard {
-                    Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                        Text(stringResource(R.string.popup_suggested), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
-                        suggestions.forEach { item ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().clickable { handleSuggestion(item) }.padding(horizontal = 14.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
-                                ) {
-                                    Icon(suggestionIcon(item), null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(16.dp))
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(item.label, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -291,93 +340,61 @@ fun PhoneAnchoredShortcutPopup(
                     }
                 }
             }
-
-            if (!isExcludedSystem && runningState.isRunning && onForceStop != null) {
-                PopupForceStopPill(
-                    onClick = {
-                        PhoneHaptics.confirm(view)
-                        onDismiss()
-                        onForceStop()
-                    },
-                )
-            }
-
-            ExpressiveSplitCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PopupActionCircle(Icons.Rounded.Widgets, "Widgets") { PhoneHaptics.tick(view); onOpenWidgetsForApp(); onDismiss() }
-                    PopupActionCircle(Icons.Rounded.PushPin, if (isPinnedHome) "Unpin from Home" else "Pin to Home", active = isPinnedHome) { PhoneHaptics.tick(view); onToggleHome(); onDismiss() }
-                    PopupActionCircle(Icons.Rounded.Dock, if (isPinnedDock) "Unpin from Dock" else "Pin to Dock", active = isPinnedDock) { PhoneHaptics.tick(view); onToggleDock(); onDismiss() }
-                    if (isPinnedHome && onMoveToPage != null) {
-                        PopupActionCircle(Icons.Rounded.DriveFileMove, stringResource(R.string.phone_pages_move_to_action)) {
-                            PhoneHaptics.tick(view)
-                            onDismiss()
-                            onMoveToPage()
-                        }
-                    }
-                    PopupActionCircle(Icons.Rounded.VisibilityOff, "Hide app") { PhoneHaptics.tick(view); onHideApp(); onDismiss() }
-                    if (onLockApp != null) {
-                        PopupActionCircle(Icons.Rounded.Lock, "Lock app") { PhoneHaptics.tick(view); onLockApp(); onDismiss() }
-                    }
-                    if (app.canUninstall || isVirtual) {
-                        PopupActionCircle(Icons.Rounded.Delete, "Uninstall", tint = M3ExpressiveTokens.AccentDanger) { PhoneHaptics.tick(view); onUninstall(); onDismiss() }
-                    }
-                }
-            }
-
-            if (!isExcludedSystem) {
-                PopupUtilityFooter(
-                    versionLabel = versionLabel,
-                    showStore = onOpenStore != null,
-                    onAppInfo = { PhoneHaptics.tick(view); onAppInfo(); onDismiss() },
-                    onOpenStore = onOpenStore?.let { open ->
-                        { PhoneHaptics.tick(view); open(); onDismiss() }
-                    },
-                )
-            }
         }
     }
 }
 
 @Composable
 private fun PopupHeaderPill(title: String, pwaBadge: String?, isWorkProfile: Boolean, onClose: () -> Unit) {
-    ExpressiveSplitCard {
+    val scheme = MaterialTheme.colorScheme
+    ExpressivePopupCard {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
             if (isWorkProfile) {
                 Text(
                     text = stringResource(R.string.phone_popup_work_badge),
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    color = scheme.onTertiaryContainer,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.tertiaryContainer).padding(horizontal = 8.dp, vertical = 3.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(scheme.tertiaryContainer)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
                 )
             }
             pwaBadge?.let {
                 Text(
                     text = it,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    color = scheme.onSecondaryContainer,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 8.dp, vertical = 3.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(scheme.secondaryContainer)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
                 )
             }
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClose),
+                modifier = Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClose),
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    modifier = Modifier.size(28.dp).clip(CircleShape).background(scheme.surfaceContainerHighest),
                 ) {
-                    Icon(Icons.Rounded.Close, "Close menu", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Close, "Close menu", tint = scheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -393,7 +410,8 @@ private fun PopupNotificationCard(
     onDragEnd: () -> Unit,
     onClick: () -> Unit,
 ) {
-    ExpressiveSplitCard(
+    val scheme = MaterialTheme.colorScheme
+    ExpressivePopupCard(
         modifier = Modifier
             .graphicsLayer { translationX = dragX }
             .pointerInput(badge.key) { detectHorizontalDragGestures(onDragEnd = onDragEnd, onHorizontalDrag = { _, dx -> onDrag(dx) }) }
@@ -404,47 +422,22 @@ private fun PopupNotificationCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(30.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer)) {
-                Icon(Icons.Rounded.Notifications, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(16.dp))
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(30.dp).clip(CircleShape).background(scheme.primaryContainer)) {
+                Icon(Icons.Rounded.Notifications, null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(16.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(badge.title.ifBlank { appName }, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (badge.text.isNotBlank()) Text(badge.text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(badge.title.ifBlank { appName }, color = scheme.onSurface, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (badge.text.isNotBlank()) Text(badge.text, color = scheme.onSurfaceVariant, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (badge.count > 1) {
                 Text(
-                    badge.count.toString(), color = MaterialTheme.colorScheme.onPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.primary).padding(horizontal = 6.dp, vertical = 2.dp),
+                    badge.count.toString(),
+                    color = scheme.onPrimary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(CircleShape).background(scheme.primary).padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun ExpressiveSplitCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-        shadowElevation = 10.dp,
-        content = content,
-    )
-}
-
-@Composable
-private fun PopupActionCircle(
-    icon: ImageVector,
-    label: String,
-    active: Boolean = false,
-    tint: Color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-    onClick: () -> Unit,
-) {
-    val bg = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick)) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(40.dp).clip(CircleShape).background(bg)) {
-            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(19.dp))
         }
     }
 }

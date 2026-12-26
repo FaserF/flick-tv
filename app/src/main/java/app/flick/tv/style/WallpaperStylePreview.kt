@@ -4,6 +4,7 @@ package app.flick.tv.style
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
@@ -53,6 +57,125 @@ import java.util.Locale
 import de.faserf.common.M3ExpressiveTokens
 import de.faserf.designsystem.tokens.FaserfDarkColors
 
+enum class WallpaperStyleTab { LOCK, HOME }
+
+/**
+ * Live Lock Screen preview card mirroring wallpaper, dim/blur, expressive 2-line clock,
+ * fingerprint indicator, and corner quick-affordances.
+ */
+@Composable
+fun PhoneLockScreenStylePreview(
+    wallpaperModel: Any?,
+    dimAmount: Float,
+    blurAmount: Float,
+    phoneCfg: PhoneLauncherConfig,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val previewCtx = androidx.compose.ui.platform.LocalContext.current
+    val hourText = remember(previewCtx) { SimpleDateFormat("HH", Locale.getDefault()).format(Date()) }
+    val minText = remember(previewCtx) { SimpleDateFormat("mm", Locale.getDefault()).format(Date()) }
+    val dateText = remember(previewCtx) { de.faserf.common.OsDateTimeFormat.formatShortDate(previewCtx, Date()) }
+    val scheme = MaterialTheme.colorScheme
+    val blurMod = if (blurAmount > 0.01f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        Modifier.blur((blurAmount.coerceIn(0f, 1f) * 14f).dp)
+    } else Modifier
+    val borderWidth = if (selected) 2.5.dp else 1.dp
+    val borderColor = if (selected) scheme.primary else scheme.outlineVariant.copy(alpha = 0.55f)
+    val shape = RoundedCornerShape(26.dp)
+
+    Box(
+        modifier = modifier
+            .aspectRatio(9f / 17.5f)
+            .clip(shape)
+            .background(scheme.surfaceContainerLowest)
+            .border(borderWidth, borderColor, shape)
+            .clickable(onClick = onClick),
+    ) {
+        if (wallpaperModel != null) {
+            AsyncImage(
+                model = wallpaperModel,
+                contentDescription = "Lock screen preview",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().then(blurMod),
+            )
+        } else {
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(listOf(scheme.primaryContainer, scheme.surfaceContainerLowest)),
+                ),
+            )
+        }
+        Box(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimAmount.coerceIn(0f, 0.7f))),
+        )
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(
+                modifier = Modifier.padding(top = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "$hourText\n$minText",
+                    color = scheme.primary.copy(alpha = 0.88f),
+                    fontSize = 42.sp,
+                    lineHeight = 40.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(Icons.Rounded.WbSunny, null, tint = Color(0xFFFDE68A), modifier = Modifier.size(10.dp))
+                    Text(
+                        text = if (phoneCfg.homeAtAGlanceCompact) dateText else "$dateText · 21°",
+                        color = Color(0xE6FFFFFF),
+                        fontSize = 9.5.sp,
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(scheme.surfaceContainerHigh.copy(alpha = 0.65f))
+                        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), CircleShape),
+                ) {
+                    Icon(Icons.Rounded.Fingerprint, null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(16.dp))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(18.dp).clip(CircleShape).background(scheme.surfaceContainerHigh.copy(alpha = 0.7f)),
+                    ) {
+                        Icon(Icons.Rounded.FlashlightOn, null, tint = Color.White, modifier = Modifier.size(10.dp))
+                    }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(18.dp).clip(CircleShape).background(scheme.surfaceContainerHigh.copy(alpha = 0.7f)),
+                    ) {
+                        Icon(Icons.Rounded.CameraAlt, null, tint = Color.White, modifier = Modifier.size(10.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
 /**
  * Live interactive Home Screen preview frame used inside [WallpaperAndStyleScreen].
  * Reacts instantaneously to wallpaper, dim/blur, Material You palette, clock style,
@@ -65,6 +188,8 @@ fun PhoneWallpaperStylePreview(
     blurAmount: Float,
     phoneCfg: PhoneLauncherConfig,
     modifier: Modifier = Modifier,
+    selected: Boolean = true,
+    onClick: (() -> Unit)? = null,
 ) {
     val previewCtx = androidx.compose.ui.platform.LocalContext.current
     val timeText = remember(previewCtx) { de.faserf.common.OsDateTimeFormat.formatTime(previewCtx, Date()) }
@@ -74,13 +199,17 @@ fun PhoneWallpaperStylePreview(
     val blurMod = if (blurAmount > 0.01f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         Modifier.blur((blurAmount.coerceIn(0f, 1f) * 14f).dp)
     } else Modifier
+    val borderWidth = if (selected) 2.5.dp else 1.dp
+    val borderColor = if (selected) scheme.primary else scheme.outlineVariant.copy(alpha = 0.55f)
+    val cardShape = RoundedCornerShape(26.dp)
 
     Box(
         modifier = modifier
             .aspectRatio(9f / 17.5f)
-            .clip(RoundedCornerShape(28.dp))
+            .clip(cardShape)
             .background(scheme.surfaceContainerLowest)
-            .border(3.dp, scheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(28.dp)),
+            .border(borderWidth, borderColor, cardShape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
     ) {
         if (wallpaperModel != null) {
             AsyncImage(

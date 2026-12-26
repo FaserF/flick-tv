@@ -41,7 +41,6 @@ import app.flick.tv.apps.AppEntry
 import app.flick.tv.apps.ContinueItem
 import app.flick.tv.backup.BackupPreview
 import app.flick.tv.profiles.Profile
-import app.flick.tv.settings.NativeSettingsPanel
 import app.flick.tv.settings.SettingsPage
 import app.flick.tv.ui.components.RemotePress
 import app.flick.tv.ui.components.TvSettingRow
@@ -92,6 +91,7 @@ internal fun BoxScope.FlickPanelAndOverlayLayer(
     onClosePanel: () -> Unit,
     onStartMove: (String, String, List<String>) -> Unit,
     onRemoveContinue: (String, ContinueItem) -> Unit,
+    onOpenUnifiedSettings: (() -> Unit)? = null,
 ) {
     AnimatedVisibility(
         visibleState = panelVisibility,
@@ -101,20 +101,10 @@ internal fun BoxScope.FlickPanelAndOverlayLayer(
     ) {
         val displayed = panel?.takeUnless { it.isOverlay() } ?: retainedPanel
         if (displayed == HomePanel.Settings) {
-            NativeSettingsPanel(
-                state,
-                actions,
-                settingsPage,
-                onPageChange = { if (panel == displayed) onSettingsPageChange(it) },
-                onClose = { if (panel == displayed) onClosePanel() },
-                onWeather = { if (panel == displayed) onOpenPanel(HomePanel.Weather) },
-                onWallpaper = { if (panel == displayed) onOpenPanel(HomePanel.Wallpaper) },
-                onProfiles = { if (panel == displayed) onOpenPanel(HomePanel.ManageProfiles) },
-                onUpdates = { if (panel == displayed) onOpenPanel(HomePanel.Updates) },
-                onTheme = { if (panel == displayed) onOpenPanel(HomePanel.Theme) },
-                onBackup = { if (panel == displayed) onOpenPanel(HomePanel.Backup) },
-                onHomeAssistant = { if (panel == displayed) onOpenPanel(HomePanel.HomeAssistantSetup) },
-            )
+            LaunchedEffect(displayed) {
+                onClosePanel()
+                onOpenUnifiedSettings?.invoke()
+            }
         } else {
             HomePanels(displayed, state, actions, onClose = { if (panel == displayed) onClosePanel() }, onPanel = { if (panel == displayed) onOpenPanel(it) })
         }
