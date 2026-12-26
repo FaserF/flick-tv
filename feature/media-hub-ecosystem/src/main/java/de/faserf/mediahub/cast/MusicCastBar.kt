@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.CastConnected
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.NightlightRound
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
@@ -73,6 +74,9 @@ fun MusicCastBar(
     bridge: MusicCastBridge,
     onOpenPicker: () -> Unit,
     modifier: Modifier = Modifier,
+    isTvTarget: Boolean = false,
+    audioOnlyActive: Boolean = false,
+    onToggleAudioOnly: (() -> Unit)? = null,
 ) {
     val session by bridge.sessionState.collectAsState()
     val snap by bridge.snapshot.collectAsState()
@@ -119,6 +123,14 @@ fun MusicCastBar(
             )
             Icon(Icons.Default.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(26.dp).focusRingClickable { bridge.next() }.padding(3.dp))
             Icon(Icons.Default.Stop, "Stop", tint = M3ExpressiveTokens.OnSurfaceMuted, modifier = Modifier.size(24.dp).focusRingClickable { bridge.stop() }.padding(3.dp))
+            if (isTvTarget && onToggleAudioOnly != null) {
+                Icon(
+                    imageVector = Icons.Default.NightlightRound,
+                    contentDescription = "Audio Only",
+                    tint = if (audioOnlyActive) accent else Color.White,
+                    modifier = Modifier.size(26.dp).focusRingClickable { onToggleAudioOnly() }.padding(3.dp),
+                )
+            }
         }
         Icon(Icons.Default.Close, "Disconnect", tint = M3ExpressiveTokens.OnSurfaceSubtle, modifier = Modifier.size(24.dp).focusRingClickable { bridge.disconnect() }.padding(3.dp))
     }

@@ -94,6 +94,7 @@ import de.faserf.designsystem.tokens.FaserfDarkColors
 fun TvNowPlayingScreen(
     controller: FaserfPlaybackController,
     onBack: () -> Unit,
+    onToggleAudioOnly: (() -> Unit)? = null,
 ) {
     val ui by controller.uiState.collectAsState()
     val tvTier = rememberTvGraphicsCapabilityTier()
@@ -239,6 +240,9 @@ fun TvNowPlayingScreen(
                         showQueue = !showQueue
                     })
                     TvTransportBtn(Icons.Default.Brightness2, "OLED Blackout", onClick = { oledBlackout = true })
+                    if (onToggleAudioOnly != null) {
+                        TvTransportBtn(Icons.Default.Brightness2, "Audio Only", onClick = { onToggleAudioOnly() })
+                    }
                 }
                 Column(
                     modifier = Modifier.graphicsLayer { alpha = chromeAlpha },

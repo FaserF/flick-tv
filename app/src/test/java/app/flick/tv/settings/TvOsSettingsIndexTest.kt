@@ -36,6 +36,12 @@ class TvOsSettingsIndexTest {
     }
 
     @Test
+    fun tclAudioOutputProtocolSupportsVerifiedBitmasks() {
+        assertEquals(10, de.faserf.hamqtt.companion.TclTvProtocol.outputFromKey("speaker_and_headphone")?.vendorValue)
+        assertEquals("hdmi_arc", de.faserf.hamqtt.companion.TclTvProtocol.outputFromVendorValue(16)?.id)
+    }
+
+    @Test
     fun pixelSpecialsGroupIsPresentWithFallbackChains() {
         val specials = PixelOsSettingsIndex.entriesForGroup("px_special")
         assertTrue(specials.isNotEmpty())

@@ -177,7 +177,10 @@ class TvCompanionServer(
                         .put("manufacturer", Build.MANUFACTURER)
                         .put("android", Build.VERSION.RELEASE)
                         .put("port", port)
-                        .put("capabilities", org.json.JSONArray(listOf("remote", "apps", "processes", "screenshot", "updates", "tweaks", "debloat", "sideload", "shell", "settings_sync", "backup", "ha_provision", "files", "learn_sendevent")))
+                        .put("capabilities", org.json.JSONArray(buildList {
+                            addAll(listOf("remote", "apps", "processes", "screenshot", "updates", "tweaks", "debloat", "sideload", "shell", "settings_sync", "backup", "ha_provision", "files", "learn_sendevent"))
+                            if (actions.tclTv.isTclTv()) add("tcl_tv")
+                        }))
                     writeJson(output, 200, info.toString())
                 }
                 req.method == "POST" && path == "/api/v1/pair" -> {
@@ -269,6 +272,24 @@ class TvCompanionServer(
                     firstKey to (b.opt(firstKey)?.toString().orEmpty())
                 }
                 actions.applyTweak(k, v)
+            }
+            req.method == "GET" && path == "/api/v1/tv/tcl/state" -> actions.getTclTvStateJson()
+            req.method == "POST" && path == "/api/v1/tv/tcl/audio_only" -> {
+                val b = readJsonBody(input, req.contentLength)
+                val enabled = if (b.has("enabled") && !b.isNull("enabled")) b.optBoolean("enabled") else null
+                val result = actions.setTclAudioOnly(enabled)
+                if (result.optBoolean("ok", false)) broadcastEvent("tcl_state", result)
+                result
+            }
+            req.method == "POST" && path == "/api/v1/tv/tcl/audio_output" -> {
+                val b = readJsonBody(input, req.contentLength)
+                val result = actions.setTclAudioOutput(b.optString("output"))
+                if (result.optBoolean("ok", false)) broadcastEvent("tcl_state", result)
+                result
+            }
+            req.method == "POST" && path == "/api/v1/tv/tcl/settings" -> {
+                val b = readJsonBody(input, req.contentLength)
+                actions.openTclTvSettings(b.optString("section", "main"))
             }
             req.method == "POST" && path == "/api/v1/shell" -> actions.runShell(readJsonBody(input, req.contentLength).optString("command"))
             req.method == "GET" && path == "/api/v1/access" ->

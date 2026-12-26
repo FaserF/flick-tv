@@ -33,6 +33,7 @@ class TvCompanionActions(
 ) {
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val vitals = TvCompanionVitals(context, configStore, adb, auth, audio)
+    val tclTv = TclTvLocalController(context, adb, ::adbHost, ::adbPort)
 
     fun resolveDeviceId(): String = vitals.resolveDeviceId()
     fun resolveDeviceName(): String = vitals.resolveDeviceName()
@@ -337,14 +338,39 @@ class TvCompanionActions(
         val dnsMode = adb.shell("settings get global private_dns_mode", adbHost(), adbPort()).getOrDefault("off").trim()
         val dnsHost = adb.shell("settings get global private_dns_specifier", adbHost(), adbPort()).getOrDefault("").trim()
         val anim = adb.shell("settings get global animator_duration_scale", adbHost(), adbPort()).getOrDefault("1.0").trim()
-        return JSONObject()
+        val out = JSONObject()
             .put("ok", true)
             .put("private_dns_mode", dnsMode)
             .put("private_dns_host", dnsHost)
             .put("animation_scale", anim)
+        if (tclTv.isTclTv()) {
+            val tclState = tclTv.getStateJson()
+            out.put("tcl_audio_only", tclState.optBoolean("audio_only", false))
+            out.put("tcl_audio_output", tclState.opt("audio_output"))
+        }
+        return out
     }
 
+    suspend fun getTclTvStateJson(): JSONObject = tclTv.getStateJson()
+
+    suspend fun setTclAudioOnly(enabled: Boolean?): JSONObject = tclTv.setAudioOnly(enabled)
+
+    suspend fun setTclAudioOutput(output: String): JSONObject = tclTv.setAudioOutput(output)
+
+    fun openTclTvSettings(section: String = "main"): JSONObject = tclTv.openSettings(section)
+
     suspend fun applyTweak(key: String, value: String): JSONObject {
+        when (key.lowercase()) {
+            "tcl_audio_only" -> {
+                val parsed = when (value.trim().lowercase()) {
+                    "true", "1", "on", "yes" -> true
+                    "false", "0", "off", "no" -> false
+                    else -> null
+                }
+                return tclTv.setAudioOnly(parsed)
+            }
+            "tcl_audio_output" -> return tclTv.setAudioOutput(value)
+        }
         val cmd = when (key.lowercase()) {
             "private_dns" -> if (value.isBlank() || value.equals("off", true)) {
                 "settings put global private_dns_mode off"

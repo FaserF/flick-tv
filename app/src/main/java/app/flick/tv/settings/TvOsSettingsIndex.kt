@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import kotlinx.coroutines.launch
 import de.faserf.settingsui.SettingsCardGroup
 import de.faserf.settingsui.SettingsEntry
 import de.faserf.settingsui.SettingsOsAction
@@ -174,9 +175,49 @@ object TvOsSettingsIndex {
             val tclQuick = tclAndroidTvEntries.first { it.id == "tcl_quick" }
             add(
                 SettingsEntry.OsSystemEntry(
-                    id = "os_tcl_quick", title = "TCL Settings", iconKey = "tune", iconTint = SettingsTone.AMBER,
-                    osAction = SettingsOsAction.DISPLAY_AND_SOUND, keywords = listOf("tcl", "picture", "tv"),
+                    id = "os_tcl_quick", title = "TCL TV Settings", iconKey = "tune", iconTint = SettingsTone.AMBER,
+                    osAction = SettingsOsAction.DISPLAY_AND_SOUND, keywords = listOf("tcl", "picture", "tv", "settings"),
                     onOpen = { openSpec(context, tclQuick, openIntent, onMessage) },
+                ),
+            )
+            add(
+                SettingsEntry.OsSystemEntry(
+                    id = "os_tcl_audio_only", title = "Audio Only", iconKey = "screensaver", iconTint = SettingsTone.PURPLE,
+                    osAction = SettingsOsAction.CUSTOM, keywords = listOf("tcl", "audio only", "screen off", "bildschirm aus", "strom sparen"),
+                    onOpen = {
+                        val helper = de.faserf.hamqtt.companion.TclTvLocalController(
+                            context = context.applicationContext,
+                            adb = de.faserf.hamqtt.LoopbackAdbClient(context.applicationContext),
+                            adbHost = { "127.0.0.1" },
+                            adbPort = { 5555 },
+                        )
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                            val res = helper.setAudioOnly(null)
+                            onMessage(if (res.optBoolean("audio_only")) "Audio Only aktiv (Bildschirm aus)" else "Bildschirm wieder an")
+                        }
+                    },
+                ),
+            )
+            add(
+                SettingsEntry.OsSystemEntry(
+                    id = "os_tcl_audio_output", title = "Audio Output", iconKey = "music", iconTint = SettingsTone.TEAL,
+                    osAction = SettingsOsAction.CUSTOM, keywords = listOf("tcl", "audio output", "arc", "earc", "speaker", "bluetooth", "spdif", "ausgang"),
+                    onOpen = {
+                        val helper = de.faserf.hamqtt.companion.TclTvLocalController(
+                            context = context.applicationContext,
+                            adb = de.faserf.hamqtt.LoopbackAdbClient(context.applicationContext),
+                            adbHost = { "127.0.0.1" },
+                            adbPort = { 5555 },
+                        )
+                        val opts = de.faserf.hamqtt.companion.TclTvProtocol.audioOutputOptions
+                        val cur = helper.getAudioOutputRaw()
+                        val idx = opts.indexOfFirst { it.vendorValue == cur }
+                        val next = opts[(idx + 1).mod(opts.size)]
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                            val res = helper.setAudioOutput(next.id)
+                            onMessage(if (res.optBoolean("ok")) "Audio Output: ${next.label}" else "Audio Output fehlgeschlagen")
+                        }
+                    },
                 ),
             )
         }

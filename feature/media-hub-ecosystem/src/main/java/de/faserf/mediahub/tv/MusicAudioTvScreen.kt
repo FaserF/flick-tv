@@ -222,7 +222,14 @@ fun MusicAudioTvScreen(
     }
 
     if (showFullNowPlaying) {
-        TvNowPlayingScreen(controller = controller, onBack = { showFullNowPlaying = false })
+        val ctx = LocalContext.current
+        TvNowPlayingScreen(
+            controller = controller,
+            onBack = { showFullNowPlaying = false },
+            onToggleAudioOnly = {
+                ctx.sendBroadcast(android.content.Intent("de.faserf.launcher.ACTION_TCL_AUDIO_ONLY").setPackage(ctx.packageName))
+            },
+        )
         return
     }
     activeArtist?.let { artist ->

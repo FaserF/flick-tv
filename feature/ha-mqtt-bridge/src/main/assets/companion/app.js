@@ -128,6 +128,18 @@
     $('#dns-toggle').textContent = dnsOn ? `ON (${d.private_dns_host})` : 'OFF';
   }).catch(() => {});
 
+  const loadTclTv = () => api('/api/v1/tv/tcl/state').then((d) => {
+    const card = $('#tcl-tv-card'); if (!card) return;
+    if (!d.supported) { card.classList.add('hidden'); return; }
+    card.classList.remove('hidden');
+    $('#tcl-audio-only-btn').textContent = d.audio_only ? 'ON (Screen Off)' : 'OFF';
+    const sel = $('#tcl-audio-output-sel');
+    if (sel && Array.isArray(d.audio_output_catalog)) {
+      sel.innerHTML = d.audio_output_catalog.map((o) =>
+        `<option value="${o.id}"${o.id === d.audio_output ? ' selected' : ''}>${o.label}</option>`).join('');
+    }
+  }).catch(() => {});
+
   const loadAccess = () => api('/api/v1/access').then((d) => {
     $('#access-list').innerHTML = (d.devices || []).map((dev) =>
       `<div class="item"><div class="item-meta"><div class="item-title">${dev.name}</div><div class="item-sub">${dev.ip}</div></div>` +
@@ -168,6 +180,9 @@
     } catch { $('#install-status').textContent = 'Upload failed'; }
   };
   $('#dns-toggle').onclick = async () => { await api('/api/v1/tweaks', { method: 'POST', json: { key: 'private_dns', value: dnsOn ? 'off' : 'dns.adguard-dns.com' } }); loadTweaks(); };
+  const tclAoBtn = $('#tcl-audio-only-btn'); if (tclAoBtn) tclAoBtn.onclick = async () => { await api('/api/v1/tv/tcl/audio_only', { method: 'POST', json: {} }); loadTclTv(); };
+  const tclOutSel = $('#tcl-audio-output-sel'); if (tclOutSel) tclOutSel.onchange = async () => { await api('/api/v1/tv/tcl/audio_output', { method: 'POST', json: { output: tclOutSel.value } }); loadTclTv(); };
+  const tclSetBtn = $('#tcl-settings-btn'); if (tclSetBtn) tclSetBtn.onclick = () => api('/api/v1/tv/tcl/settings', { method: 'POST', json: { section: 'main' } });
   $$('[data-anim]').forEach((b) => b.onclick = async () => { await api('/api/v1/tweaks', { method: 'POST', json: { key: 'animation_scale', value: b.dataset.anim } }); loadTweaks(); });
   $('#clear-cache-btn').onclick = () => api('/api/v1/tweaks', { method: 'POST', json: { key: 'clear_caches', value: '' } });
   $('#shell-run').onclick = async () => {
@@ -181,7 +196,7 @@
     $$('.tab').forEach((t) => t.classList.remove('active')); $(`#tab-${n.dataset.tab}`).classList.add('active');
     if (n.dataset.tab === 'apps') { loadProcs(); loadApps(); }
     if (n.dataset.tab === 'files') loadFiles();
-    if (n.dataset.tab === 'tweaks') { loadTweaks(); loadDebloat(); }
+    if (n.dataset.tab === 'tweaks') { loadTweaks(); loadTclTv(); loadDebloat(); }
     if (n.dataset.tab === 'monitor') { loadVitals(); loadAccess(); }
   });
 

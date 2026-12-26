@@ -72,6 +72,23 @@ def build_cast_router(state: Any, get_user: Any) -> APIRouter:
                 seen_hosts.add(host)
             devices.append({**cc, "kind": "chromecast"})
 
+        # Enrich with AirPlay, DLNA, Media Hub Connect & Spotify Connect receivers
+        hub = getattr(state, "handoff_hub", None)
+        if hub is not None:
+            for attr, kind in (("airplay", "airplay"), ("dlna", "dlna")):
+                adapter = getattr(hub, attr, None)
+                if adapter is None:
+                    continue
+                rows = adapter.list_cached() if hasattr(adapter, "list_cached") else list(getattr(adapter, "_devices", {}).values())
+                for d in rows:
+                    td = d.to_target_dict() if hasattr(d, "to_target_dict") else {}
+                    if td.get("id"):
+                        devices.append({**td, "kind": kind})
+        conn_reg = getattr(state, "connect_registry", None)
+        if conn_reg is not None:
+            for cd in conn_reg.list_local_devices():
+                devices.append({"id": cd.device_id, "name": cd.name, "kind": cd.protocol, "device_type": cd.device_type, "supports_audio_only": cd.supports_audio_only, "audio_only": cd.audio_only})
+
         virtual_hidden_count = 0
         sup_tok = os.getenv("SUPERVISOR_TOKEN", "")
         if sup_tok:

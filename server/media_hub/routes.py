@@ -31,6 +31,7 @@ from .playback_ws import build_playback_ws_router
 from .routes_accounts import build_accounts_router
 from .routes_backups import build_backups_router
 from .routes_cast import build_cast_router
+from .routes_connect import build_connect_router
 from .routes_ecosystem import build_ecosystem_router
 from .routes_extensions import build_extensions_router
 from .routes_handoff import build_handoff_router
@@ -92,6 +93,7 @@ def build_router(state: Any) -> APIRouter:
     router.include_router(build_morphe_router(state, _get_user))
     router.include_router(build_nexscore_router(state, _get_user))
     router.include_router(build_windows_remote_router(state, _get_user))
+    router.include_router(build_connect_router(state, _get_user))
 
     @router.get("/api/v1/status", dependencies=user_auth)
     async def get_status(principal: AuthPrincipal = Depends(_get_user)) -> dict[str, Any]:
