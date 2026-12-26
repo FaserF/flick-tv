@@ -25,8 +25,8 @@ internal object NexScoreControllerOps {
         "qwixx_digital" -> c.qwixxDigitalState?.playerStates?.mapValues { it.value.totalScore }.orEmpty()
         "kniffel_digital" -> c.kniffelDigitalState?.playerStates?.mapValues { it.value.totalScore }.orEmpty()
         "arschloch_digital" -> c.arschlochDigitalState?.playerStates?.mapValues { it.value.totalPoints }.orEmpty()
-        "phase10_digital" -> c.phase10DigitalState?.playerStates?.mapValues { it.value.totalScore }.orEmpty()
-        "romme_digital" -> c.rommeDigitalState?.playerStates?.mapValues { it.value.totalScore }.orEmpty()
+        "phase10_digital" -> c.phase10DigitalState?.playerStates?.mapValues { it.value.totalPoints }.orEmpty()
+        "romme_digital" -> c.rommeDigitalState?.totalScores.orEmpty()
         "schafkopf_digital" -> c.schafkopfDigitalState?.totalScores.orEmpty()
         else -> emptyMap()
     }
