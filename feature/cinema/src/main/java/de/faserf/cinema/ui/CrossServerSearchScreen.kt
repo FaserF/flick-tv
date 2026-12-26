@@ -19,6 +19,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import de.faserf.designsystem.components.FaserfGlassSearchBar
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -136,16 +137,14 @@ fun CrossServerSearchScreen(
         if (mode != SearchMode.AI_INTERVIEW) {
             val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
             val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                label = {
-                    Text(
-                        if (mode == SearchMode.AI_RECOMMEND) "Ask AI (mood, plot, vibes)..."
-                        else stringResource(R.string.cinema_search_all_servers),
-                    )
-                },
-                singleLine = true,
+            FaserfGlassSearchBar(
+                query = query,
+                onQueryChange = { query = it },
+                onSubmit = { keyboard?.hide() },
+                placeholder = if (mode == SearchMode.AI_RECOMMEND) "Ask AI (mood, plot, vibes)..."
+                else stringResource(R.string.cinema_search_all_servers),
+                isLoading = isSearching,
+                accentColor = CinemaColors.Accent,
                 modifier = Modifier
                     .fillMaxWidth()
                     .onPreviewKeyEvent { ev ->

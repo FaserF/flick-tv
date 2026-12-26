@@ -25,8 +25,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import de.faserf.designsystem.components.FaserfGlassSearchBar
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -219,11 +219,18 @@ internal fun DiscoverQuickInterestsSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedTextField(
-                    value = queryDraft,
-                    onValueChange = { queryDraft = it },
-                    placeholder = { Text(if (german) "Stichwort hinzufügen…" else "Add keyword…") },
-                    singleLine = true,
+                FaserfGlassSearchBar(
+                    query = queryDraft,
+                    onQueryChange = { queryDraft = it },
+                    onSubmit = {
+                        val cleaned = queryDraft.trim()
+                        if (cleaned.isNotBlank() && cfg.newsCustomQueries.none { it.equals(cleaned, ignoreCase = true) }) {
+                            store.updateDiscover { it.copy(newsCustomQueries = it.newsCustomQueries + cleaned) }
+                            queryDraft = ""
+                        }
+                    },
+                    placeholder = if (german) "Stichwort hinzufügen…" else "Add keyword…",
+                    accentColor = cs.primary,
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(

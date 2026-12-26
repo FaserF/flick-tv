@@ -20,8 +20,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import de.faserf.designsystem.components.FaserfGlassSearchBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -196,13 +196,14 @@ fun SeerrHubScreen(
             }
             val keyboard = LocalSoftwareKeyboardController.current
             val focusManager = LocalFocusManager.current
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text(androidx.compose.ui.res.stringResource(de.faserf.cinema.R.string.cinema_seerr_search_hint), fontSize = 12.sp) },
-                singleLine = true,
+            FaserfGlassSearchBar(
+                query = query,
+                onQueryChange = { query = it },
+                onSubmit = { keyboard?.hide() },
+                placeholder = androidx.compose.ui.res.stringResource(de.faserf.cinema.R.string.cinema_seerr_search_hint),
+                accentColor = CinemaColors.Accent,
                 modifier = Modifier
-                    .width(240.dp)
+                    .width(260.dp)
                     .onPreviewKeyEvent { ev ->
                         if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                         when (TvTextFieldKeyPolicy.resolveKeyDown(true, ev.nativeKeyEvent.keyCode, singleLine = true)) {

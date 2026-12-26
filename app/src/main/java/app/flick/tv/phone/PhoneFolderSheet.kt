@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import de.faserf.designsystem.components.FaserfGlassSearchBar
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
@@ -384,37 +385,14 @@ private fun nextFolderStyle(current: PhoneFolderStyle): PhoneFolderStyle = when 
 private fun FolderPickerSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
-    contentColor: Color,
-    backgroundColor: Color,
+    @Suppress("UNUSED_PARAMETER") contentColor: Color,
+    @Suppress("UNUSED_PARAMETER") backgroundColor: Color,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(999.dp))
-            .background(backgroundColor)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(Icons.Rounded.Search, null, tint = contentColor.copy(alpha = 0.7f), modifier = Modifier.size(17.dp))
-        Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) Text(stringResource(R.string.folder_search_apps_hint), color = contentColor.copy(alpha = 0.55f), fontSize = 13.5.sp)
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                textStyle = TextStyle(color = contentColor, fontSize = 13.5.sp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (query.isNotEmpty()) {
-            Icon(
-                imageVector = Icons.Rounded.Close,
-                contentDescription = "Clear search",
-                tint = contentColor.copy(alpha = 0.7f),
-                modifier = Modifier.size(17.dp).clickable { onQueryChange("") },
-            )
-        }
-    }
+    FaserfGlassSearchBar(
+        query = query,
+        onQueryChange = onQueryChange,
+        onSubmit = {},
+        placeholder = stringResource(R.string.folder_search_apps_hint),
+        accentColor = MaterialTheme.colorScheme.primary,
+    )
 }

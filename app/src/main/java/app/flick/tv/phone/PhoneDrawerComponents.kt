@@ -33,6 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import de.faserf.designsystem.components.FaserfGlassSearchBar
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -98,134 +99,19 @@ internal fun PhoneDrawerSearchPill(
     isLiveSearching: Boolean = false,
     reducedMotion: Boolean = false,
 ) {
-    var focused by remember { mutableStateOf(false) }
-    val ringColor by animateColorAsState(
-        targetValue = if (focused) MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
-        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f),
-        animationSpec = if (reducedMotion) snap() else FaserfMotion.fastTween(),
-        label = "searchFocusRing",
+    FaserfGlassSearchBar(
+        query = query,
+        onQueryChange = onQueryChange,
+        onSubmit = onSubmit,
+        placeholder = stringResource(R.string.phone_search_hint),
+        isLoading = isLiveSearching,
+        accentColor = MaterialTheme.colorScheme.primary,
+        onClearOrClose = onClose,
+        focusRequester = focusRequester,
+        inputTestTag = "drawer/search_input",
+        clearTestTag = "drawer/search_clear",
+        modifier = modifier,
     )
-    val pillScale by animateFloatAsState(
-        targetValue = if (focused && !reducedMotion) 1.015f else 1f,
-        animationSpec = if (reducedMotion) snap() else FaserfMotion.spatialSnappy(),
-        label = "searchFocusScale",
-    )
-    val iconTint by animateColorAsState(
-        targetValue = if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = if (reducedMotion) snap() else FaserfMotion.fastTween(),
-        label = "searchIconTint",
-    )
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(50.dp)
-            .graphicsLayer {
-                scaleX = pillScale
-                scaleY = pillScale
-            }
-            .clip(RoundedCornerShape(999.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.84f))
-            .border(1.dp, ringColor, RoundedCornerShape(999.dp))
-            .padding(start = 16.dp, end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        AnimatedContent(
-            targetState = isLiveSearching,
-            transitionSpec = {
-                if (reducedMotion) {
-                    fadeIn(snap()) togetherWith fadeOut(snap())
-                } else {
-                    (fadeIn(FaserfMotion.fastTween()) + scaleIn(FaserfMotion.spatialSnappy(), initialScale = 0.75f)) togetherWith
-                        (fadeOut(FaserfMotion.fastTween()) + scaleOut(FaserfMotion.fastTween(), targetScale = 0.75f))
-                }
-            },
-            label = "searchLeadingIconMorph",
-        ) { loading ->
-            if (loading) {
-                CircularProgressIndicator(
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Rounded.Search,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-        Box(modifier = Modifier.weight(1f)) {
-            androidx.compose.animation.AnimatedVisibility(
-                visible = query.isEmpty(),
-                enter = if (reducedMotion) fadeIn(snap()) else fadeIn(FaserfMotion.fastTween()),
-                exit = if (reducedMotion) fadeOut(snap()) else fadeOut(FaserfMotion.fastTween()),
-            ) {
-                Text(
-                    text = stringResource(R.string.phone_search_hint),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
-                    fontSize = 15.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester)
-                    .onFocusChanged { focused = it.isFocused }
-                    .testTag("drawer/search_input"),
-            )
-        }
-        val clearBg by animateColorAsState(
-            targetValue = if (query.isNotEmpty()) MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f)
-            else Color.Transparent,
-            animationSpec = if (reducedMotion) snap() else FaserfMotion.fastTween(),
-            label = "searchTrailingBg",
-        )
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.90f)
-                .clip(CircleShape)
-                .background(clearBg)
-                .clickable { if (query.isNotEmpty()) onQueryChange("") else onClose() }
-                .testTag("drawer/search_clear"),
-            contentAlignment = Alignment.Center,
-        ) {
-            AnimatedContent(
-                targetState = query.isNotEmpty(),
-                transitionSpec = {
-                    if (reducedMotion) {
-                        fadeIn(snap()) togetherWith fadeOut(snap())
-                    } else {
-                        (scaleIn(FaserfMotion.spatialSnappy(), initialScale = 0.7f) + fadeIn(FaserfMotion.fastTween())) togetherWith
-                            (scaleOut(FaserfMotion.fastTween(), targetScale = 0.7f) + fadeOut(FaserfMotion.fastTween()))
-                    }
-                },
-                label = "searchTrailingIconMorph",
-            ) { hasQuery ->
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = stringResource(if (hasQuery) R.string.phone_search_clear else R.string.phone_search_close),
-                    tint = if (hasQuery) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .size(18.dp)
-                        .graphicsLayer { rotationZ = if (hasQuery) 0f else 90f },
-                )
-            }
-        }
-    }
 }
 
 /** Full-height Material 3 floating Personal / Work segmented pill synced 1:1 with [HorizontalPager]. */
