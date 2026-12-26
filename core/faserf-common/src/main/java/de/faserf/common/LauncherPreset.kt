@@ -274,11 +274,13 @@ object LauncherPresetEngine {
             "omnidesk-peripherals" to false,
             "switchcraft" to false,
             "morphe" to false,
+            "nexscore" to false,
         )
         LauncherPreset.FASERF_DEFAULT -> mapOf(
             "omnidesk-peripherals" to true,
             "switchcraft" to true,
             "morphe" to true,
+            "nexscore" to true,
         )
     }
 

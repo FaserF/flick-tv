@@ -30,7 +30,7 @@ class BuiltinPluginMigrationTest {
         val pluginsDir = resolveRepoPluginsDir()
         val catalog = BundledOfficialPluginsLoader.loadFromDirectory(pluginsDir)
         assertNotNull(catalog)
-        assertEquals(37, catalog!!.officialPlugins.size)
+        assertEquals(38, catalog!!.officialPlugins.size)
         assertTrue(catalog.audioExtensions.size >= 4)
 
         val slugs = catalog.officialPlugins.map { it.manifest.slug }.toSet()

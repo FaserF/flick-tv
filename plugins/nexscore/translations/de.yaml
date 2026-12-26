@@ -1,0 +1,19 @@
+configuration:
+  enabled:
+    name: NexScore aktivieren
+    description: Aktiviert das optionale NexScore-Plugin für Spielstände, Party-Decks, Sudoku und Mehrspieler-Räume.
+  adult_mode_enabled:
+    name: 18+-Partykarten aktivieren
+    description: Zeigt Erwachsenenkarten in SipDeck und BuzzTap an.
+  default_language:
+    name: Standard-Deck-Sprache
+    description: Bevorzugter Sprachcode (en oder de) für zweisprachige Party-Decks.
+  enable_tts:
+    name: WayQuest-Vorlesefunktion aktivieren
+    description: Liest WayQuest-Karten per Geräte-Sprachausgabe (TTS) laut vor.
+  enable_multiplayer_sync:
+    name: Mehrspieler-Synchronisation aktivieren
+    description: Erlaubt das Erstellen und Beitreten von 5-stelligen WebSocket-Räumen über den Hub.
+  hub_ws_url:
+    name: Hub-WebSocket-URL
+    description: Optionale WebSocket-Endpunkt-Überschreibung für 5-stellige Mehrspieler-Räume.

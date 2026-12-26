@@ -44,5 +44,6 @@ sealed interface EcosystemOverlay {
     data class MessagingHub(val initialThreadId: String? = null) : EcosystemOverlay
     data class GoogleHome(val initialFocusId: String? = null, val initialKind: String? = null) : EcosystemOverlay
     data class VirtualAndroid(val initialPackage: String? = null, val initialTab: String? = null) : EcosystemOverlay
+    data class NexScore(val initialGameId: String? = null, val initialRoomCode: String? = null) : EcosystemOverlay
     data class VirtualApp(val appId: String) : EcosystemOverlay
 }

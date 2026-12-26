@@ -75,6 +75,7 @@ fun DesktopShell(
                 prefs = state.preferences,
                 omniDeskPluginActive = controller.pluginHost.isPluginActive("omnidesk-peripherals"),
                 switchCraftPluginActive = controller.pluginHost.isPluginActive("switchcraft"),
+                nexScorePluginActive = controller.pluginHost.isPluginActive("nexscore"),
             )
 
             Box(

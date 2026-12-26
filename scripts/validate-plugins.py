@@ -30,11 +30,11 @@ CORE_PROTECTED_SLUGS = frozenset({"app-store"})
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$")
 
 REQUIRED_OFFICIAL_SLUGS = (
-    # 19 Virtual App / Hybrid plugins
+    # 20 Virtual App / Hybrid plugins
     "media-hub", "jellyfin", "seerr", "homeassistant", "antigravity",
     "streaming-hub", "messaging-hub", "app-store", "google-home", "video-hub",
     "shorts-hub", "hermes-ai", "routines", "tv-remote", "private-dns",
-    "virtual-android", "integrations-hub", "updates-hub", "switchcraft",
+    "virtual-android", "integrations-hub", "updates-hub", "switchcraft", "nexscore",
     # 10 External Interface / Connector plugins
     "mqtt-bridge", "tailscale", "paperless", "shielddns", "aegisbot",
     "dbf-transit", "finance-hub", "openwrt", "morphe", "omniroute",

@@ -11,6 +11,7 @@ export type AppRouteId =
   | "hermes"
   | "comms"
   | "switchcraft"
+  | "nexscore"
   | "settings";
 export type MediaSuiteTab =
   | "discover"

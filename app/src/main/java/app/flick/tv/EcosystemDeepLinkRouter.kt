@@ -164,6 +164,13 @@ internal object EcosystemDeepLinkRouter {
                 ecosystem.openSurfaceById("routines", standalone = standalone)
                 true
             }
+            "nexscore" -> {
+                val gameId = uri.getQueryParameter("game")?.takeIf { it.isNotBlank() }
+                    ?: firstSeg.takeIf { it.isNotBlank() }
+                val roomCode = uri.getQueryParameter("room")?.takeIf { it.isNotBlank() }
+                ecosystem.openOverlay(EcosystemOverlay.NexScore(initialGameId = gameId, initialRoomCode = roomCode), standalone)
+                true
+            }
             "updates", "fleet_updates" -> {
                 app.flick.tv.updates.UpdatesDeepLinkState.set(
                     tabParam = uri.getQueryParameter("tab"),

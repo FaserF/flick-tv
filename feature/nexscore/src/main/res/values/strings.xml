@@ -1,0 +1,36 @@
+<resources>
+    <string name="nexscore_title">NexScore</string>
+    <string name="nexscore_subtitle">Scoreboards, Digital AI Games, Party Decks &amp; Sudoku</string>
+    <string name="nexscore_disabled_title">NexScore Plugin Disabled</string>
+    <string name="nexscore_disabled_body">Enable the optional NexScore plugin in Store &amp; Plugins or switch to the FaserF Default preset to launch tabletop games.</string>
+    <string name="nexscore_tab_hub">Hub</string>
+    <string name="nexscore_tab_players">Players</string>
+    <string name="nexscore_tab_history">History</string>
+    <string name="nexscore_tab_leaderboard">Leaderboard</string>
+    <string name="nexscore_tab_room">Multiplayer</string>
+    <string name="nexscore_cat_scoreboards">Scoreboards</string>
+    <string name="nexscore_cat_digital">Digital + Bots</string>
+    <string name="nexscore_cat_decks">Party Decks</string>
+    <string name="nexscore_cat_sudoku">Sudoku</string>
+    <string name="nexscore_room_host">Host Room</string>
+    <string name="nexscore_room_join">Join Room</string>
+    <string name="nexscore_room_leave">Leave Room</string>
+    <string name="nexscore_room_code_hint">5-digit code</string>
+    <string name="nexscore_back">Back</string>
+    <string name="nexscore_undo">Undo</string>
+    <string name="nexscore_redo">Redo</string>
+    <string name="nexscore_save_session">Save Session</string>
+    <string name="nexscore_bot_turn">Play Bot Turn</string>
+    <string name="nexscore_draw_card">Draw Next Card</string>
+    <string name="nexscore_speak_card">Speak Card</string>
+    <string name="nexscore_open_source">Open Source</string>
+    <string name="nexscore_vb_side_switch">SIDE SWITCH REQUIRED</string>
+    <string name="nexscore_vb_confirm_switch">Confirm Switch</string>
+    <string name="nexscore_vb_signals">Referee Signals</string>
+    <string name="nexscore_vb_signatures">Signatures</string>
+    <string name="nexscore_vb_export_pdf">Export PDF Report</string>
+    <string name="nexscore_sudoku_hint">Logical Hint</string>
+    <string name="nexscore_sudoku_notes">Notes</string>
+    <string name="nexscore_sudoku_share">Share Code</string>
+    <string name="nexscore_sudoku_campaign">20-Level Campaign</string>
+</resources>

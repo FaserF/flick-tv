@@ -35,6 +35,7 @@ enum class DesktopRoute(val label: String) {
     HERMES_CHAT("Hermes Chat"),
     OMNIDESK("Lights & PC"),
     SWITCHCRAFT("SwitchCraft"),
+    NEXSCORE("NexScore"),
     TV_REMOTE("TV Remote"),
     HUB("Hub"),
     SETTINGS("Settings"),
@@ -228,6 +229,7 @@ internal fun DesktopAppController.handleDeepLinkImpl(raw: String) {
     val lower = raw.trim().lowercase()
     when {
         lower.startsWith("faserf-app://tv_remote") || lower.startsWith("faserf-app://remote") -> navigate(DesktopRoute.TV_REMOTE)
+        lower.startsWith("faserf-app://nexscore") -> navigate(DesktopRoute.NEXSCORE)
         lower.startsWith("faserf-app://routines") || lower.startsWith("faserf-app://routine_studio") -> navigate(DesktopRoute.ROUTINES)
         lower.startsWith("faserf-app://video") -> navigate(DesktopRoute.VIDEO)
         lower.startsWith("faserf-app://settings") -> navigate(DesktopRoute.SETTINGS)

@@ -12,6 +12,7 @@ const VALID_ROUTES: ReadonlySet<string> = new Set([
   "hermes",
   "comms",
   "switchcraft",
+  "nexscore",
   "settings",
 ]);
 
@@ -27,6 +28,7 @@ export function resolveRouteFromPayload(payload: UniversalHandoffPayload): AppRo
   if (hint.includes("hermes") || hint.includes("chat")) return "hermes";
   if (hint.includes("plugin")) return "plugins";
   if (hint.includes("switchcraft")) return "switchcraft";
+  if (hint.includes("nexscore") || hint.includes("scoreboard") || hint.includes("sudoku")) return "nexscore";
   if (hint.includes("home") || hint.includes("smart")) return "smarthome";
   return "home";
 }

@@ -174,6 +174,7 @@ dependencies {
     implementation(project(":feature:messaging-hub"))
     implementation(project(":feature:app-store"))
     implementation(project(":feature:google-home"))
+    implementation(project(":feature:nexscore"))
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.fragment:fragment-ktx:1.8.6")

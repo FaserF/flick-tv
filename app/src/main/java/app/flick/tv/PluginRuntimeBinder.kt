@@ -201,6 +201,28 @@ internal class PluginRuntimeBinder(
         )
     }
 
+    val nexScoreController: de.faserf.nexscoreui.NexScoreController by lazy {
+        de.faserf.nexscoreui.NexScoreController(
+            storageFile = java.io.File(context.filesDir, "nexscore_backup.json"),
+            isPluginEnabledProvider = { isPluginActive(BuiltinPluginConfigMappings.SLUG_NEXSCORE) },
+            hubWsUrlProvider = {
+                val manifest = manifestOrDefault(
+                    BuiltinPluginConfigMappings.SLUG_NEXSCORE,
+                    PluginManifest(
+                        slug = BuiltinPluginConfigMappings.SLUG_NEXSCORE,
+                        name = "NexScore",
+                        version = "1.0.0",
+                        builtin = true,
+                        removable = true,
+                        defaultEnabled = false,
+                        engine = "native:nexscore",
+                    ),
+                )
+                ecosystem.pluginStoreController.configStore.load(manifest).options["hub_ws_url"] as? String ?: ""
+            },
+        )
+    }
+
     fun isPluginActive(slug: String): Boolean {
         val store = ecosystem.pluginStoreController
         val clean = slug.trim().lowercase()
@@ -236,7 +258,7 @@ internal class PluginRuntimeBinder(
         if (!bound.compareAndSet(false, true)) return
         val store = ecosystem.pluginStoreController
         try {
-            // Ensure all 36 official plugins are registered in MiniOsKernel.
+            // Ensure all 38 official plugins are registered in MiniOsKernel.
             BuiltinPluginConfigMappings.ALL_OFFICIAL_PLUGINS.forEach { entry ->
                 if (store.registry.get(entry.slug) == null) {
                     val m = BuiltinPluginConfigMappings.fallbackManifest(entry)

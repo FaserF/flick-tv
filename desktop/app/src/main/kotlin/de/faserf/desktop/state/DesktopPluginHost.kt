@@ -124,6 +124,9 @@ class DesktopPluginHost(
         } else {
             DesktopLog.w(TAG) { "Bundled plugins/ directory not found" }
         }
+        if (registry.get("nexscore") == null) {
+            registerBuiltinPlugin(DesktopPluginV2Support.defaultNexScoreManifest(), preferences)
+        }
         // Reload persisted third-party & AI-generated plugins from disk.
         for (bundle in persistence.loadAll()) {
             registerDynamicPlugin(bundle.manifest, bundle.sourceRepoUrl)

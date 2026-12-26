@@ -3,6 +3,7 @@ import {
   Bot,
   Compass,
   Disc3,
+  Gamepad2,
   Home,
   LayoutGrid,
   Library,
@@ -27,6 +28,7 @@ export interface BuildNavGroupsInput {
   appsEnabled: boolean;
   commsEnabled: boolean;
   switchcraftEnabled?: boolean;
+  nexscoreEnabled?: boolean;
   hideUnavailableFeatures: boolean;
   setRoute: (route: AppRouteId) => void;
   goMedia: (tab: MediaSuiteTab) => void;
@@ -42,6 +44,7 @@ export function buildSidebarNavGroups(input: BuildNavGroupsInput): SidebarNavGro
     appsEnabled,
     commsEnabled,
     switchcraftEnabled = false,
+    nexscoreEnabled = false,
     hideUnavailableFeatures,
     setRoute,
     goMedia,
@@ -136,6 +139,16 @@ export function buildSidebarNavGroups(input: BuildNavGroupsInput): SidebarNavGro
               icon: <Wrench className={`h-4 w-4 ${switchcraftEnabled ? "" : "opacity-60"}`} />,
               active: route === "switchcraft",
               onClick: () => setRoute("switchcraft"),
+            }]
+          : []),
+        ...(nexscoreEnabled || !hideUnavailableFeatures
+          ? [{
+              id: "nexscore",
+              label: t("nav.nexscore"),
+              badge: nexscoreEnabled ? undefined : t("plugins.opt_in_badge"),
+              icon: <Gamepad2 className={`h-4 w-4 ${nexscoreEnabled ? "" : "opacity-60"}`} />,
+              active: route === "nexscore",
+              onClick: () => setRoute("nexscore"),
             }]
           : []),
         { id: "settings", label: t("nav.settings"), icon: <Settings className="h-4 w-4" />, active: route === "settings", onClick: () => setRoute("settings") },

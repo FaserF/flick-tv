@@ -21,35 +21,57 @@ object VirtualAppCatalogueBuilder {
         cfg: FaserfRuntimeConfig,
         isTv: Boolean = false,
         isPluginActive: (String) -> Boolean = de.faserf.common.minios.MiniOsProviderBridge::isPluginActive,
-    ): List<AppEntry> = VirtualAppRegistry.allApps
-        .filter { app ->
-            if (!app.supportsFormFactor(isTv)) return@filter false
-            if (!isPluginActive(app.pluginSlug)) return@filter false
-            if (app.id == VirtualAppRegistry.CORE_AGENTS && !cfg.agyPluginEnabled) return@filter false
-            if (cfg.hideUnavailableFeatures && !de.faserf.common.FeatureAvailabilityResolver.forVirtualApp(cfg, app.id).available) {
-                return@filter false
+    ): List<AppEntry> {
+        val base = VirtualAppRegistry.allApps
+            .filter { app ->
+                if (!app.supportsFormFactor(isTv)) return@filter false
+                if (!isPluginActive(app.pluginSlug)) return@filter false
+                if (app.id == VirtualAppRegistry.CORE_AGENTS && !cfg.agyPluginEnabled) return@filter false
+                if (cfg.hideUnavailableFeatures && !de.faserf.common.FeatureAvailabilityResolver.forVirtualApp(cfg, app.id).available) {
+                    return@filter false
+                }
+                true
             }
-            true
-        }
-        .map { app ->
-            val title = VirtualAppLocalization.localizedTitle(context, app)
-            val iconDrawable = VirtualAppAdaptiveDrawableFactory.createForId(context, app.id)
-            val bannerDrawable = if (isTv) {
-                VirtualAppTvBannerFactory.createBanner(context, app, title)
-            } else {
-                null
+            .map { app ->
+                val title = VirtualAppLocalization.localizedTitle(context, app)
+                val iconDrawable = VirtualAppAdaptiveDrawableFactory.createForId(context, app.id)
+                val bannerDrawable = if (isTv) {
+                    VirtualAppTvBannerFactory.createBanner(context, app, title)
+                } else {
+                    null
+                }
+                AppEntry(
+                    packageName = app.virtualPackage,
+                    name = title,
+                    artwork = bannerDrawable ?: iconDrawable,
+                    icon = iconDrawable,
+                    system = false,
+                    artworkIsBanner = bannerDrawable != null,
+                    canUninstall = true,
+                    category = android.content.pm.ApplicationInfo.CATEGORY_UNDEFINED,
+                )
             }
-            AppEntry(
-                packageName = app.virtualPackage,
-                name = title,
-                artwork = bannerDrawable ?: iconDrawable,
-                icon = iconDrawable,
-                system = false,
-                artworkIsBanner = bannerDrawable != null,
-                canUninstall = true,
-                category = android.content.pm.ApplicationInfo.CATEGORY_UNDEFINED,
+        val nexScore = if (isPluginActive("nexscore")) {
+            val fallbackIcon = androidx.core.content.ContextCompat.getDrawable(context, app.flick.tv.R.drawable.ic_virtual_integrations)
+            listOfNotNull(
+                fallbackIcon?.let { icon ->
+                    AppEntry(
+                        packageName = "de.faserf.virtual.nexscore",
+                        name = "NexScore",
+                        artwork = icon,
+                        icon = icon,
+                        system = false,
+                        artworkIsBanner = false,
+                        canUninstall = true,
+                        category = android.content.pm.ApplicationInfo.CATEGORY_GAME,
+                    )
+                },
             )
+        } else {
+            emptyList()
         }
+        return base + nexScore
+    }
 
     fun isVirtualPackage(packageName: String): Boolean =
         packageName.startsWith("virtual.") || packageName.startsWith("de.faserf.virtual.")

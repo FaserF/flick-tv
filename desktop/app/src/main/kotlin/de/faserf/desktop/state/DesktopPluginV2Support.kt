@@ -34,6 +34,7 @@ internal object DesktopPluginV2Support {
         "omnidesk-peripherals",
         "switchcraft",
         "morphe",
+        "nexscore",
     )
 
     fun platformModeForDesktop(manifest: PluginManifest): PluginPlatformMode =
@@ -103,6 +104,31 @@ internal object DesktopPluginV2Support {
             m.options.forEach { (k, v) -> appendLine("  $k: ${if (v is String) "\"$v\"" else v}") }
         }
     }
+
+    fun defaultNexScoreManifest(): PluginManifest = normalizeManifestForV2(
+        PluginManifest(
+            slug = "nexscore",
+            name = "NexScore",
+            version = "11.1.0",
+            description = "Scoreboards (incl. Volleyball), Sudoku campaign, party decks, and digital AI card games.",
+            schemaVersion = "2.0",
+            builtin = true,
+            removable = true,
+            defaultEnabled = false,
+            availability = PluginAvailability.OPT_IN,
+            kind = PluginKind.VIRTUAL_APP,
+            category = "games",
+            virtualAppId = "nexscore",
+            platforms = listOf(PluginPlatform.ANDROID_TV, PluginPlatform.ANDROID_PHONE, PluginPlatform.WINDOWS, PluginPlatform.WEB),
+            platformCapabilities = mapOf(
+                PluginPlatform.ANDROID_TV to PluginPlatformMode.NATIVE,
+                PluginPlatform.ANDROID_PHONE to PluginPlatformMode.NATIVE,
+                PluginPlatform.WINDOWS to PluginPlatformMode.NATIVE,
+                PluginPlatform.WEB to PluginPlatformMode.NATIVE,
+            ),
+            presetDefaults = mapOf("minimal_standalone" to false, "faserf_default" to true),
+        ),
+    )
 
     fun resolvePluginsRoot(override: Path?): Path? {
         val candidates = buildList {

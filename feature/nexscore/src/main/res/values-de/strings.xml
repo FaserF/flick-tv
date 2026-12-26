@@ -1,0 +1,36 @@
+<resources>
+    <string name="nexscore_title">NexScore</string>
+    <string name="nexscore_subtitle">Spielstände, Digitale KI-Spiele, Party-Decks &amp; Sudoku</string>
+    <string name="nexscore_disabled_title">NexScore-Plugin deaktiviert</string>
+    <string name="nexscore_disabled_body">Aktiviere das optionale NexScore-Plugin im Store oder wechsle zum FaserF-Standard-Preset, um die Spiele zu öffnen.</string>
+    <string name="nexscore_tab_hub">Übersicht</string>
+    <string name="nexscore_tab_players">Spieler</string>
+    <string name="nexscore_tab_history">Verlauf</string>
+    <string name="nexscore_tab_leaderboard">Rangliste</string>
+    <string name="nexscore_tab_room">Mehrspieler</string>
+    <string name="nexscore_cat_scoreboards">Spielstände</string>
+    <string name="nexscore_cat_digital">Digital + Bots</string>
+    <string name="nexscore_cat_decks">Party-Decks</string>
+    <string name="nexscore_cat_sudoku">Sudoku</string>
+    <string name="nexscore_room_host">Raum erstellen</string>
+    <string name="nexscore_room_join">Raum beitreten</string>
+    <string name="nexscore_room_leave">Raum verlassen</string>
+    <string name="nexscore_room_code_hint">5-stelliger Code</string>
+    <string name="nexscore_back">Zurück</string>
+    <string name="nexscore_undo">Rückgängig</string>
+    <string name="nexscore_redo">Wiederholen</string>
+    <string name="nexscore_save_session">Sitzung speichern</string>
+    <string name="nexscore_bot_turn">Bot-Zug ausführen</string>
+    <string name="nexscore_draw_card">Nächste Karte</string>
+    <string name="nexscore_speak_card">Vorlesen</string>
+    <string name="nexscore_open_source">Quelle öffnen</string>
+    <string name="nexscore_vb_side_switch">SEITENWECHSEL ERFORDERLICH</string>
+    <string name="nexscore_vb_confirm_switch">Wechsel bestätigen</string>
+    <string name="nexscore_vb_signals">Schiedsrichterzeichen</string>
+    <string name="nexscore_vb_signatures">Unterschriften</string>
+    <string name="nexscore_vb_export_pdf">PDF-Bericht exportieren</string>
+    <string name="nexscore_sudoku_hint">Logik-Hinweis</string>
+    <string name="nexscore_sudoku_notes">Notizen</string>
+    <string name="nexscore_sudoku_share">Teilen-Code</string>
+    <string name="nexscore_sudoku_campaign">20-Level-Kampagne</string>
+</resources>

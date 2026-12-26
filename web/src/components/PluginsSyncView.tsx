@@ -44,9 +44,11 @@ const FILTERS: Array<{ id: PluginStoreFilter; key: string }> = [
 export function PluginsSyncView({
   onHandoff,
   onOpenSwitchCraft,
+  onOpenNexScore,
 }: {
   onHandoff?: (payload: UniversalHandoffPayload) => void;
   onOpenSwitchCraft?: () => void;
+  onOpenNexScore?: () => void;
 } = {}) {
   const { t } = useI18n();
   const [plugins, setPlugins] = useState<SyncedPluginItem[]>([]);
@@ -331,6 +333,7 @@ export function PluginsSyncView({
               onUninstall={(item) => void handleUninstall(item)}
               onReinstall={(id) => void handleReinstall(id)}
               onOpenSwitchCraft={p.id === "switchcraft" ? onOpenSwitchCraft : undefined}
+              onOpenNexScore={p.id === "nexscore" ? onOpenNexScore : undefined}
             />
           ))}
         </div>

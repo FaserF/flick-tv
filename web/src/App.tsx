@@ -32,6 +32,7 @@ import { OverviewView } from "./components/OverviewView";
 import { MediaView } from "./components/MediaView";
 import { PluginsSyncView } from "./components/PluginsSyncView";
 import { SwitchCraftView } from "./components/switchcraft/SwitchCraftView";
+import { NexScoreView } from "./components/nexscore/NexScoreView";
 import { SmartHomeView } from "./components/SmartHomeView";
 import { RoutineStudioView } from "./components/RoutineStudioView";
 import { HermesView } from "./components/HermesView";
@@ -175,6 +176,7 @@ function AppShellInner() {
   const commsEnabled = !(features?.calls === false && features?.webhooks === false);
   const appsEnabled = !(features?.finance === false && features?.ocr === false && features?.shop === false);
   const switchcraftEnabled = features?.switchcraft === true;
+  const nexscoreEnabled = features?.nexscore === true;
 
   const routeRequirement = useMemo<Record<string, string | null>>(
     () => ({
@@ -190,19 +192,10 @@ function AppShellInner() {
   const navGroups: SidebarNavGroup<string>[] = useMemo(
     () =>
       buildSidebarNavGroups({
-        t,
-        route,
-        mediaTab,
-        mediaEnabled,
-        hermesEnabled,
-        appsEnabled,
-        commsEnabled,
-        switchcraftEnabled,
-        hideUnavailableFeatures,
-        setRoute,
-        goMedia,
+        t, route, mediaTab, mediaEnabled, hermesEnabled, appsEnabled, commsEnabled,
+        switchcraftEnabled, nexscoreEnabled, hideUnavailableFeatures, setRoute, goMedia,
       }),
-    [appsEnabled, commsEnabled, goMedia, hermesEnabled, hideUnavailableFeatures, mediaEnabled, mediaTab, route, t],
+    [appsEnabled, commsEnabled, goMedia, hermesEnabled, hideUnavailableFeatures, mediaEnabled, mediaTab, nexscoreEnabled, route, switchcraftEnabled, t],
   );
 
   const flatNavItems = useMemo(() => navGroups.flatMap((g) => g.items), [navGroups]);
@@ -259,6 +252,7 @@ function AppShellInner() {
       ...(commsEnabled ? [{ id: "cmd-comms", title: t("nav.comms"), group: "Navigate", onSelect: () => setRoute("comms") }] : []),
       { id: "cmd-plugins", title: t("nav.plugins"), group: "Navigate", onSelect: () => setRoute("plugins") },
       { id: "cmd-switchcraft", title: t("nav.switchcraft"), group: "Navigate", onSelect: () => setRoute("switchcraft") },
+      { id: "cmd-nexscore", title: t("nav.nexscore"), group: "Navigate", onSelect: () => setRoute("nexscore") },
       { id: "cmd-settings", title: t("nav.settings"), group: "Navigate", onSelect: () => setRoute("settings") },
       { id: "cmd-handoff", title: t("handoff.button"), group: "Actions", onSelect: () => openHandoffPicker() },
     ],
@@ -274,6 +268,7 @@ function AppShellInner() {
       route === "home" ||
       route === "plugins" ||
       route === "switchcraft" ||
+      route === "nexscore" ||
       route === "smarthome" ||
       route === "settings" ||
       route === "routines" ||
@@ -379,13 +374,12 @@ function AppShellInner() {
           )}
           {route === "apps" && <SuiteAppsView onNavigate={setRoute} onHandoff={openHandoffPicker} />}
           {route === "antigravity" && <AntigravityView onHandoff={openHandoffPicker} />}
-          {route === "plugins" && <PluginsSyncView onHandoff={openHandoffPicker} onOpenSwitchCraft={() => setRoute("switchcraft")} />}
+          {route === "plugins" && <PluginsSyncView onHandoff={openHandoffPicker} onOpenSwitchCraft={() => setRoute("switchcraft")} onOpenNexScore={() => setRoute("nexscore")} />}
           {route === "switchcraft" && (
-            <SwitchCraftView
-              optInDisabled={!switchcraftEnabled}
-              onEnablePlugin={() => setFeatureOverrides((prev) => ({ ...prev, switchcraft: true }))}
-              onHandoff={openHandoffPicker}
-            />
+            <SwitchCraftView optInDisabled={!switchcraftEnabled} onEnablePlugin={() => setFeatureOverrides((p) => ({ ...p, switchcraft: true }))} onHandoff={openHandoffPicker} />
+          )}
+          {route === "nexscore" && (
+            <NexScoreView optInDisabled={!nexscoreEnabled} onEnablePlugin={() => setFeatureOverrides((p) => ({ ...p, nexscore: true }))} onHandoff={openHandoffPicker} />
           )}
           {route === "smarthome" && (
             <SmartHomeView

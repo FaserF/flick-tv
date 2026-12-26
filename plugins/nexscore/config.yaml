@@ -1,0 +1,56 @@
+slug: nexscore
+name: NexScore
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: All-in-one tabletop scoreboards (incl. Volleyball DVV/BVV/Beach PDF reports), AI-bot digital card games, party decks, Sudoku campaign, and 5-digit Hub multiplayer.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/nexscore
+kind: virtual_app
+category: games
+virtual_app_id: nexscore
+builtin: true
+default_enabled: false
+core_protected: false
+removable: true
+availability: opt_in
+preset_defaults:
+  minimal_standalone: false
+  default: false
+  faserf_default: true
+engine: native:nexscore
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+platform_capabilities:
+  android_tv: native
+  android_phone: native
+  windows: native
+  web: native
+companion_requirements: []
+facets:
+  - virtual_app
+  - home_shelves
+capabilities:
+  - virtual_app
+  - home_shelves
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: false
+  adult_mode_enabled: false
+  default_language: en
+  enable_tts: true
+  enable_multiplayer_sync: true
+  hub_ws_url: ""
+schema:
+  enabled: bool
+  adult_mode_enabled: bool
+  default_language: str
+  enable_tts: bool
+  enable_multiplayer_sync: bool
+  hub_ws_url: str
+secrets: []

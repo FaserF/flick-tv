@@ -73,6 +73,11 @@ class DesktopAppController(
         hubBaseUrlProvider = { _state.value.preferences.launcherAccountBaseUrl.ifBlank { _state.value.preferences.mediaHubBaseUrl } },
         hubTokenProvider = { getSecret("launcher_bearer_token") },
     )
+    val nexScore = DesktopNexScoreController(
+        http = http,
+        hubBaseUrlProvider = { _state.value.preferences.launcherAccountBaseUrl.ifBlank { _state.value.preferences.mediaHubBaseUrl } },
+        hubTokenProvider = { getSecret("launcher_bearer_token") },
+    )
     val relayClient = DesktopRelayClient(
         http = http,
         onSwitchCraftRelay = { action, payload -> switchCraft.handleRelayAction(action, payload) },
@@ -439,6 +444,7 @@ class DesktopAppController(
         haSyncClient.disconnect()
         companionServer?.stop()
         phoneLink.close()
+        nexScore.close()
         relayClient.close()
         downloadQueue.close()
         roomAmbilight.close()

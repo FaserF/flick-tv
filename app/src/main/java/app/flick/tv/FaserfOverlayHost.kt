@@ -390,6 +390,20 @@ internal fun FaserfOverlayHost(
                     onSendMedia = { payload -> de.faserf.hamqtt.HaMqttBridgeService.publishToPairedTv("media_player/command", payload.toString()) },
                     onBack = dismissOverlay,
                 )
+                is EcosystemOverlay.NexScore -> {
+                    val nsController = ecosystem.pluginRuntime.nexScoreController
+                    LaunchedEffect(target.initialGameId, target.initialRoomCode) {
+                        nsController.refreshPluginGate()
+                        target.initialRoomCode?.takeIf { it.isNotBlank() }?.let { nsController.joinRoom(it) }
+                        target.initialGameId?.takeIf { it.isNotBlank() }?.let { nsController.openGame(it) }
+                    }
+                    de.faserf.nexscoreui.NexScoreScreen(
+                        controller = nsController,
+                        isTv = isTv,
+                        onBack = dismissOverlay,
+                        onOpenPluginSettings = { ecosystem.openOverlay(EcosystemOverlay.StoreAndPlugins(initialTab = "plugins")) },
+                    )
+                }
                 EcosystemOverlay.None -> Unit
                 else -> FaserfUtilityOverlayRoute(
                     context = context,

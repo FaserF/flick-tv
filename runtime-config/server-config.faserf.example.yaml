@@ -21,6 +21,7 @@ features:
   shop: true
   switchcraft: true
   morphe: true
+  nexscore: true
 
 integrations:
   home_assistant_url: "https://YOUR_HA_HOST:8123"

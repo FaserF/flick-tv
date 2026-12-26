@@ -80,6 +80,7 @@ if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
             substitute(module("de.faserf:pwa-engine-core")).using(project(":pwa-engine-core"))
             substitute(module("de.faserf:network-core")).using(project(":network-core"))
             substitute(module("de.faserf:ai-transport-core")).using(project(":ai-transport-core"))
+            substitute(module("de.faserf:nexscore-core")).using(project(":nexscore-core"))
         }
     }
 }

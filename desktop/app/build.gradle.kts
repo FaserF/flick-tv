@@ -80,6 +80,7 @@ dependencies {
     implementation("de.faserf:recommendation-core:11.1.0")
     implementation("de.faserf:wallpaper-style-core:11.1.0")
     implementation("de.faserf:design-tokens:11.1.0")
+    implementation("de.faserf:nexscore-core:11.1.0")
     implementation("de.faserf:desktop-shell-core:11.1.0")
     implementation("de.faserf:desktop-windows-core:11.1.0")
 

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.VideoLibrary
@@ -72,6 +73,7 @@ private fun routeRequirementHint(
     prefs: DesktopPreferences,
     omniDeskPluginActive: Boolean = true,
     switchCraftPluginActive: Boolean = false,
+    nexScorePluginActive: Boolean = false,
 ): String? {
     val isMinimal = prefs.activePreset.equals("minimal_standalone", ignoreCase = true)
     val hasHub = prefs.launcherAccountBaseUrl.isNotBlank() || prefs.mediaHubBaseUrl.isNotBlank()
@@ -79,6 +81,7 @@ private fun routeRequirementHint(
     return when (route) {
         DesktopRoute.OMNIDESK -> if (!omniDeskPluginActive || !prefs.omnideskEnabled) "Off" else null
         DesktopRoute.SWITCHCRAFT -> if (!switchCraftPluginActive) "Opt-in" else null
+        DesktopRoute.NEXSCORE -> if (!nexScorePluginActive) "Opt-in" else null
         DesktopRoute.GOOGLE_HOME, DesktopRoute.ROUTINES, DesktopRoute.TV_REMOTE ->
             if (!hasHa && isMinimal) "HA" else null
         DesktopRoute.HERMES_CHAT, DesktopRoute.AGENTS ->
@@ -92,10 +95,11 @@ internal fun desktopNavSections(
     prefs: DesktopPreferences = DesktopPreferences(),
     omniDeskPluginActive: Boolean = true,
     switchCraftPluginActive: Boolean = false,
+    nexScorePluginActive: Boolean = false,
 ): List<FaserfNavSection> {
     @Composable
     fun buildItems(routes: List<DesktopRoute>): List<FaserfNavItem> = routes.mapNotNull { route ->
-        val req = routeRequirementHint(route, prefs, omniDeskPluginActive, switchCraftPluginActive)
+        val req = routeRequirementHint(route, prefs, omniDeskPluginActive, switchCraftPluginActive, nexScorePluginActive)
         if (req != null && prefs.hideUnavailableFeatures) null else navItemFor(route, req)
     }
 
@@ -113,7 +117,7 @@ internal fun desktopNavSections(
         FaserfNavSection(
             id = "connectivity",
             title = "Connectivity",
-            items = buildItems(listOf(DesktopRoute.PHONE_LINK, DesktopRoute.MESSAGING, DesktopRoute.STORE, DesktopRoute.SWITCHCRAFT)),
+            items = buildItems(listOf(DesktopRoute.PHONE_LINK, DesktopRoute.MESSAGING, DesktopRoute.STORE, DesktopRoute.SWITCHCRAFT, DesktopRoute.NEXSCORE)),
         ),
         FaserfNavSection(
             id = "ai_hub",
@@ -276,6 +280,7 @@ internal fun DesktopRouteContent(
                 }
             }
         }
+        DesktopRoute.NEXSCORE -> NexScoreDesktopView(controller)
         DesktopRoute.TV_REMOTE -> TvRemoteView(state, controller)
         DesktopRoute.HUB -> HermesHubView(controller)
         DesktopRoute.SETTINGS -> SettingsView(state, controller, onOpenSetupWizard = onOpenSetupWizard)
@@ -377,6 +382,7 @@ private fun navItemFor(route: DesktopRoute, requirementHint: String? = null): Fa
         DesktopRoute.HERMES_CHAT -> Icons.Default.Forum
         DesktopRoute.OMNIDESK -> Icons.Default.Lightbulb
         DesktopRoute.SWITCHCRAFT -> Icons.Default.Build
+        DesktopRoute.NEXSCORE -> Icons.Default.SportsEsports
         DesktopRoute.TV_REMOTE -> Icons.Default.Tv
         DesktopRoute.HUB -> Icons.Default.Home
         DesktopRoute.SETTINGS -> Icons.Default.Settings
@@ -406,6 +412,7 @@ private fun routeLabelFor(route: DesktopRoute): String = when (route) {
     DesktopRoute.HERMES_CHAT -> tr("desk_route_hermes_chat")
     DesktopRoute.OMNIDESK -> tr("desk_route_omnidesk")
     DesktopRoute.SWITCHCRAFT -> tr("desk_route_switchcraft")
+    DesktopRoute.NEXSCORE -> tr("desk_route_nexscore")
     DesktopRoute.TV_REMOTE -> tr("desk_route_remote")
     DesktopRoute.HUB -> tr("desk_route_hub")
     DesktopRoute.SETTINGS -> tr("desk_route_settings")

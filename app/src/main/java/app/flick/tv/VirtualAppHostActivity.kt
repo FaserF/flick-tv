@@ -207,6 +207,7 @@ private data class VirtualAppMeta(
             "private_dns", "privatedns", "dns" -> VirtualAppMeta("Private DNS", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
             "issue_reporter", "diagnostics" -> VirtualAppMeta("Issue Reporter", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
             "updates", "fleet_updates" -> VirtualAppMeta("Updates", R.drawable.ic_virtual_updates, 0xFF14532D.toInt())
+            "nexscore" -> VirtualAppMeta("NexScore", R.drawable.ic_virtual_integrations, 0xFF312E81.toInt())
             else -> VirtualAppMeta(
                 VirtualAppRegistry.findById(rawId)?.title ?: context.getString(R.string.app_name),
                 R.drawable.ic_virtual_hermes,
@@ -239,6 +240,10 @@ private data class VirtualAppMeta(
             "private_dns", "privatedns", "dns" -> EcosystemOverlay.PrivateDns
             "issue_reporter", "diagnostics" -> EcosystemOverlay.IssueReporter
             "updates", "fleet_updates" -> EcosystemOverlay.Updates
+            "nexscore" -> EcosystemOverlay.NexScore(
+                initialGameId = intent?.getStringExtra("game"),
+                initialRoomCode = intent?.getStringExtra("room"),
+            )
             else -> EcosystemOverlay.VirtualApp(rawId)
         }
     }

@@ -10,7 +10,7 @@ import de.faserf.plugin.PluginPlatform
 
 /**
  * Canonical slug registry, legacy [FaserfRuntimeConfig] migrations, write-back mappings,
- * and health checks for all 36 official plugins in `plugins/repository.json`.
+ * and health checks for all 38 official plugins in `plugins/repository.json`.
  */
 object BuiltinPluginConfigMappings {
     const val SLUG_MEDIA_HUB = "media-hub"
@@ -50,6 +50,7 @@ object BuiltinPluginConfigMappings {
     const val SLUG_KIDS_PROFILES = "kids-profiles"
     const val SLUG_OMNIDESK_PERIPHERALS = "omnidesk-peripherals"
     const val SLUG_SWITCHCRAFT = "switchcraft"
+    const val SLUG_NEXSCORE = "nexscore"
 
     /** Fallback metadata used when binding runtime before bundled YAML assets finish parsing. */
     data class OfficialPluginFallback(
@@ -106,6 +107,7 @@ object BuiltinPluginConfigMappings {
         OfficialPluginFallback(SLUG_KIDS_PROFILES, "Kids Profiles", PluginKind.SYSTEM_FEATURE, "system", TV_PHONE),
         OfficialPluginFallback(SLUG_OMNIDESK_PERIPHERALS, "OmniDesk & Peripherals", PluginKind.SYSTEM_FEATURE, "peripherals", WIN_WEB, virtualAppId = "omnidesk"),
         OfficialPluginFallback(SLUG_SWITCHCRAFT, "SwitchCraft", PluginKind.VIRTUAL_APP, "packaging", WIN_WEB, virtualAppId = "switchcraft"),
+        OfficialPluginFallback(SLUG_NEXSCORE, "NexScore", PluginKind.VIRTUAL_APP, "games", virtualAppId = "nexscore"),
     )
 
     val ALL_OFFICIAL_SLUGS: Set<String> = ALL_OFFICIAL_PLUGINS.map { it.slug }.toSet()

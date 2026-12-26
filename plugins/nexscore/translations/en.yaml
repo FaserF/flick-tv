@@ -1,0 +1,19 @@
+configuration:
+  enabled:
+    name: Enable NexScore
+    description: Activate the opt-in NexScore scoreboards, party decks, Sudoku, and multiplayer games hub.
+  adult_mode_enabled:
+    name: Enable 18+ Party Cards
+    description: Show adult-only prompt cards inside SipDeck and BuzzTap.
+  default_language:
+    name: Default Deck Language
+    description: Preferred language code (en or de) for bilingual party decks.
+  enable_tts:
+    name: Enable WayQuest TTS
+    description: Read WayQuest travel and conversation cards aloud using device Text-to-Speech.
+  enable_multiplayer_sync:
+    name: Enable Multiplayer Sync
+    description: Allow hosting and joining 5-digit WebSocket rooms via the Hub.
+  hub_ws_url:
+    name: Hub WebSocket URL
+    description: Optional WebSocket endpoint override used for 5-digit room multiplayer synchronization.

@@ -416,6 +416,7 @@ class FaserfEcosystemHost(private val context: Context) {
             "google_home", "google-home", "googlehome" -> EcosystemOverlay.GoogleHome()
             VirtualAppRegistry.CORE_VIRTUAL_ANDROID, "virtual-android", "cloud_android", "cloud-android" -> EcosystemOverlay.VirtualAndroid()
             "agents", "agy", "antigravity", "agy_headless", "coding_fleet" -> EcosystemOverlay.Agents()
+            "nexscore" -> EcosystemOverlay.NexScore()
             else -> {
                 val manifest = VirtualAppRegistry.findById(id) ?: return false
                 EcosystemOverlay.VirtualApp(manifest.id)
@@ -479,6 +480,7 @@ class FaserfEcosystemHost(private val context: Context) {
             VirtualApps.HERMES_PKG -> "hermes"
             VirtualApps.AUTOMATIONS_PKG, "de.faserf.virtual.automations" -> "automations"
             "de.faserf.virtual.hermes.agy" -> "agents"
+            "de.faserf.virtual.nexscore" -> "nexscore"
             VirtualApps.TV_REMOTE_PKG -> "tv_remote"
             VirtualApps.PLAY_STORE_PKG -> {
                 if (configStore.current.appStoreEnabled) return openSurfaceById("app_store", standalone = false)

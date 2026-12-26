@@ -1,0 +1,337 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package de.faserf.nexscoreui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import de.faserf.nexscore.core.GameCatalogEntry
+import de.faserf.nexscore.core.GameCategory
+
+/**
+ * Adaptive Phone + 10-ft Android TV D-Pad Hub for the NexScore virtual app plugin.
+ * Hosts categorized game launching, Players/Groups, History, Leaderboards, and 5-digit Hub rooms.
+ */
+@Composable
+fun NexScoreScreen(
+    controller: NexScoreController,
+    isTv: Boolean = false,
+    onBack: () -> Unit,
+    onOpenPluginSettings: (() -> Unit)? = null,
+) {
+    val state by controller.state.collectAsState()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(NexScorePalette.Background),
+    ) {
+        if (!state.pluginEnabled) {
+            NexScoreTopBar(title = stringResource(R.string.nexscore_title), isTv = isTv, onBack = onBack)
+            Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                NexScoreFocusCard(onClick = { onOpenPluginSettings?.invoke() }, isTv = isTv, accentColor = NexScorePalette.Amber) {
+                    Text(stringResource(R.string.nexscore_disabled_title), color = NexScorePalette.TextPrimary, fontSize = if (isTv) 22.sp else 18.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.nexscore_disabled_body), color = NexScorePalette.TextSecondary, fontSize = if (isTv) 16.sp else 14.sp)
+                    if (onOpenPluginSettings != null) {
+                        Spacer(Modifier.height(8.dp))
+                        NexScoreFocusButton(text = "Open Store & Plugins", onClick = onOpenPluginSettings, isTv = isTv)
+                    }
+                }
+            }
+            return@Column
+        }
+
+        when (val gameId = state.activeGameId) {
+            null -> {
+                NexScoreTopBar(
+                    title = stringResource(R.string.nexscore_title),
+                    subtitle = if (state.room.roomCode.isNotBlank()) "Room ${state.room.roomCode} · ${state.room.status.name}" else stringResource(R.string.nexscore_subtitle),
+                    isTv = isTv,
+                    onBack = onBack,
+                    trailing = {
+                        if (state.statusMessage.isNotBlank()) {
+                            NexScoreBadge(state.statusMessage, NexScorePalette.Emerald)
+                        }
+                    },
+                )
+                HubTabBar(active = state.activeTab, isTv = isTv, onSelect = controller::selectTab)
+                when (state.activeTab) {
+                    NexScoreHubTab.HUB -> HubCatalogGrid(controller.catalogEntries, isTv, onOpenGame = controller::openGame)
+                    NexScoreHubTab.PLAYERS -> PlayersPanel(controller, state, isTv)
+                    NexScoreHubTab.HISTORY -> HistoryPanel(state, isTv)
+                    NexScoreHubTab.LEADERBOARD -> LeaderboardPanel(state, isTv)
+                    NexScoreHubTab.ROOM -> MultiplayerRoomPanel(controller, state, isTv)
+                }
+            }
+            "sudoku" -> NexScoreSudokuScreen(controller = controller, state = state, isTv = isTv, onBack = { controller.openGame(null) })
+            "sipdeck", "buzztap", "wayquest", "factquest" -> NexScoreDeckScreen(gameId = gameId, controller = controller, state = state, isTv = isTv, onBack = { controller.openGame(null) })
+            "wizard_digital", "qwixx_digital", "kniffel_digital", "arschloch_digital",
+            "phase10_digital", "romme_digital", "schafkopf_digital",
+            -> NexScoreDigitalScreen(gameId = gameId, controller = controller, state = state, isTv = isTv, onBack = { controller.openGame(null) })
+            else -> NexScoreScoreboardScreen(gameId = gameId, controller = controller, state = state, isTv = isTv, onBack = { controller.openGame(null) })
+        }
+    }
+}
+
+@Composable
+private fun HubTabBar(active: NexScoreHubTab, isTv: Boolean, onSelect: (NexScoreHubTab) -> Unit) {
+    val tabs = listOf(
+        NexScoreHubTab.HUB to stringResource(R.string.nexscore_tab_hub),
+        NexScoreHubTab.PLAYERS to stringResource(R.string.nexscore_tab_players),
+        NexScoreHubTab.HISTORY to stringResource(R.string.nexscore_tab_history),
+        NexScoreHubTab.LEADERBOARD to stringResource(R.string.nexscore_tab_leaderboard),
+        NexScoreHubTab.ROOM to stringResource(R.string.nexscore_tab_room),
+    )
+    LazyRow(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = if (isTv) 28.dp else 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        items(tabs) { (tab, label) ->
+            NexScoreFocusButton(
+                text = label,
+                onClick = { onSelect(tab) },
+                isTv = isTv,
+                outlined = tab != active,
+                containerColor = if (tab == active) NexScorePalette.AccentStrong else NexScorePalette.SurfaceCard,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HubCatalogGrid(entries: List<GameCatalogEntry>, isTv: Boolean, onOpenGame: (String) -> Unit) {
+    var selectedCategory by remember { mutableStateOf<GameCategory?>(null) }
+    val filtered = remember(entries, selectedCategory) {
+        if (selectedCategory == null) entries else entries.filter { it.category == selectedCategory }
+    }
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyRow(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = if (isTv) 28.dp else 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item {
+                NexScoreFocusButton("All (${entries.size})", { selectedCategory = null }, isTv = isTv, outlined = selectedCategory != null)
+            }
+            item {
+                NexScoreFocusButton(stringResource(R.string.nexscore_cat_scoreboards), { selectedCategory = GameCategory.SCOREBOARD }, isTv = isTv, outlined = selectedCategory != GameCategory.SCOREBOARD)
+            }
+            item {
+                NexScoreFocusButton(stringResource(R.string.nexscore_cat_digital), { selectedCategory = GameCategory.DIGITAL }, isTv = isTv, outlined = selectedCategory != GameCategory.DIGITAL)
+            }
+            item {
+                NexScoreFocusButton(stringResource(R.string.nexscore_cat_decks), { selectedCategory = GameCategory.PARTY_DECK }, isTv = isTv, outlined = selectedCategory != GameCategory.PARTY_DECK)
+            }
+            item {
+                NexScoreFocusButton(stringResource(R.string.nexscore_cat_sudoku), { selectedCategory = GameCategory.SUDOKU }, isTv = isTv, outlined = selectedCategory != GameCategory.SUDOKU)
+            }
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = if (isTv) 240.dp else 160.dp),
+            contentPadding = PaddingValues(if (isTv) 28.dp else 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            items(filtered, key = { it.id }) { entry ->
+                val accent = when (entry.category) {
+                    GameCategory.SCOREBOARD -> NexScorePalette.Accent
+                    GameCategory.DIGITAL -> NexScorePalette.Cyan
+                    GameCategory.PARTY_DECK -> NexScorePalette.Rose
+                    GameCategory.SUDOKU -> NexScorePalette.Emerald
+                }
+                NexScoreFocusCard(onClick = { onOpenGame(entry.id) }, isTv = isTv, accentColor = accent) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(entry.emoji, fontSize = if (isTv) 28.sp else 22.sp)
+                        NexScoreBadge(entry.category.name.replace('_', ' '), accent)
+                        if (entry.isAdult) NexScoreBadge("18+", NexScorePalette.Amber)
+                    }
+                    Text(entry.displayName, color = NexScorePalette.TextPrimary, fontSize = if (isTv) 18.sp else 15.sp, fontWeight = FontWeight.Bold)
+                    Text(entry.description, color = NexScorePalette.TextSecondary, fontSize = if (isTv) 13.sp else 11.sp, maxLines = 2)
+                    Text("${entry.minPlayers}–${entry.maxPlayers} players", color = accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayersPanel(controller: NexScoreController, state: NexScoreUiState, isTv: Boolean) {
+    var nameInput by remember { mutableStateOf("") }
+    var groupInput by remember { mutableStateOf("") }
+    LazyColumn(
+        contentPadding = PaddingValues(if (isTv) 28.dp else 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = nameInput,
+                    onValueChange = { nameInput = it },
+                    label = { Text("New player name") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    colors = nexScoreTextFieldColors(),
+                )
+                NexScoreFocusButton("Add Player", {
+                    controller.addPlayer(nameInput)
+                    nameInput = ""
+                }, isTv = isTv)
+            }
+        }
+        items(state.players, key = { it.id }) { player ->
+            NexScoreFocusCard(onClick = {}, isTv = isTv) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("${player.emoji ?: "🎮"}  ${player.name}", color = NexScorePalette.TextPrimary, fontSize = if (isTv) 18.sp else 15.sp, fontWeight = FontWeight.SemiBold)
+                    NexScoreFocusButton("Remove", { controller.removePlayer(player.id) }, isTv = isTv, outlined = true)
+                }
+            }
+        }
+        item {
+            Spacer(Modifier.height(10.dp))
+            Text("Player Groups (${state.groups.size})", color = NexScorePalette.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = groupInput,
+                    onValueChange = { groupInput = it },
+                    label = { Text("Group name (uses all players)") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    colors = nexScoreTextFieldColors(),
+                )
+                NexScoreFocusButton("Save Group", {
+                    controller.addGroup(groupInput, state.players.map { it.id })
+                    groupInput = ""
+                }, isTv = isTv)
+            }
+        }
+        items(state.groups, key = { it.id }) { grp ->
+            NexScoreFocusCard(onClick = {}, isTv = isTv, accentColor = NexScorePalette.Cyan) {
+                Text("${grp.name} · ${grp.playerIds.size} members", color = NexScorePalette.TextPrimary, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryPanel(state: NexScoreUiState, isTv: Boolean) {
+    LazyColumn(
+        contentPadding = PaddingValues(if (isTv) 28.dp else 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (state.sessions.isEmpty()) {
+            item { Text("No saved game sessions yet. Finish a scoreboard to record history.", color = NexScorePalette.TextSecondary) }
+        }
+        items(state.sessions, key = { it.id }) { session ->
+            NexScoreFocusCard(onClick = {}, isTv = isTv) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(session.gameType.uppercase(), color = NexScorePalette.Accent, fontWeight = FontWeight.Bold)
+                    Text(session.startTimeIso.take(16), color = NexScorePalette.TextSecondary, fontSize = 12.sp)
+                }
+                val line = session.scores.entries.joinToString(" · ") { (pid, sc) -> "${pid}: $sc" }
+                Text(line, color = NexScorePalette.TextPrimary, fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LeaderboardPanel(state: NexScoreUiState, isTv: Boolean) {
+    LazyColumn(
+        contentPadding = PaddingValues(if (isTv) 28.dp else 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (state.leaderboards.isEmpty()) {
+            item { Text("No leaderboard entries yet. Save a game session to rank players.", color = NexScorePalette.TextSecondary) }
+        }
+        state.leaderboards.forEach { (gameType, rows) ->
+            item(key = gameType) {
+                NexScoreFocusCard(onClick = {}, isTv = isTv, accentColor = NexScorePalette.Emerald) {
+                    Text(gameType.uppercase(), color = NexScorePalette.Emerald, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    rows.forEachIndexed { idx, entry ->
+                        Text("#${idx + 1}  ${entry.playerName}  ·  ${entry.wins}W/${entry.gamesPlayed}G  ·  Best ${entry.bestScore}  ·  Total ${entry.totalScore}", color = NexScorePalette.TextPrimary, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MultiplayerRoomPanel(controller: NexScoreController, state: NexScoreUiState, isTv: Boolean) {
+    var codeInput by remember { mutableStateOf("") }
+    var wsInput by remember { mutableStateOf(state.room.hubWsUrl) }
+    Column(
+        modifier = Modifier.fillMaxSize().padding(if (isTv) 28.dp else 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        NexScoreFocusCard(onClick = {}, isTv = isTv, accentColor = NexScorePalette.Cyan) {
+            Text("5-Digit Hub Room Sync", color = NexScorePalette.TextPrimary, fontSize = if (isTv) 20.sp else 16.sp, fontWeight = FontWeight.Bold)
+            Text("Status: ${state.room.status.name}  |  Code: ${state.room.roomCode.ifBlank { "—" }}", color = NexScorePalette.Emerald, fontWeight = FontWeight.SemiBold)
+            if (state.room.lastEvent.isNotBlank()) {
+                Text(state.room.lastEvent, color = NexScorePalette.TextSecondary, fontSize = 12.sp)
+            }
+        }
+        OutlinedTextField(
+            value = wsInput,
+            onValueChange = { wsInput = it },
+            label = { Text("Optional Hub WebSocket URL (ws://... or wss://...)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = nexScoreTextFieldColors(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            NexScoreFocusButton(stringResource(R.string.nexscore_room_host), { controller.hostRoom(wsInput) }, isTv = isTv, containerColor = NexScorePalette.Emerald)
+            OutlinedTextField(
+                value = codeInput,
+                onValueChange = { if (it.length <= 5 && it.all(Char::isDigit)) codeInput = it },
+                label = { Text(stringResource(R.string.nexscore_room_code_hint)) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                colors = nexScoreTextFieldColors(),
+            )
+            NexScoreFocusButton(stringResource(R.string.nexscore_room_join), { controller.joinRoom(codeInput, wsInput) }, isTv = isTv)
+            if (state.room.roomCode.isNotBlank()) {
+                NexScoreFocusButton(stringResource(R.string.nexscore_room_leave), controller::leaveRoom, isTv = isTv, outlined = true)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun nexScoreTextFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = Color.White,
+    unfocusedTextColor = Color.White,
+    focusedBorderColor = NexScorePalette.Accent,
+    unfocusedBorderColor = NexScorePalette.BorderIdle,
+    focusedLabelColor = NexScorePalette.Accent,
+    unfocusedLabelColor = NexScorePalette.TextSecondary,
+)

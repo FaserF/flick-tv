@@ -29,6 +29,7 @@ services:
       # Optional opt-in modules inside this single container (no extra sidecars):
       SWITCHCRAFT_ENABLED: "false"
       MORPHE_ENABLED: "false"
+      NEXSCORE_ENABLED: "false"
       MORPHE_STORAGE_MODE: "local"
       MORPHE_RELEASE_REPO: ""
       MORPHE_FEED_TOKEN: ""

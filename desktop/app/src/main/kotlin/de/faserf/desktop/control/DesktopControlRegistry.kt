@@ -112,6 +112,13 @@ object DesktopControlRegistry {
             platform = PLATFORM,
         ),
         RouteSpec(
+            id = DesktopRoute.NEXSCORE.name,
+            label = DesktopRoute.NEXSCORE.label,
+            subRoutes = listOf("catalog", "players", "scoreboards", "sudoku", "party_decks", "digital", "hub_sync"),
+            description = "NexScore scoreboards, Volleyball, Sudoku campaign, party decks, and digital AI card games",
+            platform = PLATFORM,
+        ),
+        RouteSpec(
             id = DesktopRoute.TV_REMOTE.name,
             label = DesktopRoute.TV_REMOTE.label,
             subRoutes = listOf("dpad", "keyboard", "apps"),
