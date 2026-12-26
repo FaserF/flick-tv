@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package app.flick.tv.home
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -37,7 +36,6 @@ import de.faserf.plugin.PluginShelf
 import de.faserf.videohub.VideoHomeFeedRow
 import de.faserf.videohub.VideoHubItem
 import kotlinx.coroutines.launch
-
 internal data class FlickHomeRowContext(
     val state: HomeState,
     val actions: HomeActions,
@@ -94,7 +92,6 @@ internal data class FlickHomeRowContext(
     val onOpenPluginLink: (String) -> Unit = {},
     val pluginQuickBar: (@androidx.compose.runtime.Composable () -> Unit)? = null,
 )
-
 /**
  * Renders every visible TV Home channel in the exact Projectivy-style personalized order,
  * including `hero_carousel`, built-in rows, individual `preview:<id>` channels, and
@@ -107,7 +104,6 @@ internal fun LazyListScope.renderFlickHomeRows(
 ) {
     val profile = HomePolicy.profile(ctx.state.settings)
     val showGutter = !ctx.child
-
     channels.filter { it.visible }.forEach { ch ->
         val rowKey = ch.id
         val scale = ch.cardSize.widthScale
@@ -118,12 +114,10 @@ internal fun LazyListScope.renderFlickHomeRows(
         val headerSizeSp = baseRowStyle.headerSizeSp
         val displayTitle = ch.customTitle.ifBlank { TvHomeChannelsCodec.builtinDefaultTitle(ch.id) }
         val isReorderingThis = ctx.reorderingChannelId == ch.id
-
         @androidx.compose.runtime.Composable
         fun rememberRowActive(): Boolean = androidx.compose.runtime.remember(ctx.focusState, rowKey) {
             androidx.compose.runtime.derivedStateOf { ctx.focusState.activeRowKey == rowKey }
         }.value
-
         @androidx.compose.runtime.Composable
         fun WrapChannel(itemKey: String, body: @androidx.compose.runtime.Composable (Dp) -> Unit) {
             val isRowActive = rememberRowActive()
@@ -144,7 +138,6 @@ internal fun LazyListScope.renderFlickHomeRows(
                 content = body,
             )
         }
-
         when {
             ch.kind == TvChannelKind.PREVIEW_CHANNEL -> {
                 val preview = ctx.state.previewChannels.firstOrNull { it.id == ch.previewChannelId }
@@ -180,7 +173,6 @@ internal fun LazyListScope.renderFlickHomeRows(
                     }
                 }
             }
-
             ch.kind == TvChannelKind.CUSTOM_APPS -> if (!ctx.child) {
                 val itemKey = "custom-channel-${ch.id}"
                 val customApps = ctx.customAppsByChannel[ch.id].orEmpty().take(ch.maxItems)
@@ -215,7 +207,6 @@ internal fun LazyListScope.renderFlickHomeRows(
                     }
                 }
             }
-
             rowKey == "hero_carousel" -> {
                 val hero = ctx.heroBrowse
                 if (!ctx.child && hero != null && hero.items.isNotEmpty()) {
@@ -247,7 +238,6 @@ internal fun LazyListScope.renderFlickHomeRows(
                     }
                 }
             }
-
             rowKey == "smart_feed" -> if (!ctx.child && ctx.smartFeed.isNotEmpty()) {
                 val itemKey = "smart-feed"
                 item(key = itemKey, contentType = "smart_feed_row") {
@@ -298,7 +288,6 @@ internal fun LazyListScope.renderFlickHomeRows(
                     }
                 }
             }
-
             rowKey == "your_apps" -> item(key = "apps-dock", contentType = "apps_dock") {
                 WrapChannel("apps-dock") { startPad ->
                     val isRowActive = rememberRowActive()
@@ -306,7 +295,6 @@ internal fun LazyListScope.renderFlickHomeRows(
                     YourAppsChannelBody(ch, ctx, startPad, appWidth, rowStyle, isRowActive, showGutter)
                 }
             }
-
             rowKey == "tv_inputs" -> if (!ctx.child && ctx.tvInputs.isNotEmpty()) {
                 val itemKey = "tv-inputs"
                 item(key = itemKey, contentType = "tv_inputs_row") {
@@ -332,7 +320,6 @@ internal fun LazyListScope.renderFlickHomeRows(
                     }
                 }
             }
-
             rowKey == "continue_watching" -> if (!ctx.child && ctx.state.settings.showContinue) {
                 if (ctx.state.continueItems.isNotEmpty()) {
                     val itemKey = "continue-watching"
@@ -368,7 +355,6 @@ internal fun LazyListScope.renderFlickHomeRows(
                     }
                 }
             }
-
             rowKey == "jellyfin_recs" -> if (!ctx.child && ctx.jellyfinRecs.isNotEmpty()) {
                 val itemKey = "jellyfin-recs"
                 item(key = itemKey, contentType = "jellyfin_row") {
@@ -404,7 +390,6 @@ internal fun LazyListScope.renderFlickHomeRows(
                     }
                 }
             }
-
             rowKey == "seerr_trending" -> if (!ctx.child && ctx.seerrTrending.isNotEmpty()) {
                 val itemKey = "seerr-trending"
                 item(key = itemKey, contentType = "seerr_row") {
@@ -438,7 +423,6 @@ internal fun LazyListScope.renderFlickHomeRows(
                     }
                 }
             }
-
             rowKey == "video_subscriptions" -> if (!ctx.child && ctx.videoSubscriptions.isNotEmpty()) {
                 val itemKey = "video-subscriptions"
                 item(key = itemKey, contentType = "video_row") {
@@ -456,7 +440,6 @@ internal fun LazyListScope.renderFlickHomeRows(
                     }
                 }
             }
-
             rowKey == "video_recommended" -> if (!ctx.child && ctx.videoRecommended.isNotEmpty()) {
                 val itemKey = "video-recommended"
                 item(key = itemKey, contentType = "video_row") {
@@ -474,7 +457,6 @@ internal fun LazyListScope.renderFlickHomeRows(
                     }
                 }
             }
-
             rowKey == "music_continue" -> if (!ctx.child) {
                 val itemKey = "music-continue-row"
                 item(key = itemKey, contentType = "music_row") {
@@ -513,26 +495,5 @@ internal fun LazyListScope.renderFlickHomeRows(
                 }
             }
         }
-    }
-
-    if (profile.child) return
-    ctx.pluginQuickBar?.let { bar -> item(key = "plugin-quick-bar", contentType = "plugin_quick_bar") { bar() } }
-    if (ctx.pluginShelves.isNotEmpty()) {
-        item(key = "plugin-shelves", contentType = "plugin_shelves") {
-            app.flick.tv.PluginShelvesSection(
-                shelves = ctx.pluginShelves,
-                isTv = true,
-                horizontalPadding = ctx.rowStartPad,
-                onOpenDeepLink = ctx.onOpenPluginLink,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-    }
-    item(key = "customize-channels-footer", contentType = "footer") {
-        CustomizeChannelsFooterButton(
-            enabled = ctx.backgroundEnabled,
-            modifier = ctx.homeFocus("customize-channels", false, false, null, 0),
-            onClick = { ctx.onOpenChannelManager(null) },
-        )
-    }
+    }; if (profile.child) return; flickHomePluginAndFooterItems(ctx)
 }

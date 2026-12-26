@@ -9,6 +9,7 @@ readme:
 keep_local_workflows:
 - build.yml
 - docker.yml
+- e2e.yml
 - pages.yml
 - release.yml
 - update-mediaservicecore.yml

@@ -14,8 +14,8 @@
     "strict": true,
     "paths": {
       "@faserf/notifications": [
-        "./node_modules/@faserf/notifications/dist/index.d.ts",
-        "./src/lib/faserf-notifications/index.ts"
+        "./src/lib/faserf-notifications/index.ts",
+        "./node_modules/@faserf/notifications/dist/index.d.ts"
       ]
     }
   },

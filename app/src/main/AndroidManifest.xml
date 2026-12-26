@@ -64,50 +64,41 @@
         <package android:name="InfinityLoop1309.NewPipeEnhanced" />
         <package android:name="org.polymorphicshade.tubular" />
         <package android:name="com.github.libretube" />
-        <!-- Tier 1: SmartTube -->
         <package android:name="org.smarttube.stable" />
         <package android:name="org.smarttube.beta" />
         <package android:name="com.teamsmarttube.videomanager.tv" />
         <package android:name="com.liskovsoft.smarttubetv.beta" />
         <package android:name="com.liskovsoft.smarttubetv" />
-        <!-- Tier 2: Morphe YouTube -->
         <package android:name="app.morphe.android.youtube" />
         <package android:name="morphe.android.youtube" />
         <package android:name="app.morphe.youtube" />
-        <!-- Tier 3: ReVanced YouTube -->
         <package android:name="app.revanced.android.youtube" />
         <package android:name="app.rvx.android.youtube" />
         <package android:name="com.rvx.android.youtube" />
         <package android:name="app.revanced.youtube" />
         <package android:name="com.vanced.android.youtube" />
-        <!-- Tier 4: Official YouTube -->
         <package android:name="com.google.android.youtube.tv" />
         <package android:name="com.google.android.youtube" />
         <package android:name="com.google.android.youtube.tvkids" />
-        <!-- Managed music apps (hidden from grid when native Music is active) -->
         <package android:name="com.spotify.tv.android" />
         <package android:name="com.spotify.music" />
         <package android:name="com.google.android.apps.youtube.music" />
         <package android:name="com.google.android.youtube.tvmusic" />
-        <!-- Messaging Hub -->
         <package android:name="org.telegram.messenger" />
         <package android:name="org.telegram.messenger.web" />
         <package android:name="org.thunderdog.challegram" />
         <package android:name="tw.nekomimi.nekogram" />
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
-        <!-- Streaming Hub -->
         <package android:name="com.netflix.ninja" />
         <package android:name="com.netflix.mediaclient" />
         <package android:name="com.disney.disneyplus" />
         <package android:name="com.amazon.amazonvideo.livingroom" />
         <package android:name="com.amazon.avod.thirdpartyclient" />
-        <!-- App Store & Google Home -->
         <package android:name="com.android.vending" />
         <package android:name="com.google.android.apps.chromecast.app" />
         <package android:name="com.tailscale.ipn" />
         <package android:name="com.hermesagent.hermes_android" />
-        <!-- Companion App Registry packages -->
         <package android:name="com.google.antigravity" />
         <package android:name="com.x8bit.bitwarden" />
         <package android:name="com.google.android.calendar" />

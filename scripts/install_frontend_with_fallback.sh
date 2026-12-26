@@ -106,7 +106,7 @@ if ! npm --prefix "$rt_ft" install --no-audit --no-fund --legacy-peer-deps; then
   exit 1
 fi
 
-for ws in update-client ui-core pwa-core addon-ui toolchain; do
+for ws in update-client notifications ui-core pwa-core addon-ui toolchain; do
   if [ -d "${rt_ft}/${ws}" ]; then
     log_msg "INFO" "Building @faserf workspace: ${ws}..."
     if ! npm --prefix "$rt_ft" --workspace="$ws" run build; then
@@ -117,7 +117,7 @@ for ws in update-client ui-core pwa-core addon-ui toolchain; do
   fi
 done
 
-for pkg_dir in shared-tokens update-client ui-core pwa-core addon-ui toolchain; do
+for pkg_dir in shared-tokens update-client notifications ui-core pwa-core addon-ui toolchain; do
   if [ -d "${rt_ft}/${pkg_dir}" ]; then
     if ! npm pack "${rt_ft}/${pkg_dir}" --pack-destination "$packs_dir" >/dev/null; then
       log_msg "ERROR" "Failed to pack @faserf package: ${pkg_dir}"
@@ -143,6 +143,7 @@ for (const file of fs.readdirSync(packsDir)) {
   else if (file.startsWith("faserf-ui-core-")) map["@faserf/ui-core"] = "file:" + path.join(packsDir, file);
   else if (file.startsWith("faserf-pwa-core-")) map["@faserf/pwa-core"] = "file:" + path.join(packsDir, file);
   else if (file.startsWith("faserf-addon-ui-")) map["@faserf/addon-ui"] = "file:" + path.join(packsDir, file);
+  else if (file.startsWith("faserf-notifications-")) map["@faserf/notifications"] = "file:" + path.join(packsDir, file);
   else if (file.startsWith("faserf-toolchain-")) map["@faserf/toolchain"] = "file:" + path.join(packsDir, file);
 }
 for (const section of ["dependencies", "devDependencies"]) {
