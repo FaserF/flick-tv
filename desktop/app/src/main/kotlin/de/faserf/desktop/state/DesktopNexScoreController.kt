@@ -6,6 +6,7 @@ import de.faserf.desktop.DesktopLog
 import de.faserf.nexscore.core.*
 import de.faserf.nexscore.decks.*
 import de.faserf.nexscore.digital.BotDifficulty
+import de.faserf.nexscore.gamification.*
 import de.faserf.nexscore.scoreboards.*
 import de.faserf.nexscore.scoreboards.KniffelCategory as ScoreKniffelCategory
 import de.faserf.nexscore.scoreboards.QwixxColor as ScoreQwixxColor
@@ -14,84 +15,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import okhttp3.*
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.Closeable
 import java.io.IOException
-import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.util.UUID
 
-enum class NexScoreSection { CATALOG, PLAYERS, SCOREBOARDS, SUDOKU, PARTY_DECKS, DIGITAL, HUB_SYNC }
-
-data class DesktopNexScoreState(
-    val activeSection: NexScoreSection = NexScoreSection.CATALOG,
-    val selectedCategory: GameCategory? = null,
-    val catalog: List<GameCatalogEntry> = GameCatalog.ALL_GAMES,
-    val players: List<Player> = emptyList(),
-    val groups: List<PlayerGroup> = emptyList(),
-    val sessions: List<GameSession> = emptyList(),
-    val leaderboards: Map<String, List<LeaderboardEntry>> = emptyMap(),
-    val selectedScoreboardId: String = "volleyball",
-    val scoreboardVersion: Int = 0,
-    val volleyballState: VolleyballGameState = VolleyballGameState(),
-    val volleyballTeamAOverride: String? = null,
-    val volleyballTeamBOverride: String? = null,
-    val volleyballSignatures: List<SignaturePath> = emptyList(),
-    val volleyballReportSummary: String = "",
-    val volleyballPdfPath: String = "",
-    val activeScoreboardScores: Map<String, Int> = emptyMap(),
-    val activeScoreboardSummary: String = "",
-    val sudokuState: SudokuBoardState = SudokuGeneratorAndCampaign.generateCampaignLevel(1),
-    val sudokuCanUndo: Boolean = false,
-    val sudokuCanRedo: Boolean = false,
-    val sudokuHintText: String = "",
-    val sudokuShareCode: String = "",
-    val selectedCampaignLevel: Int = 1,
-    val activeDeckType: DeckType = DeckType.SIPDECK,
-    val deckLanguage: DeckLanguage = DeckLanguage.EN,
-    val adultModeEnabled: Boolean = false,
-    val sipDeckFilter: SipDeckFilter = SipDeckFilter(adultModeEnabled = false),
-    val buzzTapCategories: Set<BuzzTapCategory> = BuzzTapCategory.entries.toSet(),
-    val buzzTapIntensity: DrinkIntensity = DrinkIntensity.NORMAL,
-    val buzzTapTwoPlayerOnly: Boolean = false,
-    val wayQuestCategories: Set<WayQuestCategory> = WayQuestCategory.entries.toSet(),
-    val factQuestCategories: Set<FactQuestCategory> = FactQuestCategory.entries.toSet(),
-    val deckCardTitle: String = "",
-    val deckCardSubtitle: String = "",
-    val deckCardEmoji: String = "",
-    val deckCardSips: Int = 0,
-    val deckCardIsHydration: Boolean = false,
-    val deckCardIsVirus: Boolean = false,
-    val deckCardExplanation: String = "",
-    val deckCardSourceUrl: String = "",
-    val deckCardCount: Int = 0,
-    val deckSips: Map<String, Int> = emptyMap(),
-    val deckCanUndo: Boolean = false,
-    val selectedDigitalId: String = "wizard_digital",
-    val botDifficulty: BotDifficulty = BotDifficulty.MEDIUM,
-    val digitalRound: Int = 0,
-    val digitalPhase: String = "READY",
-    val digitalScores: Map<String, Int> = emptyMap(),
-    val digitalSnapshot: DigitalSnapshot = DigitalSnapshot(),
-    val hubRoomCode: String = "",
-    val hubIsHost: Boolean = false,
-    val hubConnected: Boolean = false,
-    val hubStatus: String = "Disconnected",
-    val hubPeers: List<String> = emptyList(),
-    val hubLastEvent: String = "",
-    val hubRemoteStateJson: String = "{}",
-    val statusMessage: String = "",
-)
-
-/** Compose Desktop coordinator wrapping all `de.faserf:nexscore-core` engines, persistence, and Hub sync. */
+/** Compose Desktop coordinator wrapping all `de.faserf:nexscore-core` engines, persistence, gamification, and Hub sync. */
 class DesktopNexScoreController(
     private val dataDir: Path = DesktopCache.dataDirectory(),
     private val http: OkHttpClient = OkHttpClient(),
@@ -101,16 +38,19 @@ class DesktopNexScoreController(
 ) : Closeable {
     private val storageFile: Path = dataDir.resolve("nexscore.json")
     internal val engines = DesktopNexScoreEngines(seed = seed)
-    private val sipDeck by lazy { SipDeckEngine(seed = seed) }
-    private val buzzTap by lazy { BuzzTapEngine(seed = seed) }
-    private val wayQuest by lazy { WayQuestEngine(seed = seed) }
-    private val factQuest by lazy { FactQuestEngine(seed = seed) }
+    internal val gamificationEngine = NexScoreGamificationEngine()
+    private val sudokuMpEngine = SudokuMultiplayerEngine()
     private var sudokuHistory = UndoRedoStack.of(SudokuGeneratorAndCampaign.generateCampaignLevel(1))
-    private var roomSocket: WebSocket? = null
-    private val localPeerId = "desk-${UUID.randomUUID().toString().take(8)}"
 
     private val _state = MutableStateFlow(DesktopNexScoreState())
     val state: StateFlow<DesktopNexScoreState> = _state.asStateFlow()
+
+    private val decks = DesktopNexScoreDeckManager(seed, _state, ::activePlayerIds, ::playerName)
+    private val hub = DesktopNexScoreHubClient(
+        http = http, hubBaseUrlProvider = hubBaseUrlProvider, hubTokenProvider = hubTokenProvider,
+        _state = _state, engines = engines, sudokuMpEngine = sudokuMpEngine,
+        activePlayerIds = ::activePlayerIds, playerName = ::playerName, onScoreboardChanged = ::syncScoreboardSnapshot,
+    )
 
     init {
         loadFromDisk()
@@ -118,27 +58,59 @@ class DesktopNexScoreController(
         engines.resetDigital(_state.value.selectedDigitalId, activePlayerIds())
         val initialBoard = _state.value.sudokuState
         sudokuHistory = UndoRedoStack.of(initialBoard)
-        _state.update { it.copy(volleyballState = engines.volleyball.state, sudokuShareCode = SudokuShareCodec.encode(initialBoard)) }
-        syncDeckConfigs()
+        _state.update { it.copy(volleyballState = engines.volleyball.state, sudokuShareCode = SudokuShareCodec.encode(initialBoard), gamificationSelectedPlayerId = it.gamificationSelectedPlayerId.ifBlank { activePlayerIds().first() }) }
+        decks.syncDeckConfigs()
         syncScoreboardSnapshot()
         syncDigitalSnapshot()
+        refreshGamificationLeaderboard(_state.value.gamificationLeaderboardMode)
     }
 
     fun selectSection(section: NexScoreSection) = _state.update { it.copy(activeSection = section) }
     fun selectCategory(category: GameCategory?) = _state.update { it.copy(selectedCategory = category) }
+    fun setCatalogSearch(query: String) = _state.update { it.copy(catalogSearch = query) }
+    fun toggleFavorite(gameId: String) {
+        _state.update { s -> s.copy(favoriteGameIds = if (gameId in s.favoriteGameIds) s.favoriteGameIds - gameId else s.favoriteGameIds + gameId) }
+        saveToDisk()
+    }
+    fun setSfxEnabled(enabled: Boolean) { _state.update { it.copy(sfxEnabled = enabled) }; saveToDisk() }
+    fun setTtsEnabled(enabled: Boolean) { _state.update { it.copy(ttsEnabled = enabled) }; saveToDisk() }
+    fun dismissWinnerConfetti() = _state.update { it.copy(winnerConfettiName = null) }
+    fun dismissAwardPopup() = _state.update { it.copy(activeAwardPopup = null) }
     fun activePlayerIds(): List<String> = _state.value.players.filterNot { it.isDeleted }.map { it.id }.ifEmpty { DEFAULT_BOTS }
     fun playerName(id: String): String = _state.value.players.firstOrNull { it.id == id }?.name ?: id
 
+    // --- Players & Groups ---
     fun addPlayer(name: String, emoji: String? = null, avatarColor: String = "#4F46E5"): Player? {
         val trimmed = name.trim().ifEmpty { return null }
         val player = Player("p-${UUID.randomUUID().toString().take(8)}", trimmed, avatarColor, emoji)
-        _state.update { it.copy(players = it.players + player, statusMessage = "Added $trimmed") }
-        engines.syncRosterToScoreboards(activePlayerIds()); syncScoreboardSnapshot(); saveToDisk()
-        return player
+        _state.update { s ->
+            val profiles = s.gamificationProfiles + (player.id to (s.gamificationProfiles[player.id] ?: PlayerGamificationProfile(player.id, trimmed)))
+            s.copy(players = s.players + player, gamificationProfiles = profiles, gamificationSelectedPlayerId = s.gamificationSelectedPlayerId.ifBlank { player.id }, statusMessage = "Added $trimmed")
+        }
+        engines.syncRosterToScoreboards(activePlayerIds()); syncScoreboardSnapshot(); saveToDisk(); return player
+    }
+
+    fun editPlayer(playerId: String, name: String, emoji: String? = null, avatarColor: String? = null): Boolean {
+        val trimmed = name.trim().ifEmpty { return false }
+        if (_state.value.players.none { it.id == playerId }) return false
+        _state.update { s ->
+            val updated = s.players.map { if (it.id == playerId) it.copy(name = trimmed, emoji = emoji ?: it.emoji, avatarColor = avatarColor ?: it.avatarColor) else it }
+            val profiles = s.gamificationProfiles.mapValues { (k, v) -> if (k == playerId) v.copy(displayName = trimmed) else v }
+            s.copy(players = updated, gamificationProfiles = profiles, leaderboards = rebuildLeaderboards(updated, s.sessions), statusMessage = "Updated $trimmed")
+        }
+        saveToDisk(); return true
     }
 
     fun removePlayer(playerId: String) {
-        _state.update { s -> s.copy(players = s.players.filterNot { it.id == playerId }, groups = s.groups.map { g -> g.copy(playerIds = g.playerIds.filterNot { it == playerId }) }, statusMessage = "Removed player") }
+        val nowMs = System.currentTimeMillis()
+        _state.update { s ->
+            s.copy(
+                players = s.players.filterNot { it.id == playerId },
+                groups = s.groups.map { g -> g.copy(playerIds = g.playerIds.filterNot { it == playerId }) },
+                tombstones = s.tombstones + NexScoreTombstone("players", playerId, nowMs),
+                statusMessage = "Removed player",
+            )
+        }
         engines.syncRosterToScoreboards(activePlayerIds()); syncScoreboardSnapshot(); saveToDisk()
     }
 
@@ -156,15 +128,61 @@ class DesktopNexScoreController(
     }
 
     fun removeGroup(groupId: String) {
-        _state.update { s -> s.copy(groups = s.groups.filterNot { it.id == groupId }, statusMessage = "Removed group") }
+        _state.update { s -> s.copy(groups = s.groups.filterNot { it.id == groupId }, tombstones = s.tombstones + NexScoreTombstone("groups", groupId, System.currentTimeMillis()), statusMessage = "Removed group") }
         saveToDisk()
     }
 
+    fun loadGroupIntoRoster(groupId: String): Boolean {
+        val group = _state.value.groups.firstOrNull { it.id == groupId } ?: return false
+        val valid = group.playerIds.filter { id -> _state.value.players.any { it.id == id && !it.isDeleted } }
+        if (valid.isEmpty()) return false
+        engines.initScoreboards(valid, resetVolleyball = false)
+        engines.resetDigital(_state.value.selectedDigitalId, valid)
+        syncScoreboardSnapshot(); syncDigitalSnapshot()
+        _state.update { it.copy(statusMessage = "Loaded group ${group.name} (${valid.size} players)") }
+        return true
+    }
+
+    // --- Sessions, Lowest-Wins Leaderboards, Confetti & Gamification ---
     fun recordCompletedSession(gameType: String, scores: Map<String, Int>, gameDataJson: String = "{}"): GameSession {
         val now = Instant.now().toString()
         val session = GameSession("s-${UUID.randomUUID().toString().take(8)}", gameType, now, now, 0L, scores.keys.toList(), scores, gameDataJson, null, true)
-        _state.update { s -> val updated = s.sessions + session; s.copy(sessions = updated, leaderboards = rebuildLeaderboards(s.players, updated), statusMessage = "Saved $gameType session") }
+        val sorted = if (NexScoreDesktopSupport.isLowestWins(gameType)) scores.entries.sortedBy { it.value } else scores.entries.sortedByDescending { it.value }
+        var awardPopup: NexScoreAwardPopup? = null
+        _state.update { s ->
+            val updatedSessions = s.sessions + session
+            val profiles = s.gamificationProfiles.toMutableMap()
+            if (s.hubOptions.gamificationEnabled && sorted.isNotEmpty()) {
+                val today = LocalDate.now().toString()
+                val odt = runCatching { OffsetDateTime.now() }.getOrNull()
+                val topScore = sorted.first().value
+                for ((idx, entry) in sorted.withIndex()) {
+                    if (entry.key.startsWith("bot-")) continue
+                    val prev = profiles[entry.key] ?: PlayerGamificationProfile(entry.key, s.players.firstOrNull { it.id == entry.key }?.name ?: entry.key)
+                    val summary = MatchSummary(session.id, gameType, now, today, entry.value == topScore, idx + 1, scores.size, entry.value, odt?.hour, odt?.dayOfWeek?.value)
+                    val res = gamificationEngine.recordMatch(prev, summary)
+                    profiles[entry.key] = res.profile
+                    if (awardPopup == null && prev.gamificationOptedIn) {
+                        awardPopup = NexScoreAwardPopup(session.id, res.profile.displayName, res.xpBreakdown.totalXp, res.leveledUp, res.profile.level, res.cappedByDailyLimit, res.newlyUnlockedAchievements.map { it.title }, res.completedQuests.map { it.title })
+                    }
+                }
+            }
+            s.copy(sessions = updatedSessions, leaderboards = rebuildLeaderboards(s.players, updatedSessions), gamificationProfiles = profiles, activeAwardPopup = awardPopup, winnerConfettiName = sorted.firstOrNull()?.key?.let(::playerName), statusMessage = "Saved $gameType session")
+        }
+        DesktopNexScoreSfx.playWinFanfare(_state.value.sfxEnabled)
+        refreshGamificationLeaderboard(_state.value.gamificationLeaderboardMode)
         saveToDisk(); return session
+    }
+
+    fun deleteSession(sessionId: String, syncHub: Boolean = false): Boolean {
+        if (_state.value.sessions.none { it.id == sessionId }) return false
+        val nowMs = System.currentTimeMillis()
+        _state.update { s ->
+            val updated = s.sessions.filterNot { it.id == sessionId }
+            s.copy(sessions = updated, leaderboards = rebuildLeaderboards(s.players, updated), tombstones = s.tombstones + NexScoreTombstone("sessions", sessionId, nowMs), statusMessage = "Deleted session")
+        }
+        if (syncHub) DesktopNexScoreSync.pushDeleteTombstone(http, hubBaseUrlProvider(), hubTokenProvider(), "sessions", sessionId, nowMs)
+        saveToDisk(); return true
     }
 
     fun saveCurrentScoreboardSession(): GameSession {
@@ -175,6 +193,42 @@ class DesktopNexScoreController(
 
     fun saveCurrentDigitalSession(): GameSession = recordCompletedSession(_state.value.selectedDigitalId, _state.value.digitalScores)
 
+    // --- Auto-Save, Backup Export/Import & Scorecard PNG ---
+    fun autoSaveActiveGame(label: String = ""): NexScoreActiveSave {
+        val s = _state.value; val id = "save-${s.selectedScoreboardId}"
+        val save = NexScoreActiveSave(id, s.selectedScoreboardId, label.ifBlank { "${s.selectedScoreboardId} (${s.activeScoreboardSummary})" }, Instant.now().toString(), engines.serializeScoreboardState(s.selectedScoreboardId).toString(), System.currentTimeMillis())
+        _state.update { st -> st.copy(activeSaves = (st.activeSaves.filterNot { it.id == id } + save).sortedByDescending { it.updatedAtMs }, statusMessage = "Auto-saved ${save.gameType}") }
+        saveToDisk(); return save
+    }
+    fun resumeActiveSave(saveId: String): Boolean {
+        val save = _state.value.activeSaves.firstOrNull { it.id == saveId } ?: return false
+        return try {
+            selectScoreboard(save.gameType)
+            engines.applyRemoteState(save.gameType, JSONObject(save.payloadJson)).also { ok ->
+                if (ok) { syncScoreboardSnapshot(); _state.update { it.copy(activeSection = NexScoreSection.SCOREBOARDS, statusMessage = "Resumed ${save.gameType}") } }
+            }
+        } catch (ex: RuntimeException) { DesktopLog.w(TAG, ex) { "Failed to resume save $saveId" }; false }
+    }
+    fun deleteActiveSave(saveId: String) { _state.update { s -> s.copy(activeSaves = s.activeSaves.filterNot { it.id == saveId }, statusMessage = "Dismissed saved game") }; saveToDisk() }
+    fun exportBackupJson(targetPath: Path? = null): Result<Path> = try {
+        val out = targetPath ?: dataDir.resolve("exports").also { Files.createDirectories(it) }.resolve("nexscore-backup-${System.currentTimeMillis()}.json")
+        out.parent?.let { Files.createDirectories(it) }
+        Files.writeString(out, DesktopNexScoreSync.encodeLocal(_state.value, Instant.now().toString()), StandardCharsets.UTF_8)
+        _state.update { it.copy(statusMessage = "Exported backup: ${out.fileName}") }; Result.success(out)
+    } catch (ex: IOException) { DesktopLog.w(TAG, ex) { "Backup export failed" }; Result.failure(ex) }
+    fun importBackupJson(rawJson: String): Boolean = try {
+        val e = DesktopNexScoreSync.decodeLocal(rawJson)
+        _state.update { it.copy(players = e.backup.players, groups = e.backup.groups, sessions = e.backup.sessions, leaderboards = rebuildLeaderboards(e.backup.players, e.backup.sessions), tombstones = e.tombstones, activeSaves = e.activeSaves, favoriteGameIds = e.favoriteGameIds, sudokuStats = e.sudokuStats, sudokuCompletedCampaignLevels = e.completedCampaignLevels, gamificationProfiles = e.gamificationProfiles, statusMessage = "Imported backup (${e.backup.players.size}P/${e.backup.sessions.size}S)") }
+        saveToDisk(); true
+    } catch (ex: RuntimeException) { DesktopLog.w(TAG, ex) { "Backup import failed" }; _state.update { it.copy(statusMessage = "Import error: ${ex.message}") }; false }
+    fun exportScorecardPng(): Result<Path> {
+        val s = _state.value
+        val scores = if (s.selectedScoreboardId.startsWith("volleyball")) mapOf(effectiveTeamA() to s.volleyballState.currentSet.scoreA, effectiveTeamB() to s.volleyballState.currentSet.scoreB) else s.activeScoreboardScores
+        val sorted = (if (NexScoreDesktopSupport.isLowestWins(s.selectedScoreboardId)) scores.entries.sortedBy { it.value } else scores.entries.sortedByDescending { it.value }).map { playerName(it.key) to it.value }
+        return DesktopNexScoreScorecardExporter.exportPng(dataDir.resolve("exports"), s.selectedScoreboardId.uppercase(), s.activeScoreboardSummary, sorted)
+            .onSuccess { p -> _state.update { it.copy(exportedScorecardPngPath = p.toString(), statusMessage = "Saved scorecard PNG: ${p.fileName}") } }
+    }
+
     // --- Scoreboards (all 11) ---
     fun selectScoreboard(id: String) {
         if (id !in SCOREBOARD_IDS) return
@@ -184,315 +238,237 @@ class DesktopNexScoreController(
     }
     fun undoScoreboard(id: String = _state.value.selectedScoreboardId): Boolean = engines.undoScoreboard(id).also { if (it) syncScoreboardSnapshot() }
     fun redoScoreboard(id: String = _state.value.selectedScoreboardId): Boolean = engines.redoScoreboard(id).also { if (it) syncScoreboardSnapshot() }
-    fun setWizardVariant(v: WizardScoringVariant, cannotEqual: Boolean, anniversary: Boolean) { engines.setWizardVariant(activePlayerIds(), v, cannotEqual, anniversary); syncScoreboardSnapshot() }
-    fun addWizardRound(bids: Map<String, Int>, tricks: Map<String, Int>, blownTricks: Int = 0) { engines.addWizardRound(bids, tricks, blownTricks); syncScoreboardSnapshot() }
+    fun setWizardVariant(v: WizardScoringVariant, cannotEqual: Boolean, anniversary: Boolean, ruleSticheDuertenNichtAufgehen: Boolean = cannotEqual, jesterTrumpRules: JesterTrumpRule = _state.value.wizardJesterTrumpRule) {
+        engines.setWizardVariant(activePlayerIds(), v, cannotEqual, anniversary, ruleSticheDuertenNichtAufgehen, jesterTrumpRules)
+        _state.update { it.copy(wizardRuleSticheNichtAufgehen = ruleSticheDuertenNichtAufgehen || cannotEqual, wizardJesterTrumpRule = jesterTrumpRules) }; syncScoreboardSnapshot()
+    }
+    fun wizardForbiddenBid(bidsSoFar: Map<String, Int>): Int? = engines.wizardForbiddenBid(bidsSoFar)
+    fun addWizardRound(bids: Map<String, Int>, tricks: Map<String, Int>, blownTricks: Int = 0) { engines.addWizardRound(bids, tricks, blownTricks); DesktopNexScoreSfx.playClick(_state.value.sfxEnabled); syncScoreboardSnapshot() }
     fun crossQwixxNumber(pid: String, color: ScoreQwixxColor, number: Int): Boolean = engines.crossQwixx(pid, color, number).also { syncScoreboardSnapshot() }
     fun addQwixxMisthrow(pid: String): Boolean = engines.addQwixxMisthrow(pid).also { syncScoreboardSnapshot() }
     fun lockQwixxRow(color: ScoreQwixxColor) { engines.lockQwixxRow(color); syncScoreboardSnapshot() }
     fun setQwixxVariant(variant: QwixxVariant) { engines.setQwixxVariant(variant); syncScoreboardSnapshot() }
-    fun addSchafkopfRound(type: SchafkopfGameType, activeId: String, partnerId: String?, points: Int, schneider: Boolean, schwarz: Boolean, runners: Int, tariffCents: Int, bock: Boolean) {
-        engines.addSchafkopfRound(type, activeId, partnerId, points, schneider, schwarz, runners, tariffCents, bock); syncScoreboardSnapshot()
-    }
+    fun addSchafkopfRound(type: SchafkopfGameType, activeId: String, partnerId: String?, points: Int, schneider: Boolean, schwarz: Boolean, runners: Int, tariffCents: Int, bock: Boolean, isMussSpiel: Boolean = _state.value.schafkopfIsMussSpiel) { engines.addSchafkopfRound(type, activeId, partnerId, points, schneider, schwarz, runners, tariffCents, bock, isMussSpiel); syncScoreboardSnapshot() }
+    fun updateSchafkopfStock(deltaEuro: Double) { engines.updateSchafkopfStock(deltaEuro); _state.update { it.copy(schafkopfStockCents = engines.schafkopfBoard.state.stockCents) }; syncScoreboardSnapshot() }
+    fun setSchafkopfBockRounds(count: Int) { engines.setSchafkopfBockRounds(count); syncScoreboardSnapshot() }
+    fun setSchafkopfMussSpiel(enabled: Boolean) = _state.update { it.copy(schafkopfIsMussSpiel = enabled) }
     fun recordKniffelScore(pid: String, cat: ScoreKniffelCategory, score: Int): Boolean = engines.recordKniffel(pid, cat, score).also { syncScoreboardSnapshot() }
     fun addKniffelBonus(pid: String): Boolean = engines.addKniffelBonus(pid).also { syncScoreboardSnapshot() }
     fun recordArschlochRound(finishOrder: Map<String, Int>) { engines.recordArschlochRound(finishOrder); syncScoreboardSnapshot() }
     fun arschlochExchangePrompts(): List<CardExchangePrompt> = engines.arschlochBoard.cardExchangePrompts(activePlayerIds().associateWith(::playerName))
-    fun initDarts(target: Int, finish: DartsFinishType) { engines.initDarts(activePlayerIds(), target, finish); syncScoreboardSnapshot() }
-    fun addDartsDirect(pid: String, score: Int): Boolean = engines.addDartsDirect(pid, score).also { ok -> _state.update { it.copy(statusMessage = if (ok) "Darts: $score logged" else "BUST!") }; syncScoreboardSnapshot() }
-    fun addDartsThrows(pid: String, throws: List<DartThrow>): Boolean = engines.addDartsThrows(pid, throws).also { ok -> _state.update { it.copy(statusMessage = if (ok) "Throws logged" else "BUST!") }; syncScoreboardSnapshot() }
+    fun initDarts(target: Int, finish: DartsFinishType, startType: DartsStartType = _state.value.dartsStartType) { engines.initDarts(activePlayerIds(), target, finish, startType); _state.update { it.copy(dartsStartType = startType) }; syncScoreboardSnapshot() }
+    fun addDartsDirect(pid: String, score: Int): Boolean = engines.addDartsDirect(pid, score).also { ok -> if (!ok) DesktopNexScoreSfx.playErrorBuzz(_state.value.sfxEnabled); _state.update { it.copy(statusMessage = if (ok) "Darts: $score logged" else "BUST!") }; syncScoreboardSnapshot() }
+    fun addDartsThrows(pid: String, throws: List<DartThrow>): Boolean = engines.addDartsThrows(pid, throws).also { ok -> if (!ok) DesktopNexScoreSfx.playErrorBuzz(_state.value.sfxEnabled); _state.update { it.copy(statusMessage = if (ok) "Throws logged" else "BUST!") }; syncScoreboardSnapshot() }
     fun dartsCheckout(pid: String): List<String>? = engines.dartsBoard.checkoutSuggestionFor(pid)
-    fun initPhase10(variant: Phase10Variant) { engines.initPhase10(activePlayerIds(), variant); syncScoreboardSnapshot() }
+    fun initPhase10(variant: Phase10Variant, customPhases: List<Phase10Phase> = _state.value.phase10CustomPhases) { engines.initPhase10(activePlayerIds(), variant, customPhases); _state.update { it.copy(phase10CustomPhases = customPhases) }; syncScoreboardSnapshot() }
     fun recordPhase10Round(pid: String, penalty: Int, completed: Boolean): Boolean = engines.recordPhase10Round(pid, penalty, completed).also { syncScoreboardSnapshot() }
     fun addRommeRound(winnerId: String, penalties: Map<String, Int>, isHandRomme: Boolean) { engines.addRommeRound(winnerId, penalties, isHandRomme); syncScoreboardSnapshot() }
     fun quickAddGeneric(pid: String, delta: Int): Boolean = engines.quickAddGeneric(pid, delta).also { syncScoreboardSnapshot() }
 
-    // --- Volleyball ---
+    // --- Volleyball + Offline PDF Fallback ---
     fun setupVolleyball(ruleSet: VolleyballRuleSet, teamA: String, teamB: String) {
         engines.volleyball.setupMatch(ruleSet, teamA.ifBlank { "Team A" }, teamB.ifBlank { "Team B" }, startedAtIso = Instant.now().toString())
-        val sbId = if (ruleSet == VolleyballRuleSet.BEACH) "volleyball_beach" else "volleyball"
-        _state.update { it.copy(selectedScoreboardId = sbId, volleyballState = engines.volleyball.state, volleyballTeamAOverride = null, volleyballTeamBOverride = null, volleyballSignatures = emptyList(), volleyballReportSummary = "", volleyballPdfPath = "") }
-        syncScoreboardSnapshot()
+        _state.update { it.copy(selectedScoreboardId = if (ruleSet == VolleyballRuleSet.BEACH) "volleyball_beach" else "volleyball", volleyballState = engines.volleyball.state, volleyballTeamAOverride = null, volleyballTeamBOverride = null, volleyballSignatures = emptyList(), volleyballReportSummary = "", volleyballPdfPath = "") }; syncScoreboardSnapshot()
     }
-    fun renameVolleyballTeams(teamA: String, teamB: String) {
-        val a = teamA.trim().ifBlank { "Team A" }; val b = teamB.trim().ifBlank { "Team B" }
-        _state.update { it.copy(volleyballTeamAOverride = a, volleyballTeamBOverride = b, statusMessage = "Renamed teams: $a vs $b") }
-        syncScoreboardSnapshot()
-    }
+    fun renameVolleyballTeams(teamA: String, teamB: String) { _state.update { it.copy(volleyballTeamAOverride = teamA.trim().ifBlank { "Team A" }, volleyballTeamBOverride = teamB.trim().ifBlank { "Team B" }, statusMessage = "Renamed teams: ${teamA.trim()} vs ${teamB.trim()}") }; syncScoreboardSnapshot() }
     fun effectiveTeamA(): String = _state.value.volleyballTeamAOverride ?: engines.volleyball.state.teamAName
     fun effectiveTeamB(): String = _state.value.volleyballTeamBOverride ?: engines.volleyball.state.teamBName
-    fun addVolleyballPoint(team: String): Boolean = engines.volleyball.addPoint(team, Instant.now().toString()).also { if (it) { syncScoreboardSnapshot(); broadcastVolleyballState() } }
+    fun addVolleyballPoint(team: String): Boolean = engines.volleyball.addPoint(team, Instant.now().toString()).also { if (it) { DesktopNexScoreSfx.playClick(_state.value.sfxEnabled); syncScoreboardSnapshot(); hub.broadcastCurrentScoreboard() } }
     fun removeVolleyballPoint(team: String): Boolean = engines.volleyball.removePoint(team).also { if (it) syncScoreboardSnapshot() }
     fun undoVolleyball(): Boolean = engines.volleyball.undo().also { if (it) syncScoreboardSnapshot() }
     fun redoVolleyball(): Boolean = engines.volleyball.redo().also { if (it) syncScoreboardSnapshot() }
     fun confirmVolleyballSideSwitch() { engines.volleyball.confirmSideSwitch(); syncScoreboardSnapshot() }
     fun takeVolleyballTimeout(team: String): Boolean = engines.volleyball.takeTimeout(team, Instant.now().toString()).also { ok -> _state.update { it.copy(volleyballState = engines.volleyball.state, statusMessage = if (ok) "Timeout $team" else "No timeouts left") } }
     fun saveVolleyballSignature(sig: SignaturePath) = _state.update { s -> s.copy(volleyballSignatures = s.volleyballSignatures.filterNot { it.signerRole == sig.signerRole } + sig, statusMessage = "Saved ${sig.signerRole} signature") }
-    fun buildVolleyballReport(): String {
-        val st = engines.volleyball.state.copy(teamAName = effectiveTeamA(), teamBName = effectiveTeamB())
-        return VolleyballScoreEngine.buildMatchReportSummary(st, _state.value.volleyballSignatures).summaryText.also { txt -> _state.update { it.copy(volleyballReportSummary = txt) } }
-    }
+    fun buildVolleyballReport(): String = VolleyballScoreEngine.buildMatchReportSummary(engines.volleyball.state.copy(teamAName = effectiveTeamA(), teamBName = effectiveTeamB()), _state.value.volleyballSignatures).summaryText.also { txt -> _state.update { it.copy(volleyballReportSummary = txt) } }
     fun exportVolleyballPdfToHub(): Result<Path> {
-        val req = buildAuthorizedPost("/api/v1/nexscore/volleyball/pdf", buildVolleyballPdfPayload())
-            ?: return Result.failure<Path>(IllegalStateException("Configure Hub URL in Settings")).also { _state.update { s -> s.copy(statusMessage = "Configure Hub URL in Settings") } }
-        return try {
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return Result.failure<Path>(IOException("PDF export failed: HTTP ${resp.code}")).also { _state.update { s -> s.copy(statusMessage = "PDF export failed: HTTP ${resp.code}") } }
-                val bytes = resp.body?.bytes() ?: return Result.failure(IOException("Empty PDF response"))
-                val outFile = dataDir.resolve("exports").also { Files.createDirectories(it) }.resolve("volleyball-${System.currentTimeMillis()}.pdf")
-                Files.write(outFile, bytes)
-                _state.update { it.copy(volleyballPdfPath = outFile.toString(), statusMessage = "PDF saved: ${outFile.fileName}") }
-                Result.success(outFile)
-            }
-        } catch (ex: IOException) {
-            DesktopLog.w(TAG, ex) { "Volleyball PDF export failed" }
-            _state.update { it.copy(statusMessage = "PDF export error: ${ex.message}") }; Result.failure(ex)
+        hub.buildAuthorizedPost("/api/v1/nexscore/volleyball/pdf", buildVolleyballPdfPayload())?.let { req ->
+            try {
+                http.newCall(req).execute().use { resp ->
+                    val bytes = if (resp.isSuccessful) resp.body?.bytes() else null
+                    if (bytes != null && bytes.isNotEmpty()) return writePdfFile(bytes, "volleyball", "PDF saved from Hub")
+                    if (!resp.isSuccessful) DesktopLog.w(TAG) { "Hub PDF HTTP ${resp.code}; using offline fallback" }
+                }
+            } catch (ex: IOException) { DesktopLog.w(TAG, ex) { "Hub PDF unreachable; using offline fallback" } }
         }
+        return writePdfFile(NexScoreDesktopSupport.buildLocalVolleyballPdfBytes(engines.volleyball.state, effectiveTeamA(), effectiveTeamB(), _state.value.volleyballSignatures), "volleyball-offline", "Offline PDF saved")
     }
+    private fun writePdfFile(bytes: ByteArray, prefix: String, label: String): Result<Path> = try {
+        val out = dataDir.resolve("exports").also { Files.createDirectories(it) }.resolve("$prefix-${System.currentTimeMillis()}.pdf")
+        Files.write(out, bytes); _state.update { it.copy(volleyballPdfPath = out.toString(), statusMessage = "$label: ${out.fileName}") }; Result.success(out)
+    } catch (ex: IOException) { DesktopLog.w(TAG, ex) { "Failed to write PDF file" }; Result.failure(ex) }
     private fun buildVolleyballPdfPayload(): JSONObject {
-        val vb = engines.volleyball.state
-        val sigObj = JSONObject()
+        val vb = engines.volleyball.state; val sigObj = JSONObject()
         _state.value.volleyballSignatures.forEach { sig ->
             val key = when { sig.signerRole.contains("A", true) -> "captain_a"; sig.signerRole.contains("B", true) -> "captain_b"; else -> "referee" }
             val strokes = JSONArray(); var cur = JSONArray()
-            sig.points.forEach { pt ->
-                if (pt.isStrokeStart && cur.length() > 0) { strokes.put(cur); cur = JSONArray() }
-                cur.put(JSONArray().put(pt.x.toDouble()).put(pt.y.toDouble()))
-            }
-            if (cur.length() > 0) strokes.put(cur)
-            sigObj.put(key, strokes)
+            sig.points.forEach { pt -> if (pt.isStrokeStart && cur.length() > 0) { strokes.put(cur); cur = JSONArray() }; cur.put(JSONArray().put(pt.x.toDouble()).put(pt.y.toDouble())) }
+            if (cur.length() > 0) strokes.put(cur); sigObj.put(key, strokes)
         }
-        return JSONObject().put("ruleset", if (vb.ruleSet == VolleyballRuleSet.BEACH) "Beach" else vb.ruleSet.name)
-            .put("team_a", effectiveTeamA()).put("team_b", effectiveTeamB())
-            .put("sets", JSONArray(vb.sets.mapIndexed { i, s -> JSONObject().put("set_number", i + 1).put("score_a", s.scoreA).put("score_b", s.scoreB).put("timeouts_a", s.timeoutsTakenA).put("timeouts_b", s.timeoutsTakenB) }))
-            .put("signatures", sigObj)
+        return JSONObject().put("ruleset", if (vb.ruleSet == VolleyballRuleSet.BEACH) "Beach" else vb.ruleSet.name).put("team_a", effectiveTeamA()).put("team_b", effectiveTeamB())
+            .put("sets", JSONArray(vb.sets.mapIndexed { i, s -> JSONObject().put("set_number", i + 1).put("score_a", s.scoreA).put("score_b", s.scoreB).put("timeouts_a", s.timeoutsTakenA).put("timeouts_b", s.timeoutsTakenB) })).put("signatures", sigObj)
     }
 
-    // --- Sudoku (variants, modes, themes, daily, undo/redo, selected cell sync, share codec) ---
-    fun newSudoku(variant: SudokuVariant, difficulty: SudokuDifficulty, mode: SudokuMode = _state.value.sudokuState.mode, theme: SudokuTheme = _state.value.sudokuState.theme, seed: String = UUID.randomUUID().toString()) =
-        resetSudoku(SudokuGeneratorAndCampaign.generateBoard(variant, difficulty, seed, mode, theme))
-    fun startDailySudoku(dateStr: String = LocalDate.now().toString()) =
-        resetSudoku(SudokuGeneratorAndCampaign.generateDaily(dateStr, _state.value.sudokuState.variant, _state.value.sudokuState.difficulty).copy(mode = _state.value.sudokuState.mode, theme = _state.value.sudokuState.theme))
+    // --- Sudoku (timer, stats, campaign, custom creator, multiplayer/vs-bots) ---
+    fun newSudoku(variant: SudokuVariant, difficulty: SudokuDifficulty, mode: SudokuMode = _state.value.sudokuState.mode, theme: SudokuTheme = _state.value.sudokuState.theme, seed: String = UUID.randomUUID().toString()) = resetSudoku(SudokuGeneratorAndCampaign.generateBoard(variant, difficulty, seed, mode, theme))
+    fun startDailySudoku(dateStr: String = LocalDate.now().toString()) = resetSudoku(SudokuGeneratorAndCampaign.generateDaily(dateStr, _state.value.sudokuState.variant, _state.value.sudokuState.difficulty).copy(mode = _state.value.sudokuState.mode, theme = _state.value.sudokuState.theme))
     fun setSudokuMode(mode: SudokuMode) = newSudoku(_state.value.sudokuState.variant, _state.value.sudokuState.difficulty, mode = mode)
     fun setSudokuTheme(theme: SudokuTheme) = pushSudoku(_state.value.sudokuState.copy(theme = theme))
-    fun loadCampaignLevel(levelId: Int) {
-        val clamped = levelId.coerceIn(1, SudokuGeneratorAndCampaign.CAMPAIGN_LEVELS.size)
-        _state.update { it.copy(selectedCampaignLevel = clamped) }
-        resetSudoku(SudokuGeneratorAndCampaign.generateCampaignLevel(clamped).copy(theme = _state.value.sudokuState.theme))
-    }
-    fun selectSudokuCell(row: Int, col: Int) {
-        val b = _state.value.sudokuState
-        if (row !in 0 until b.variant.size || col !in 0 until b.variant.size) return
-        _state.update { it.copy(sudokuState = b.copy(selectedRow = row, selectedCol = col)) }
+    fun loadCampaignLevel(levelId: Int) { val c = levelId.coerceIn(1, SudokuGeneratorAndCampaign.CAMPAIGN_LEVELS.size); _state.update { it.copy(selectedCampaignLevel = c) }; resetSudoku(SudokuGeneratorAndCampaign.generateCampaignLevel(c).copy(theme = _state.value.sudokuState.theme)) }
+    fun selectSudokuCell(row: Int, col: Int) { val b = _state.value.sudokuState; if (row in 0 until b.variant.size && col in 0 until b.variant.size) _state.update { it.copy(sudokuState = b.copy(selectedRow = row, selectedCol = col)) } }
+    fun tickSudokuTimer() {
+        val s = _state.value; if (s.sudokuState.isFinished) return; val next = s.sudokuElapsedSeconds + 1
+        _state.update { it.copy(sudokuElapsedSeconds = next, sudokuState = it.sudokuState.copy(timeSeconds = next)) }
+        if (s.sudokuState.mode == SudokuMode.TIME_ATTACK && next >= s.sudokuTimeAttackLimitSeconds) { _state.update { it.copy(sudokuStats = it.sudokuStats.recordGame(false, next), statusMessage = "Time Attack expired!") }; saveToDisk() }
     }
     fun placeSudokuValue(row: Int, col: Int, value: Int) {
-        val next = _state.value.sudokuState.placeValue(row, col, value)
-        pushSudoku(next, if (next.isFinished) "Solved!" else "")
+        val prev = _state.value.sudokuState; val next = prev.placeValue(row, col, value); pushSudoku(next, if (next.isFinished) "Solved!" else "")
+        if (!prev.isFinished && next.isFinished) {
+            val won = next.mistakes < next.maxMistakes
+            _state.update { st -> st.copy(sudokuStats = st.sudokuStats.recordGame(won, st.sudokuElapsedSeconds.coerceAtLeast(1)), sudokuCompletedCampaignLevels = next.campaignLevelId?.let { st.sudokuCompletedCampaignLevels + it } ?: st.sudokuCompletedCampaignLevels) }
+            recordCompletedSession("sudoku", mapOf(activePlayerIds().first() to (1000 - _state.value.sudokuElapsedSeconds).coerceAtLeast(100)))
+        }
     }
-    fun undoSudoku(): Boolean {
-        if (!sudokuHistory.canUndo) return false
-        sudokuHistory = sudokuHistory.undo()
-        _state.update { it.copy(sudokuState = sudokuHistory.current, sudokuCanUndo = sudokuHistory.canUndo, sudokuCanRedo = sudokuHistory.canRedo) }; return true
+    fun createCustomSudoku(variant: SudokuVariant, givensDigits: String): Boolean {
+        val cleaned = givensDigits.filter { it.isDigit() || it == '.' }.map { if (it == '.') 0 else it.digitToInt() }
+        if (cleaned.size != variant.totalCells) return false
+        val arr = cleaned.toIntArray(); val solved = SudokuSolverAndAnalyzer.solve(arr, variant) ?: return false
+        resetSudoku(SudokuBoardState(List(variant.totalCells) { i -> SudokuCell(i / variant.size, i % variant.size, solved[i], arr[i], arr[i] != 0) }, variant, SudokuDifficulty.MEDIUM, _state.value.sudokuState.mode, _state.value.sudokuState.theme), "Custom puzzle loaded"); return true
     }
-    fun redoSudoku(): Boolean {
-        if (!sudokuHistory.canRedo) return false
-        sudokuHistory = sudokuHistory.redo()
-        _state.update { it.copy(sudokuState = sudokuHistory.current, sudokuCanUndo = sudokuHistory.canUndo, sudokuCanRedo = sudokuHistory.canRedo) }; return true
+    fun startSudokuMultiplayer(mode: SudokuMultiplayerMode = _state.value.sudokuMpMode, vsBots: Boolean = _state.value.sudokuMpVsBots, botDifficulty: SudokuBotDifficulty = _state.value.sudokuMpBotDifficulty) {
+        val p1 = activePlayerIds().first(); val p2 = if (vsBots) "sudoku-bot" else activePlayerIds().getOrElse(1) { "p2-local" }
+        val slots = listOf(SudokuPlayerSlot(p1, playerName(p1), "#38BDF8", false), SudokuPlayerSlot(p2, if (vsBots) "AI Bot (${botDifficulty.name})" else playerName(p2), "#F43F5E", vsBots))
+        _state.update { it.copy(sudokuMultiplayerState = sudokuMpEngine.createGame(it.sudokuState.variant, it.sudokuState.difficulty, UUID.randomUUID().toString(), slots, mode, vsBots, botDifficulty), sudokuMpMode = mode, sudokuMpVsBots = vsBots, sudokuMpBotDifficulty = botDifficulty, statusMessage = "Started ${mode.name} Sudoku") }
     }
+    fun placeSudokuMultiplayerMove(row: Int, col: Int, value: Int) {
+        val mp = _state.value.sudokuMultiplayerState ?: return; val pid = mp.activePlayerId ?: return
+        _state.update { it.copy(sudokuMultiplayerState = sudokuMpEngine.placeMove(mp, pid, row, col, value)) }
+        if (_state.value.hubConnected) hub.sendSudokuCellClaim(row, col, value)
+    }
+    fun stepSudokuBotMove() { val mp = _state.value.sudokuMultiplayerState ?: return; val bot = mp.players.firstOrNull { it.isBot } ?: return; _state.update { it.copy(sudokuMultiplayerState = sudokuMpEngine.stepBotMove(mp, bot.playerId)) } }
+    fun undoSudoku(): Boolean { if (!sudokuHistory.canUndo) return false; sudokuHistory = sudokuHistory.undo(); _state.update { it.copy(sudokuState = sudokuHistory.current, sudokuCanUndo = sudokuHistory.canUndo, sudokuCanRedo = sudokuHistory.canRedo) }; return true }
+    fun redoSudoku(): Boolean { if (!sudokuHistory.canRedo) return false; sudokuHistory = sudokuHistory.redo(); _state.update { it.copy(sudokuState = sudokuHistory.current, sudokuCanUndo = sudokuHistory.canUndo, sudokuCanRedo = sudokuHistory.canRedo) }; return true }
     fun toggleSudokuNotes() = _state.update { it.copy(sudokuState = it.sudokuState.copy(notesMode = !it.sudokuState.notesMode)) }
     fun requestSudokuHint(): String {
-        val board = _state.value.sudokuState
-        val sr = board.selectedRow
-        val sc = board.selectedCol
-        val sel = if (sr != null && sc != null) sr * board.variant.size + sc else null
-        val hint = SudokuSolverAndAnalyzer.findHint(board.grid, board.variant, sel) ?: return ""
-        val text = "${hint.hint.name}: r${hint.row + 1}c${hint.col + 1} = ${hint.value}"
-        pushSudoku(board.copy(hasUsedHint = true, highlightedHintCell = hint.cellIndex, lastHint = hint.hint), text)
-        return text
+        val b = _state.value.sudokuState; val sr = b.selectedRow; val sc = b.selectedCol
+        val sel = if (sr != null && sc != null) sr * b.variant.size + sc else null
+        val h = SudokuSolverAndAnalyzer.findHint(b.grid, b.variant, sel) ?: return ""
+        val txt = "${h.hint.name}: r${h.row + 1}c${h.col + 1} = ${h.value}"
+        pushSudoku(b.copy(hasUsedHint = true, highlightedHintCell = h.cellIndex, lastHint = h.hint), txt); return txt
     }
-    fun importSudokuShareCode(code: String): Boolean {
-        val decoded = SudokuShareCodec.decode(code) ?: return false
-        resetSudoku(decoded, "Imported puzzle"); _state.update { it.copy(sudokuShareCode = code.trim()) }; return true
-    }
-    private fun resetSudoku(board: SudokuBoardState, hint: String = "") {
-        sudokuHistory = UndoRedoStack.of(board)
-        _state.update { it.copy(sudokuState = board, sudokuCanUndo = false, sudokuCanRedo = false, sudokuHintText = hint, sudokuShareCode = SudokuShareCodec.encode(board)) }
-    }
-    private fun pushSudoku(board: SudokuBoardState, hint: String = _state.value.sudokuHintText) {
-        sudokuHistory = sudokuHistory.push(board)
-        _state.update { it.copy(sudokuState = board, sudokuCanUndo = sudokuHistory.canUndo, sudokuCanRedo = sudokuHistory.canRedo, sudokuHintText = hint) }
-    }
+    fun importSudokuShareCode(code: String): Boolean { val d = SudokuShareCodec.decode(code) ?: return false; resetSudoku(d, "Imported puzzle"); _state.update { it.copy(sudokuShareCode = code.trim()) }; return true }
+    private fun resetSudoku(board: SudokuBoardState, hint: String = "") { sudokuHistory = UndoRedoStack.of(board); _state.update { it.copy(sudokuState = board, sudokuElapsedSeconds = 0, sudokuCanUndo = false, sudokuCanRedo = false, sudokuHintText = hint, sudokuShareCode = SudokuShareCodec.encode(board)) } }
+    private fun pushSudoku(board: SudokuBoardState, hint: String = _state.value.sudokuHintText) { sudokuHistory = sudokuHistory.push(board); _state.update { it.copy(sudokuState = board, sudokuCanUndo = sudokuHistory.canUndo, sudokuCanRedo = sudokuHistory.canRedo, sudokuHintText = hint) } }
 
-    // --- Party Decks (18+ gate defaults false) ---
-    fun selectDeck(type: DeckType) = _state.update { it.copy(activeDeckType = type, deckCardTitle = "", deckCardSubtitle = "", deckCardEmoji = "", deckCardSips = 0, deckCardIsHydration = false, deckCardIsVirus = false, deckCardExplanation = "", deckCardSourceUrl = "") }.also { syncDeckState() }
-    fun setDeckLanguage(lang: DeckLanguage) { _state.update { it.copy(deckLanguage = lang) }; syncDeckState() }
-    fun setAdultModeEnabled(enabled: Boolean) { _state.update { it.copy(adultModeEnabled = enabled, sipDeckFilter = it.sipDeckFilter.copy(adultModeEnabled = enabled)) }; syncDeckConfigs() }
-    fun updateSipDeckFilter(filter: SipDeckFilter) { sipDeck.updateFilter(filter); _state.update { it.copy(sipDeckFilter = filter, adultModeEnabled = filter.adultModeEnabled) }; syncDeckState() }
-    fun configureBuzzTap(categories: Set<BuzzTapCategory> = _state.value.buzzTapCategories, intensity: DrinkIntensity = _state.value.buzzTapIntensity, twoPlayerOnly: Boolean = _state.value.buzzTapTwoPlayerOnly) {
-        buzzTap.configure(categories = categories, intensity = intensity, twoPlayerSafeOnly = twoPlayerOnly, adultModeEnabled = _state.value.adultModeEnabled)
-        _state.update { it.copy(buzzTapCategories = categories, buzzTapIntensity = intensity, buzzTapTwoPlayerOnly = twoPlayerOnly) }
-    }
-    fun setWayQuestCategories(cats: Set<WayQuestCategory>) { wayQuest.setCategories(cats); _state.update { it.copy(wayQuestCategories = cats) } }
-    fun setFactQuestCategories(cats: Set<FactQuestCategory>) { factQuest.setCategories(cats); _state.update { it.copy(factQuestCategories = cats) } }
-    fun drawDeckCard(): Boolean {
-        val lang = _state.value.deckLanguage
-        val dp = activePlayerIds().map { DeckPlayer(it, playerName(it)) }
-        return when (_state.value.activeDeckType) {
-            DeckType.SIPDECK -> sipDeck.drawNext(dp)?.let { c -> updateDeckCard(c.emoji, c.category.name, c.text(lang), c.sips, c.isHydration, c.isVirus, c.explanation(lang).orEmpty(), "", sipDeck.state.playedCards.size, sipDeck.state.playerSips, sipDeck.state.canUndo); true } ?: false
-            DeckType.BUZZTAP -> buzzTap.drawNext(dp)?.let { c -> updateDeckCard(c.emoji, c.category.name, c.text(lang), c.sips, false, false, c.explanation(lang).orEmpty(), "", buzzTap.state.playedCards.size, buzzTap.state.playerSips, buzzTap.state.canUndo); true } ?: false
-            DeckType.WAYQUEST -> wayQuest.drawNext(dp)?.let { c -> updateDeckCard(c.emoji, c.category.name, c.text(lang), 0, false, false, "", "", wayQuest.state.playedCards.size, wayQuest.state.scores, wayQuest.state.canUndo); true } ?: false
-            DeckType.FACTQUEST -> factQuest.drawNext()?.let { c -> updateDeckCard(c.emoji, c.category.name, c.text(lang), 0, false, false, c.explanation(lang), c.sourceUrl, factQuest.state.playedCards.size, emptyMap(), factQuest.state.canUndo); true } ?: false
-        }
-    }
-    fun completeDeckCard(skipped: Boolean) {
-        when (_state.value.activeDeckType) { DeckType.SIPDECK -> { sipDeck.completeCard(skipped); syncDeckState() }; DeckType.BUZZTAP -> { buzzTap.completeCard(skipped); syncDeckState() }; else -> Unit }
-    }
-    fun undoDeck(): Boolean = when (_state.value.activeDeckType) { DeckType.SIPDECK -> sipDeck.undo(); DeckType.BUZZTAP -> buzzTap.undo(); DeckType.WAYQUEST -> wayQuest.undo(); DeckType.FACTQUEST -> factQuest.undo() }.also { if (it) syncDeckState() }
-    private fun syncDeckConfigs() {
-        sipDeck.updateFilter(_state.value.sipDeckFilter.copy(adultModeEnabled = _state.value.adultModeEnabled))
-        buzzTap.configure(categories = _state.value.buzzTapCategories, intensity = _state.value.buzzTapIntensity, twoPlayerSafeOnly = _state.value.buzzTapTwoPlayerOnly, adultModeEnabled = _state.value.adultModeEnabled)
-        syncDeckState()
-    }
-    private fun syncDeckState() {
-        val lang = _state.value.deckLanguage
-        when (_state.value.activeDeckType) {
-            DeckType.SIPDECK -> sipDeck.state.currentCard?.let { c -> updateDeckCard(c.emoji, c.category.name, c.text(lang), c.sips, c.isHydration, c.isVirus, c.explanation(lang).orEmpty(), "", sipDeck.state.playedCards.size, sipDeck.state.playerSips, sipDeck.state.canUndo) } ?: _state.update { it.copy(deckCardTitle = "", deckCardSubtitle = "", deckCardCount = sipDeck.state.playedCards.size, deckSips = sipDeck.state.playerSips, deckCanUndo = sipDeck.state.canUndo) }
-            DeckType.BUZZTAP -> buzzTap.state.currentCard?.let { c -> updateDeckCard(c.emoji, c.category.name, c.text(lang), c.sips, false, false, c.explanation(lang).orEmpty(), "", buzzTap.state.playedCards.size, buzzTap.state.playerSips, buzzTap.state.canUndo) } ?: _state.update { it.copy(deckCardTitle = "", deckCardSubtitle = "", deckCardCount = buzzTap.state.playedCards.size, deckSips = buzzTap.state.playerSips, deckCanUndo = buzzTap.state.canUndo) }
-            DeckType.WAYQUEST -> wayQuest.state.currentCard?.let { c -> updateDeckCard(c.emoji, c.category.name, c.text(lang), 0, false, false, "", "", wayQuest.state.playedCards.size, wayQuest.state.scores, wayQuest.state.canUndo) } ?: _state.update { it.copy(deckCardTitle = "", deckCardSubtitle = "", deckCardCount = wayQuest.state.playedCards.size, deckSips = wayQuest.state.scores, deckCanUndo = wayQuest.state.canUndo) }
-            DeckType.FACTQUEST -> factQuest.state.currentCard?.let { c -> updateDeckCard(c.emoji, c.category.name, c.text(lang), 0, false, false, c.explanation(lang), c.sourceUrl, factQuest.state.playedCards.size, emptyMap(), factQuest.state.canUndo) } ?: _state.update { it.copy(deckCardTitle = "", deckCardSubtitle = "", deckCardCount = factQuest.state.playedCards.size, deckSips = emptyMap(), deckCanUndo = factQuest.state.canUndo) }
-        }
-    }
-    private fun updateDeckCard(emoji: String, cat: String, subtitle: String, sips: Int, hydration: Boolean, virus: Boolean, explanation: String, sourceUrl: String, count: Int, sipsMap: Map<String, Int>, canUndo: Boolean) =
-        _state.update { it.copy(deckCardEmoji = emoji, deckCardTitle = "$emoji $cat", deckCardSubtitle = subtitle, deckCardSips = sips, deckCardIsHydration = hydration, deckCardIsVirus = virus, deckCardExplanation = explanation, deckCardSourceUrl = sourceUrl, deckCardCount = count, deckSips = sipsMap, deckCanUndo = canUndo) }
+    // --- Party Decks (forwarded) ---
+    fun selectDeck(type: DeckType) = decks.selectDeck(type)
+    fun setDeckLanguage(lang: DeckLanguage) = decks.setDeckLanguage(lang)
+    fun setAdultModeEnabled(enabled: Boolean) = decks.setAdultModeEnabled(enabled)
+    fun updateSipDeckFilter(filter: SipDeckFilter) = decks.updateSipDeckFilter(filter)
+    fun configureBuzzTap(categories: Set<BuzzTapCategory> = _state.value.buzzTapCategories, intensity: DrinkIntensity = _state.value.buzzTapIntensity, twoPlayerOnly: Boolean = _state.value.buzzTapTwoPlayerOnly) = decks.configureBuzzTap(categories, intensity, twoPlayerOnly)
+    fun setWayQuestCategories(cats: Set<WayQuestCategory>) = decks.setWayQuestCategories(cats)
+    fun setFactQuestCategories(cats: Set<FactQuestCategory>) = decks.setFactQuestCategories(cats)
+    fun cureVirus(cardId: String) = decks.cureVirus(cardId)
+    fun adjustDeckSips(playerId: String, delta: Int) = decks.adjustDeckSips(playerId, delta)
+    fun recordWayQuestWinner(playerId: String, points: Int = 1) = decks.recordWayQuestWinner(playerId, points)
+    fun speakCurrentCard(): Boolean = decks.speakCurrentCard()
+    fun drawDeckCard(): Boolean = decks.drawDeckCard()
+    fun completeDeckCard(skipped: Boolean) = decks.completeDeckCard(skipped)
+    fun undoDeck(): Boolean = decks.undoDeck()
 
-    // --- Digital AI Tables ---
+    // --- Digital AI Tables (+ Arschloch CARD_SWAP) ---
     fun selectDigitalGame(id: String) { if (id !in DIGITAL_IDS) return; _state.update { it.copy(selectedDigitalId = id) }; syncDigitalSnapshot() }
     fun setBotDifficulty(difficulty: BotDifficulty) = _state.update { it.copy(botDifficulty = difficulty) }
     fun resetDigitalGame(id: String = _state.value.selectedDigitalId) { engines.resetDigital(id, activePlayerIds()); syncDigitalSnapshot() }
     fun stepDigitalBotTurn() { engines.stepDigital(_state.value.selectedDigitalId, _state.value.botDifficulty, activePlayerIds()); syncDigitalSnapshot() }
     fun nextDigitalRound() { engines.nextDigitalRound(_state.value.selectedDigitalId, activePlayerIds()); syncDigitalSnapshot() }
+    fun startArschlochSwapPhase(): Boolean = engines.startArschlochSwapPhase().also { if (it) syncDigitalSnapshot() }
+    fun autoCompleteArschlochSwaps(): Boolean = engines.autoCompleteArschlochSwaps().also { if (it) syncDigitalSnapshot() }
+    fun submitArschlochSwap(fromPlayerId: String, cardIds: List<String>): Boolean = engines.submitArschlochSwap(fromPlayerId, cardIds).also { if (it) syncDigitalSnapshot() }
     fun performDigitalAction(actionId: String) { engines.performDigitalAction(_state.value.selectedDigitalId, actionId, activePlayerIds()); syncDigitalSnapshot() }
 
-    // --- Hub Multiplayer Rooms (REST + strict 5-digit WS) ---
-    fun hostHubRoom(gameType: String = _state.value.selectedScoreboardId, hostName: String = playerName(activePlayerIds().first())): Boolean {
-        val body = JSONObject().put("game_type", gameType).put("host_name", hostName).put("host_id", localPeerId)
-        val req = buildAuthorizedPost("/api/v1/nexscore/rooms", body) ?: return false.also { _state.update { it.copy(hubStatus = "Configure Hub URL in Settings") } }
-        return try {
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) { _state.update { it.copy(hubStatus = "Host failed: HTTP ${resp.code}") }; return false }
-                val code = JSONObject(resp.body?.string().orEmpty()).optJSONObject("room")?.optString("code").orEmpty()
-                if (!ROOM_CODE_REGEX.matches(code)) { _state.update { it.copy(hubStatus = "Invalid room code returned") }; return false }
-                connectHubRoom(code, hostName, isHost = true)
+    // --- Gamification Preferences, Cosmetics, Leaderboard & Backfill ---
+    fun ensureGamificationProfile(playerId: String): PlayerGamificationProfile = _state.value.gamificationProfiles[playerId] ?: PlayerGamificationProfile(playerId, playerName(playerId)).also { p -> _state.update { it.copy(gamificationProfiles = it.gamificationProfiles + (playerId to p)) } }
+    fun selectGamificationPlayer(playerId: String) { ensureGamificationProfile(playerId); _state.update { it.copy(gamificationSelectedPlayerId = playerId) }; refreshGamificationLeaderboard(_state.value.gamificationLeaderboardMode) }
+    fun setPlayerGamificationPreferences(playerId: String, gamificationOptIn: Boolean, leaderboardOptIn: Boolean) {
+        val p = ensureGamificationProfile(playerId).copy(gamificationOptedIn = gamificationOptIn, leaderboardOptedIn = leaderboardOptIn)
+        _state.update { it.copy(gamificationProfiles = it.gamificationProfiles + (playerId to p)) }; refreshGamificationLeaderboard(_state.value.gamificationLeaderboardMode); saveToDisk()
+    }
+    fun selectPlayerTitle(playerId: String, titleId: String) { val p = ensureGamificationProfile(playerId); if (titleId in p.unlockedTitles) { _state.update { it.copy(gamificationProfiles = it.gamificationProfiles + (playerId to p.copy(selectedTitleId = titleId))) }; saveToDisk() } }
+    fun selectPlayerFrame(playerId: String, frameId: String) { val p = ensureGamificationProfile(playerId); if (frameId in p.unlockedFrames) { _state.update { it.copy(gamificationProfiles = it.gamificationProfiles + (playerId to p.copy(selectedFrameId = frameId))) }; saveToDisk() } }
+    fun refreshGamificationLeaderboard(mode: String = _state.value.gamificationLeaderboardMode) {
+        val reqId = _state.value.gamificationSelectedPlayerId.ifBlank { activePlayerIds().first() }
+        val req = _state.value.gamificationProfiles[reqId] ?: PlayerGamificationProfile(reqId, playerName(reqId))
+        _state.update { it.copy(gamificationLeaderboardMode = mode, gamificationLeaderboard = runCatching { gamificationEngine.buildLeaderboard(mode, req, it.gamificationProfiles.values.toList()) }.getOrNull()) }
+    }
+    fun retroactiveBackfillGamification() {
+        val s = _state.value; val today = LocalDate.now().toString(); val profiles = s.gamificationProfiles.toMutableMap()
+        for (p in s.players) {
+            val base = profiles[p.id] ?: PlayerGamificationProfile(p.id, p.name)
+            val summaries = s.sessions.filter { p.id in it.scores }.map { sess ->
+                val ord = if (NexScoreDesktopSupport.isLowestWins(sess.gameType)) sess.scores.entries.sortedBy { it.value } else sess.scores.entries.sortedByDescending { it.value }
+                val rank = (ord.indexOfFirst { it.key == p.id } + 1).coerceAtLeast(1)
+                MatchSummary(sess.id, sess.gameType, sess.startTimeIso, sess.startTimeIso.take(10).ifBlank { today }, rank == 1, rank, sess.scores.size, sess.scores[p.id] ?: 0)
             }
-        } catch (ex: IOException) { DesktopLog.w(TAG, ex) { "Host room failed" }; _state.update { it.copy(hubStatus = "Error: ${ex.message}") }; false }
+            profiles[p.id] = gamificationEngine.backfillSessions(base, summaries)
+        }
+        _state.update { it.copy(gamificationProfiles = profiles, statusMessage = "Backfilled gamification for ${profiles.size} profiles") }
+        refreshGamificationLeaderboard(_state.value.gamificationLeaderboardMode); saveToDisk()
     }
-    fun joinHubRoom(rawCode: String, playerName: String = playerName(activePlayerIds().first())): Boolean {
-        val code = rawCode.trim()
-        if (!ROOM_CODE_REGEX.matches(code)) { _state.update { it.copy(hubStatus = "Room code must be 5 digits") }; return false }
-        val req = buildAuthorizedPost("/api/v1/nexscore/rooms/$code/join", JSONObject().put("player_name", playerName).put("player_id", localPeerId))
-            ?: return false.also { _state.update { it.copy(hubRoomCode = code, hubStatus = "Configure Hub URL in Settings") } }
-        return try {
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) { _state.update { it.copy(hubStatus = "Join failed: HTTP ${resp.code}") }; return false }
-                connectHubRoom(code, playerName, isHost = false)
-            }
-        } catch (ex: IOException) { DesktopLog.w(TAG, ex) { "Join room failed" }; _state.update { it.copy(hubStatus = "Error: ${ex.message}") }; false }
-    }
-    fun connectHubRoom(rawCode: String, peerName: String = "Desktop", isHost: Boolean = false): Boolean {
-        val code = rawCode.trim()
-        if (!ROOM_CODE_REGEX.matches(code)) { _state.update { it.copy(hubStatus = "Room code must be 5 digits") }; return false }
-        val base = hubBaseUrlProvider().trim().trimEnd('/').ifEmpty { _state.update { it.copy(hubRoomCode = code, hubConnected = false, hubStatus = "Configure Hub URL in Settings") }; return false }
-        disconnectHubRoom()
-        val wsBase = base.replaceFirst("https://", "wss://").replaceFirst("http://", "ws://")
-        val qName = URLEncoder.encode(peerName, StandardCharsets.UTF_8)
-        val req = Request.Builder().url("$wsBase/api/v1/nexscore/rooms/$code/ws?player_name=$qName&player_id=$localPeerId")
-            .apply { hubTokenProvider().takeIf { it.isNotBlank() }?.let { addHeader("Authorization", "Bearer $it") } }.build()
-        _state.update { it.copy(hubRoomCode = code, hubIsHost = isHost, hubStatus = "Connecting to $code...") }
-        roomSocket = http.newWebSocket(req, object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) { _state.update { it.copy(hubConnected = true, hubStatus = "Connected to room $code") } }
-            override fun onMessage(webSocket: WebSocket, text: String) = handleHubMessage(text)
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { _state.update { it.copy(hubConnected = false, hubStatus = "Error: ${t.message ?: "offline"}") } }
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { _state.update { it.copy(hubConnected = false, hubStatus = "Disconnected") } }
-        })
-        return true
-    }
-    fun sendHubStateUpdate(patch: JSONObject, replace: Boolean = false): Boolean =
-        roomSocket?.send(JSONObject().put("type", "state_update").put("state", patch).put("replace", replace).toString()) ?: false
-    internal fun handleHubMessage(raw: String) {
-        try {
-            val msg = JSONObject(raw)
-            when (msg.optString("type").lowercase()) {
-                "room_snapshot" -> {
-                    val room = msg.optJSONObject("room") ?: return
-                    val peersArr = room.optJSONArray("players") ?: JSONArray()
-                    val peers = (0 until peersArr.length()).mapNotNull { peersArr.optJSONObject(it)?.optString("name")?.takeIf(String::isNotBlank) }
-                    _state.update { it.copy(hubPeers = peers, hubRemoteStateJson = room.optJSONObject("state")?.toString() ?: "{}", hubLastEvent = "Snapshot received (${peers.size} peers)") }
-                }
-                "state_update" -> msg.optJSONObject("state")?.let { st -> _state.update { it.copy(hubRemoteStateJson = st.toString(), hubLastEvent = "State updated by ${msg.optString("sender_id", "peer")}") } }
-                "player_joined" -> { val n = msg.optJSONObject("player")?.optString("name").orEmpty().ifBlank { "Player" }; _state.update { it.copy(hubPeers = (it.hubPeers + n).distinct(), hubLastEvent = "$n joined") } }
-                "player_left" -> { val n = msg.optJSONObject("player")?.optString("name").orEmpty(); _state.update { it.copy(hubPeers = it.hubPeers.filterNot { p -> p == n }, hubLastEvent = "$n left") } }
-                else -> _state.update { it.copy(hubLastEvent = msg.optString("type", "event")) }
-            }
-        } catch (ex: RuntimeException) { DesktopLog.w(TAG, ex) { "Invalid Hub WS payload" } }
-    }
-    private fun broadcastVolleyballState() {
-        if (!_state.value.hubConnected) return
-        val vb = engines.volleyball.state
-        sendHubStateUpdate(JSONObject().put("game", "volleyball").put("teamA", effectiveTeamA()).put("teamB", effectiveTeamB()).put("scoreA", vb.currentSet.scoreA).put("scoreB", vb.currentSet.scoreB).put("setsA", vb.setsWonA).put("setsB", vb.setsWonB))
-    }
-    private fun buildAuthorizedPost(path: String, body: JSONObject): Request? {
-        val base = hubBaseUrlProvider().trim().trimEnd('/').ifEmpty { return null }
-        return Request.Builder().url("$base$path").post(body.toString().toRequestBody(JSON_MEDIA))
-            .apply { hubTokenProvider().takeIf { it.isNotBlank() }?.let { addHeader("Authorization", "Bearer $it") } }.build()
-    }
-    fun disconnectHubRoom() {
-        roomSocket?.close(1000, "User disconnect"); roomSocket = null
-        _state.update { it.copy(hubConnected = false, hubIsHost = false, hubPeers = emptyList(), hubStatus = "Disconnected") }
-    }
-    override fun close() = disconnectHubRoom()
 
-    private fun syncScoreboardSnapshot() {
-        val (scores, summary) = engines.scoreboardSnapshot(_state.value.selectedScoreboardId)
-        _state.update { it.copy(scoreboardVersion = it.scoreboardVersion + 1, volleyballState = engines.volleyball.state, activeScoreboardScores = scores, activeScoreboardSummary = summary) }
+    // --- Hub Options, LWW Sync & Rooms (forwarded) ---
+    fun refreshHubOptions(): NexScoreHubOptions? = DesktopNexScoreSync.fetchHubOptions(http, hubBaseUrlProvider(), hubTokenProvider())?.also { opts ->
+        _state.update { it.copy(hubOptions = opts, adultModeEnabled = opts.adultModeEnabled, deckLanguage = opts.defaultLanguage, ttsEnabled = opts.enableTts, statusMessage = "Loaded Hub options") }
+        decks.syncDeckConfigs(); saveToDisk()
     }
-    private fun syncDigitalSnapshot() {
-        val snap = engines.digitalSnapshot(_state.value.selectedDigitalId)
-        _state.update { it.copy(digitalRound = snap.round, digitalPhase = snap.phase, digitalScores = snap.scores, digitalSnapshot = snap) }
+    fun syncWithHub(): Boolean = DesktopNexScoreSync.syncWithHub(http, hubBaseUrlProvider(), hubTokenProvider(), _state.value, gamificationEngine).let { out ->
+        _state.update { s -> s.copy(players = out.players, groups = out.groups, sessions = out.sessions, leaderboards = rebuildLeaderboards(out.players, out.sessions), tombstones = out.tombstones, activeSaves = out.activeSaves, sudokuStats = out.sudokuStats, gamificationProfiles = out.gamificationProfiles, hubLastSyncMs = out.serverTimeMs, hubSyncStatus = out.message, statusMessage = out.message) }
+        refreshGamificationLeaderboard(_state.value.gamificationLeaderboardMode); saveToDisk(); out.ok
     }
+    fun refreshHubRooms(): List<String> = DesktopNexScoreSync.listHubRooms(http, hubBaseUrlProvider(), hubTokenProvider()).also { l -> _state.update { it.copy(hubAvailableRooms = l) } }
+    fun closeHubRoom(code: String): Boolean = DesktopNexScoreSync.deleteHubRoom(http, hubBaseUrlProvider(), hubTokenProvider(), code).also { ok -> if (ok) _state.update { it.copy(hubAvailableRooms = it.hubAvailableRooms - code, statusMessage = "Closed room $code") } }
+    fun hostHubRoom(gameType: String = _state.value.selectedScoreboardId, hostName: String = playerName(activePlayerIds().first())): Boolean = hub.hostHubRoom(gameType, hostName)
+    fun joinHubRoom(rawCode: String, playerName: String = playerName(activePlayerIds().first())): Boolean = hub.joinHubRoom(rawCode, playerName)
+    fun connectHubRoom(rawCode: String, peerName: String = "Desktop", isHost: Boolean = false): Boolean = hub.connectHubRoom(rawCode, peerName, isHost)
+    fun sendHubStateUpdate(patch: JSONObject, replace: Boolean = false): Boolean = hub.sendHubStateUpdate(patch, replace)
+    internal fun handleHubMessage(raw: String) = hub.handleHubMessage(raw)
+    fun disconnectHubRoom() = hub.disconnectHubRoom()
+    override fun close() = hub.disconnectHubRoom()
+
+    private fun syncScoreboardSnapshot() { val (scores, summary) = engines.scoreboardSnapshot(_state.value.selectedScoreboardId); _state.update { it.copy(scoreboardVersion = it.scoreboardVersion + 1, volleyballState = engines.volleyball.state, schafkopfStockCents = engines.schafkopfBoard.state.stockCents, activeScoreboardScores = scores, activeScoreboardSummary = summary) } }
+    private fun syncDigitalSnapshot() { val snap = engines.digitalSnapshot(_state.value.selectedDigitalId); _state.update { it.copy(digitalRound = snap.round, digitalPhase = snap.phase, digitalScores = snap.scores, digitalSnapshot = snap, pendingCardSwaps = snap.pendingSwaps) } }
     private fun rebuildLeaderboards(players: List<Player>, sessions: List<GameSession>): Map<String, List<LeaderboardEntry>> {
         val names = players.associate { it.id to it.name }
-        return sessions.filter { it.completed }.groupBy { it.gameType }.mapValues { (_, list) ->
+        return sessions.filter { it.completed }.groupBy { it.gameType }.mapValues { (gameType, list) ->
+            val lowestWins = NexScoreDesktopSupport.isLowestWins(gameType)
             val stats = linkedMapOf<String, LeaderboardEntry>()
             for (sess in list) {
-                val top = sess.scores.values.maxOrNull() ?: continue
+                val target = (if (lowestWins) sess.scores.values.minOrNull() else sess.scores.values.maxOrNull()) ?: continue
                 for ((pid, sc) in sess.scores) {
                     val prev = stats[pid] ?: LeaderboardEntry(pid, names[pid] ?: pid)
-                    stats[pid] = prev.copy(gamesPlayed = prev.gamesPlayed + 1, wins = prev.wins + if (sc == top) 1 else 0, totalScore = prev.totalScore + sc, bestScore = maxOf(prev.bestScore, sc))
+                    val best = if (prev.gamesPlayed == 0) sc else if (lowestWins) minOf(prev.bestScore, sc) else maxOf(prev.bestScore, sc)
+                    stats[pid] = prev.copy(gamesPlayed = prev.gamesPlayed + 1, wins = prev.wins + if (sc == target) 1 else 0, totalScore = prev.totalScore + sc, bestScore = best)
                 }
             }
-            stats.values.sortedWith(compareByDescending<LeaderboardEntry> { it.wins }.thenByDescending { it.totalScore })
+            if (lowestWins) stats.values.sortedWith(compareByDescending<LeaderboardEntry> { it.wins }.thenBy { it.totalScore })
+            else stats.values.sortedWith(compareByDescending<LeaderboardEntry> { it.wins }.thenByDescending { it.totalScore })
         }
     }
     private fun loadFromDisk() {
         if (!Files.isRegularFile(storageFile)) return
         try {
-            val backup = NexScoreJsonCodec.decodeBackup(Files.readString(storageFile, StandardCharsets.UTF_8))
-            _state.update { it.copy(players = backup.players, groups = backup.groups, sessions = backup.sessions, leaderboards = backup.leaderboards) }
+            val e = DesktopNexScoreSync.decodeLocal(Files.readString(storageFile, StandardCharsets.UTF_8))
+            _state.update { it.copy(players = e.backup.players, groups = e.backup.groups, sessions = e.backup.sessions, leaderboards = rebuildLeaderboards(e.backup.players, e.backup.sessions), tombstones = e.tombstones, activeSaves = e.activeSaves, favoriteGameIds = e.favoriteGameIds, sudokuStats = e.sudokuStats, sudokuCompletedCampaignLevels = e.completedCampaignLevels, gamificationProfiles = e.gamificationProfiles, sfxEnabled = e.sfxEnabled, ttsEnabled = e.ttsEnabled, hubLastSyncMs = e.hubLastSyncMs, hubOptions = e.hubOptions) }
         } catch (ex: RuntimeException) { DesktopLog.w(TAG, ex) { "Could not decode nexscore.json" } }
         catch (ex: IOException) { DesktopLog.w(TAG, ex) { "Could not read nexscore.json" } }
     }
     private fun saveToDisk() {
-        try {
-            DesktopCache.createPrivateDirectories(dataDir)
-            val s = _state.value
-            val json = NexScoreJsonCodec.encodeBackup(NexScoreBackup(exportedAtIso = Instant.now().toString(), players = s.players, groups = s.groups, sessions = s.sessions, leaderboards = s.leaderboards))
-            Files.writeString(storageFile, json, StandardCharsets.UTF_8)
-        } catch (ex: IOException) { DesktopLog.w(TAG, ex) { "Could not persist nexscore.json" } }
+        try { DesktopCache.createPrivateDirectories(dataDir); Files.writeString(storageFile, DesktopNexScoreSync.encodeLocal(_state.value, Instant.now().toString()), StandardCharsets.UTF_8) }
+        catch (ex: IOException) { DesktopLog.w(TAG, ex) { "Could not persist nexscore.json" } }
     }
 
     companion object {
         private const val TAG = "DesktopNexScore"
-        private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
-        private val ROOM_CODE_REGEX = Regex("^\\d{5}$")
         val DEFAULT_BOTS = listOf("bot-1", "bot-2", "bot-3", "bot-4")
         val SCOREBOARD_IDS = listOf("wizard", "qwixx", "schafkopf", "kniffel", "arschloch", "darts", "phase10", "romme", "generic", "volleyball", "volleyball_beach")
         val DIGITAL_IDS = listOf("wizard_digital", "schafkopf_digital", "arschloch_digital", "kniffel_digital", "qwixx_digital", "romme_digital", "phase10_digital")

@@ -40,8 +40,11 @@ import de.faserf.desktop.state.DesktopNexScoreController
 import de.faserf.desktop.state.DesktopNexScoreState
 import de.faserf.nexscore.scoreboards.DartThrow
 import de.faserf.nexscore.scoreboards.DartsFinishType
+import de.faserf.nexscore.scoreboards.DartsStartType
+import de.faserf.nexscore.scoreboards.JesterTrumpRule
 import de.faserf.nexscore.scoreboards.KniffelCategory as ScoreKniffelCategory
 import de.faserf.nexscore.scoreboards.KniffelScoreEngine
+import de.faserf.nexscore.scoreboards.Phase10Phase
 import de.faserf.nexscore.scoreboards.Phase10Variant
 import de.faserf.nexscore.scoreboards.QwixxColor as ScoreQwixxColor
 import de.faserf.nexscore.scoreboards.QwixxScoreEngine
@@ -66,6 +69,8 @@ internal fun ScoreboardsSection(ui: DesktopNexScoreState, ns: DesktopNexScoreCon
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick = { ns.undoScoreboard() }) { Text(tr("desk_ns_undo")) }
             OutlinedButton(onClick = { ns.redoScoreboard() }) { Text("Redo") }
+            OutlinedButton(onClick = { ns.autoSaveActiveGame() }) { Text("Auto-Save") }
+            OutlinedButton(onClick = { ns.exportScorecardPng() }) { Text("PNG") }
             Button(onClick = { ns.saveCurrentScoreboardSession() }) { Text("Save Session") }
         }
     }
@@ -179,8 +184,32 @@ private fun WizardBoardUi(ui: DesktopNexScoreState, ns: DesktopNexScoreControlle
     val st = ns.engines.wizardBoard.state
     val bids = remember(ids) { mutableStateMapOf<String, Int>().apply { ids.forEach { put(it, 0) } } }
     val tricks = remember(ids) { mutableStateMapOf<String, Int>().apply { ids.forEach { put(it, 0) } } }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        WizardScoringVariant.entries.forEach { v -> ProviderPill(v.name, st.scoringVariant == v) { ns.setWizardVariant(v, st.cannotEqualRoundIndex, st.anniversaryCards) } }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+        WizardScoringVariant.entries.forEach { v ->
+            ProviderPill(v.name, st.scoringVariant == v) {
+                ns.setWizardVariant(v, st.cannotEqualRoundIndex, st.anniversaryCards, st.ruleSticheDuertenNichtAufgehen, st.jesterTrumpRules)
+            }
+        }
+        ProviderPill("Stichregel", st.isForbiddenBidActive) {
+            ns.setWizardVariant(st.scoringVariant, !st.isForbiddenBidActive, st.anniversaryCards, !st.isForbiddenBidActive, st.jesterTrumpRules)
+        }
+        ProviderPill("Anniversary", st.anniversaryCards) {
+            ns.setWizardVariant(st.scoringVariant, st.cannotEqualRoundIndex, !st.anniversaryCards, st.ruleSticheDuertenNichtAufgehen, st.jesterTrumpRules)
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+        Text("Jester Trump:", color = DesktopColors.TextMuted, modifier = Modifier.align(Alignment.CenterVertically))
+        JesterTrumpRule.entries.forEach { jr ->
+            ProviderPill(jr.name, st.jesterTrumpRules == jr) {
+                ns.setWizardVariant(st.scoringVariant, st.cannotEqualRoundIndex, st.anniversaryCards, st.ruleSticheDuertenNichtAufgehen, jr)
+            }
+        }
+    }
+    if (st.isForbiddenBidActive && ids.size > 1) {
+        val prevBids = ids.dropLast(1).associateWith { bids[it] ?: 0 }
+        ns.wizardForbiddenBid(prevBids)?.let { f ->
+            Text("Forbidden bid for ${ns.playerName(ids.last())}: $f (sum ≠ ${st.rounds.size + 1})", style = MaterialTheme.typography.bodySmall, color = DesktopColors.Warning)
+        }
     }
     ids.forEach { pid ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -254,13 +283,20 @@ private fun SchafkopfBoardUi(ui: DesktopNexScoreState, ns: DesktopNexScoreContro
         OutlinedTextField(value = points, onValueChange = { points = it.filter(Char::isDigit) }, label = { Text("Eyes") }, singleLine = true, modifier = Modifier.width(90.dp))
         OutlinedTextField(value = runners, onValueChange = { runners = it.filter(Char::isDigit) }, label = { Text("Laufende") }, singleLine = true, modifier = Modifier.width(96.dp))
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
         ProviderPill("Schneider", schneider) { schneider = !schneider }
         ProviderPill("Schwarz", schwarz) { schwarz = !schwarz }
         ProviderPill("Bock ×2", bock) { bock = !bock }
+        ProviderPill("Muss-Spiel", ui.schafkopfIsMussSpiel) { ns.setSchafkopfMussSpiel(!ui.schafkopfIsMussSpiel) }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Stock: ${ui.schafkopfStockCents / 100.0} €", color = DesktopColors.TextMuted)
+        OutlinedButton(onClick = { ns.updateSchafkopfStock(0.50) }) { Text("+0.50€") }
+        OutlinedButton(onClick = { ns.updateSchafkopfStock(-0.50) }) { Text("-0.50€") }
+        OutlinedButton(onClick = { ns.setSchafkopfBockRounds(ns.engines.schafkopfBoard.state.bockRoundsRemaining + 4) }) { Text("+4 Bock") }
     }
     Button(onClick = {
-        ns.addSchafkopfRound(gType, activeId, partnerId.takeIf { it != activeId }, points.toIntOrNull() ?: 60, schneider, schwarz, runners.toIntOrNull() ?: 0, tariff.toIntOrNull() ?: 10, bock)
+        ns.addSchafkopfRound(gType, activeId, partnerId.takeIf { it != activeId }, points.toIntOrNull() ?: 60, schneider, schwarz, runners.toIntOrNull() ?: 0, tariff.toIntOrNull() ?: 10, bock, ui.schafkopfIsMussSpiel)
     }) { Text("Record Schafkopf Round") }
 }
 
@@ -321,8 +357,9 @@ private fun DartsBoardUi(ui: DesktopNexScoreState, ns: DesktopNexScoreController
     var mult1 by remember { mutableStateOf(1) }
     val st = ns.engines.dartsBoard.state
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-        listOf(301, 501).forEach { t -> ProviderPill("$t", st.targetScore == t) { ns.initDarts(t, st.finishType) } }
-        DartsFinishType.entries.forEach { ft -> ProviderPill(ft.name, st.finishType == ft) { ns.initDarts(st.targetScore, ft) } }
+        listOf(301, 501).forEach { t -> ProviderPill("$t", st.targetScore == t) { ns.initDarts(t, st.finishType, st.startType) } }
+        DartsStartType.entries.forEach { srt -> ProviderPill("In:${srt.name}", st.startType == srt) { ns.initDarts(st.targetScore, st.finishType, srt) } }
+        DartsFinishType.entries.forEach { ft -> ProviderPill("Out:${ft.name}", st.finishType == ft) { ns.initDarts(st.targetScore, ft, st.startType) } }
     }
     ids.forEach { pid ->
         val rem = ui.activeScoreboardScores[pid] ?: st.targetScore
@@ -344,10 +381,21 @@ private fun DartsBoardUi(ui: DesktopNexScoreState, ns: DesktopNexScoreController
 @Composable
 private fun Phase10BoardUi(ui: DesktopNexScoreState, ns: DesktopNexScoreController, ids: List<String>) {
     var penaltyIn by remember { mutableStateOf("15") }
+    var customPhaseText by remember { mutableStateOf("2 sets of 3") }
     val st = ns.engines.phase10Board.state
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Phase10Variant.entries.forEach { v -> ProviderPill(v.name, st.variant == v) { ns.initPhase10(v) } }
     }
+    if (st.variant == Phase10Variant.CUSTOM) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(value = customPhaseText, onValueChange = { customPhaseText = it }, label = { Text("Custom Phase 1 rule") }, singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedButton(onClick = {
+                val next = listOf(Phase10Phase(1, customPhaseText.ifBlank { "2 sets of 3" })) + ui.phase10CustomPhases.drop(1)
+                ns.initPhase10(Phase10Variant.CUSTOM, next)
+            }) { Text("Apply") }
+        }
+    }
+    Text("Active P1: ${st.activePhases.firstOrNull()?.description ?: "—"}", style = MaterialTheme.typography.bodySmall, color = DesktopColors.TextMuted)
     OutlinedTextField(value = penaltyIn, onValueChange = { penaltyIn = it.filter(Char::isDigit) }, label = { Text("Round penalty pts") }, singleLine = true, modifier = Modifier.width(160.dp))
     ids.forEach { pid ->
         val ps = st.playerStates[pid]
