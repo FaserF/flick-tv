@@ -170,6 +170,7 @@ fun FlickScreen(
             legacyRowOrder = rowOrder,
             legacyHiddenRows = hiddenRows,
             previewChannels = state.previewChannels.map { Triple(it.id, it.displayName, it.packageName) },
+            internalProviderIdsByChannelId = state.previewChannels.associate { it.id to it.internalProviderId },
         )
     }
     val customAppsByChannel = remember(effectiveChannels, byPackage) {
@@ -179,7 +180,11 @@ fun FlickScreen(
     val hasHeroCarousel = heroBrowse != null && heroBrowse.items.isNotEmpty()
     val previewChannelIds = remember(effectiveChannels, state.previewChannels) {
         val avail = state.previewChannels.filter { it.items.isNotEmpty() }.mapTo(HashSet()) { it.id }
-        effectiveChannels.filter { it.kind == TvChannelKind.PREVIEW_CHANNEL && it.previewChannelId in avail }.mapTo(HashSet()) { it.id }
+        effectiveChannels.filter {
+            it.kind == TvChannelKind.PREVIEW_CHANNEL &&
+                it.previewChannelId in avail &&
+                !TvHomeChannelsCodec.isShadowedByVisibleBuiltin(it, effectiveChannels)
+        }.mapTo(HashSet()) { it.id }
     }
     val customCategoryIds = remember(effectiveChannels) {
         effectiveChannels.filter { it.kind == TvChannelKind.CUSTOM_APPS }.mapTo(HashSet()) { it.id }

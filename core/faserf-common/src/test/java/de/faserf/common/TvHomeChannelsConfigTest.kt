@@ -87,4 +87,35 @@ class TvHomeChannelsConfigTest {
         val inputsIdx = resolved.indexOfFirst { it.id == "tv_inputs" }
         assertTrue(previewIdx >= 0 && previewIdx < inputsIdx)
     }
+
+    @Test
+    fun aspectRatioOverlayFlagsAndSelfChannelDeduplicationWork() {
+        val base = listOf(
+            TvHomeChannelConfig("continue_watching", TvChannelKind.BUILTIN, visible = true),
+            TvHomeChannelConfig(
+                id = "preview:42",
+                kind = TvChannelKind.PREVIEW_CHANNEL,
+                previewChannelId = 42L,
+                previewPackageName = "de.faserf.launcher",
+                previewInternalProviderId = "faserf_continue_watching",
+                aspectRatio = TvChannelAspectRatio.POSTER_2_3,
+                showSourceBadge = false,
+                showItemTitle = false,
+                showProgress = false,
+                hideWhenEmpty = false,
+            ),
+        )
+        assertTrue(TvHomeChannelsCodec.isShadowedByVisibleBuiltin(base[1], base))
+        val hiddenBuiltin = TvHomeChannelsCodec.setChannelVisible(base, "continue_watching", false)
+        assertFalse(TvHomeChannelsCodec.isShadowedByVisibleBuiltin(hiddenBuiltin[1], hiddenBuiltin))
+
+        val decoded = TvHomeChannelsCodec.decode(TvHomeChannelsCodec.encode(base))
+        val restored = decoded.first { it.id == "preview:42" }
+        assertEquals(TvChannelAspectRatio.POSTER_2_3, restored.aspectRatio)
+        assertEquals("faserf_continue_watching", restored.previewInternalProviderId)
+        assertFalse(restored.showSourceBadge)
+        assertFalse(restored.showItemTitle)
+        assertFalse(restored.showProgress)
+        assertFalse(restored.hideWhenEmpty)
+    }
 }

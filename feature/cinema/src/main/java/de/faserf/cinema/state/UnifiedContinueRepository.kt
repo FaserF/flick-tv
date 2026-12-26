@@ -25,6 +25,8 @@ data class UnifiedContinueEntry(
     val durationMs: Long,
     val progress: Float,
     val imageUrl: String,
+    val posterUrl: String = "",
+    val fallbackImageUrl: String = "",
     val isNextUp: Boolean = false,
     val source: String = "cinema", // cinema | watch_next
     val deepLinkUri: String = "",
@@ -132,6 +134,8 @@ class UnifiedContinueRepository(
                         .put("dur", e.durationMs)
                         .put("p", e.progress.toDouble())
                         .put("img", e.imageUrl)
+                        .put("pimg", e.posterUrl)
+                        .put("fimg", e.fallbackImageUrl)
                         .put("nu", e.isNextUp)
                         .put("src", e.source)
                         .put("uri", e.deepLinkUri)
@@ -165,6 +169,8 @@ class UnifiedContinueRepository(
                         durationMs = o.optLong("dur", 0L),
                         progress = o.optDouble("p", 0.0).toFloat(),
                         imageUrl = o.optString("img"),
+                        posterUrl = o.optString("pimg"),
+                        fallbackImageUrl = o.optString("fimg"),
                         isNextUp = o.optBoolean("nu", false),
                         source = o.optString("src", "cinema"),
                         deepLinkUri = o.optString("uri"),
@@ -219,6 +225,7 @@ class UnifiedContinueRepository(
             }
             val lib = libraryName?.trim().orEmpty()
             val libParam = if (lib.isNotBlank()) "&lib=${java.net.URLEncoder.encode(lib, "UTF-8")}" else ""
+            val resolvedArt = de.faserf.cinemaproto.api.ContinueArtworkResolver.resolve(this)
             return UnifiedContinueEntry(
                 id = id,
                 serverId = serverId,
@@ -228,7 +235,9 @@ class UnifiedContinueRepository(
                 positionMs = playbackPositionMs,
                 durationMs = dur,
                 progress = prog,
-                imageUrl = backdropImageUrl ?: primaryImageUrl.orEmpty(),
+                imageUrl = resolvedArt.landscapeUrl,
+                posterUrl = resolvedArt.posterUrl,
+                fallbackImageUrl = resolvedArt.fallbackUrl,
                 isNextUp = isNextUp,
                 source = "cinema",
                 deepLinkUri = "faserf-app://cinema/play?id=$id&server=$serverId&startMs=$playbackPositionMs$libParam",

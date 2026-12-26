@@ -45,8 +45,10 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import app.flick.tv.apps.AndroidCatalogue
 import app.flick.tv.apps.AppEntry
 import app.flick.tv.apps.PreviewChannel
+import coil.compose.AsyncImage
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.M3ExpressiveTokens
 import de.faserf.common.TvChannelKind
@@ -71,17 +73,23 @@ fun HomeChannelsManagerOverlay(
     val previewMeta = remember(previewChannels) {
         previewChannels.map { Triple(it.id, it.displayName, it.packageName) }
     }
-    val initialChannels = remember(cfg.tvHomeChannelsJson, cfg.homeRowOrder, cfg.hiddenHomeRows, previewMeta) {
+    val previewInternalIds = remember(previewChannels) {
+        previewChannels.associate { it.id to it.internalProviderId }
+    }
+    val initialChannels = remember(cfg.tvHomeChannelsJson, cfg.homeRowOrder, cfg.hiddenHomeRows, previewMeta, previewInternalIds) {
         TvHomeChannelsCodec.resolveEffectiveChannels(
             savedJson = cfg.tvHomeChannelsJson,
             legacyRowOrder = cfg.homeRowOrder.split(','),
             legacyHiddenRows = cfg.hiddenHomeRows.split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet(),
             previewChannels = previewMeta,
+            internalProviderIdsByChannelId = previewInternalIds,
         )
     }
     var channels by remember { mutableStateOf(initialChannels) }
     var selectedId by remember { mutableStateOf(initialChannelId?.takeIf { id -> initialChannels.any { it.id == id } } ?: initialChannels.firstOrNull()?.id) }
     var showCreatePresets by remember { mutableStateOf(false) }
+    var groupByApp by remember { mutableStateOf(false) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
 
     fun persist(next: List<TvHomeChannelConfig>) {
         channels = next
@@ -202,11 +210,62 @@ fun HomeChannelsManagerOverlay(
                         }
                     }
 
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        EditorPillButton(label = "Order", selected = !groupByApp, onClick = { groupByApp = false })
+                        EditorPillButton(label = "By App (${previewChannels.map { it.packageName }.distinct().size})", selected = groupByApp, onClick = { groupByApp = true })
+                    }
                     LazyColumn(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        items(channels, key = { it.id }) { ch ->
+                        if (groupByApp) {
+                            val grouped = channels.filter { it.kind == TvChannelKind.PREVIEW_CHANNEL }
+                                .groupBy { it.previewPackageName.ifBlank { "other" } }
+                            grouped.entries.sortedBy { AndroidCatalogue.resolveAppLabel(ctx, it.key).lowercase() }.forEach { (pkg, pkgChannels) ->
+                                item(key = "app_hdr:$pkg") {
+                                    val appLabel = if (pkg == ctx.packageName) "Smart Home Launcher (Native)" else AndroidCatalogue.resolveAppLabel(ctx, pkg)
+                                    val appIcon = remember(pkg, ctx) { runCatching { ctx.packageManager.getApplicationIcon(pkg) }.getOrNull() }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp, start = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        if (appIcon != null) {
+                                            AsyncImage(model = appIcon, contentDescription = null, modifier = Modifier.size(18.dp).clip(RoundedCornerShape(4.dp)))
+                                        }
+                                        Text("$appLabel · ${pkgChannels.size}", color = M3ExpressiveTokens.AccentPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    }
+                                }
+                                items(pkgChannels, key = { "grp:${it.id}" }) { ch ->
+                                    val isSelected = ch.id == selectedId
+                                    val shadowed = TvHomeChannelsCodec.isShadowedByVisibleBuiltin(ch, channels)
+                                    Surface(
+                                        onClick = { persist(TvHomeChannelsCodec.setChannelVisible(channels, ch.id, !ch.visible)); selectedId = ch.id },
+                                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+                                        colors = ClickableSurfaceDefaults.colors(
+                                            containerColor = if (isSelected) M3ExpressiveTokens.AccentPrimary.copy(alpha = 0.22f) else M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.24f),
+                                            contentColor = M3Theme.colorScheme.onSurface,
+                                            focusedContainerColor = M3Theme.colorScheme.primary.copy(alpha = 0.40f),
+                                            focusedContentColor = M3Theme.colorScheme.onSurface,
+                                        ),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(ch.customTitle.ifBlank { ch.id }, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                if (shadowed) Text("Unified via built-in row", color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 9.sp)
+                                            }
+                                            Icon(
+                                                imageVector = if (ch.visible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                                                contentDescription = null,
+                                                tint = if (ch.visible) M3ExpressiveTokens.AccentPositive else M3Theme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else items(channels, key = { it.id }) { ch ->
                             val isSelected = ch.id == selectedId
                             Surface(
                                 onClick = { selectedId = ch.id },

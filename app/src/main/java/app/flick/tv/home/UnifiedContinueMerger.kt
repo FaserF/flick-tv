@@ -55,6 +55,8 @@ object UnifiedContinueMerger {
                     packageName = ownPackage,
                     title = entry.title,
                     artwork = entry.imageUrl.takeIf { it.isNotBlank() },
+                    fallbackArtwork = entry.fallbackImageUrl.takeIf { it.isNotBlank() },
+                    posterArtwork = entry.posterUrl.takeIf { it.isNotBlank() },
                     intentUri = uri,
                     progress = entry.progress,
                     subtitle = entry.subtitle.ifBlank { entry.badgeLabel.ifBlank { "Cinema" } },

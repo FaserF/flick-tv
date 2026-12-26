@@ -28,6 +28,7 @@ data class ContinueItem(
     val subtitle: String = "",
     val remainingMinutes: Int = 0,
     val fallbackArtwork: String? = null,
+    val posterArtwork: String? = null,
     val libraryName: String = "",
     val sourceKind: String = "",
     val continuityMilestone: String = "",
@@ -40,4 +41,5 @@ data class PreviewChannel(
     val packageName: String,
     val displayName: String,
     val items: List<ContinueItem>,
+    val internalProviderId: String = "",
 )

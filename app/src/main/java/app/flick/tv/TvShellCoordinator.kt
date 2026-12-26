@@ -24,7 +24,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.flick.tv.apps.LauncherChannelPublisher
 import app.flick.tv.home.FlickScreen
 import app.flick.tv.home.GoogleTvTopTabs
 import app.flick.tv.home.HermesDjHandler
@@ -182,7 +181,8 @@ internal fun TvShellCoordinator(
     val rowOrder = remember(ecoCfg.homeRowOrder) { ecoCfg.homeRowOrder.split(',').map { it.trim() }.filter { it.isNotBlank() } }
     val hiddenRows = remember(ecoCfg.hiddenHomeRows) { ecoCfg.hiddenHomeRows.split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet() }
     val previewMeta = remember(state.previewChannels) { state.previewChannels.map { Triple(it.id, it.displayName, it.packageName) } }
-    val effectiveChannels = remember(ecoCfg.appsOnlyMode, ecoCfg.tvHomeChannelsJson, rowOrder, hiddenRows, previewMeta) {
+    val previewInternalIds = remember(state.previewChannels) { state.previewChannels.associate { it.id to it.internalProviderId } }
+    val effectiveChannels = remember(ecoCfg.appsOnlyMode, ecoCfg.tvHomeChannelsJson, rowOrder, hiddenRows, previewMeta, previewInternalIds) {
         if (ecoCfg.appsOnlyMode) {
             listOf(de.faserf.common.TvHomeChannelConfig("your_apps", de.faserf.common.TvChannelKind.BUILTIN))
         } else {
@@ -191,6 +191,7 @@ internal fun TvShellCoordinator(
                 legacyRowOrder = rowOrder,
                 legacyHiddenRows = hiddenRows,
                 previewChannels = previewMeta,
+                internalProviderIdsByChannelId = previewInternalIds,
             )
         }
     }
@@ -250,10 +251,10 @@ internal fun TvShellCoordinator(
         ecosystem.pluginRuntime.shelves.collect { pluginShelvesFlow.value = it }
     }
     val jellyfinClientPkg = remember(ecoCfg.jellyfinClientPackage) { JellyfinRecommendationEngine.resolveClientPackage(ecoCfg, isPhone = false) }
-    LaunchedEffect(jellyfinRecs.size, jellyfinClientPkg) {
-        if (jellyfinRecs.isNotEmpty()) LauncherChannelPublisher.syncJellyfinRecommendations(context, jellyfinRecs, jellyfinClientPkg)
-    }
-    LaunchedEffect(smartFeed.size) { LauncherChannelPublisher.sync(context, smartFeed) }
+    app.flick.tv.apps.SyncLauncherPreviewChannels(
+        context, smartFeed, mergedContinue, jellyfinRecs, jellyfinClientPkg,
+        seerrTrending, videoState.subscriptionItems, videoState.recommendedItems, recentMusicTracks,
+    )
 
     val dispatchFeedAction: (SmartFeedCard, String, String) -> Unit = { card, actionType, target ->
         markUserActivity()

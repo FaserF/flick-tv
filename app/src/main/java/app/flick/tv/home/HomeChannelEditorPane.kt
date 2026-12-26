@@ -51,6 +51,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.flick.tv.apps.AppEntry
 import de.faserf.common.M3ExpressiveTokens
+import de.faserf.common.TvChannelAspectRatio
 import de.faserf.common.TvChannelCardSize
 import de.faserf.common.TvChannelKind
 import de.faserf.common.TvChannelLayoutMode
@@ -161,6 +162,47 @@ internal fun HomeChannelEditorPane(
                         onClick = { onUpdate { it.copy(cardSize = size) } },
                     )
                 }
+            }
+        }
+
+        // Aspect Ratio & Overlay Controls (Projectivity-grade)
+        if (channel.kind == TvChannelKind.PREVIEW_CHANNEL || channel.id == "continue_watching") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Cover Aspect Ratio", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TvChannelAspectRatio.entries.forEach { ar ->
+                        EditorPillButton(
+                            label = ar.label,
+                            selected = channel.aspectRatio == ar,
+                            onClick = { onUpdate { it.copy(aspectRatio = ar) } },
+                        )
+                    }
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Card Overlays", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EditorPillButton(
+                        label = if (channel.showSourceBadge) "App Badge: Auto" else "App Badge: OFF",
+                        selected = channel.showSourceBadge,
+                        onClick = { onUpdate { it.copy(showSourceBadge = !it.showSourceBadge) } },
+                    )
+                    EditorPillButton(
+                        label = if (channel.showItemTitle) "Titles: ON" else "Titles: OFF",
+                        selected = channel.showItemTitle,
+                        onClick = { onUpdate { it.copy(showItemTitle = !it.showItemTitle) } },
+                    )
+                    EditorPillButton(
+                        label = if (channel.showProgress) "Progress: ON" else "Progress: OFF",
+                        selected = channel.showProgress,
+                        onClick = { onUpdate { it.copy(showProgress = !it.showProgress) } },
+                    )
+                }
+                EditorPillButton(
+                    label = if (channel.hideWhenEmpty) "Auto-Hide Empty: ON" else "Auto-Hide Empty: OFF",
+                    selected = channel.hideWhenEmpty,
+                    onClick = { onUpdate { it.copy(hideWhenEmpty = !it.hideWhenEmpty) } },
+                )
             }
         }
 

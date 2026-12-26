@@ -104,7 +104,7 @@ internal fun LazyListScope.renderFlickHomeRows(
 ) {
     val profile = HomePolicy.profile(ctx.state.settings)
     val showGutter = !ctx.child
-    channels.filter { it.visible }.forEach { ch ->
+    channels.filter { it.visible && !TvHomeChannelsCodec.isShadowedByVisibleBuiltin(it, channels) }.forEach { ch ->
         val rowKey = ch.id
         val scale = ch.cardSize.widthScale
         val baseRowStyle = computeEffectiveRowAlpha(rowKey, false, ctx.isIdle, ctx.state.settings.compactTiles, ctx.fontScale)
@@ -152,12 +152,10 @@ internal fun LazyListScope.renderFlickHomeRows(
                             val rowStyle = computeEffectiveRowAlpha(rowKey, isRowActive, ctx.isIdle, ctx.state.settings.compactTiles, ctx.fontScale)
                             val headerAlpha = rowStyle.headerAlpha
                             val headerWeight = if (isRowActive && !ctx.isIdle) FontWeight.SemiBold else FontWeight.Medium
-                            MediaContinueChannelBody(
-                                title = ch.customTitle.ifBlank { preview.displayName },
-                                showTitle = ch.showTitle,
+                            PreviewChannelRowBody(
+                                channel = ch,
+                                preview = preview,
                                 items = shown,
-                                keyPrefix = "channel:${preview.id}:",
-                                rowKey = rowKey,
                                 scrollState = scroll,
                                 startPad = startPad,
                                 rowVPad = rowVPad,
@@ -168,7 +166,6 @@ internal fun LazyListScope.renderFlickHomeRows(
                                 focusedScale = rowStyle.cardFocusedScale,
                                 showGutter = showGutter,
                                 ctx = ctx,
-                                isChannel = true,
                             )
                         }
                     }
@@ -332,21 +329,14 @@ internal fun LazyListScope.renderFlickHomeRows(
                             val headerAlpha = rowStyle.headerAlpha
                             val headerWeight = if (isRowActive && !ctx.isIdle) FontWeight.SemiBold else FontWeight.Medium
                             MediaContinueChannelBody(
-                                title = ch.customTitle.ifBlank { "Continue watching" },
-                                showTitle = ch.showTitle,
-                                items = shown,
-                                keyPrefix = "show:",
-                                rowKey = "continue_watching",
-                                scrollState = ctx.continueScroll,
-                                startPad = startPad,
-                                rowVPad = rowVPad,
-                                headerSizeSp = headerSizeSp,
-                                headerWeight = headerWeight,
-                                headerAlpha = headerAlpha,
-                                mediaWidth = mediaWidth,
-                                focusedScale = rowStyle.cardFocusedScale,
-                                showGutter = showGutter,
-                                ctx = ctx,
+                                title = ch.customTitle.ifBlank { "Continue watching" }, showTitle = ch.showTitle,
+                                items = shown, keyPrefix = "show:", rowKey = "continue_watching",
+                                scrollState = ctx.continueScroll, startPad = startPad, rowVPad = rowVPad,
+                                headerSizeSp = headerSizeSp, headerWeight = headerWeight, headerAlpha = headerAlpha,
+                                mediaWidth = mediaWidth, focusedScale = rowStyle.cardFocusedScale, showGutter = showGutter,
+                                ctx = ctx, virtualAppId = de.faserf.virtualapps.VirtualAppRegistry.CORE_MEDIA,
+                                aspectRatio = ch.aspectRatio, showSourceBadge = ch.showSourceBadge,
+                                showItemTitle = ch.showItemTitle, showProgress = ch.showProgress,
                             )
                         }
                     }

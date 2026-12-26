@@ -40,6 +40,28 @@ enum class TvChannelLayoutMode(val wire: String, val label: String) {
     }
 }
 
+enum class TvChannelAspectRatio(val wire: String, val label: String) {
+    AUTO("auto", "Auto"),
+    LANDSCAPE_16_9("16:9", "16:9"),
+    POSTER_2_3("2:3", "2:3 Poster"),
+    SQUARE_1_1("1:1", "1:1 Square"),
+    ;
+
+    fun resolvedRatio(sourceKind: String = "", isMusicChannel: Boolean = false): Float = when (this) {
+        AUTO -> if (isMusicChannel || sourceKind.equals("music", ignoreCase = true)) 1f else 16f / 9f
+        LANDSCAPE_16_9 -> 16f / 9f
+        POSTER_2_3 -> 2f / 3f
+        SQUARE_1_1 -> 1f
+    }
+
+    fun prefersPoster(): Boolean = this == POSTER_2_3
+
+    companion object {
+        fun fromWire(raw: String): TvChannelAspectRatio =
+            entries.firstOrNull { it.wire.equals(raw.trim(), ignoreCase = true) } ?: AUTO
+    }
+}
+
 /**
  * Projectivy-style TV Home channel configuration supporting built-in rows,
  * individual Android TV Preview Channels, and user-created custom app categories.
@@ -56,6 +78,12 @@ data class TvHomeChannelConfig(
     val appPackages: List<String> = emptyList(),
     val previewChannelId: Long? = null,
     val previewPackageName: String = "",
+    val previewInternalProviderId: String = "",
+    val aspectRatio: TvChannelAspectRatio = TvChannelAspectRatio.AUTO,
+    val showSourceBadge: Boolean = true,
+    val showItemTitle: Boolean = true,
+    val showProgress: Boolean = true,
+    val hideWhenEmpty: Boolean = true,
 )
 
 object TvHomeChannelsCodec {
@@ -86,6 +114,25 @@ object TvHomeChannelsCodec {
         "music_continue",
         "tv_inputs",
     )
+
+    val OWN_PREVIEW_TO_BUILTIN_ROW: Map<String, String> = mapOf(
+        "faserf_continue_watching" to "continue_watching",
+        "faserf_smart_feed" to "smart_feed",
+        "faserf_jellyfin_recs" to "jellyfin_recs",
+        "faserf_seerr_trending" to "seerr_trending",
+        "faserf_video_subs" to "video_subscriptions",
+        "faserf_video_recs" to "video_recommended",
+        "faserf_music" to "music_continue",
+    )
+
+    fun isShadowedByVisibleBuiltin(
+        ch: TvHomeChannelConfig,
+        allChannels: List<TvHomeChannelConfig>,
+    ): Boolean {
+        if (ch.kind != TvChannelKind.PREVIEW_CHANNEL) return false
+        val builtinId = OWN_PREVIEW_TO_BUILTIN_ROW[ch.previewInternalProviderId] ?: return false
+        return allChannels.any { it.id == builtinId && it.visible }
+    }
 
     fun previewId(channelId: Long): String = "preview:$channelId"
 
@@ -135,6 +182,12 @@ object TvHomeChannelsCodec {
                                 o.optLong("previewChannelId")
                             } else null,
                             previewPackageName = o.optString("previewPackageName").trim(),
+                            previewInternalProviderId = o.optString("previewInternalProviderId").trim(),
+                            aspectRatio = TvChannelAspectRatio.fromWire(o.optString("aspectRatio")),
+                            showSourceBadge = o.optBoolean("showSourceBadge", true),
+                            showItemTitle = o.optBoolean("showItemTitle", true),
+                            showProgress = o.optBoolean("showProgress", true),
+                            hideWhenEmpty = o.optBoolean("hideWhenEmpty", true),
                         ),
                     )
                 }
@@ -160,6 +213,12 @@ object TvHomeChannelsCodec {
                     }
                     ch.previewChannelId?.let { put("previewChannelId", it) }
                     if (ch.previewPackageName.isNotBlank()) put("previewPackageName", ch.previewPackageName)
+                    if (ch.previewInternalProviderId.isNotBlank()) put("previewInternalProviderId", ch.previewInternalProviderId)
+                    if (ch.aspectRatio != TvChannelAspectRatio.AUTO) put("aspectRatio", ch.aspectRatio.wire)
+                    if (!ch.showSourceBadge) put("showSourceBadge", false)
+                    if (!ch.showItemTitle) put("showItemTitle", false)
+                    if (!ch.showProgress) put("showProgress", false)
+                    if (!ch.hideWhenEmpty) put("hideWhenEmpty", false)
                 },
             )
         }
@@ -176,6 +235,7 @@ object TvHomeChannelsCodec {
         legacyRowOrder: List<String>,
         legacyHiddenRows: Set<String>,
         previewChannels: List<Triple<Long, String, String>> = emptyList(),
+        internalProviderIdsByChannelId: Map<Long, String> = emptyMap(),
     ): List<TvHomeChannelConfig> {
         val saved = decode(savedJson)
         val channelsHiddenLegacy = "channels" in legacyHiddenRows
@@ -185,11 +245,15 @@ object TvHomeChannelsCodec {
             saved.map { ch ->
                 if (ch.kind == TvChannelKind.PREVIEW_CHANNEL && ch.previewChannelId != null) {
                     val meta = previewById[ch.previewChannelId]
-                    if (meta != null && ch.previewPackageName.isBlank()) ch.copy(previewPackageName = meta.third) else ch
+                    val provId = internalProviderIdsByChannelId[ch.previewChannelId].orEmpty()
+                    ch.copy(
+                        previewPackageName = ch.previewPackageName.ifBlank { meta?.third.orEmpty() },
+                        previewInternalProviderId = ch.previewInternalProviderId.ifBlank { provId },
+                    )
                 } else ch
             }.toMutableList()
         } else {
-            migrateLegacy(legacyRowOrder, legacyHiddenRows, previewChannels).toMutableList()
+            migrateLegacy(legacyRowOrder, legacyHiddenRows, previewChannels, internalProviderIdsByChannelId).toMutableList()
         }
 
         val existingIds = base.mapTo(HashSet()) { it.id }
@@ -229,6 +293,7 @@ object TvHomeChannelsCodec {
         for ((chId, name, pkg) in previewChannels) {
             val pid = previewId(chId)
             if (pid !in existingIds) {
+                val provId = internalProviderIdsByChannelId[chId].orEmpty()
                 val insertAt = base.indexOfFirst { it.id == "tv_inputs" }.takeIf { it >= 0 } ?: base.size
                 base.add(
                     insertAt,
@@ -240,6 +305,8 @@ object TvHomeChannelsCodec {
                         visible = !channelsHiddenLegacy,
                         previewChannelId = chId,
                         previewPackageName = pkg,
+                        previewInternalProviderId = provId,
+                        aspectRatio = if (provId == "faserf_music") TvChannelAspectRatio.SQUARE_1_1 else TvChannelAspectRatio.AUTO,
                     ),
                 )
                 existingIds.add(pid)
@@ -253,6 +320,7 @@ object TvHomeChannelsCodec {
         legacyRowOrder: List<String>,
         legacyHiddenRows: Set<String>,
         previewChannels: List<Triple<Long, String, String>>,
+        internalProviderIdsByChannelId: Map<Long, String> = emptyMap(),
     ): List<TvHomeChannelConfig> {
         val result = mutableListOf<TvHomeChannelConfig>()
         val seen = HashSet<String>()
@@ -263,6 +331,7 @@ object TvHomeChannelsCodec {
                 for ((chId, name, pkg) in previewChannels) {
                     val pid = previewId(chId)
                     if (seen.add(pid)) {
+                        val provId = internalProviderIdsByChannelId[chId].orEmpty()
                         result.add(
                             TvHomeChannelConfig(
                                 id = pid,
@@ -272,6 +341,8 @@ object TvHomeChannelsCodec {
                                 visible = "channels" !in legacyHiddenRows,
                                 previewChannelId = chId,
                                 previewPackageName = pkg,
+                                previewInternalProviderId = provId,
+                                aspectRatio = if (provId == "faserf_music") TvChannelAspectRatio.SQUARE_1_1 else TvChannelAspectRatio.AUTO,
                             ),
                         )
                     }

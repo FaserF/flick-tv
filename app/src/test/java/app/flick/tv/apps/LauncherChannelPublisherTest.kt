@@ -29,4 +29,9 @@ class LauncherChannelPublisherTest {
         assertEquals("faserf-app://settings", resolveSmartFeedDeepLink("tab_ha"))
         assertTrue(resolveSmartFeedDeepLink("unknown").startsWith("faserf-app://"))
     }
+
+    @Test fun officialLabelsAvoidSevenTruncation() {
+        assertEquals("Joyn", AndroidCatalogueLabels.humanizePackageLabel("de.prosiebensat1digital.seventv"))
+        assertEquals("ZDF", AndroidCatalogueLabels.humanizePackageLabel("com.zdf.android.mediathek", "ZDFmediathek"))
+    }
 }

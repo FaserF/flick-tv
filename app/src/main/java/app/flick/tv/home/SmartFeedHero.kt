@@ -185,6 +185,8 @@ fun SmartFeedHeroRow(
     de.faserf.designsystem.channels.SmartChannelRail(
         items = displayItems,
         enabled = enabled,
+        cardWidth = 288.dp,
+        cardHeight = 132.dp,
         startPad = startPad,
         endPad = TvLayout.SafeHorizontal,
         listState = rowState,
@@ -200,6 +202,7 @@ fun SmartFeedHeroRow(
                 }
             } else Modifier
         },
+        thumbnailVisible = { item -> cardsById[item.id]?.imageUrl?.isNotBlank() == true },
         leadingThumbnail = { item, size ->
             val card = cardsById[item.id]
             val url = card?.imageUrl.orEmpty()
@@ -216,6 +219,41 @@ fun SmartFeedHeroRow(
                 )
             }
         },
+        sourceBadge = { item, size ->
+            val card = cardsById[item.id]
+            if (card != null) {
+                val appPkg = remember(card.id, card.iconKey, card.actionType, card.target) {
+                    resolveAppPackageForFeedCard(card)
+                }
+                val vappId = remember(card.id, card.iconKey, card.actionType, card.badge) {
+                    resolveVirtualAppIdForFeedCard(card)
+                }
+                val badgeDrawable = remember(appPkg, vappId, context) {
+                    when {
+                        appPkg != null -> runCatching { context.packageManager.getApplicationIcon(appPkg) }.getOrNull()
+                        vappId != null -> runCatching {
+                            de.faserf.virtualapps.VirtualAppAdaptiveDrawableFactory.createForId(context, vappId)
+                        }.getOrNull()
+                        else -> null
+                    }
+                }
+                if (badgeDrawable != null) {
+                    AsyncImage(
+                        model = badgeDrawable,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(size).clip(RoundedCornerShape(4.dp)),
+                    )
+                } else {
+                    Icon(
+                        imageVector = feedIcon(card.iconKey),
+                        contentDescription = null,
+                        tint = item.accentColor,
+                        modifier = Modifier.size(size * 0.85f),
+                    )
+                }
+            }
+        },
         onItemClick = { item ->
             cardsById[item.id]?.let(onPrimaryClick)
         },
@@ -226,260 +264,4 @@ fun SmartFeedHeroRow(
             else onLongPressQr(card)
         },
     )
-}
-
-@Composable
-private fun SmartFeedHeroCard(
-    card: SmartFeedCard,
-    allCount: Int,
-    activeIndex: Int,
-    showProgress: Boolean,
-    progressProvider: () -> Float,
-    inlineQrEnabled: Boolean,
-    enabled: Boolean,
-    cardWidth: Dp,
-    bodyModifier: Modifier,
-    onPrimaryClick: () -> Unit,
-    onLongPressQr: () -> Unit,
-    onQuickAction: (SmartFeedAction) -> Unit,
-) {
-    val accent = remember(card.accentHex) {
-        runCatching { Color(android.graphics.Color.parseColor(card.accentHex)) }.getOrDefault(M3ExpressiveTokens.AccentPrimary)
-    }
-    var qrBitmap by remember(card.qrUrl, inlineQrEnabled) {
-        mutableStateOf(if (inlineQrEnabled) QrBitmap.peek(card.qrUrl) else null)
-    }
-    LaunchedEffect(card.qrUrl, inlineQrEnabled) {
-        qrBitmap = if (inlineQrEnabled && card.qrUrl.isNotBlank()) QrBitmap.generateAsync(card.qrUrl) else null
-    }
-    Row(
-        modifier = Modifier
-            .width(cardWidth)
-            .height(142.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.84f))
-            .border(1.dp, accent.copy(alpha = 0.24f), RoundedCornerShape(18.dp))
-            .padding(10.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Surface(
-            onClick = onPrimaryClick,
-            onLongClick = onLongPressQr,
-            enabled = enabled,
-            modifier = bodyModifier.weight(1f).fillMaxHeight(),
-            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(14.dp)),
-            colors = ClickableSurfaceDefaults.colors(
-                containerColor = M3Theme.colorScheme.surfaceContainer.copy(alpha = 0.27f),
-                focusedContainerColor = M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.53f),
-            ),
-            border = ClickableSurfaceDefaults.border(
-                focusedBorder = Border(BorderStroke(2.dp, accent), shape = RoundedCornerShape(14.dp)),
-            ),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
-        ) {
-            AnimatedContent(
-                targetState = card,
-                transitionSpec = { fadeIn(tween(400)) togetherWith fadeOut(tween(260)) },
-                label = "SmartFeedHeroFade",
-                modifier = Modifier.fillMaxSize(),
-            ) { current ->
-                val curAccent = remember(current.accentHex) {
-                    runCatching { Color(android.graphics.Color.parseColor(current.accentHex)) }.getOrDefault(M3ExpressiveTokens.AccentPrimary)
-                }
-                Box(Modifier.fillMaxSize()) {
-                    if (current.imageUrl.isNotBlank()) {
-                        AsyncImage(
-                            model = ImageRequest.Builder(LocalContext.current)
-                                .data(current.imageUrl)
-                                .size(640, 260)
-                                .crossfade(false)
-                                .allowHardware(true)
-                                .build(),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            alpha = 0.34f,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                        val scrimColor = M3Theme.colorScheme.scrim
-                        Box(
-                            Modifier.fillMaxSize().background(
-                                Brush.horizontalGradient(listOf(scrimColor.copy(alpha = 0.91f), scrimColor.copy(alpha = 0.67f), scrimColor.copy(alpha = 0.27f))),
-                            ),
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        FeedVisualBadge(current, curAccent, sizeDp = 56)
-                        Column(
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            verticalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    current.badge,
-                                    color = curAccent,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                )
-                                Text(
-                                    current.title,
-                                    color = Color.White,
-                                    fontSize = 17.sp,
-                                    lineHeight = 21.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    current.subtitle,
-                                    color = M3ExpressiveTokens.OnSurfaceMuted,
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                CarouselDotsAndProgress(
-                                    count = allCount,
-                                    activeIndex = activeIndex,
-                                    highlighted = showProgress,
-                                    visible = allCount > 1,
-                                    accentColor = curAccent,
-                                    progressProvider = if (showProgress) progressProvider else null,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Column(
-            modifier = Modifier.width(86.dp).fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-        ) {
-            if (card.quickActions.isNotEmpty()) {
-                card.quickActions.take(2).forEach { action ->
-                    Surface(
-                        onClick = { onQuickAction(action) },
-                        enabled = enabled,
-                        modifier = Modifier.fillMaxWidth().height(34.dp),
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-                        colors = ClickableSurfaceDefaults.colors(
-                            containerColor = M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.33f),
-                            contentColor = M3Theme.colorScheme.onSurface,
-                            focusedContainerColor = accent,
-                            focusedContentColor = M3Theme.colorScheme.onPrimary,
-                        ),
-                        border = ClickableSurfaceDefaults.border(
-                            border = Border(BorderStroke(1.dp, accent.copy(alpha = 0.3f)), shape = RoundedCornerShape(10.dp)),
-                        ),
-                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
-                    ) {
-                        Box(Modifier.fillMaxSize().padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                            Text(action.label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            }
-        }
-
-        // Fixed right QR/visual slot so the Hero card never jumps width when rotating.
-        Box(
-            modifier = Modifier.width(90.dp).fillMaxHeight(),
-            contentAlignment = Alignment.Center,
-        ) {
-            val activeQr = qrBitmap
-            if (activeQr != null) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Image(
-                        bitmap = activeQr.asImageBitmap(),
-                        contentDescription = "QR code for ${card.title}",
-                        filterQuality = FilterQuality.None,
-                        modifier = Modifier
-                            .size(86.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color.White)
-                            .padding(6.dp),
-                    )
-                    Text(de.faserf.common.DeviceCopy.qrActionLabel(isPhone = false), color = M3ExpressiveTokens.OnSurfaceMuted, fontSize = 8.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(accent.copy(alpha = 0.14f))
-                        .border(1.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(14.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    FeedVisualBadge(card, accent, sizeDp = 44)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SmartFeedMiniCard(
-    card: SmartFeedCard,
-    isActive: Boolean,
-    enabled: Boolean,
-    cardWidth: Dp,
-    modifier: Modifier = Modifier,
-    onFocusChanged: (Boolean) -> Unit,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-) {
-    val accent = remember(card.accentHex) { runCatching { Color(android.graphics.Color.parseColor(card.accentHex)) }.getOrDefault(M3ExpressiveTokens.AccentPrimary) }
-    Surface(
-        onClick = onClick,
-        onLongClick = onLongClick,
-        enabled = enabled,
-        modifier = modifier.size(cardWidth, 142.dp).onFocusChanged { onFocusChanged(it.isFocused) },
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = if (isActive) M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f) else M3ExpressiveTokens.GlassFill, focusedContainerColor = M3Theme.colorScheme.surfaceContainerHigh.copy(alpha = 0.60f)),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(if (isActive) 1.5.dp else 1.dp, accent.copy(alpha = if (isActive) 0.75f else 0.25f)), shape = RoundedCornerShape(16.dp)),
-            focusedBorder = Border(BorderStroke(2.dp, accent), shape = RoundedCornerShape(16.dp)),
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
-    ) {
-        Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            FeedVisualBadge(card, accent, sizeDp = 40)
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(card.badge, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(card.title, color = Color.White, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
-@Composable
-private fun FeedVisualBadge(card: SmartFeedCard, accent: Color, sizeDp: Int) {
-    val ctx = LocalContext.current
-    val appDrawable = remember(card.iconKey, ctx) {
-        if (card.iconKey.startsWith("app:")) {
-            val pkg = card.iconKey.removePrefix("app:")
-            runCatching { ctx.packageManager.getApplicationBanner(pkg) ?: ctx.packageManager.getApplicationIcon(pkg) }.getOrNull()
-        } else null
-    }
-    Box(Modifier.size(sizeDp.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = 0.18f)).border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-        when {
-            card.imageUrl.isNotBlank() && sizeDp <= 44 -> AsyncImage(ImageRequest.Builder(ctx).data(card.imageUrl).size(128, 128).crossfade(false).build(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            appDrawable != null -> AsyncImage(appDrawable, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(4.dp))
-            else -> Icon(feedIcon(card.iconKey), null, tint = accent, modifier = Modifier.size((sizeDp * 0.56f).dp))
-        }
-    }
 }

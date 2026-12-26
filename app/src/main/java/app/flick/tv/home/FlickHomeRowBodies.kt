@@ -16,14 +16,19 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -41,9 +46,12 @@ import app.flick.tv.ui.components.TvFocusSurface
 import app.flick.tv.ui.components.horizontalFadingEdges
 import app.flick.tv.ui.icons.FlickIcons
 import app.flick.tv.ui.theme.TvLayout
+import coil.compose.AsyncImage
+import de.faserf.common.TvChannelAspectRatio
 import de.faserf.common.TvChannelLayoutMode
 import de.faserf.common.TvHomeChannelConfig
 import de.faserf.designsystem.glass.SkeletonAppRow
+import de.faserf.virtualapps.VirtualAppAdaptiveDrawableFactory
 
 @Composable
 internal fun YourAppsChannelBody(
@@ -145,6 +153,51 @@ internal fun YourAppsChannelBody(
 }
 
 @Composable
+internal fun ChannelRowHeader(
+    title: String,
+    fontSizeSp: Float,
+    fontWeight: FontWeight,
+    alpha: Float,
+    startPad: Dp,
+    iconPackage: String? = null,
+    virtualAppId: String? = null,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val badgeDrawable = remember(iconPackage, virtualAppId, context) {
+        when {
+            !virtualAppId.isNullOrBlank() -> runCatching {
+                VirtualAppAdaptiveDrawableFactory.createForId(context, virtualAppId)
+            }.getOrNull()
+            !iconPackage.isNullOrBlank() -> runCatching {
+                context.packageManager.getApplicationIcon(iconPackage)
+            }.getOrNull()
+            else -> null
+        }
+    }
+    Row(
+        modifier = modifier.padding(horizontal = startPad),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (badgeDrawable != null) {
+            AsyncImage(
+                model = badgeDrawable,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(19.dp).clip(RoundedCornerShape(5.dp)),
+            )
+        }
+        Text(
+            text = title,
+            fontSize = fontSizeSp.sp,
+            fontWeight = fontWeight,
+            color = Color.White.copy(alpha = alpha),
+        )
+    }
+}
+
+@Composable
 internal fun MediaContinueChannelBody(
     title: String,
     showTitle: Boolean,
@@ -162,10 +215,24 @@ internal fun MediaContinueChannelBody(
     showGutter: Boolean,
     ctx: FlickHomeRowContext,
     isChannel: Boolean = false,
+    channelPackage: String = "",
+    virtualAppId: String? = null,
+    aspectRatio: TvChannelAspectRatio = TvChannelAspectRatio.AUTO,
+    showSourceBadge: Boolean = true,
+    showItemTitle: Boolean = true,
+    showProgress: Boolean = true,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = rowVPad)) {
         if (showTitle) {
-            Text(title, fontSize = headerSizeSp.sp, fontWeight = headerWeight, color = Color.White.copy(alpha = headerAlpha), modifier = Modifier.padding(horizontal = startPad))
+            ChannelRowHeader(
+                title = title,
+                fontSizeSp = headerSizeSp,
+                fontWeight = headerWeight,
+                alpha = headerAlpha,
+                startPad = startPad,
+                iconPackage = channelPackage.takeIf { isChannel && it.isNotBlank() && it != LocalContext.current.packageName },
+                virtualAppId = virtualAppId,
+            )
         }
         LazyRow(
             state = scrollState,
@@ -179,7 +246,16 @@ internal fun MediaContinueChannelBody(
                 contentType = { _, _ -> if (isChannel) "channel_card" else "continue_card" },
             ) { idx, item ->
                 ContinueCard(
-                    item, enabled = ctx.backgroundEnabled, cardWidth = mediaWidth, focusedScale = focusedScale,
+                    item,
+                    enabled = ctx.backgroundEnabled,
+                    cardWidth = mediaWidth,
+                    focusedScale = focusedScale,
+                    aspectRatio = aspectRatio,
+                    channelTitle = title,
+                    channelPackage = if (isChannel) channelPackage else "",
+                    showSourceBadge = showSourceBadge,
+                    showItemTitle = showItemTitle,
+                    showProgress = showProgress,
                     modifier = ctx.homeFocus("$keyPrefix${item.id}", idx == 0 && !showGutter, idx == items.lastIndex, rowKey, idx),
                     onFocused = if (isChannel) ({}) else ctx.onContinueFocus,
                     onClick = { ctx.actions.openContinue(item) },
@@ -188,6 +264,55 @@ internal fun MediaContinueChannelBody(
             }
         }
     }
+}
+
+@Composable
+internal fun PreviewChannelRowBody(
+    channel: TvHomeChannelConfig,
+    preview: app.flick.tv.apps.PreviewChannel,
+    items: List<ContinueItem>,
+    scrollState: LazyListState,
+    startPad: Dp,
+    rowVPad: Dp,
+    headerSizeSp: Float,
+    headerWeight: FontWeight,
+    headerAlpha: Float,
+    mediaWidth: Dp,
+    focusedScale: Float,
+    showGutter: Boolean,
+    ctx: FlickHomeRowContext,
+) {
+    val vappId = when (preview.internalProviderId) {
+        "faserf_music" -> de.faserf.virtualapps.VirtualAppRegistry.CORE_MUSIC
+        "faserf_video_subs", "faserf_video_recs" -> de.faserf.virtualapps.VirtualAppRegistry.CORE_SHORTS
+        "faserf_smart_feed" -> de.faserf.virtualapps.VirtualAppRegistry.CORE_HERMES
+        "faserf_continue_watching", "faserf_jellyfin_recs", "faserf_seerr_trending" -> de.faserf.virtualapps.VirtualAppRegistry.CORE_MEDIA
+        else -> null
+    }
+    MediaContinueChannelBody(
+        title = channel.customTitle.ifBlank { preview.displayName },
+        showTitle = channel.showTitle,
+        items = items,
+        keyPrefix = "channel:${preview.id}:",
+        rowKey = channel.id,
+        scrollState = scrollState,
+        startPad = startPad,
+        rowVPad = rowVPad,
+        headerSizeSp = headerSizeSp,
+        headerWeight = headerWeight,
+        headerAlpha = headerAlpha,
+        mediaWidth = mediaWidth,
+        focusedScale = focusedScale,
+        showGutter = showGutter,
+        ctx = ctx,
+        isChannel = true,
+        channelPackage = preview.packageName,
+        virtualAppId = vappId,
+        aspectRatio = channel.aspectRatio,
+        showSourceBadge = channel.showSourceBadge,
+        showItemTitle = channel.showItemTitle,
+        showProgress = channel.showProgress,
+    )
 }
 
 @Composable

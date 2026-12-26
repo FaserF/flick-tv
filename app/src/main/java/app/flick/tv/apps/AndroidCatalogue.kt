@@ -338,91 +338,7 @@ class AndroidCatalogue(context: Context) {
     }
 
     suspend fun previewChannels(): List<PreviewChannel> = withContext(Dispatchers.IO) {
-        val readContext = currentCoroutineContext()
-        readContext.ensureActive()
-        val channels = LinkedHashMap<Long, Pair<String, String>>()
-        try {
-            context.contentResolver.query(
-                Uri.parse("content://android.media.tv/channel"),
-                arrayOf("_id", "package_name", "display_name"),
-                null,
-                null,
-                null,
-            )?.use { cursor ->
-                while (cursor.moveToNext() && channels.size < 20) {
-                    val id = cursor.getLong(0)
-                    val pkg = cursor.getString(1).orEmpty()
-                    if (pkg == context.packageName) continue
-                    val appLabel = runCatching {
-                        val ai = context.packageManager.getApplicationInfo(pkg, 0)
-                        context.packageManager.getApplicationLabel(ai).toString()
-                    }.getOrDefault("")
-                    val cleanFallback = humanizePackageLabel(pkg)
-                    val rawName = cursor.getString(2).orEmpty().trim()
-                    val name = when {
-                        rawName.isNotBlank() && !rawName.equals(pkg.substringAfterLast('.'), ignoreCase = true) && !rawName.endsWith("atv", ignoreCase = true) -> rawName
-                        appLabel.isNotBlank() -> appLabel
-                        else -> cleanFallback
-                    }
-                    if (pkg.isNotBlank()) channels[id] = pkg to name
-                }
-            }
-        } catch (cancelled: CancellationException) { throw cancelled }
-        catch (err: Exception) { de.faserf.common.FaserfLogger.d("AndroidCatalogue", "TV channel metadata query skipped: ${err.message}") }
-
-        val grouped = LinkedHashMap<Long, MutableList<ContinueItem>>()
-        try {
-            context.contentResolver.query(
-                Uri.parse("content://android.media.tv/preview_program"),
-                arrayOf("_id", "channel_id", "package_name", "title", "poster_art_uri", "thumbnail_uri", "intent_uri", "last_playback_position_millis", "duration_millis", "short_description"),
-                null,
-                null,
-                null,
-            )?.use { cursor ->
-                var inspected = 0
-                while (inspected < 300) {
-                    readContext.ensureActive()
-                    if (!cursor.moveToNext()) break
-                    inspected++
-                    val chId = cursor.getLong(1)
-                    val title = cursor.getString(3).orEmpty()
-                    val uri = cursor.getString(6) ?: continue
-                    val pkg = cursor.getString(2) ?: continue
-                    if (title.isBlank()) continue
-                    val list = grouped.getOrPut(chId) { mutableListOf() }
-                    if (list.size >= 14) continue
-                    val thumb = cursor.getString(5)?.takeIf(String::isNotBlank)
-                    val poster = cursor.getString(4)?.takeIf(String::isNotBlank)
-                    val pos = cursor.getLong(7)
-                    val dur = cursor.getLong(8)
-                    val prog = if (dur > 0L) (pos.toDouble() / dur).toFloat().coerceIn(0f, 1f) else 0f
-                    val remain = if (dur > pos && dur > 0L) ((dur - pos) / 60_000L).toInt().coerceAtLeast(1) else 0
-                    list.add(
-                        ContinueItem(
-                            id = 2_000_000L + cursor.getLong(0),
-                            packageName = pkg,
-                            title = title,
-                            artwork = thumb ?: poster,
-                            fallbackArtwork = if (thumb != null && poster != null && thumb != poster) poster else null,
-                            intentUri = uri,
-                            progress = prog,
-                            subtitle = cursor.getString(9).orEmpty().take(80),
-                            remainingMinutes = remain,
-                        ),
-                    )
-                }
-            }
-        } catch (cancelled: CancellationException) { throw cancelled }
-        catch (err: Exception) { de.faserf.common.FaserfLogger.d("AndroidCatalogue", "Grouped preview program query skipped: ${err.message}") }
-
-        grouped.entries.mapNotNull { (chId, items) ->
-            if (items.isEmpty()) return@mapNotNull null
-            val meta = channels[chId]
-            val pkg = meta?.first ?: items.first().packageName
-            if (pkg == context.packageName) return@mapNotNull null
-            val name = meta?.second ?: humanizePackageLabel(pkg)
-            PreviewChannel(chId, pkg, name, items)
-        }.take(8)
+        AndroidCataloguePreviewReader.readAll(context)
     }
 
     companion object {
@@ -431,7 +347,11 @@ class AndroidCatalogue(context: Context) {
         fun shouldExcludeLauncherPackage(pkg: String, ownPackage: String, homePackages: Set<String>): Boolean =
             pkg == ownPackage || pkg in homePackages || pkg in KNOWN_HOME_LAUNCHERS
 
-        fun humanizePackageLabel(pkg: String): String = AndroidCatalogueLabels.humanizePackageLabel(pkg)
+        fun humanizePackageLabel(pkg: String, systemAppLabel: String? = null): String =
+            AndroidCatalogueLabels.humanizePackageLabel(pkg, systemAppLabel)
+
+        fun resolveAppLabel(context: Context, pkg: String): String =
+            AndroidCatalogueLabels.resolveAppLabel(context, pkg)
     }
 
     fun launch(entry: AppEntry, tvOnly: Boolean = false) {
