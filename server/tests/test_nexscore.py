@@ -20,6 +20,8 @@ from server.nexscore import (
     NexScoreSyncStore,
     build_nexscore_router,
     get_decks_dir,
+    get_nexscore_options,
+    is_nexscore_enabled,
     load_deck,
 )
 from server.presets import get_preset
@@ -324,3 +326,157 @@ def test_deck_json_integrity_alignment_and_repo_template_parity() -> None:
             assert local_path.read_bytes() == sibling_path.read_bytes(), (
                 f"Deck mismatch between {local_path.name} and repo-template"
             )
+
+
+def test_extension_toggle_and_options_exposed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.delenv("NEXSCORE_ENABLED", raising=False)
+    ext_entry = SimpleNamespace(
+        enabled=False,
+        settings={
+            "adult_mode_enabled": True,
+            "default_language": "de",
+            "enable_tts": False,
+            "enable_multiplayer_sync": True,
+            "hub_ws_url": "wss://example.invalid/ws",
+            "gamification_enabled": False,
+        },
+    )
+    state = SimpleNamespace(
+        data_dir=tmp_path,
+        options={"nexscore_enabled": False},
+        ui_prefs={},
+        extensions=SimpleNamespace(extensions={"nexscore": ext_entry}),
+        nexscore_rooms=NexScoreRoomManager(),
+        nexscore_sync_store=NexScoreSyncStore(tmp_path / "nexscore"),
+    )
+    app = FastAPI()
+    app.include_router(build_nexscore_router(state))
+    client = TestClient(app)
+
+    assert is_nexscore_enabled(state) is False
+    assert client.get("/api/v1/nexscore/decks").status_code == 503
+
+    ext_entry.enabled = True
+    assert is_nexscore_enabled(state) is True
+    assert client.get("/api/v1/nexscore/decks").status_code == 200
+
+    status = client.get("/api/v1/nexscore/status").json()
+    assert status["enabled"] is True
+    assert status["gamification_enabled"] is False
+    opts = status["options"]
+    assert opts == {
+        "adult_mode_enabled": True,
+        "default_language": "de",
+        "enable_tts": False,
+        "enable_multiplayer_sync": True,
+        "hub_ws_url": "wss://example.invalid/ws",
+        "gamification_enabled": False,
+    }
+    assert get_nexscore_options(state)["default_language"] == "de"
+    # Gamification routes honor gamification_enabled=false
+    assert client.get("/api/v1/nexscore/gamification/profile/p1").status_code == 503
+
+
+def test_rooms_list_delete_envelope_and_sudoku_claim(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.delenv("NEXSCORE_ENABLED", raising=False)
+    client, _ = _build_app(tmp_path, enabled=True)
+
+    c_resp = client.post(
+        "/api/v1/nexscore/rooms",
+        json={"game_id": "sudoku_coop", "host_name": "Ada", "host_id": "ada", "locked_clients": ["c9"]},
+    )
+    assert c_resp.status_code == 201
+    code = c_resp.json()["room"]["code"]
+    assert c_resp.json()["room"]["game_id"] == "sudoku_coop"
+    assert c_resp.json()["room"]["version"] == 1
+
+    listed = client.get("/api/v1/nexscore/rooms")
+    assert listed.status_code == 200
+    assert any(r["code"] == code and r["game_id"] == "sudoku_coop" for r in listed.json()["rooms"])
+
+    with client.websocket_connect(f"/api/v1/nexscore/rooms/{code}/ws?player_name=Ada&player_id=ada") as ws1:
+        ws1.receive_json()  # snapshot
+        with client.websocket_connect(f"/api/v1/nexscore/rooms/{code}/ws?player_name=Bob&player_id=bob") as ws2:
+            ws2.receive_json()  # snapshot
+            ws1.receive_json()  # player_joined
+
+            ws1.send_json({"type": "state_update", "state": {"turn": 2}, "locked_clients": ["bob"]})
+            u1 = ws1.receive_json()
+            u2 = ws2.receive_json()
+            assert u1["type"] == "state_updated"
+            assert u1["game_id"] == "sudoku_coop"
+            assert u1["host_id"] == "ada"
+            assert u1["version"] == 2
+            assert u1["locked_clients"] == ["bob"]
+            assert u2["version"] == 2
+
+            ws2.send_json({"type": "sudoku_cell_claim", "row": 0, "col": 3, "value": 7})
+            claim1 = ws1.receive_json()
+            claim2 = ws2.receive_json()
+            assert claim1["type"] == "sudoku_cell_claim"
+            assert claim1["accepted"] is True
+            assert claim1["cell"] == "0,3"
+            assert claim2["state"]["sudoku_claims"]["0,3"]["value"] == 7
+
+            # Another non-host client cannot overwrite Bob's claim (host Ada can)
+            ws1.send_json({"type": "sudoku_cell_claim", "row": 0, "col": 3, "value": 9})
+            override = ws1.receive_json()
+            ws2.receive_json()
+            assert override["accepted"] is True
+            assert override["value"] == 9
+
+    del_resp = client.delete(f"/api/v1/nexscore/rooms/{code}")
+    assert del_resp.status_code == 200
+    assert del_resp.json()["closed"] is True
+    assert client.get(f"/api/v1/nexscore/rooms/{code}").status_code == 404
+    assert client.delete(f"/api/v1/nexscore/rooms/{code}").status_code == 404
+
+
+def test_ws_auth_enforced_when_hub_auth_configured(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.delenv("NEXSCORE_ENABLED", raising=False)
+    monkeypatch.delenv("SUPERVISOR_TOKEN", raising=False)
+    monkeypatch.delenv("ADDON_API_TOKEN", raising=False)
+    monkeypatch.delenv("HUB_AUTH_TOKEN", raising=False)
+    from starlette.websockets import WebSocketDisconnect
+
+    state = SimpleNamespace(
+        data_dir=tmp_path,
+        options={"nexscore_enabled": True},
+        ui_prefs={},
+        auth=SimpleNamespace(verify_token=lambda tok: {"user_id": "u1"} if tok == "good-tok" else None),
+        nexscore_rooms=NexScoreRoomManager(),
+        nexscore_sync_store=NexScoreSyncStore(tmp_path / "nexscore"),
+    )
+    app = FastAPI()
+    app.include_router(build_nexscore_router(state))
+    client = TestClient(app)
+
+    code = client.post("/api/v1/nexscore/rooms", json={"game_type": "buzztap"}).json()["room"]["code"]
+
+    with (
+        pytest.raises(WebSocketDisconnect) as exc_info,
+        client.websocket_connect(f"/api/v1/nexscore/rooms/{code}/ws"),
+    ):
+        pass
+    assert exc_info.value.code == 4401
+
+    with (
+        pytest.raises(WebSocketDisconnect) as exc_bad,
+        client.websocket_connect(f"/api/v1/nexscore/rooms/{code}/ws?token=bad"),
+    ):
+        pass
+    assert exc_bad.value.code == 4401
+
+    with client.websocket_connect(f"/api/v1/nexscore/rooms/{code}/ws?token=good-tok") as ws:
+        assert ws.receive_json()["type"] == "room_snapshot"
+
+    with client.websocket_connect(
+        f"/api/v1/nexscore/rooms/{code}/ws",
+        headers={"Authorization": "Bearer good-tok"},
+    ) as ws_hdr:
+        assert ws_hdr.receive_json()["type"] == "room_snapshot"
+
+    client.cookies.set("hub_session", "good-tok")
+    with client.websocket_connect(f"/api/v1/nexscore/rooms/{code}/ws") as ws_cookie:
+        assert ws_cookie.receive_json()["type"] == "room_snapshot"
+

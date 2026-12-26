@@ -223,7 +223,7 @@ def _assemble_pdf14(stream_bytes: bytes) -> bytes:
 def generate_volleyball_pdf(payload: dict[str, Any]) -> bytes:
     """Generate a valid PDF 1.4 Volleyball match report with embedded vector signatures."""
     if not isinstance(payload, dict):
-        raise ValueError("Volleyball report payload must be a JSON object")
+        raise TypeError("Volleyball report payload must be a JSON object")
 
     raw_ruleset = str(payload.get("ruleset") or "DVV").strip()
     ruleset = _RULESET_MAP.get(raw_ruleset.upper())

@@ -46,6 +46,7 @@ options:
   enable_tts: true
   enable_multiplayer_sync: true
   hub_ws_url: ""
+  gamification_enabled: true
 schema:
   enabled: bool
   adult_mode_enabled: bool
@@ -53,4 +54,5 @@ schema:
   enable_tts: bool
   enable_multiplayer_sync: bool
   hub_ws_url: str
+  gamification_enabled: bool
 secrets: []

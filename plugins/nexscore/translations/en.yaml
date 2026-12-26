@@ -17,3 +17,6 @@ configuration:
   hub_ws_url:
     name: Hub WebSocket URL
     description: Optional WebSocket endpoint override used for 5-digit room multiplayer synchronization.
+  gamification_enabled:
+    name: Enable Gamification
+    description: Track player XP, quadratic levels, daily quests, streaks, achievements, titles, and leaderboards.

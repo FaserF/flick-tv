@@ -17,3 +17,6 @@ configuration:
   hub_ws_url:
     name: Hub-WebSocket-URL
     description: Optionale WebSocket-Endpunkt-Überschreibung für 5-stellige Mehrspieler-Räume.
+  gamification_enabled:
+    name: Gamification aktivieren
+    description: Erfasst Spieler-EP, Level, Tages-Quests, Serien, Erfolge, Titel und Bestenlisten.

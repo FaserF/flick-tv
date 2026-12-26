@@ -12,6 +12,18 @@ from typing import Any
 
 DECK_IDS: tuple[str, ...] = ("sipdeck", "buzztap", "wayquest", "factquest")
 
+DEFAULT_NEXSCORE_OPTIONS: dict[str, Any] = {
+    "adult_mode_enabled": False,
+    "default_language": "en",
+    "enable_tts": True,
+    "enable_multiplayer_sync": True,
+    "hub_ws_url": "",
+    "gamification_enabled": True,
+}
+
+_ADULT_TAGS: frozenset[str] = frozenset({"adult", "18+", "nsfw", "explicit"})
+_SUPPORTED_LANGS: frozenset[str] = frozenset({"en", "de"})
+
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _BUNDLED_DECKS_DIR = Path(__file__).resolve().parent / "decks"
 _FALLBACK_DECKS_DIR = (
@@ -37,16 +49,78 @@ def _read_bool(raw: Any, default: bool = False) -> bool:
     return str(raw).strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _get_extension_entry(state: Any) -> Any | None:
+    ext_mgr = getattr(state, "extensions", None)
+    ext_map = getattr(ext_mgr, "extensions", None)
+    if isinstance(ext_map, dict):
+        return ext_map.get("nexscore")
+    return None
+
+
 def is_nexscore_enabled(state: Any = None) -> bool:
-    """Return True when NexScore Hub is enabled via env var or runtime state options."""
+    """Return True when NexScore Hub is enabled via env var, extension toggle, or runtime options."""
     env_val = os.getenv("NEXSCORE_ENABLED")
     if env_val is not None and env_val.strip() != "":
         return _read_bool(env_val, False)
+
+    ext = _get_extension_entry(state)
+    if ext is not None:
+        ext_enabled = getattr(ext, "enabled", None)
+        if isinstance(ext_enabled, bool):
+            return ext_enabled
+
     prefs = getattr(state, "ui_prefs", None) or {}
-    if "nexscore_enabled" in prefs:
+    if isinstance(prefs, dict) and "nexscore_enabled" in prefs:
         return _read_bool(prefs.get("nexscore_enabled"), False)
+
     opts = getattr(state, "options", None) or {}
-    return _read_bool(opts.get("nexscore_enabled"), False)
+    if isinstance(opts, dict):
+        return _read_bool(opts.get("nexscore_enabled"), False)
+    return False
+
+
+def get_nexscore_options(state: Any = None) -> dict[str, Any]:
+    """Return all 6 NexScore plugin options merged from defaults, extension settings, options, and prefs."""
+    merged: dict[str, Any] = dict(DEFAULT_NEXSCORE_OPTIONS)
+
+    sources: list[dict[str, Any]] = []
+    ext = _get_extension_entry(state)
+    if ext is not None:
+        ext_settings = getattr(ext, "settings", None)
+        if isinstance(ext_settings, dict):
+            sources.append(ext_settings)
+    opts = getattr(state, "options", None)
+    if isinstance(opts, dict):
+        sources.append(opts)
+    prefs = getattr(state, "ui_prefs", None)
+    if isinstance(prefs, dict):
+        sources.append(prefs)
+
+    for source in sources:
+        for key in DEFAULT_NEXSCORE_OPTIONS:
+            prefixed = f"nexscore_{key}"
+            if key in source and source[key] is not None:
+                merged[key] = source[key]
+            elif prefixed in source and source[prefixed] is not None:
+                merged[key] = source[prefixed]
+
+    lang = str(merged["default_language"] or "en").strip().lower()[:2]
+    if lang not in _SUPPORTED_LANGS:
+        lang = "en"
+
+    return {
+        "adult_mode_enabled": _read_bool(merged["adult_mode_enabled"], False),
+        "default_language": lang,
+        "enable_tts": _read_bool(merged["enable_tts"], True),
+        "enable_multiplayer_sync": _read_bool(merged["enable_multiplayer_sync"], True),
+        "hub_ws_url": str(merged["hub_ws_url"] or "").strip(),
+        "gamification_enabled": _read_bool(merged["gamification_enabled"], True),
+    }
+
+
+def is_nexscore_gamification_enabled(state: Any = None) -> bool:
+    """Return True when NexScore gamification option is enabled."""
+    return bool(get_nexscore_options(state)["gamification_enabled"])
 
 
 def get_nexscore_data_dir(state: Any = None) -> Path:
@@ -74,6 +148,15 @@ def _find_deck_files(decks_dir: Path, deck_id: str) -> list[Path]:
     return []
 
 
+def _is_adult_card(card: dict[str, Any]) -> bool:
+    if _read_bool(card.get("adultOnly"), False) or _read_bool(card.get("adult"), False):
+        return True
+    tags = card.get("tags")
+    if isinstance(tags, list):
+        return any(str(tag).strip().lower() in _ADULT_TAGS for tag in tags)
+    return False
+
+
 def _load_deck_raw(deck_id: str, decks_dir: Path | None = None) -> dict[str, Any]:
     norm_id = deck_id.strip().lower()
     if norm_id not in DECK_IDS:
@@ -92,7 +175,7 @@ def _load_deck_raw(deck_id: str, decks_dir: Path | None = None) -> dict[str, Any
     for path in files:
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
-            raise ValueError(f"Invalid deck payload in {path.name}")
+            raise TypeError(f"Invalid deck payload in {path.name}")
         part_payloads.append(data)
 
     part_payloads.sort(key=lambda item: int(item.get("part") or 1))
@@ -124,15 +207,19 @@ def load_deck(
     deck_id: str,
     *,
     include_adult: bool = True,
+    lang: str | None = None,
     decks_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """Load and merge a canonical NexScore card deck, optionally filtering adult-only cards."""
+    """Load and merge a canonical NexScore card deck, optionally filtering adult-only cards/tags."""
     raw = deepcopy(_load_deck_raw(deck_id, decks_dir=decks_dir))
     cards = raw["cards"]
     if not include_adult:
-        cards = [card for card in cards if not bool(card.get("adultOnly", False))]
+        cards = [card for card in cards if not _is_adult_card(card)]
         raw["cards"] = cards
     raw["cardCount"] = len(cards)
+    if lang is not None:
+        norm_lang = str(lang).strip().lower()[:2]
+        raw["lang"] = norm_lang if norm_lang in _SUPPORTED_LANGS else "en"
     return raw
 
 
