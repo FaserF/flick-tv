@@ -26,7 +26,7 @@ internal object DesktopDeviceMeshFactory {
         val hybrid = HybridDeviceMeshTransport(
             primaryWs = haSyncClient,
             companionUrlLookup = companionUrlLookup,
-            companionTokenLookup = companionTokenLookup,
+            companionTokenLookup = { _ -> companionTokenLookup() },
         )
         return DeviceMeshSessionManager(
             localDeviceId = localId,

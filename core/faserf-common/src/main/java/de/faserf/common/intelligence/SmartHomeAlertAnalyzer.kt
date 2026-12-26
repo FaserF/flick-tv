@@ -165,7 +165,7 @@ object SmartHomeAlertAnalyzer {
         if (clean.isBlank()) return ""
         if (clean.lowercase(Locale.ROOT) in TRIVIAL_DETAILS) return ""
         if (clean.contains('{') || clean.contains('}')) return ""
-        val scrubbed = HEX_HASH_RE.replace(clean, "").replace(Regex("""\s{2,}"""), " ").trim(" ,·:-")
+        val scrubbed = HEX_HASH_RE.replace(clean, "").replace(Regex("""\s{2,}"""), " ").trim(' ', ',', '·', ':', '-')
         return scrubbed.take(120)
     }
 

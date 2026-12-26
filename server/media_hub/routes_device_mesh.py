@@ -202,11 +202,14 @@ def build_device_mesh_router(state: Any, get_user: Any) -> APIRouter:
     @router.post("/handoff", dependencies=user_auth)
     async def dispatch_mesh_handoff(req: MeshHandoffRequest) -> dict[str, Any]:
         handoff_id = uuid.uuid4().hex
-        payload = req.model_dump(exclude_none=True)
         hub = getattr(state, "handoff_hub", None)
         if hub is not None and hasattr(hub, "dispatch"):
             try:
-                from .handoff_models import HandoffContentKind, HandoffDispatchRequest, UniversalHandoffPayload
+                from .handoff_models import (
+                    HandoffContentKind,
+                    HandoffDispatchRequest,
+                    UniversalHandoffPayload,
+                )
 
                 kind = HandoffContentKind(req.kind) if req.kind in {k.value for k in HandoffContentKind} else HandoffContentKind.VIRTUAL_APP
                 dispatch_res = await hub.dispatch(
