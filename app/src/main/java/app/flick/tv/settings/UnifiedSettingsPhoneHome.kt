@@ -198,6 +198,42 @@ private fun buildLauncherGlanceAndLiveGroups(
                     options = app.flick.tv.phone.DiscoverDensity.entries.map { SettingsChoiceOption(it.name, it.label(false)) },
                     onSelect = { id -> app.flick.tv.phone.DiscoverDensity.entries.firstOrNull { it.name == id }?.let { d -> dsStore.updateDiscover { it.copy(density = d) } } },
                 ),
+                SettingsEntry.Toggle(
+                    id = "home_aag_compact", title = "Calm At a Glance (Home)",
+                    summary = "Show clean 2-line header on Home; extra telemetry lives in tap sheet & Discover+",
+                    checked = cfg.homeAtAGlanceCompact, visibleOn = phoneOnly,
+                    onCheckedChange = { v -> store.update { it.copy(homeAtAGlanceCompact = v) } },
+                ),
+                SettingsEntry.Toggle(
+                    id = "phone_themed_drawer_icons", title = "Themed Icons in App Drawer",
+                    summary = "Off by default for fast full-color scanning in Drawer",
+                    checked = cfg.themedDrawerIcons, visibleOn = phoneOnly,
+                    onCheckedChange = { v -> store.update { it.copy(themedDrawerIcons = v) } },
+                ),
+                SettingsEntry.Toggle(
+                    id = "phone_dock_ai_ring", title = "AI Dock Suggestion Ring",
+                    summary = "Soft tonal ring around predicted dock apps",
+                    checked = cfg.dockSuggestionRingEnabled, visibleOn = phoneOnly,
+                    onCheckedChange = { v -> store.update { it.copy(dockSuggestionRingEnabled = v) } },
+                ),
+                SettingsEntry.Toggle(
+                    id = "phone_popup_bubble", title = "Show Bubble Action on Long-Press",
+                    summary = "Android 17/18 floating bubble option inside app menu",
+                    checked = cfg.popupShowBubbleAction, visibleOn = phoneOnly,
+                    onCheckedChange = { v -> store.update { it.copy(popupShowBubbleAction = v) } },
+                ),
+                SettingsEntry.Toggle(
+                    id = "phone_popup_diagnostics", title = "Always Show Popup Diagnostics",
+                    summary = "Pin Force Stop & version info open instead of under More",
+                    checked = cfg.popupShowDiagnostics, visibleOn = phoneOnly,
+                    onCheckedChange = { v -> store.update { it.copy(popupShowDiagnostics = v) } },
+                ),
+                SettingsEntry.SingleChoice(
+                    id = "phone_drawer_search_pos", title = "Drawer Search Bar Position",
+                    selectedId = cfg.drawerSearchPosition.name, visibleOn = phoneOnly,
+                    options = listOf(app.flick.tv.phone.PhoneSearchBarPosition.BOTTOM, app.flick.tv.phone.PhoneSearchBarPosition.TOP).map { SettingsChoiceOption(it.name, it.label) },
+                    onSelect = { id -> app.flick.tv.phone.PhoneSearchBarPosition.entries.firstOrNull { it.name == id }?.let { p -> store.update { it.copy(drawerSearchPosition = p) } } },
+                ),
             ),
         ),
         SettingsCardGroup(

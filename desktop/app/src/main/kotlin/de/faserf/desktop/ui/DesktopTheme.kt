@@ -70,25 +70,25 @@ object FaserfV10Tokens {
     val Info = Color(FaserfDarkColors.Info)
 }
 
-/** Semantic desktop palette backed by [FaserfV10Tokens]. */
+/** Theme-aware semantic desktop palette backed by the active Material 3 [ColorScheme]. */
 object DesktopColors {
-    val Backdrop = FaserfV10Tokens.DarkBg
-    val SurfaceGlass = FaserfV10Tokens.DarkSurface.copy(alpha = 0.88f)
-    val SurfaceElevated = FaserfV10Tokens.DarkSurface2
-    val SurfaceHighlight = FaserfV10Tokens.DarkSurface3
-    val Border = FaserfV10Tokens.DarkBorder
-    val BorderStrong = FaserfV10Tokens.DarkBorderStrong
-    val Accent = FaserfV10Tokens.Info
-    val AccentApp = FaserfV10Tokens.AccentApp
-    val AccentCinema = FaserfV10Tokens.AccentJellyfin
-    val AccentSecondary = FaserfV10Tokens.Ok
-    val OnSuccess = FaserfV10Tokens.OnOk
-    val TextPrimary = FaserfV10Tokens.DarkText
-    val TextMuted = FaserfV10Tokens.DarkTextMuted
-    val TextSubtle = FaserfV10Tokens.DarkTextSubtle
-    val Warning = FaserfV10Tokens.Warn
-    val Danger = FaserfV10Tokens.Err
-    val Overlay = FaserfV10Tokens.DarkOverlay
+    val Backdrop: Color @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.background
+    val SurfaceGlass: Color @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.90f)
+    val SurfaceElevated: Color @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh
+    val SurfaceHighlight: Color @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHighest
+    val Border: Color @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant
+    val BorderStrong: Color @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.outline
+    val Accent: Color @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.primary
+    val AccentApp: Color = FaserfV10Tokens.AccentApp
+    val AccentCinema: Color = FaserfV10Tokens.AccentJellyfin
+    val AccentSecondary: Color @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.tertiary
+    val OnSuccess: Color = FaserfV10Tokens.OnOk
+    val TextPrimary: Color @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+    val TextMuted: Color @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+    val TextSubtle: Color @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
+    val Warning: Color = FaserfV10Tokens.Warn
+    val Danger: Color @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.error
+    val Overlay: Color @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.scrim.copy(alpha = 0.72f)
 }
 
 @Composable
@@ -105,37 +105,7 @@ fun DesktopSuperAppTheme(
     }
     val palette = remember(styleState, isDark) {
         if (!styleState.dynamicEnabled) {
-            if (isDark) {
-                FaserfDesktopPalette(
-                    background = Color(0xFF121316),
-                    surface = Color(0xFF1D2025),
-                    surfaceElevated = Color(0xFF252830),
-                    glassSurface = Color(0xFF1D2025),
-                    hairline = Color(0xFF353944),
-                    text = Color(0xFFE6E8EE),
-                    textMuted = Color(0xFFA7AEBC),
-                    accent = Color(0xFFA8C7FA),
-                    onAccent = Color(0xFF062E6F),
-                    error = FaserfV10Tokens.Err,
-                    success = FaserfV10Tokens.Ok,
-                    isDark = true,
-                )
-            } else {
-                FaserfDesktopPalette(
-                    background = Color(0xFFF4F5F8),
-                    surface = Color(0xFFFFFFFF),
-                    surfaceElevated = Color(0xFFECEFF4),
-                    glassSurface = Color(0xFFFFFFFF),
-                    hairline = Color(0xFFD2D7E2),
-                    text = Color(0xFF191C21),
-                    textMuted = Color(0xFF565D6B),
-                    accent = Color(0xFF1A56DB),
-                    onAccent = Color(0xFFFFFFFF),
-                    error = FaserfV10Tokens.Err,
-                    success = FaserfV10Tokens.Ok,
-                    isDark = false,
-                )
-            }
+            if (isDark) FaserfDesktopPalette.MidnightDark else FaserfDesktopPalette.Daylight
         } else {
             val seed = MaterialYouTonalEngine.resolveSeedArgb(styleState.style)
             val p = MaterialYouTonalEngine.generate(

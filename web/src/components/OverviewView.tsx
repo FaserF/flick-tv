@@ -48,12 +48,12 @@ export function OverviewView({
   const track = mp?.currentTrack ?? null;
 
   const actions: Array<{ id: RouteId; label: string; subtitle: string; icon: ReactNode; tint: string }> = [
-    { id: "media", label: t("home.open_media"), subtitle: "Music, Video & Radio", icon: <Disc3 className="h-6 w-6 text-white" />, tint: "from-rose-500 to-pink-600" },
-    { id: "hermes", label: t("home.open_hermes"), subtitle: "AI Assistant & RAG", icon: <Bot className="h-6 w-6 text-white" />, tint: "from-blue-500 to-blue-700" },
-    { id: "smarthome", label: t("home.open_smarthome"), subtitle: "Devices & Scenes", icon: <Tv className="h-6 w-6 text-white" />, tint: "from-emerald-500 to-teal-600" },
-    { id: "apps", label: t("nav.apps"), subtitle: "Suite Mini-Apps", icon: <LayoutGrid className="h-6 w-6 text-white" />, tint: "from-sky-500 to-blue-600" },
-    { id: "comms", label: t("nav.comms"), subtitle: "Calls & Messages", icon: <PhoneCall className="h-6 w-6 text-white" />, tint: "from-amber-500 to-orange-600" },
-    { id: "settings", label: t("home.open_settings"), subtitle: "Display & Sync", icon: <Settings className="h-6 w-6 text-white" />, tint: "from-zinc-500 to-slate-700" },
+    { id: "media", label: t("home.open_media"), subtitle: "Music, Video & Radio", icon: <Disc3 className="h-5 w-5 text-[var(--faserf-accent-text)]" />, tint: "bg-[var(--faserf-accent-soft)]" },
+    { id: "hermes", label: t("home.open_hermes"), subtitle: "AI Assistant & RAG", icon: <Bot className="h-5 w-5 text-[var(--faserf-info)]" />, tint: "bg-[var(--faserf-info-soft)]" },
+    { id: "smarthome", label: t("home.open_smarthome"), subtitle: "Devices & Scenes", icon: <Tv className="h-5 w-5 text-[var(--faserf-ok)]" />, tint: "bg-[var(--faserf-ok-soft)]" },
+    { id: "apps", label: t("nav.apps"), subtitle: "Suite Mini-Apps", icon: <LayoutGrid className="h-5 w-5 text-[var(--faserf-accent-text)]" />, tint: "bg-[var(--faserf-accent-soft)]" },
+    { id: "comms", label: t("nav.comms"), subtitle: "Calls & Messages", icon: <PhoneCall className="h-5 w-5 text-[var(--faserf-warn)]" />, tint: "bg-[var(--faserf-warn-soft)]" },
+    { id: "settings", label: t("home.open_settings"), subtitle: "Display & Sync", icon: <Settings className="h-5 w-5 text-[var(--faserf-text-muted)]" />, tint: "bg-[var(--faserf-surface-3)]" },
   ];
 
   return (
@@ -208,7 +208,7 @@ export function OverviewView({
         />
         <button
           type="submit"
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-rose-700 px-4 text-xs font-semibold text-white transition hover:bg-rose-600"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--faserf-accent)] px-4 text-xs font-semibold text-[var(--faserf-on-accent)] transition hover:opacity-90"
         >
           <span>Ask</span>
           <ArrowRight className="h-3.5 w-3.5" />

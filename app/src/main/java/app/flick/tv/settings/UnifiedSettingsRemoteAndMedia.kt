@@ -12,6 +12,7 @@ import de.faserf.settingsui.SettingsTone
 
 /** Section 3 (Remote Control) and Section 4 (Native Music Hub). */
 internal fun buildRemoteAndMediaSections(
+    context: android.content.Context,
     configStore: EcosystemConfigStore,
     tuningStore: TuningConfigStore,
     ambilightStatusText: String,
@@ -245,6 +246,45 @@ internal fun buildRemoteAndMediaSections(
                         selectedId = cfg.dynamicWallpaper.screensaverAutoDimMinPercent.toString(),
                         options = listOf("20", "30", "40", "50", "60").map { SettingsChoiceOption(it, "$it%") },
                         onSelect = { v -> v.toIntOrNull()?.let { pct -> configStore.update { it.copy(dynamicWallpaper = it.dynamicWallpaper.copy(screensaverAutoDimMinPercent = pct)) } } },
+                    ),
+                    SettingsEntry.SingleChoice(
+                        id = "screensaver_layout_mode",
+                        title = "Screensaver Layout Mode",
+                        summary = "Unified keeps one calm M3 Expressive layout across all states",
+                        selectedId = context.getSharedPreferences("faserf_tv_dream_prefs", android.content.Context.MODE_PRIVATE).getString("screensaver_layout_mode", "unified") ?: "unified",
+                        options = listOf(SettingsChoiceOption("unified", "Unified (Recommended)"), SettingsChoiceOption("auto_scenarios", "Legacy Auto-Scenarios")),
+                        onSelect = { v -> context.getSharedPreferences("faserf_tv_dream_prefs", android.content.Context.MODE_PRIVATE).edit().putString("screensaver_layout_mode", v).apply() },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "screensaver_show_calendar",
+                        title = "Screensaver: Calendar Widget",
+                        checked = context.getSharedPreferences("faserf_tv_dream_prefs", android.content.Context.MODE_PRIVATE).getBoolean("screensaver_show_calendar", true),
+                        onCheckedChange = { v -> context.getSharedPreferences("faserf_tv_dream_prefs", android.content.Context.MODE_PRIVATE).edit().putBoolean("screensaver_show_calendar", v).apply() },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "screensaver_show_all_day",
+                        title = "Screensaver: All-Day Events",
+                        checked = context.getSharedPreferences("faserf_tv_dream_prefs", android.content.Context.MODE_PRIVATE).getBoolean("screensaver_show_all_day", true),
+                        onCheckedChange = { v -> context.getSharedPreferences("faserf_tv_dream_prefs", android.content.Context.MODE_PRIVATE).edit().putBoolean("screensaver_show_all_day", v).apply() },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "screensaver_show_timers",
+                        title = "Screensaver: Timers & Appliances",
+                        checked = context.getSharedPreferences("faserf_tv_dream_prefs", android.content.Context.MODE_PRIVATE).getBoolean("screensaver_show_timers", true),
+                        onCheckedChange = { v -> context.getSharedPreferences("faserf_tv_dream_prefs", android.content.Context.MODE_PRIVATE).edit().putBoolean("screensaver_show_timers", v).apply() },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "screensaver_show_alerts",
+                        title = "Screensaver: Actionable Safety Alerts",
+                        summary = "Smoke, gas, leak, open doors/windows & unlocked locks (no noisy diagnostic alerts)",
+                        checked = context.getSharedPreferences("faserf_tv_dream_prefs", android.content.Context.MODE_PRIVATE).getBoolean("screensaver_show_smarthome_alerts", true),
+                        onCheckedChange = { v -> context.getSharedPreferences("faserf_tv_dream_prefs", android.content.Context.MODE_PRIVATE).edit().putBoolean("screensaver_show_smarthome_alerts", v).apply() },
+                    ),
+                    SettingsEntry.Toggle(
+                        id = "screensaver_show_news",
+                        title = "Screensaver: News Headlines (Opt-in)",
+                        checked = context.getSharedPreferences("faserf_tv_dream_prefs", android.content.Context.MODE_PRIVATE).getBoolean("screensaver_show_news", false),
+                        onCheckedChange = { v -> context.getSharedPreferences("faserf_tv_dream_prefs", android.content.Context.MODE_PRIVATE).edit().putBoolean("screensaver_show_news", v).apply() },
                     ),
                     SettingsEntry.SingleChoice(
                         id = "time_format_mode",

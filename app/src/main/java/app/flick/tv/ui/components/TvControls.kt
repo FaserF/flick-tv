@@ -54,8 +54,8 @@ fun TvFocusSurface(
     focusedScale: Float = 1.06f,
     focusedBorderColor: Color = FlickColors.FocusBackground,
     focusedBorderWidth: Dp = 2.dp,
-    @Suppress("UNUSED_PARAMETER") focusedGlowColor: Color = Color(0x4D38BDF8),
-    @Suppress("UNUSED_PARAMETER") focusedGlowElevation: Dp = 10.dp,
+    @Suppress("UNUSED_PARAMETER") focusedGlowColor: Color = Color.Transparent,
+    @Suppress("UNUSED_PARAMETER") focusedGlowElevation: Dp = 6.dp,
     enabled: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {

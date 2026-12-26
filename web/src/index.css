@@ -9,6 +9,9 @@
   --faserf-settings-canvas: var(--faserf-bg);
   --faserf-settings-card: var(--faserf-surface);
   --faserf-settings-card-high: var(--faserf-surface-2);
+  --faserf-surface-4: var(--faserf-surface-3);
+  --faserf-radius-card-outer: 24px;
+  --faserf-radius-card-inner: 4px;
 }
 
 html[data-faserf-theme="light"] {
@@ -16,6 +19,9 @@ html[data-faserf-theme="light"] {
   --faserf-settings-canvas: var(--faserf-bg);
   --faserf-settings-card: var(--faserf-surface);
   --faserf-settings-card-high: var(--faserf-surface-2);
+  --faserf-surface-4: var(--faserf-surface-3);
+  --faserf-radius-card-outer: 24px;
+  --faserf-radius-card-inner: 4px;
 }
 
 html[data-faserf-theme="dark"] {
@@ -23,6 +29,9 @@ html[data-faserf-theme="dark"] {
   --faserf-settings-canvas: var(--faserf-bg);
   --faserf-settings-card: var(--faserf-surface);
   --faserf-settings-card-high: var(--faserf-surface-2);
+  --faserf-surface-4: var(--faserf-surface-3);
+  --faserf-radius-card-outer: 24px;
+  --faserf-radius-card-inner: 4px;
 }
 
 @media (prefers-color-scheme: dark) {

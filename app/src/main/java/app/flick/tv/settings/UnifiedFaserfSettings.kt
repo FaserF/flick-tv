@@ -212,6 +212,7 @@ fun UnifiedFaserfSettingsHost(
         )
         val newsletterGroup = SettingsCardGroup(id = "media_newsletter_group", title = "Media & Cinema · Newsletter", entries = listOf(newsletterSubPage))
         val remoteAndMediaRaw = buildRemoteAndMediaSections(
+            context = context,
             configStore = configStore,
             tuningStore = tuningStore,
             ambilightStatusText = ambilightStatusText,
@@ -433,28 +434,28 @@ fun UnifiedFaserfSettingsHost(
         }
     }
 
-    val deepLinkedSection = resolveDeepLinkedSettingsSection(activeDeepLinkId, activeSchema.sections, isTv)
-    if (deepLinkedSection != null && initialEntryId.isNullOrBlank()) {
-        DeepLinkedSettingsSectionHost(
-            section = deepLinkedSection,
-            isTv = isTv,
-            useDynamicColor = cfg.dynamicColorEnabled,
-            onOpenAllSettings = { activeDeepLinkId = null },
-            onExit = onExit,
-            modifier = modifier,
-        )
-    } else if (isTv) {
+    val activeScheme = androidx.compose.material3.MaterialTheme.colorScheme
+    val isDarkResolved = de.faserf.designsystem.tokens.LocalFaserfIsDark.current
+    val isOledResolved = de.faserf.designsystem.tokens.LocalFaserfIsOled.current
+    if (isTv) {
         de.faserf.settingsui.GoogleTvStreamerSettingsShell(
-            schema = activeSchema, title = "Settings", soundscapeEngine = activeSoundscape,
-            onDismissOverlay = onExit, modifier = modifier,
+            schema = activeSchema,
+            title = "Settings",
+            oled = isOledResolved,
+            overrideColorScheme = activeScheme,
+            soundscapeEngine = activeSoundscape,
+            onDismissOverlay = onExit,
+            modifier = modifier,
         )
     } else {
         AdaptiveFaserfSettingsHost(
             schema = activeSchema,
             title = "Settings",
             isTv = false,
-            isDark = isSystemInDarkTheme(),
-            followSystemTheme = true,
+            isDark = isDarkResolved,
+            oled = isOledResolved,
+            followSystemTheme = cfg.dynamicColorEnabled,
+            overrideColorScheme = activeScheme,
             initialSectionId = activeDeepLinkId,
             initialEntryId = initialEntryId,
             onExit = onExit,

@@ -191,6 +191,7 @@ export function SettingsView({
     { id: "system", label: t("settings.theme_system"), icon: <Monitor className="h-3.5 w-3.5" aria-hidden="true" /> },
     { id: "dark", label: t("settings.theme_dark"), icon: <Moon className="h-3.5 w-3.5" aria-hidden="true" /> },
     { id: "light", label: t("settings.theme_light"), icon: <Sun className="h-3.5 w-3.5" aria-hidden="true" /> },
+    { id: "oled", label: "OLED", icon: <Moon className="h-3.5 w-3.5" aria-hidden="true" /> },
   ];
 
   const handleTheme = (next: ThemeMode) => {
