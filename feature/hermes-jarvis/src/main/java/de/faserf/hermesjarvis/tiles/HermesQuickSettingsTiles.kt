@@ -1,5 +1,6 @@
 package de.faserf.hermesjarvis.tiles
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -20,6 +21,7 @@ import de.faserf.common.NowPlayingDreamBus
 import de.faserf.hermesjarvis.R
 import java.util.concurrent.TimeUnit
 
+@SuppressLint("StartActivityAndCollapseDeprecated")
 private fun TileService.launchAndCollapseCompat(intent: Intent) {
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching {
