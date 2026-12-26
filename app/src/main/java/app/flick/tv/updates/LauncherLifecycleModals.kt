@@ -68,6 +68,15 @@ internal fun LauncherStartupLifecycleEffect(
     LaunchedEffect(skipForE2e) {
         if (skipForE2e || lifecycleHandled) return@LaunchedEffect
         lifecycleHandled = true
+        val isTv = BuildConfig.TV_ONLY || !DeviceModeHelper.isPhoneMode(activity, ecoCfg.formFactorOverride)
+        if (isTv && ecoCfg.setupCompleted) {
+            if (de.faserf.hamqtt.DefaultHomePersistence.isHomeRoleOrDefaultHeld(activity)) {
+                de.faserf.hamqtt.DefaultHomePersistence.markConfigured(activity, true)
+            } else if (de.faserf.hamqtt.DefaultHomePersistence.isConfigured(activity)) {
+                AutomationRuntimeBridge.ensureInitialized(activity)
+                AutomationRuntimeBridge.restoreDefaultHomeOnTvIfNeeded()
+            }
+        }
         if (app.flick.tv.home.shouldShowSetupOnLaunch(ecoCfg.setupCompleted, skipForE2e, sessionSkipped)) {
             if (ecoOverlay == EcosystemOverlay.None) ecosystem.openOverlay(EcosystemOverlay.SetupWizard)
             return@LaunchedEffect

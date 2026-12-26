@@ -119,6 +119,17 @@ fun SetupWizardDialog(
     fun finishSetup() {
         configStore.update { it.copy(setupCompleted = true) }
         prefs.recordInstalledVersion(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toLong(), BuildConfig.BUILD_DATE)
+        if (isTv) {
+            if (de.faserf.hamqtt.DefaultHomePersistence.isHomeRoleOrDefaultHeld(context)) {
+                de.faserf.hamqtt.DefaultHomePersistence.markConfigured(context, true)
+            } else {
+                de.faserf.hamqtt.DefaultHomePersistence.markConfigured(context, true)
+                scope.launch {
+                    AutomationRuntimeBridge.ensureInitialized(context)
+                    AutomationRuntimeBridge.restoreDefaultHomeOnTvIfNeeded()
+                }
+            }
+        }
         onFinish()
     }
 
@@ -126,6 +137,9 @@ fun SetupWizardDialog(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 snapshot = inspectLauncherPermissions(context, isTv)
+                if (isTv && de.faserf.hamqtt.DefaultHomePersistence.isHomeRoleOrDefaultHeld(context)) {
+                    de.faserf.hamqtt.DefaultHomePersistence.markConfigured(context, true)
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

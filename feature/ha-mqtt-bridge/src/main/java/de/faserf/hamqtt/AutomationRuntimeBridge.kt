@@ -310,12 +310,20 @@ object AutomationRuntimeBridge {
     suspend fun autoGrantAllPermissions(isFullFleet: Boolean = false): Map<String, Boolean> {
         val ctx = appContext ?: return emptyMap()
         val cfg = configStore?.current
-        val cmds = PermissionsHealthInspector.buildAutoGrantCommands(
-            packageName = ctx.packageName,
-            accessibilityServiceComponent = "${ctx.packageName}/${LauncherAccessibilityService::class.java.name}",
-            notificationListenerComponent = "${ctx.packageName}/${LauncherNotificationListenerService::class.java.name}",
-            isFullFleet = isFullFleet,
-        )
+        val isTv = ctx.packageManager.hasSystemFeature("android.software.leanback")
+        val cmds = buildList {
+            if (isTv) {
+                addAll(DefaultHomePersistence.resolveDefaultHomeCommands(ctx.packageName))
+            }
+            addAll(
+                PermissionsHealthInspector.buildAutoGrantCommands(
+                    packageName = ctx.packageName,
+                    accessibilityServiceComponent = "${ctx.packageName}/${LauncherAccessibilityService::class.java.name}",
+                    notificationListenerComponent = "${ctx.packageName}/${LauncherNotificationListenerService::class.java.name}",
+                    isFullFleet = isFullFleet,
+                ),
+            )
+        }
         val out = linkedMapOf<String, Boolean>()
         for (cmd in cmds) {
             val res = PrivilegeCommandExecutor.execute(
@@ -328,7 +336,28 @@ object AutomationRuntimeBridge {
             )
             out[cmd] = res.succeeded
         }
+        if (isTv && (DefaultHomePersistence.isHomeRoleOrDefaultHeld(ctx) || out.entries.any { it.key.contains("ROLE_HOME") || it.key.contains("set-home-activity") && it.value })) {
+            DefaultHomePersistence.markConfigured(ctx, true)
+        }
         return out
+    }
+
+    suspend fun restoreDefaultHomeOnTvIfNeeded(): Boolean {
+        val ctx = appContext ?: return false
+        val isTv = ctx.packageManager.hasSystemFeature("android.software.leanback")
+        if (!isTv) return false
+        if (DefaultHomePersistence.isHomeRoleOrDefaultHeld(ctx)) {
+            DefaultHomePersistence.markConfigured(ctx, true)
+            return true
+        }
+        if (!DefaultHomePersistence.isConfigured(ctx)) return false
+        val cfg = configStore?.current
+        return DefaultHomePersistence.attemptPrivilegedRestore(
+            context = ctx,
+            adbClient = adbClient,
+            adbHost = cfg?.localAdbHost?.ifBlank { "127.0.0.1" } ?: "127.0.0.1",
+            adbPort = cfg?.localAdbPort?.takeIf { it > 0 } ?: 5555,
+        )
     }
 
     suspend fun autoGrantTvPermissions(): Map<String, Boolean> {

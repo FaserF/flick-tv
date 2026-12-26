@@ -81,6 +81,7 @@ object AliasIconManager {
     private const val PREFS_NAME = "faserf_alias_prefs"
     private const val KEY_TV_REMOTE_ENABLED = "tv_remote_alias_enabled"
     private const val KEY_ALIAS_EXPLICIT_PREFIX = "alias_explicit_"
+    private const val KEY_TV_SYNC_FINGERPRINT = "tv_alias_sync_fingerprint"
 
     data class AliasDesiredStates(
         val bootstrap: Boolean,
@@ -158,6 +159,17 @@ object AliasIconManager {
             }
         }
         val desired = resolveAliasStates(isTv, isDefaultHome, config, overrides)
+        if (isTv) {
+            // Avoid redundant setComponentEnabledSetting() calls on Android TV reboots:
+            // some OEM/Google TV builds clear preferred CATEGORY_HOME on PACKAGE_CHANGED.
+            val fingerprint = desired.toString()
+            if (prefs.getString(KEY_TV_SYNC_FINGERPRINT, null) == fingerprint) {
+                val coreManifests = VirtualAppRegistry.coreApps.map(::manifestWithResources)
+                shortcutBridge(context).publishDynamicShortcuts(coreManifests)
+                return
+            }
+            prefs.edit().putString(KEY_TV_SYNC_FINGERPRINT, fingerprint).apply()
+        }
         setEnabled(context, ALIAS_BOOTSTRAP, desired.bootstrap)
         setEnabled(context, ALIAS_SETTINGS, desired.settings)
         setEnabled(context, ALIAS_TV_REMOTE, desired.tvRemote)
