@@ -65,7 +65,7 @@
     <string name="cast_pairing_approve">Genehmigen</string>
     <string name="cast_pairing_reject">Ablehnen</string>
     <string name="setup_welcome_title">Willkommen beim Smart Home Launcher</string>
-    <string name="setup_welcome_body">Google TV &amp; Pixel Home, Media Hub, Hermes Agent und Home Assistant in einem schnellen, aufgeräumten Launcher.</string>
+    <string name="setup_welcome_body">Google TV &amp; Pixel Home mit Media, Hermes &amp; Home Assistant.</string>
     <string name="setup_perms_title">Rechte &amp; Zugriff</string>
     <string name="setup_pair_title">Hub koppeln (Optional)</string>
     <string name="setup_pair_body">Einmal scannen, um Home Assistant, Media Hub &amp; Hermes zu verbinden. Zurück führt sicher hierher zurück.</string>
