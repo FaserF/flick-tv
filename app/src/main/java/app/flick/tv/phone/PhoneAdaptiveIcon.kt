@@ -116,7 +116,7 @@ fun PhoneAdaptiveIconTile(
     showLabel: Boolean,
     badgeCount: Int = 0,
     isAiSuggestion: Boolean = false,
-    iconSize: Dp = (60f * config.iconScale).dp,
+    iconSize: Dp = (62f * config.iconScale).dp,
     cellMetrics: CellLayoutMetrics? = null,
     onClick: (Rect?) -> Unit,
     onLongClick: ((Rect?) -> Unit)? = null,
@@ -303,6 +303,7 @@ fun PhoneAdaptiveIconTile(
                     color = labelColor ?: Color.White,
                     fontSize = resolvedLabelSp.sp,
                     lineHeight = (resolvedLabelSp + 2.5f).sp,
+                    letterSpacing = (-0.1).sp,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
                     shadow = if (labelColor == null) PhoneWallpaperTextShadow else null,
@@ -322,7 +323,7 @@ fun PhoneFolderPreviewTile(
     config: PhoneLauncherConfig,
     showLabel: Boolean,
     badgeCount: Int = 0,
-    iconSize: Dp = (60f * config.iconScale).dp,
+    iconSize: Dp = (62f * config.iconScale).dp,
     cellMetrics: CellLayoutMetrics? = null,
     onClick: (Rect?) -> Unit,
     onSwipeUp: ((Rect?) -> Unit)? = null,
@@ -378,28 +379,50 @@ fun PhoneFolderPreviewTile(
         },
         modifier = modifier.then(swipeModifier),
     ) { _ ->
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            val preview = entries.take(4)
-            for (rowIdx in 0..1) {
-                Row(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    for (colIdx in 0..1) {
-                        val app = preview.getOrNull(rowIdx * 2 + colIdx)
-                        Box(modifier = Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
-                            if (app != null) {
-                                val bmp = rememberCachedPhoneIcon(app, config.iconShape, config.themedIcons)
-                                if (bmp != null) {
-                                    Image(
-                                        bitmap = bmp,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize().clip(shape),
-                                    )
+        val preview = entries.take(4)
+        if (preview.size in 1..2) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                preview.forEach { app ->
+                    Box(modifier = Modifier.weight(1f).fillMaxSize().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        val bmp = rememberCachedPhoneIcon(app, config.iconShape, config.themedIcons)
+                        if (bmp != null) {
+                            Image(
+                                bitmap = bmp,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().clip(shape),
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                for (rowIdx in 0..1) {
+                    Row(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        for (colIdx in 0..1) {
+                            val app = preview.getOrNull(rowIdx * 2 + colIdx)
+                            Box(modifier = Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
+                                if (app != null) {
+                                    val bmp = rememberCachedPhoneIcon(app, config.iconShape, config.themedIcons)
+                                    if (bmp != null) {
+                                        Image(
+                                            bitmap = bmp,
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize().clip(shape),
+                                        )
+                                    }
                                 }
                             }
                         }

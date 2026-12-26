@@ -347,7 +347,7 @@ fun PhoneAtAGlanceHeader(
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 6.dp),
         horizontalAlignment = hAlign,
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (clockStyle == PhoneClockStyle.PIXEL_LARGE) {
             Text(
@@ -386,12 +386,12 @@ fun PhoneAtAGlanceHeader(
         if (cards.size > 1) {
             Row(
                 modifier = Modifier.padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 repeat(cards.size) { idx ->
                     val active = pagerState.currentPage == idx
-                    Box(Modifier.height(4.dp).width(if (active) 14.dp else 4.dp).clip(CircleShape).background(palette.primaryText.copy(alpha = if (active) 0.9f else 0.34f)))
+                    Box(Modifier.height(3.dp).width(if (active) 12.dp else 3.dp).clip(CircleShape).background(palette.primaryText.copy(alpha = if (active) 0.78f else 0.28f)))
                 }
             }
         }

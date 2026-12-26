@@ -92,6 +92,14 @@ internal fun SmartSpaceGlassCard(
     modifier: Modifier = Modifier,
 ) {
     val cardShape = RoundedCornerShape(24.dp)
+    val dedupSubtitle = if (card.subtitle.isNotBlank() && card.chips.isNotEmpty()) {
+        val chipLabels = card.chips.map { it.label.trim().lowercase() }.toSet()
+        card.subtitle.split('·').map { it.trim() }
+            .filter { part -> part.isNotEmpty() && part.lowercase() !in chipLabels }
+            .joinToString(" · ")
+    } else {
+        card.subtitle
+    }
     val headlineText = if (clockStyle == PhoneClockStyle.COMPACT && card.kind == AtAGlanceCardKind.DATE_WEATHER) {
         "${card.headline} · $timeLabel"
     } else {
@@ -123,26 +131,26 @@ internal fun SmartSpaceGlassCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(13.dp))
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(11.dp))
                         .background(badgeBg),
                 ) {
                     Icon(
                         imageVector = iconVec,
                         contentDescription = null,
                         tint = badgeFg,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
 
@@ -161,7 +169,7 @@ internal fun SmartSpaceGlassCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    if (card.subtitle.isNotBlank() || card.chipLabel.isNotBlank()) {
+                    if (dedupSubtitle.isNotBlank() || card.chipLabel.isNotBlank()) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -179,9 +187,9 @@ internal fun SmartSpaceGlassCard(
                                         .padding(horizontal = 6.dp, vertical = 1.dp),
                                 )
                             }
-                            if (card.subtitle.isNotBlank()) {
+                            if (dedupSubtitle.isNotBlank()) {
                                 Text(
-                                    text = card.subtitle,
+                                    text = dedupSubtitle,
                                     color = if (card.isUrgent) palette.urgentTint else palette.secondaryText,
                                     fontSize = (12.5f * fontScale).sp,
                                     fontWeight = FontWeight.Medium,
@@ -284,7 +292,7 @@ private fun InlineTelemetryChipView(
             .clip(LauncherShapeTokens.Pill)
             .background(bg)
             .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 5.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(

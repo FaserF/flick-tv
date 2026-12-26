@@ -162,10 +162,10 @@ fun PhoneBottomDockAndQsb(
         emptyList<AppEntry>().iterator()
     }
     val baseDockDp = when {
-        verticalRail -> 46f
-        targetSlots >= 7 -> 46f
-        targetSlots >= 6 -> 50f
-        else -> 58f
+        verticalRail -> 48f
+        targetSlots >= 7 -> 48f
+        targetSlots >= 6 -> 52f
+        else -> 60f
     }
     val dockIconSize = (baseDockDp * config.iconScale).dp
 

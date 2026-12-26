@@ -151,12 +151,12 @@ fun PhoneWorkspaceGrid(
         )
         val spacingPad = when (config.iconSpacing) {
             PhoneIconSpacing.COMPACT -> 0.dp
-            PhoneIconSpacing.PIXEL -> 3.dp
-            PhoneIconSpacing.SPACIOUS -> 6.dp
+            PhoneIconSpacing.PIXEL -> 1.dp
+            PhoneIconSpacing.SPACIOUS -> 4.dp
         }
-        val scaledTileCfg = remember(config, fitScale) {
+        val scaledTileCfg = remember(config, fitScale, cellMetrics) {
             config.copy(
-                iconScale = (config.iconScale * fitScale).coerceIn(0.6f, 1.25f),
+                iconScale = if (cellMetrics != null) config.iconScale else (config.iconScale * fitScale).coerceIn(0.6f, 1.25f),
                 showHomeLabels = config.showHomeLabels && cellH.value >= 56f,
             )
         }
