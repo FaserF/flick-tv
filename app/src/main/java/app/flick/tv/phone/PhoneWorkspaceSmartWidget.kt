@@ -75,7 +75,7 @@ fun SmartWidgetGridCard(
     val context = LocalContext.current
     val eco = EcosystemConfigStore.get(context).current
     val nowPlaying by NowPlayingDreamBus.state.collectAsState()
-    val meta = resolveSmartWidgetMeta(tile.widgetId, eco, nowPlaying.title, nowPlaying.artist)
+    val meta = resolveSmartWidgetMeta(tile.widgetId, eco, nowPlaying?.title.orEmpty(), nowPlaying?.artist.orEmpty())
     val title = tile.titleOverride.ifBlank { meta.title }
 
     Column(

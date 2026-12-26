@@ -72,7 +72,7 @@ class UnifiedLauncherConfigAdapter(private val context: Context) {
         }
         common.put("ecosystem", ecoObj)
         common.put("materialYou", WallpaperStyleJsonCodec.encodeConfig(MaterialYouPrefsStore.get(appContext).current))
-        host?.tuning?.let { common.put("tuning", JSONObject(it.listSpecsWithValues().toString().let { "{\"items\":$it}" })) }
+        host?.tuning?.let { common.put("tuning", JSONObject().put("items", it.listSpecsWithValues())) }
         common.put("locale", FaserfLocaleManager.readPersistedMode(appContext))
         common.put("wallpaper", UnifiedWallpaperStore.summaryJson(appContext))
 
@@ -209,7 +209,7 @@ class UnifiedLauncherConfigAdapter(private val context: Context) {
                 }
             }
             common.optString("locale").takeIf { it.isNotBlank() }?.let { loc ->
-                FaserfLocaleManager.persistMode(appContext, loc)
+                FaserfLocaleManager.syncPlatformPerAppLocale(appContext, loc)
                 host?.configStore?.applyJsonPatch(JSONObject().put("app_language", loc))
                 applied.put("common.locale")
             }
