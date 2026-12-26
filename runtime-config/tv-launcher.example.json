@@ -1,0 +1,74 @@
+{
+  "meta": {
+    "format": "faserf.launcher.config",
+    "schemaVersion": 2,
+    "exportedAtEpochMs": 0,
+    "appVersion": "1.0.0",
+    "deviceId": "tv-example",
+    "deviceName": "Example Living Room TV",
+    "platform": "android_tv",
+    "contentSha256": "",
+    "redactedSecrets": true,
+    "includedSections": ["layout", "settings", "services", "plugins", "wallpaper"]
+  },
+  "sections": {
+    "common": {
+      "locale": "system",
+      "ecosystem": {
+        "device_id": "tv-example",
+        "device_name": "Example Living Room TV",
+        "active_preset": "faserf_default",
+        "form_factor_override": "tv",
+        "ha_url": "https://YOUR_HA_HOST:8123",
+        "ha_token": "${HASS_TOKEN}",
+        "media_hub_url": "https://YOUR_HUB_HOST",
+        "media_hub_token": "${MEDIA_HUB_TOKEN}",
+        "jellyfin_url": "https://YOUR_JELLYFIN_HOST",
+        "seerr_url": "https://YOUR_SEERR_HOST",
+        "auto_backup_enabled": true,
+        "tv_home_tab_enabled": true,
+        "tv_media_tab_enabled": true,
+        "tv_hermes_tab_enabled": true,
+        "tv_widgets_tab_enabled": true,
+        "use_ha_webview_dream": true,
+        "media_hub_cover_ambilight_enabled": true,
+        "media_hub_screensaver_lyrics_enabled": true
+      },
+      "wallpaper": {
+        "source_mode": "seerr",
+        "interval_seconds": 300
+      }
+    },
+    "tv": {
+      "launcherSettings": {
+        "version": 1,
+        "largeText": false,
+        "compactTiles": true,
+        "showHomeAssistant": true,
+        "showSettings": true,
+        "showWallpaper": true,
+        "showWeather": true,
+        "clock24": true,
+        "showContinue": true,
+        "navigationSound": "Off"
+      },
+      "homeChannels": {
+        "rowOrder": "hero_carousel,your_apps,continue_watching,smart_feed,jellyfin_recs,seerr_trending,tv_inputs",
+        "hiddenRows": "",
+        "topSpacerDp": 84,
+        "channels": []
+      },
+      "smartWidgets": {
+        "pinned_ids": "AT_A_GLANCE,HOME_CONTROLS,MEDIA_NOW_PLAYING,JELLYFIN_PICKS",
+        "hidden_ids": "",
+        "manual_order": "AT_A_GLANCE,HOME_CONTROLS,MEDIA_NOW_PLAYING,JELLYFIN_PICKS,WEATHER"
+      }
+    },
+    "plugins": {
+      "enabledIds": ["homeassistant", "media-hub"],
+      "configs": {}
+    }
+  },
+  "assets": [],
+  "notices": ["Sanitized public TV example template. Replace YOUR_* hosts and hydrate ${ENV_VAR} secrets via server login or faserf-ctl --hydrate-env."]
+}
