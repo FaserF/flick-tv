@@ -66,6 +66,7 @@ def build_screensaver_insights_and_kpis(
     appliances: list[str],
     media_playing: list[str],
     pc_on: bool,
+    ha_alerts: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, str]], list[str], dict[str, int]]:
     """Build rotating ambient insight cards, KPI pills, and container/device counts."""
     containers_total = int(stats.get("containers") or 26)
@@ -177,6 +178,23 @@ def build_screensaver_insights_and_kpis(
                 "accent_hex": "#F59E0B",
             },
         )
+
+    for alert in (ha_alerts or [])[:3]:
+        if isinstance(alert, dict) and alert.get("title"):
+            is_crit = alert.get("severity") == "critical"
+            color = "#EF4444" if is_crit else "#F59E0B"
+            insights.insert(
+                min(2, len(insights)),
+                {
+                    "category": "HA ALERT" if is_crit else "HA HINWEIS",
+                    "icon": "🚨" if is_crit else "⚠️",
+                    "title": str(alert["title"])[:100],
+                    "subtitle": str(alert.get("detail") or "Problem erkannt (keine Details von HA)")[:220],
+                    "triage_tier": "critical" if is_crit else "warning",
+                    "accent": color,
+                    "accent_hex": color,
+                },
+            )
 
     if lights_on or appliances or pc_on:
         sh_parts = [f"Shelly 3EM: {power_str}"]

@@ -20,6 +20,7 @@ data class ChargingAmbientInput(
     val nextCalendarTitle: String = "",
     val nextCalendarDetail: String = "",
     val smartHomeAlertText: String = "",
+    val smartHomeAlertDetail: String = "",
     val weatherWarningText: String = "",
     val breakingNewsHeadline: String = "",
     val german: Boolean = false,
@@ -65,7 +66,14 @@ object ChargingAmbientPriorityBuilder {
         } else if (input.weatherWarningText.isNotBlank()) {
             pills += AmbientPriorityPill("weather_warn", "⛈️", if (de) "Wetterwarnung" else "Weather alert", input.weatherWarningText.trim().take(48), AmbientPriorityLevel.CRITICAL, "#F87171")
         } else if (input.smartHomeAlertText.isNotBlank()) {
-            pills += AmbientPriorityPill("sh_alert", "⚠️", input.smartHomeAlertText.trim().take(42), if (de) "Smart Home" else "Smart Home", AmbientPriorityLevel.WARNING, "#F59E0B")
+            pills += AmbientPriorityPill(
+                "sh_alert",
+                "⚠️",
+                input.smartHomeAlertText.trim().take(42),
+                input.smartHomeAlertDetail.trim().take(64).ifBlank { if (de) "Smart Home" else "Smart Home" },
+                AmbientPriorityLevel.WARNING,
+                "#F59E0B",
+            )
         } else if (input.haWarningText.isNotBlank()) {
             pills += AmbientPriorityPill("ha_warning", "⚠️", if (de) "HA Hinweis" else "HA Warning", input.haWarningText.trim().take(48), AmbientPriorityLevel.WARNING, "#F59E0B")
         }

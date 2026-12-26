@@ -58,7 +58,9 @@ internal object HermesTvDreamAutonomousEnricher {
                 )
             }
             if (warning.isBlank()) {
-                analysis.alerts.firstOrNull { it.severity.name == "CRITICAL" }?.let { warning = it.title }
+                analysis.alerts.firstOrNull { it.severity.name == "CRITICAL" }?.let {
+                    warning = if (it.detail.isNotBlank()) "${it.title}: ${it.detail}" else it.title
+                }
             }
         }
 

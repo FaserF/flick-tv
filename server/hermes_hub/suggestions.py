@@ -75,9 +75,22 @@ async def query_live_ha_context() -> dict[str, Any]:
         res_str = await render_ha_template(template, timeout_sec=3.5)
         if res_str:
             parts = dict(part.split("=", 1) for part in res_str.split("|||") if "=" in part)
+            from .ha_alert_enricher import is_noisy_light_entity
+
+            raw_lights = [x for x in parts.get("lights", "").split(";;;") if x]
+            raw_light_ids = [x for x in parts.get("light_ids", "").split(";;;") if x]
+            clean_lights: list[str] = []
+            clean_light_ids: list[str] = []
+            for idx, lname in enumerate(raw_lights):
+                lid = raw_light_ids[idx] if idx < len(raw_light_ids) else ""
+                if is_noisy_light_entity(lid, lname):
+                    continue
+                clean_lights.append(lname)
+                if lid:
+                    clean_light_ids.append(lid)
             parsed = {
-                "lights": [x for x in parts.get("lights", "").split(";;;") if x],
-                "light_ids": [x for x in parts.get("light_ids", "").split(";;;") if x],
+                "lights": clean_lights,
+                "light_ids": clean_light_ids,
                 "pc_power": parts.get("pc", "off") == "on",
                 "media": [x for x in parts.get("media", "").split(";;;") if x],
                 "media_ids": [x for x in parts.get("media_ids", "").split(";;;") if x],

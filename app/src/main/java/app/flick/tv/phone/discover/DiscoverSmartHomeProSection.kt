@@ -142,14 +142,25 @@ internal fun DiscoverSmartHomeProSection(
                                 tint = if (isCrit) cs.error else cs.tertiary,
                                 modifier = Modifier.size(15.dp),
                             )
-                            Text(
-                                alert.title,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isCrit) cs.onErrorContainer else cs.onTertiaryContainer,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(
+                                    alert.title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isCrit) cs.onErrorContainer else cs.onTertiaryContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (alert.detail.isNotBlank()) {
+                                    Text(
+                                        alert.detail,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = (if (isCrit) cs.onErrorContainer else cs.onTertiaryContainer).copy(alpha = 0.82f),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import aiohttp
 from aiohttp import web
 
+from .ha_alert_enricher import is_appliance_truly_active, query_live_ha_problem_alerts
 from .smarthome_routes import query_ha_lifestyle_snapshot
 from .suggestions import load_active_open_loops, query_live_ha_context
 from .summary import get_summary
@@ -63,7 +64,7 @@ async def _compute_tv_screensaver_payload(
     event_hint: str = "",
 ) -> dict[str, Any]:
     async with aiohttp.ClientSession() as session:
-        weather, ha_life, ha_live, summary_data, s6_data, news_items, media_recs = await asyncio.gather(
+        weather, ha_life, ha_live, summary_data, s6_data, news_items, media_recs, ha_alerts = await asyncio.gather(
             asyncio.create_task(_fetch_dwd_weather()),
             asyncio.create_task(query_ha_lifestyle_snapshot()),
             asyncio.create_task(query_live_ha_context()),
@@ -71,6 +72,7 @@ async def _compute_tv_screensaver_payload(
             asyncio.create_task(_fetch_s6_departures(session)),
             asyncio.create_task(fetch_personalized_google_news(session)),
             asyncio.create_task(get_launcher_wallpaper_items(source="all")),
+            asyncio.create_task(query_live_ha_problem_alerts()),
             return_exceptions=True,
         )
 
@@ -81,6 +83,7 @@ async def _compute_tv_screensaver_payload(
     s6_data = s6_data if isinstance(s6_data, dict) else {"summary": ""}
     news_items = news_items if isinstance(news_items, list) else []
     media_recs = media_recs if isinstance(media_recs, list) else []
+    ha_alerts = ha_alerts if isinstance(ha_alerts, list) else []
 
     try:
         berlin_tz: tzinfo = ZoneInfo("Europe/Berlin")
@@ -117,10 +120,17 @@ async def _compute_tv_screensaver_payload(
     media_playing: list[str] = ha_live.get("media") or []
     pc_on = bool(ha_live.get("pc_power")) or states.get("gaming_pc_power") == "on"
 
+    entities_map = ha_life.get("entities") or {}
+    last_changed_map = ha_life.get("last_changed") or {}
     appliances: list[str] = []
     appliance_cards: list[dict[str, Any]] = []
     wm = states.get("washing_machine", "unavailable")
-    if wm not in ("unavailable", "unknown", "off", "idle", "stop", ""):
+    wm_show, wm_urgent = is_appliance_truly_active(
+        str(entities_map.get("washing_machine") or "sensor.washing_machine"),
+        str(wm),
+        str(last_changed_map.get("washing_machine") or ""),
+    )
+    if wm_show:
         appliances.append(f"🧺 Waschmaschine: {wm}")
         appliance_cards.append(
             {
@@ -129,11 +139,16 @@ async def _compute_tv_screensaver_payload(
                 "state_label": str(wm),
                 "icon": "🧺",
                 "accent_hex": "#38BDF8",
-                "urgent": str(wm).lower() in ("done", "finished", "fertig", "error", "alert"),
+                "urgent": wm_urgent,
             }
         )
     af = states.get("airfryer_timer", "unavailable")
-    if af not in ("unavailable", "unknown", "0", "0.0", "off", ""):
+    af_show, af_urgent = is_appliance_truly_active(
+        str(entities_map.get("airfryer_timer") or "sensor.airfryer_timer"),
+        str(af),
+        str(last_changed_map.get("airfryer_timer") or ""),
+    )
+    if af_show:
         appliances.append(f"🍟 Airfryer: {af}m")
         eta_m = int(float(str(af))) if str(af).replace(".", "", 1).isdigit() else None
         appliance_cards.append(
@@ -145,11 +160,16 @@ async def _compute_tv_screensaver_payload(
                 "eta_label": f"{eta_m}m übrig" if eta_m is not None else str(af),
                 "icon": "🍟",
                 "accent_hex": "#F59E0B",
-                "urgent": eta_m is not None and eta_m <= 2,
+                "urgent": af_urgent,
             }
         )
     rice = states.get("rice_cooker", "unavailable")
-    if rice not in ("unavailable", "unknown", "off", "idle", ""):
+    rice_show, rice_urgent = is_appliance_truly_active(
+        str(entities_map.get("rice_cooker") or "sensor.rice_cooker"),
+        str(rice),
+        str(last_changed_map.get("rice_cooker") or ""),
+    )
+    if rice_show:
         appliances.append(f"🍚 Reiskocher: {rice}")
         appliance_cards.append(
             {
@@ -158,11 +178,16 @@ async def _compute_tv_screensaver_payload(
                 "state_label": str(rice),
                 "icon": "🍚",
                 "accent_hex": "#34D399",
-                "urgent": str(rice).lower() in ("warm", "keep_warm", "done", "fertig"),
+                "urgent": rice_urgent,
             }
         )
     custom_timer = states.get("appliance_timer", "unavailable")
-    if custom_timer not in ("unavailable", "unknown", "0", "00:00", "off", ""):
+    ct_show, ct_urgent = is_appliance_truly_active(
+        str(entities_map.get("appliance_timer") or "sensor.appliance_timer"),
+        str(custom_timer),
+        str(last_changed_map.get("appliance_timer") or ""),
+    )
+    if ct_show:
         appliances.append(f"🔥 Timer: {custom_timer}")
         appliance_cards.append(
             {
@@ -172,7 +197,7 @@ async def _compute_tv_screensaver_payload(
                 "eta_label": str(custom_timer),
                 "icon": "🔥",
                 "accent_hex": "#EF4444",
-                "urgent": True,
+                "urgent": ct_urgent,
             }
         )
     try:
@@ -231,6 +256,7 @@ async def _compute_tv_screensaver_payload(
         appliances=appliances,
         media_playing=media_playing,
         pc_on=pc_on,
+        ha_alerts=ha_alerts,
     )
 
     active_notices: list[dict[str, Any]] = []

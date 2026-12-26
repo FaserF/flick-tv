@@ -30,19 +30,27 @@ def get_ha_lifestyle_entities() -> dict[str, str]:
 
 
 async def query_ha_lifestyle_snapshot() -> dict[str, Any]:
-    """Query all configured Home Assistant entities in a single template call."""
+    """Query all configured Home Assistant entities (state + last_changed) in one template call."""
     entities = get_ha_lifestyle_entities()
     states_out: dict[str, str] = {k: "unavailable" for k in entities}
+    last_changed_out: dict[str, str] = {}
     if entities:
-        tpl_parts = [f"{k}={{{{ states('{eid}') }}}}" for k, eid in entities.items()]
+        tpl_parts = [
+            f"{k}={{{{ states('{eid}') }}}}@@{{{{ states['{eid}'].last_changed.isoformat() if states['{eid}'] is not none else '' }}}}"
+            for k, eid in entities.items()
+        ]
         template = "|||".join(tpl_parts)
         try:
             res_str = await render_ha_template(template, timeout_sec=4.0)
             if res_str:
                 for item in res_str.split("|||"):
                     if "=" in item:
-                        k, v = item.split("=", 1)
-                        states_out[k.strip()] = v.strip()
+                        k, raw_val = item.split("=", 1)
+                        key = k.strip()
+                        st_val, _, lc_val = raw_val.partition("@@")
+                        states_out[key] = st_val.strip()
+                        if lc_val.strip():
+                            last_changed_out[key] = lc_val.strip()
         except Exception as exc:
             log.debug("HA lifestyle snapshot query fallback: %s", exc)
 
@@ -50,6 +58,7 @@ async def query_ha_lifestyle_snapshot() -> dict[str, Any]:
         "ok": True,
         "entities": entities,
         "states": states_out,
+        "last_changed": last_changed_out,
         "custom_integrations": get_configured_custom_integrations(),
     }
 
