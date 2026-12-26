@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Bug, Code2, Copy, ExternalLink, FileText, History, Smartphone, X } from "lucide-react";
 import {
   buildPluginAppLink,
@@ -39,7 +40,7 @@ export function PluginDetailModal({
     }
   };
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
       role="dialog"
@@ -177,6 +178,7 @@ export function PluginDetailModal({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

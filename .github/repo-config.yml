@@ -20,7 +20,7 @@ frontend:
 testing:
   container_e2e: true
   container_port: "8198"
-  api_health_url: "/api/health"
+  api_health_url: "http://127.0.0.1:8198/api/health"
   e2e_routes: "/"
   pwa_check: true
   ux_compliance: true
