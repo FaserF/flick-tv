@@ -12,7 +12,12 @@ import aiohttp
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from server.gateway import _redact_url, create_gateway_app, get_feature_flags, resolve_upstream
+from server.gateway import (
+    _redact_url,
+    create_gateway_app,
+    get_feature_flags,
+    resolve_upstream,
+)
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
