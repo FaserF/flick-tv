@@ -41,9 +41,9 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import de.faserf.common.ui.TvTextFieldKeyPolicy
-import de.faserf.designsystem.FaserfGlassTier
-import de.faserf.designsystem.FaserfTvTokens
-import de.faserf.designsystem.GlassSurface
+import de.faserf.designsystem.glass.FaserfGlassTier
+import de.faserf.designsystem.glass.GlassSurface
+import de.faserf.designsystem.tokens.FaserfTvTokens
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
