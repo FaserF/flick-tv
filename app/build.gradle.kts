@@ -40,8 +40,8 @@ android {
         applicationId = "de.fabiseitz.launcher"
         minSdk = 26
         targetSdk = 37
-        versionCode = overrideVersionCode ?: 7000
-        versionName = overrideVersionName ?: "0.7.0"
+        versionCode = overrideVersionCode ?: 8001
+        versionName = overrideVersionName ?: "0.8.1"
         androidResources {
             localeFilters += listOf("en", "de")
         }

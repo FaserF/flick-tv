@@ -225,7 +225,7 @@ fun HomeAssistantTabScreen(
         if (!cfg.haConfigured) {
             app.flick.tv.ui.components.FeatureAvailabilityNoticeBanner(
                 availability = de.faserf.common.FeatureAvailabilityResolver.forFeature(cfg, "tab_home"),
-                isGerman = java.util.Locale.getDefault().language.equals("de", ignoreCase = true),
+                isGerman = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0)?.language.equals("de", ignoreCase = true),
                 isTv = true,
                 onConfigure = { onOpenSettings() },
                 onHideUnavailable = {
