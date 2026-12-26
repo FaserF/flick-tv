@@ -13,6 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,10 +56,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.delay
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -142,6 +150,7 @@ fun TvGoogleSearchScreen(
     var searchState by remember { mutableStateOf(UniversalSearchState()) }
     var recentQueries by remember { mutableStateOf(personalizer.recentQueries()) }
     var isEditingQuery by remember { mutableStateOf(false) }
+    var searchPlaced by remember { mutableStateOf(false) }
 
     val inputFocus = remember { FocusRequester() }
     val firstScopeFocus = remember { FocusRequester() }
@@ -155,8 +164,11 @@ fun TvGoogleSearchScreen(
     }
 
     BackHandler(enabled = !isEditingQuery, onBack = onDismiss)
-
-    LaunchedEffect(Unit) { runCatching { inputFocus.requestFocus() } }
+    LaunchedEffect(searchPlaced) {
+        if (!searchPlaced) return@LaunchedEffect
+        withFrameNanos { }
+        if (runCatching { inputFocus.requestFocus() }.isFailure) { delay(80L); runCatching { inputFocus.requestFocus() } }
+    }
 
     LaunchedEffect(query, activeScope, haSnap.lastUpdatedMs) {
         if (query.isBlank() && activeScope == SearchScope.ALL) {
@@ -185,28 +197,22 @@ fun TvGoogleSearchScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xF5050A14))
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(ambientGlow.copy(alpha = 0.22f), Color.Transparent),
-                    radius = 950f,
-                ),
-            ),
+            .onPlaced { searchPlaced = true }
+            .focusGroup()
+            .onPreviewKeyEvent { ev ->
+                if (ev.type == KeyEventType.KeyDown && ev.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_BACK && !isEditingQuery) {
+                    onDismiss(); true
+                } else false
+            }
+            .background(Color(0xC2060B16))
+            .background(Brush.radialGradient(colors = listOf(ambientGlow.copy(alpha = 0.24f), Color.Transparent), radius = 950f)),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 1160.dp)
-                .align(Alignment.TopCenter)
-                .padding(horizontal = 48.dp, vertical = 28.dp),
+            modifier = Modifier.fillMaxSize().widthIn(max = 1160.dp).align(Alignment.TopCenter).padding(horizontal = 48.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Top Floating Google TV 16 Search Bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            // Top Floating Google TV 16 Glass Search Bar
+            Row(modifier = Modifier.fillMaxWidth().focusProperties { down = firstScopeFocus }, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     onClick = {
                         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -280,7 +286,7 @@ fun TvGoogleSearchScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f).focusProperties { up = inputFocus }) {
                     items(TV_SEARCH_SCOPES, key = { it.name }) { s ->
                         val selected = activeScope == s
                         val count = if (s == SearchScope.ALL) searchState.sections.sumOf { it.items.size } else (countsByScope[s] ?: 0)

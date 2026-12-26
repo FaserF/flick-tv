@@ -1,5 +1,7 @@
 package app.flick.tv.home
 
+import android.content.Context
+import android.media.AudioManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -26,6 +28,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
@@ -36,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
@@ -354,44 +359,44 @@ fun NowPlayingSubBar(
         exit = fadeOut(tween(160)) + shrinkVertically(tween(180)),
         modifier = modifier,
     ) {
+        val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
         val accent = if (!useNativeMusic && media.packageName.contains("spotify", true)) M3ExpressiveTokens.AccentPositive else M3ExpressiveTokens.AccentPrimary
-        val barShape = RoundedCornerShape(14.dp)
+        val capsuleShape = RoundedCornerShape(999.dp)
+        var isMuted by remember { mutableStateOf(audioManager?.isStreamMute(AudioManager.STREAM_MUSIC) == true) }
         Box(
             modifier = Modifier
-                .fillMaxWidth()
                 .padding(horizontal = 36.dp)
                 .padding(bottom = 6.dp)
-                .height(44.dp)
-                .clip(barShape)
-                .background(Color(0xB80B1324))
-                .border(1.dp, Color.White.copy(alpha = 0.12f), barShape),
+                .widthIn(min = 340.dp, max = 680.dp)
+                .height(40.dp)
+                .clip(capsuleShape)
+                .background(Color(0x66FFFFFF).copy(alpha = 0.08f))
+                .background(Color(0xA608101E))
+                .border(1.dp, Color.White.copy(alpha = 0.16f), capsuleShape),
         ) {
             Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                modifier = Modifier.fillMaxSize().padding(start = 6.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Surface(
-                    onClick = {
-                        if (useNativeMusic || useNativeVideo || media.mediaHubActive) onOpenMediaHub()
-                        else LauncherNotificationListenerService.openActiveApp(context)
-                    },
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+                    onClick = { onOpenMediaHub() },
+                    shape = ClickableSurfaceDefaults.shape(CircleShape),
                     colors = ClickableSurfaceDefaults.colors(
                         containerColor = Color.Transparent,
                         contentColor = Color.White,
-                        focusedContainerColor = accent.copy(alpha = 0.20f),
+                        focusedContainerColor = accent.copy(alpha = 0.22f),
                         focusedContentColor = Color.White,
                     ),
                     modifier = Modifier.weight(1f),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(end = 8.dp, top = 2.dp, bottom = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
                     ) {
                         Box(
-                            modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(M3ExpressiveTokens.SurfaceContainerHigh),
+                            modifier = Modifier.size(28.dp).clip(CircleShape).background(M3ExpressiveTokens.SurfaceContainerHigh),
                             contentAlignment = Alignment.Center,
                         ) {
                             when {
@@ -399,21 +404,21 @@ fun NowPlayingSubBar(
                                     bitmap = media.artworkBitmap!!.asImageBitmap(),
                                     contentDescription = displayTitle,
                                     contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(30.dp),
+                                    modifier = Modifier.size(28.dp),
                                 )
                                 displayArtworkUri.isNotBlank() && DeniedArtworkAuthorities.isAllowed(displayArtworkUri) -> AsyncImage(
                                     model = displayArtworkUri,
                                     contentDescription = displayTitle,
                                     contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(30.dp),
+                                    modifier = Modifier.size(28.dp),
                                 )
-                                else -> Icon(Icons.Default.MusicNote, null, tint = accent, modifier = Modifier.size(16.dp))
+                                else -> Icon(Icons.Default.MusicNote, null, tint = accent, modifier = Modifier.size(15.dp))
                             }
                         }
                         Row(
                             modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
                         ) {
                             Text(displayTitle, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val sub = listOf(displaySource, displayArtist).filter { it.isNotBlank() }.joinToString(" · ")
@@ -423,7 +428,7 @@ fun NowPlayingSubBar(
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (useNativeMusic || media.canSkipPrev) {
                         MiniTransportButton(Icons.Default.SkipPrevious, "Previous track", accent) {
                             if (useNativeMusic) playbackController?.skipPrevious()
@@ -440,54 +445,24 @@ fun NowPlayingSubBar(
                             else LauncherNotificationListenerService.sendTransportCommand(context, "next")
                         }
                     }
+                    MiniTransportButton(
+                        if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                        "Toggle mute",
+                        accent,
+                    ) {
+                        audioManager?.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI)
+                        isMuted = !isMuted
+                    }
                     if (onCastClick != null) {
                         MiniTransportButton(Icons.Default.Cast, "Cast to device", accent, onCastClick)
                     }
                 }
             }
             if (progress > 0f) {
-                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.10f))) {
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.08f))) {
                     Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent))
                 }
             }
         }
     }
-}
-
-@Composable
-private fun MiniTransportButton(
-    icon: ImageVector,
-    contentDescription: String,
-    accent: Color,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(CircleShape),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0x441E293B),
-            contentColor = Color.White,
-            focusedContainerColor = accent,
-            focusedContentColor = M3ExpressiveTokens.SurfaceBase,
-        ),
-        border = ClickableSurfaceDefaults.border(
-            focusedBorder = Border(BorderStroke(1.5.dp, Color.White), shape = CircleShape),
-        ),
-        modifier = Modifier.size(25.dp),
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(14.dp))
-        }
-    }
-}
-
-internal fun friendlyMediaSource(packageName: String): String = when {
-    packageName.contains("spotify", true) -> "Spotify"
-    packageName.contains("youtube.tvmusic", true) || packageName.contains("music", true) -> "YT Music"
-    packageName.contains("smarttube", true) -> "SmartTube"
-    packageName.contains("cinema", true) -> "Cinema"
-    packageName.contains("jellyfin", true) -> "Jellyfin"
-    packageName.contains("mediahub", true) || packageName.contains("de.fabiseitz.launcher", true) -> "Music"
-    packageName.isBlank() -> ""
-    else -> packageName.substringAfterLast('.').replaceFirstChar { it.uppercase() }
 }

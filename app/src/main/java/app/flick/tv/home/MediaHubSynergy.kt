@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flick.tv.ambilight.AmbilightController
 import de.faserf.common.DreamNowPlayingSnapshot
@@ -117,16 +119,69 @@ internal fun DreamNowPlayingPublisherEffect(
 }
 
 /**
- * Full-screen modal wrapper for `TvNowPlayingScreen` with hardware BACK handling.
+ * Full-screen unified TV Now Playing overlay: renders `TvNowPlayingScreen` for native
+ * Music Hub playback, or [TvExternalMediaSheet] for Video Hub / external `MediaSession` apps.
  */
 @Composable
 internal fun GlobalNowPlayingOverlay(
     controller: FaserfPlaybackController,
     onDismiss: () -> Unit,
+    videoHubController: de.faserf.videohub.VideoHubController? = null,
+    onCastClick: (() -> Unit)? = null,
 ) {
-    BackHandler(onBack = onDismiss)
+    val context = LocalContext.current
+    val media by de.faserf.hamqtt.LauncherNotificationListenerService.media.collectAsStateWithLifecycle()
+    val musicUi by controller.uiState.collectAsStateWithLifecycle()
+    val emptyVideoFlow = remember { kotlinx.coroutines.flow.MutableStateFlow<de.faserf.videohub.VideoHubUiState?>(null) }
+    val videoUi by (videoHubController?.uiState ?: emptyVideoFlow).collectAsStateWithLifecycle()
+    val resolved = resolveUnifiedMediaSource(
+        hasNativeMusicTrack = musicUi.track != null,
+        nativeMusicPlaying = musicUi.isPlaying,
+        hasActiveVideo = videoUi?.activePlayingItem != null,
+        externalMediaActive = media.isActive,
+    )
     Box(Modifier.fillMaxSize()) {
-        TvNowPlayingScreen(controller = controller, onBack = onDismiss)
+        when (resolved) {
+            UnifiedMediaSourceKind.NATIVE_MUSIC -> {
+                BackHandler(onBack = onDismiss)
+                TvNowPlayingScreen(controller = controller, onBack = onDismiss)
+            }
+            UnifiedMediaSourceKind.NATIVE_VIDEO -> {
+                val vid = videoUi?.activePlayingItem
+                TvExternalMediaSheet(
+                    title = vid?.title.orEmpty(),
+                    subtitle = vid?.channelName.orEmpty(),
+                    sourceLabel = "Video",
+                    artworkUri = vid?.thumbnailUrl.orEmpty(),
+                    sysMedia = media,
+                    isPlaying = true,
+                    basePositionMs = 0L,
+                    durationMs = 0L,
+                    onOpenSourceApp = { de.faserf.hamqtt.LauncherNotificationListenerService.openActiveApp(context) },
+                    onCastClick = onCastClick,
+                    onDismiss = onDismiss,
+                )
+            }
+            UnifiedMediaSourceKind.EXTERNAL_SESSION -> {
+                TvExternalMediaSheet(
+                    title = media.title,
+                    subtitle = media.artist,
+                    sourceLabel = friendlyMediaSource(media.packageName),
+                    artworkUri = media.artworkUri,
+                    sysMedia = media,
+                    isPlaying = media.state == "playing",
+                    basePositionMs = media.positionMs,
+                    durationMs = media.durationMs,
+                    onOpenSourceApp = { de.faserf.hamqtt.LauncherNotificationListenerService.openActiveApp(context) },
+                    onCastClick = onCastClick,
+                    onDismiss = onDismiss,
+                )
+            }
+            UnifiedMediaSourceKind.NONE -> {
+                BackHandler(onBack = onDismiss)
+                TvNowPlayingScreen(controller = controller, onBack = onDismiss)
+            }
+        }
     }
 }
 

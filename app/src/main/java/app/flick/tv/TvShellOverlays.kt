@@ -59,6 +59,8 @@ internal fun TvShellOverlays(
     onUpdateMediaDetail: (MediaDetailItem?) -> Unit,
     onUpdateRequestStatus: (String) -> Unit,
     onMessage: (String) -> Unit,
+    videoHubController: de.faserf.videohub.VideoHubController? = null,
+    onCastClick: (() -> Unit)? = null,
 ) {
     if (showTvInputsDialog) {
         TvInputsQuickDialog(inputs = connectedTvInputs, onDismiss = onDismissTvInputs, onMessage = onMessage)
@@ -103,7 +105,12 @@ internal fun TvShellOverlays(
         enter = fadeIn(androidx.compose.animation.core.tween(220, easing = FaserfMotion.EaseEmphasized)) + androidx.compose.animation.scaleIn(FaserfMotion.spatialStandard(), initialScale = 0.95f),
         exit = fadeOut(androidx.compose.animation.core.tween(160)) + androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(160), targetScale = 0.97f),
     ) {
-        GlobalNowPlayingOverlay(controller = ecosystem.playbackController, onDismiss = { onShowNowPlaying(false) })
+        GlobalNowPlayingOverlay(
+            controller = ecosystem.playbackController,
+            onDismiss = { onShowNowPlaying(false) },
+            videoHubController = videoHubController,
+            onCastClick = onCastClick,
+        )
     }
 
     var retainedDetail by remember { mutableStateOf<MediaDetailItem?>(selectedMediaDetail) }

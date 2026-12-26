@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -83,6 +84,7 @@ internal fun TvShellCoordinator(
     showNotificationsDrawer: Boolean,
     pendingMusicAiMood: String,
     homeShortcutVersion: Int,
+    searchShortcutVersion: Int = 0,
     djHandler: HermesDjHandler,
     onSelectTab: (LauncherTab) -> Unit,
     onShowNowPlaying: (Boolean) -> Unit,
@@ -119,25 +121,18 @@ internal fun TvShellCoordinator(
     var isSoftIdle by remember { mutableStateOf(false) }
     var isDeepIdle by remember { mutableStateOf(false) }
     var showGoogleTvSearch by remember { mutableStateOf(false) }
+    val modalBlockingHome = isTvHomeFocusBlocked(showGoogleTvSearch, showNowPlaying, showNotificationsDrawer, showTvInputsDialog, qrCard != null, selectedMediaDetail != null)
+    LaunchedEffect(searchShortcutVersion) { if (searchShortcutVersion > 0) { markUserActivity(); showGoogleTvSearch = true } }
+    LaunchedEffect(showGoogleTvSearch) { if (!showGoogleTvSearch && !modalBlockingHome) focusTabAction?.invoke() }
     LaunchedEffect(isDeepIdle) { app.flick.tv.platform.TvIdlePowerController.setIdle(isDeepIdle) }
     var headerFocusTrigger by remember { mutableIntStateOf(0) }
     var focusTabAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val widgetsFocusRequester = remember { FocusRequester() }
-    val emptyPipFlow = remember { MutableStateFlow<TvCameraPipAlert?>(null) }
-    val activeCameraPip by (cameraPipFlow ?: emptyPipFlow).collectAsStateWithLifecycle()
-    var cameraPipPlaying by remember(activeCameraPip?.id) { mutableStateOf(true) }
-
+    val emptyPipFlow = remember { MutableStateFlow<TvCameraPipAlert?>(null) }; val activeCameraPip by (cameraPipFlow ?: emptyPipFlow).collectAsStateWithLifecycle(); var cameraPipPlaying by remember(activeCameraPip?.id) { mutableStateOf(true) }
     LaunchedEffect(homeShortcutVersion) {
         if (homeShortcutVersion > 0) {
-            showGoogleTvSearch = false
-            showTvInputsDialog = false
-            qrCard = null
-            selectedMediaDetail = null
-            mediaRequestStatus = ""
-            onShowNotificationsDrawer(false)
-            onShowNowPlaying(false)
-            onSelectTab(LauncherTab.ForYou)
-            markUserActivity()
+            showGoogleTvSearch = false; showTvInputsDialog = false; qrCard = null; selectedMediaDetail = null; mediaRequestStatus = ""
+            onShowNotificationsDrawer(false); onShowNowPlaying(false); onSelectTab(LauncherTab.ForYou); markUserActivity()
         }
     }
     val startScreensaver: () -> Unit = { launchTvScreensaverOrSettings(context) }
@@ -330,6 +325,7 @@ internal fun TvShellCoordinator(
         KeepAliveTabHost(
             selectedTab = selectedTab,
             trimMemoryEvents = (application as FlickApplication).trimMemoryEvents,
+            modifier = Modifier.focusProperties { canFocus = !modalBlockingHome },
         ) { tab, isTabActive ->
             val activeBinder: ((() -> Unit) -> Unit)? = if (isTabActive) ({ fn -> focusTabAction = fn }) else null
             if (tab == LauncherTab.ForYou) {
@@ -466,9 +462,9 @@ internal fun TvShellCoordinator(
                 onMoveDown = { markUserActivity(); focusTabAction?.invoke() },
                 onOpenTvInputs = if (connectedTvInputs.isNotEmpty()) ({ showTvInputsDialog = true }) else null,
                 onOpenSearch = { markUserActivity(); showGoogleTvSearch = true },
-                playbackController = if (playbackReady) ecosystem.playbackController else null, videoHubController = null,
+                playbackController = if (playbackReady) ecosystem.playbackController else null, videoHubController = if (playbackReady) ecosystem.videoHubController else null,
                 smartGroupingEnabled = !ecoCfg.pinMediaTabsToTvHome, onNowPlayingVisibleChanged = { nowPlayingBarVisible = it },
-                focusActiveTabTrigger = headerFocusTrigger, modifier = Modifier.align(Alignment.TopCenter),
+                focusActiveTabTrigger = headerFocusTrigger, modifier = Modifier.align(Alignment.TopCenter).focusProperties { canFocus = !modalBlockingHome },
             )
         }
         TvShellOverlays(
@@ -477,6 +473,7 @@ internal fun TvShellCoordinator(
             selectedMediaDetail, mediaRequestStatus, { showTvInputsDialog = false },
             { qrCard = null }, { onShowNotificationsDrawer(false) }, onShowNowPlaying,
             onSelectTab, { selectedMediaDetail = it }, { mediaRequestStatus = it }, onMessage,
+            videoHubController = if (playbackReady) ecosystem.videoHubController else null,
         )
         app.flick.tv.search.TvGoogleSearchOverlayHost(showGoogleTvSearch, ecosystem, ecoCfg, state.apps, actions.launchApp) {
             showGoogleTvSearch = false; markUserActivity()
@@ -498,3 +495,6 @@ internal fun TvShellCoordinator(
     }
     }
 }
+
+internal fun isTvHomeFocusBlocked(searchOpen: Boolean, nowPlayingOpen: Boolean, notificationsOpen: Boolean, inputsOpen: Boolean, qrOpen: Boolean, detailOpen: Boolean): Boolean =
+    searchOpen || nowPlayingOpen || notificationsOpen || inputsOpen || qrOpen || detailOpen
