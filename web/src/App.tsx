@@ -48,6 +48,7 @@ import { ContinuityDockBar } from "./components/handoff/ContinuityDockBar";
 import { ProximityHandoffBanner } from "./components/handoff/ProximityHandoffBanner";
 import { WanApprovalDialog } from "./components/handoff/WanApprovalDialog";
 import { PwaInstallBanner } from "./components/PwaInstallBanner";
+import { NotificationCenterHost } from "./components/NotificationCenterHost";
 import { APP_IDENTITY } from "./config/appIdentity";
 import { MediaPlayerProvider, useMediaPlayer } from "./media/MediaPlayerContext";
 import { MediaPlayerBar } from "./components/media/MediaPlayerBar";
@@ -318,6 +319,7 @@ function AppShellInner() {
               <span className="sr-only sm:not-sr-only">Search</span>
               <kbd aria-hidden="true" className="hidden rounded bg-[var(--faserf-glass-surface-3)] px-1.5 py-0.5 font-mono text-[10px] md:inline">⌘K</kbd>
             </button>
+            <NotificationCenterHost />
             <button
               type="button"
               onClick={() => openHandoffPicker()}

@@ -10,6 +10,10 @@ export interface NotificationItem {
   priority?: number;
   state?: string;
   created_at?: number;
+  source?: string;
+  badge?: string;
+  ai_draft_reply?: { text: string; confidence?: number; context_summary?: string; model_tier?: string } | null;
+  ai_reflex_prompt?: { pattern_id: string; question: string; proposed_action: string } | null;
 }
 
 export interface PendingCall {

@@ -21,6 +21,35 @@ export {
 } from "./pwaAppsApi";
 
 export type PluginCategory = "builtin" | "github" | "ai" | "audio";
+export type PluginKind =
+  | "virtual_app"
+  | "interface"
+  | "system_feature"
+  | "media_provider"
+  | "audio_provider"
+  | "autonomous_assistant"
+  | "notification_source"
+  | "official"
+  | "community";
+
+export const PLUGIN_KIND_LABELS: Record<PluginKind, string> = {
+  virtual_app: "Virtual App",
+  interface: "Interface",
+  system_feature: "System Feature",
+  media_provider: "Media Provider",
+  audio_provider: "Audio Provider",
+  autonomous_assistant: "Autonomous Assistant",
+  notification_source: "Notification Source",
+  official: "Official",
+  community: "Community",
+};
+
+export function formatPluginKindLabel(kind?: string): string | undefined {
+  if (!kind) return undefined;
+  const key = kind.trim().toLowerCase() as PluginKind;
+  return PLUGIN_KIND_LABELS[key] ?? kind;
+}
+
 export type PluginPlatformId = "android_tv" | "android_phone" | "windows" | "web";
 export type PluginAvailability = "default_on" | "opt_in";
 export type PluginPlatformCapability = "native" | "remote_relay" | "unsupported";
@@ -49,7 +78,7 @@ export interface SyncedPluginItem {
   enabled: boolean;
   installed: boolean;
   category: PluginCategory;
-  kind?: string;
+  kind?: PluginKind | string;
   schema_version?: string;
   platforms?: PluginPlatformId[];
   platform_overrides?: Record<string, boolean>;
@@ -140,7 +169,12 @@ export function matchesStoreFilter(plugin: SyncedPluginItem, filter: PluginStore
         facets.includes("audio_provider")
       );
     case "community_ai":
-      return plugin.category === "github" || plugin.category === "ai" || rawCat === "ai";
+      return (
+        plugin.category === "github" ||
+        plugin.category === "ai" ||
+        rawCat === "ai" ||
+        kind === "autonomous_assistant"
+      );
     default:
       return true;
   }

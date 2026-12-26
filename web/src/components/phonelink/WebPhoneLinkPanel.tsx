@@ -2,6 +2,16 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Folder, Image as ImageIcon, Monitor, Phone, RefreshCw, Send, Smartphone } from "lucide-react";
 import { apiJson } from "../../lib/api";
 import {
+  MeshDraftReplyBox,
+  MeshReflexPromptBox,
+  MeshSourceBadge,
+} from "../MeshNotificationExtras";
+import {
+  normalizeNotificationSource,
+  respondToMeshReflex,
+  sendMeshDraftReply,
+} from "../../lib/notificationsMesh";
+import {
   dialMobileCall,
   dismissMobileNotification,
   fetchMobileFiles,
@@ -302,11 +312,32 @@ export function WebPhoneLinkPanel() {
               <div key={key} className="space-y-2 rounded-xl border border-border bg-bg/60 p-3 text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="font-semibold text-text">{n.app || n.pkg} · {n.title}</div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold text-text">{n.app || n.pkg} · {n.title}</span>
+                      <MeshSourceBadge source={n.source} />
+                    </div>
                     <div className="text-text-muted">{n.text}</div>
                   </div>
                   <button type="button" onClick={() => deviceId && void dismissMobileNotification(deviceId, key)} className="rounded bg-surface-2 px-2 py-1 text-text">Dismiss</button>
                 </div>
+                {n.ai_draft_reply && (
+                  <MeshDraftReplyBox
+                    id={key}
+                    draft={n.ai_draft_reply}
+                    onSendDraft={(id, text) =>
+                      void sendMeshDraftReply(id, text, normalizeNotificationSource(n.source)).catch(() => undefined)
+                    }
+                  />
+                )}
+                {n.ai_reflex_prompt && (
+                  <MeshReflexPromptBox
+                    id={key}
+                    prompt={n.ai_reflex_prompt}
+                    onRespond={(id, patternId, approved) =>
+                      void respondToMeshReflex(id, patternId, approved).catch(() => undefined)
+                    }
+                  />
+                )}
                 {n.has_inline_reply && (
                   <div className="flex gap-2">
                     <input

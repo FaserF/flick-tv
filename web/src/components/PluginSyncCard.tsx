@@ -3,6 +3,7 @@ import { ArrowUpCircle, ExternalLink, Lock, RotateCcw, SlidersHorizontal, Trash2
 import { useI18n } from "../i18n";
 import {
   ALL_PLATFORMS,
+  formatPluginKindLabel,
   getWebCapability,
   isOptInPlugin,
   isPluginCoreProtected,
@@ -78,7 +79,7 @@ export function PluginSyncCard({
             <span className="truncate text-sm font-semibold text-text">{p.name}</span>
             <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-text-muted">v{p.version}</span>
             <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] uppercase text-accent-text">
-              {p.kind ?? p.category}
+              {formatPluginKindLabel(p.kind) ?? p.category}
             </span>
             {optIn && (
               <span className="rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-medium text-violet-300 ring-1 ring-violet-400/30">

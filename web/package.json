@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@faserf/addon-ui": "^11.0.0",
+    "@faserf/notifications": "^11.2.0",
     "@faserf/pwa-core": "^11.0.0",
     "@faserf/tokens": "^11.0.0",
     "@faserf/ui-core": "^11.0.0",
