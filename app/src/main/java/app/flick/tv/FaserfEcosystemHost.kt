@@ -423,9 +423,13 @@ class FaserfEcosystemHost(private val context: Context) {
                 EcosystemOverlay.VirtualApp(manifest.id)
             }
         }
-        if (!standalone && !BuildConfig.TV_ONLY && de.faserf.common.DeviceModeHelper.isPhoneMode(context, configStore.current.formFactorOverride)) {
-            if (VirtualAppHostActivity.launch(context, id)) return true
-        }
+        val isTv = BuildConfig.TV_ONLY || !de.faserf.common.DeviceModeHelper.isPhoneMode(context, configStore.current.formFactorOverride)
+        val shouldUseStandalone = de.faserf.virtualapps.VirtualAppTaskLauncher.shouldLaunchStandaloneTask(
+            isTv = isTv,
+            tvStandaloneEnabled = configStore.current.tvStandaloneVirtualAppsEnabled,
+            isFromSystemEntry = standalone,
+        )
+        if (shouldUseStandalone && VirtualAppHostActivity.launch(context, id)) return true
         launchedStandalone = standalone
         _overlay.value = target
         return true

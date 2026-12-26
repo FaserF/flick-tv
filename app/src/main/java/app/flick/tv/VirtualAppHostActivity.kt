@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package app.flick.tv
 
-import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
-import android.net.Uri
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -15,27 +13,39 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import app.flick.tv.home.HermesDjHandler
-import app.flick.tv.home.LauncherTab
 import app.flick.tv.phone.PhoneLauncherPrefsStore
 import app.flick.tv.phone.PhoneWorkspaceStore
 import app.flick.tv.ui.theme.FlickTheme
+import de.faserf.common.DeviceModeHelper
 import de.faserf.common.FaserfLogger
 import de.faserf.ecosystem.platform.Android18PlatformCompat
 import de.faserf.feature.pixelai.LauncherAppFunctionsBridge
+import de.faserf.notify.android.VirtualAppNotificationRegistry
 import de.faserf.virtualapps.VirtualAppRegistry
+import de.faserf.virtualapps.VirtualAppSubAppInfoSheet
+import de.faserf.virtualapps.VirtualAppTaskLauncher
+import kotlinx.coroutines.launch
 
 /**
- * Standalone multi-document Activity that elevates every Virtual App (Music Hub, Cinema,
- * TV Remote, Hermes, Messaging Hub, Streaming Hub, Google Home, Store, Settings, etc.)
- * to a first-class Android app with its own Recents card, icon, label, accent color,
- * and independent back stack.
+ * Standalone multi-document Activity elevating every Virtual App to a first-class Android
+ * Sub-App with a deduplicated Recents card, branded icon/title/accent color, `LocusId`,
+ * process-death state restore, live `onNewIntent()` switching, and Sub-App Info sheet.
  */
 class VirtualAppHostActivity : ComponentActivity() {
+    private var currentSurfaceId by mutableStateOf(VirtualAppRegistry.CORE_SETTINGS)
+    private var currentSectionId by mutableStateOf<String?>(null)
+    private var currentIntentState by mutableStateOf<Intent?>(null)
+    private var showSubAppInfo by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -47,70 +57,106 @@ class VirtualAppHostActivity : ComponentActivity() {
             }
         }
 
-        val surfaceId = resolveSurfaceId(intent)
-        LauncherAppFunctionsBridge.setLocusContext(this, "locus:vapp_$surfaceId")
-        val meta = VirtualAppMeta.forSurface(this, surfaceId)
-        applyTaskDescription(meta)
+        val initialSurface = VirtualAppTaskLauncher.restoreSurfaceId(savedInstanceState)
+            ?: resolveSurfaceId(intent)
+        val initialSection = VirtualAppTaskLauncher.restoreSectionId(savedInstanceState)
+            ?: intent?.getStringExtra(EXTRA_SECTION)
+        applyActiveSurface(initialSurface, initialSection, intent)
 
         val app = application as FlickApplication
         val ecosystem = app.ecosystem
-        val overlay = VirtualAppMeta.overlayForSurface(surfaceId, intent)
-        val toastMsg: (String) -> Unit = { msg -> android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show() }
+        val toastMsg: (String) -> Unit = { msg ->
+            android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()
+        }
 
         setContent {
             val ecoCfg by ecosystem.configStore.state.collectAsState()
             val tuning by ecosystem.tuning.state.collectAsState()
             val djScope = rememberCoroutineScope()
-            val djHandler = androidx.compose.runtime.remember(djScope) {
+            val djHandler = remember(djScope) {
                 HermesDjHandler(djScope, ecosystem.configStore, ecosystem.tuning, { ecosystem.playbackController }, {}, toastMsg)
             }
-            val baseDensity = androidx.compose.ui.platform.LocalDensity.current
-            val scaledDensity = androidx.compose.runtime.remember(baseDensity, tuning.uiTextScale) {
-                androidx.compose.ui.unit.Density(baseDensity.density, baseDensity.fontScale * tuning.uiTextScale.coerceIn(0.8f, 1.6f))
+            val baseDensity = LocalDensity.current
+            val scaledDensity = remember(baseDensity, tuning.uiTextScale) {
+                Density(baseDensity.density, baseDensity.fontScale * tuning.uiTextScale.coerceIn(0.8f, 1.6f))
             }
-            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaledDensity) {
-            FlickTheme(largeText = false, useDynamicColor = ecoCfg.dynamicColorEnabled) {
-                Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0A0F1A)) {
-                    FaserfOverlayHost(
-                        activity = this,
-                        ecoOverlay = overlay,
-                        ecosystem = ecosystem,
-                        ecoCfg = ecoCfg,
-                        tuning = tuning,
-                        djHandler = djHandler,
-                        openAndroid = { target ->
-                            runCatching { startActivity(target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                .onFailure { FaserfLogger.w("VirtualAppHost", "Failed opening intent", it) }
-                        },
-                        onSelectTab = { tab ->
-                            startActivity(Intent(this, MainActivity::class.java).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                                putExtra("select_tab", tab.name)
-                            })
-                            finish()
-                        },
-                        onResetDefaultLayout = {
-                            PhoneWorkspaceStore.clearDisk(this@VirtualAppHostActivity)
-                            PhoneLauncherPrefsStore.get(this@VirtualAppHostActivity).resetToDefaults()
-                            toastMsg("Home layout reset to default")
-                        },
-                        onTriggerBackup = {
-                            djScope.launch {
-                                val res = EcosystemGlueHelpers.exportAndUploadPhoneBackup(this@VirtualAppHostActivity, ecosystem)
-                                toastMsg(res.fold({ "Backup uploaded ($it)" }, { "Backup failed: ${it.message}" }))
+            val activeOverlay = remember(currentSurfaceId, currentSectionId, currentIntentState) {
+                overlayForSurface(currentSurfaceId, currentSectionId, currentIntentState)
+            }
+            val isTv = BuildConfig.TV_ONLY || DeviceModeHelper.isTvHardware(this@VirtualAppHostActivity)
+
+            androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides scaledDensity) {
+                FlickTheme(largeText = false, useDynamicColor = ecoCfg.dynamicColorEnabled) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0A0F1A)) {
+                        FaserfOverlayHost(
+                            activity = this,
+                            ecoOverlay = activeOverlay,
+                            ecosystem = ecosystem,
+                            ecoCfg = ecoCfg,
+                            tuning = tuning,
+                            djHandler = djHandler,
+                            openAndroid = { target ->
+                                runCatching { startActivity(target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                    .onFailure { FaserfLogger.w("VirtualAppHost", "Failed opening intent", it) }
+                            },
+                            onSelectTab = { tab ->
+                                startActivity(Intent(this, MainActivity::class.java).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                                    putExtra("select_tab", tab.name)
+                                })
+                                finish()
+                            },
+                            onResetDefaultLayout = {
+                                PhoneWorkspaceStore.clearDisk(this@VirtualAppHostActivity)
+                                PhoneLauncherPrefsStore.get(this@VirtualAppHostActivity).resetToDefaults()
+                                toastMsg("Home layout reset to default")
+                            },
+                            onTriggerBackup = {
+                                djScope.launch {
+                                    val res = EcosystemGlueHelpers.exportAndUploadPhoneBackup(this@VirtualAppHostActivity, ecosystem)
+                                    toastMsg(res.fold({ "Backup uploaded ($it)" }, { "Backup failed: ${it.message}" }))
+                                }
+                            },
+                            onTriggerRestore = {
+                                djScope.launch {
+                                    val res = EcosystemGlueHelpers.downloadAndRestorePhoneBackup(this@VirtualAppHostActivity, ecosystem)
+                                    toastMsg(res.fold({ it }, { "Restore failed: ${it.message}" }))
+                                }
+                            },
+                            onMessage = toastMsg,
+                            updateController = app.runtime.updates,
+                        )
+                        if (showSubAppInfo) {
+                            val manifest = VirtualAppRegistry.findById(currentSurfaceId)
+                            if (manifest != null) {
+                                val enriched = AliasIconManager.manifestWithResources(manifest)
+                                val aliasEnabled = AliasIconManager.isAliasEnabled(
+                                    this@VirtualAppHostActivity,
+                                    manifest.id,
+                                    defaultValue = manifest.defaultAliasEnabled(isTv),
+                                )
+                                VirtualAppSubAppInfoSheet(
+                                    manifest = enriched,
+                                    isTv = isTv,
+                                    aliasEnabled = aliasEnabled,
+                                    onToggleAlias = { enabled ->
+                                        AliasIconManager.setAliasEnabled(this@VirtualAppHostActivity, manifest.id, enabled)
+                                        toastMsg(if (enabled) "${manifest.title} shown in app drawer" else "${manifest.title} hidden from app drawer")
+                                    },
+                                    onPinShortcut = {
+                                        val ok = AliasIconManager.shortcutBridge(this@VirtualAppHostActivity).requestPinShortcut(enriched)
+                                        toastMsg(if (ok) "Pinned ${manifest.title}" else "Pinned shortcuts not supported")
+                                    },
+                                    onClearCache = {
+                                        VirtualAppNotificationRegistry.clearBadge(manifest.id)
+                                        toastMsg("Cleared state for ${manifest.title}")
+                                    },
+                                    onDismiss = { showSubAppInfo = false },
+                                )
                             }
-                        },
-                        onTriggerRestore = {
-                            djScope.launch {
-                                val res = EcosystemGlueHelpers.downloadAndRestorePhoneBackup(this@VirtualAppHostActivity, ecosystem)
-                                toastMsg(res.fold({ it }, { "Restore failed: ${it.message}" }))
-                            }
-                        },
-                        onMessage = toastMsg,
-                        updateController = app.runtime.updates,
-                    )
+                        }
+                    }
                 }
-            }
             }
         }
     }
@@ -119,104 +165,88 @@ class VirtualAppHostActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val surfaceId = resolveSurfaceId(intent)
-        LauncherAppFunctionsBridge.setLocusContext(this, "locus:vapp_$surfaceId")
-        applyTaskDescription(VirtualAppMeta.forSurface(this, surfaceId))
+        val sectionId = intent.getStringExtra(EXTRA_SECTION)
+        applyActiveSurface(surfaceId, sectionId, intent)
     }
 
-    override fun finish() {
-        super.finish()
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        VirtualAppTaskLauncher.saveState(outState, currentSurfaceId, currentSectionId)
+    }
+
+    private fun applyActiveSurface(surfaceId: String, sectionId: String?, targetIntent: Intent?) {
+        val canonicalId = VirtualAppRegistry.findById(surfaceId)?.id ?: surfaceId
+        currentSurfaceId = surfaceId
+        currentSectionId = sectionId
+        currentIntentState = targetIntent
+        LauncherAppFunctionsBridge.setLocusContext(this, "locus:vapp_$canonicalId")
+        VirtualAppNotificationRegistry.clearBadge(canonicalId)
+        Android18PlatformCompat.requestHighRefreshSpringBurst(window?.decorView, targetFps = 120f)
+        applyTaskDescription(surfaceId)
     }
 
     private fun resolveSurfaceId(intent: Intent?): String {
-        val dataHost = intent?.data?.takeIf { it.scheme.equals(SCHEME, ignoreCase = true) }?.host
-        return dataHost?.takeIf { it.isNotBlank() }
-            ?: intent?.getStringExtra(EXTRA_SURFACE)?.takeIf { it.isNotBlank() }
-            ?: VirtualAppRegistry.CORE_SETTINGS
+        val fromUri = intent?.data?.takeIf { it.scheme.equals(SCHEME, ignoreCase = true) }?.host
+        if (!fromUri.isNullOrBlank()) return fromUri.trim().lowercase()
+        val fromExtra = intent?.getStringExtra(EXTRA_SURFACE) ?: intent?.getStringExtra(AliasIconManager.EXTRA_START_SURFACE)
+        if (!fromExtra.isNullOrBlank()) return fromExtra.trim().lowercase()
+        val fromMeta = intent?.component?.let { cmp ->
+            runCatching {
+                packageManager.getActivityInfo(cmp, PackageManager.GET_META_DATA)
+                    .metaData?.getString(AliasIconManager.EXTRA_START_SURFACE)
+            }.getOrNull()
+        }
+        if (!fromMeta.isNullOrBlank()) return fromMeta.trim().lowercase()
+        return VirtualAppRegistry.CORE_SETTINGS
     }
 
-    private fun applyTaskDescription(meta: VirtualAppMeta) {
+    private fun applyTaskDescription(rawId: String) {
+        val manifest = VirtualAppRegistry.findById(rawId)
+        val label = when (rawId.lowercase()) {
+            "pc-remote", "pc_remote", "pcremote", "windows-remote", "windows_remote" -> "PC Remote"
+            "notification_blocker", "notif_blocker" -> "Notification Blocker"
+            "private_dns", "privatedns", "dns" -> "Private DNS"
+            "issue_reporter", "diagnostics" -> "Issue Reporter"
+            "nexscore" -> "NexScore"
+            else -> manifest?.title ?: getString(R.string.app_name)
+        }
+        val iconRes = AliasIconManager.iconResFor(rawId)
+        val accentColor = manifest?.accentColorArgb ?: 0xFF0F172A.toInt()
         runCatching {
-            val taskDesc = if (Build.VERSION.SDK_INT >= 33) {
-                ActivityManager.TaskDescription.Builder()
-                    .setLabel(meta.label)
-                    .setIcon(meta.iconRes)
-                    .setPrimaryColor(meta.accentColor)
-                    .build()
-            } else {
-                val bmp = BitmapFactory.decodeResource(resources, meta.iconRes)
-                @Suppress("DEPRECATION")
-                ActivityManager.TaskDescription(meta.label, bmp, meta.accentColor)
-            }
-            setTaskDescription(taskDesc)
+            setTaskDescription(VirtualAppTaskLauncher.buildTaskDescription(this, label, iconRes, accentColor))
         }.onFailure { FaserfLogger.d("VirtualAppHost", "TaskDescription update skipped: ${it.message}") }
     }
 
+    fun openSubAppInfo() {
+        showSubAppInfo = true
+    }
+
     companion object {
-        const val SCHEME = "faserf-vapp"
-        const val EXTRA_SURFACE = "faserf.vapp.surface"
-        const val EXTRA_SECTION = "faserf.vapp.section"
+        const val SCHEME = VirtualAppTaskLauncher.SCHEME
+        const val EXTRA_SURFACE = VirtualAppTaskLauncher.EXTRA_SURFACE
+        const val EXTRA_SECTION = VirtualAppTaskLauncher.EXTRA_SECTION
 
         /**
-         * Launches any Virtual App surface as its own standalone document task in Android Recents.
+         * Launches any Virtual App surface as its own deduplicated document task in Android Recents.
          */
         fun launch(
             context: Context,
             surfaceId: String,
             sectionId: String? = null,
-        ): Boolean {
-            val normalized = surfaceId.trim().lowercase().ifBlank { return false }
-            val intent = Intent(context, VirtualAppHostActivity::class.java).apply {
-                action = Intent.ACTION_VIEW
-                data = Uri.parse("$SCHEME://$normalized")
-                putExtra(EXTRA_SURFACE, normalized)
-                if (!sectionId.isNullOrBlank()) putExtra(EXTRA_SECTION, sectionId)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            return runCatching {
-                context.startActivity(intent)
-                true
-            }.onFailure {
-                FaserfLogger.w("VirtualAppHost", "Failed launching virtual app $normalized", it)
-            }.getOrDefault(false)
-        }
-    }
-}
+            preferFreeform: Boolean = false,
+        ): Boolean = VirtualAppTaskLauncher.launch(
+            context = context,
+            hostActivityClass = VirtualAppHostActivity::class.java,
+            surfaceId = surfaceId,
+            sectionId = sectionId,
+            preferFreeform = preferFreeform,
+        )
 
-private data class VirtualAppMeta(
-    val label: String,
-    val iconRes: Int,
-    val accentColor: Int,
-) {
-    companion object {
-        fun forSurface(context: Context, rawId: String): VirtualAppMeta = when (rawId.lowercase()) {
-            VirtualAppRegistry.CORE_MUSIC -> VirtualAppMeta("Music", R.drawable.ic_virtual_music, 0xFF064E3B.toInt())
-            VirtualAppRegistry.CORE_SHORTS, "shorts", "shorts_hub", "reels" -> VirtualAppMeta("Shorts", R.drawable.ic_virtual_shorts, 0xFF4C0519.toInt())
-            VirtualAppRegistry.CORE_MEDIA, VirtualAppRegistry.CORE_CINEMA, "media_hub", "mediahub" -> VirtualAppMeta("Media", R.drawable.ic_virtual_cinema, 0xFF1E1B4B.toInt())
-            VirtualAppRegistry.CORE_VIDEO, "video" -> VirtualAppMeta("Media", R.drawable.ic_virtual_cinema, 0xFF1E1B4B.toInt())
-            VirtualAppRegistry.CORE_TV_REMOTE, "remote" -> VirtualAppMeta("Remote", R.drawable.ic_virtual_remote, 0xFF083344.toInt())
-            "pc-remote", "pc_remote", "pcremote", "windows-remote", "windows_remote" -> VirtualAppMeta("PC Remote", R.drawable.ic_virtual_remote, 0xFF0C4A6E.toInt())
-            VirtualAppRegistry.CORE_HERMES -> VirtualAppMeta("Hermes", R.drawable.ic_virtual_hermes, 0xFF1E3A8A.toInt())
-            "store", "plugin_store" -> VirtualAppMeta("Store", R.drawable.ic_virtual_store, 0xFF172554.toInt())
-            "plugins", "integrations" -> VirtualAppMeta("Plugins", R.drawable.ic_virtual_integrations, 0xFF115E59.toInt())
-            "streaming_hub", "streaming" -> VirtualAppMeta("Media", R.drawable.ic_virtual_cinema, 0xFF1E1B4B.toInt())
-            "messaging_hub", "messaging", "messages" -> VirtualAppMeta("Messages", R.drawable.ic_virtual_messaging, 0xFF0C4A6E.toInt())
-            "google_home", "googlehome" -> VirtualAppMeta("Google Home", R.drawable.ic_virtual_google_home, 0xFF1E3A8A.toInt())
-            VirtualAppRegistry.CORE_VIRTUAL_ANDROID, "virtual-android", "cloud_android", "cloud-android" ->
-                VirtualAppMeta("Virtual Android", R.drawable.ic_virtual_android, 0xFF1E3A8A.toInt())
-            "agents", "agy", "antigravity", "agy_headless", "coding_fleet" -> VirtualAppMeta("Antigravity", R.drawable.ic_virtual_agents, 0xFF151924.toInt())
-            "notification_blocker", "notif_blocker" -> VirtualAppMeta("Notification Blocker", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
-            "private_dns", "privatedns", "dns" -> VirtualAppMeta("Private DNS", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
-            "issue_reporter", "diagnostics" -> VirtualAppMeta("Issue Reporter", R.drawable.ic_virtual_settings, 0xFF0F172A.toInt())
-            "updates", "fleet_updates" -> VirtualAppMeta("Updates", R.drawable.ic_virtual_updates, 0xFF14532D.toInt())
-            "nexscore" -> VirtualAppMeta("NexScore", R.drawable.ic_virtual_integrations, 0xFF312E81.toInt())
-            else -> VirtualAppMeta(
-                VirtualAppRegistry.findById(rawId)?.title ?: context.getString(R.string.app_name),
-                R.drawable.ic_virtual_hermes,
-                0xFF0F172A.toInt(),
-            )
-        }
-
-        fun overlayForSurface(rawId: String, intent: Intent?): EcosystemOverlay = when (rawId.lowercase()) {
+        private fun overlayForSurface(
+            rawId: String,
+            sectionId: String?,
+            intent: Intent?,
+        ): EcosystemOverlay = when (rawId.lowercase()) {
             VirtualAppRegistry.CORE_MUSIC -> EcosystemOverlay.Music
             VirtualAppRegistry.CORE_SHORTS, "shorts", "shorts_hub", "reels" -> EcosystemOverlay.Shorts()
             VirtualAppRegistry.CORE_MEDIA -> EcosystemOverlay.Media()
@@ -228,8 +258,8 @@ private data class VirtualAppMeta(
             )
             VirtualAppRegistry.CORE_HERMES -> EcosystemOverlay.HermesAgent
             VirtualAppRegistry.CORE_SETTINGS, "central_settings", "launcher_settings" ->
-                EcosystemOverlay.LauncherSettings(intent?.getStringExtra(VirtualAppHostActivity.EXTRA_SECTION))
-            "store", "plugins", "plugin_store" -> EcosystemOverlay.StoreAndPlugins()
+                EcosystemOverlay.LauncherSettings(sectionId ?: intent?.getStringExtra(EXTRA_SECTION))
+            "store", "plugins", "plugin_store", "integrations" -> EcosystemOverlay.StoreAndPlugins()
             "streaming_hub", "streaming" -> EcosystemOverlay.Media(initialTab = "discover")
             "messaging_hub", "messaging", "messages" -> EcosystemOverlay.MessagingHub()
             "google_home", "googlehome" -> EcosystemOverlay.GoogleHome()

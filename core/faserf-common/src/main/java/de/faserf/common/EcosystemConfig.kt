@@ -109,6 +109,7 @@ data class FaserfRuntimeConfig(
     val cinemaIconEnabled: Boolean = true,
     val videoIconEnabled: Boolean = true,
     val shortsIconEnabled: Boolean = false,
+    val tvStandaloneVirtualAppsEnabled: Boolean = true,
     val videoBackendPreference: String = "auto",
     val videoSettingsJson: String = "{}",
     val shortsSettingsJson: String = "{}",

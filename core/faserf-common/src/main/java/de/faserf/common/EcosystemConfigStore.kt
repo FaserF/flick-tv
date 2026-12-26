@@ -160,6 +160,7 @@ class EcosystemConfigStore(context: Context) {
         cinemaIconEnabled = prefs.getBoolean("cinema_icon_enabled", true),
         videoIconEnabled = prefs.getBoolean("video_icon_enabled", true),
         shortsIconEnabled = prefs.getBoolean("shorts_icon_enabled", false),
+        tvStandaloneVirtualAppsEnabled = prefs.getBoolean("tv_standalone_virtual_apps_enabled", true),
         videoBackendPreference = prefs.getString("video_backend_preference", "auto").orEmpty().ifBlank { "auto" },
         videoSettingsJson = prefs.getString("video_settings_json", "{}").orEmpty().ifBlank { "{}" },
         shortsSettingsJson = prefs.getString("shorts_settings_json", "{}").orEmpty().ifBlank { "{}" },
@@ -333,6 +334,7 @@ class EcosystemConfigStore(context: Context) {
             .putBoolean("cinema_icon_enabled", next.cinemaIconEnabled)
             .putBoolean("video_icon_enabled", next.videoIconEnabled)
             .putBoolean("shorts_icon_enabled", next.shortsIconEnabled)
+            .putBoolean("tv_standalone_virtual_apps_enabled", next.tvStandaloneVirtualAppsEnabled)
             .putString("video_backend_preference", next.videoBackendPreference.ifBlank { "auto" })
             .putString("video_settings_json", next.videoSettingsJson.ifBlank { "{}" })
             .putString("shorts_settings_json", next.shortsSettingsJson.ifBlank { "{}" })

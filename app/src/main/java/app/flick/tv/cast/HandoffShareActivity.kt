@@ -11,6 +11,7 @@ import app.flick.tv.MainActivity
 import de.faserf.cast.handoff.HandoffContentKind
 import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.common.FaserfLogger
+import de.faserf.ecosystem.platform.Android18PlatformCompat
 import java.io.File
 import java.net.URI
 import kotlinx.coroutines.CoroutineScope
@@ -105,6 +106,9 @@ class HandoffShareActivity : Activity() {
             val mime = incoming?.type ?: "application/octet-stream"
             CoroutineScope(Dispatchers.IO).launch {
                 val uri = uris.first()
+                if (incoming != null) {
+                    Android18PlatformCompat.attachExplicitUriGrant(incoming, uri, allowWrite = false)
+                }
                 val payload = uploadUriAsDrop(uri, mime, app)
                     ?: HandoffShareParser.parseSharedText(uri.toString(), subject)
                 coordinator.openPicker(payload, titleOverride = "FaserF Drop")
