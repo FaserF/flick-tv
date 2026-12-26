@@ -273,9 +273,20 @@ class DesktopRemoteAgentIntegrationTest {
             val pingFrame = RemoteCompanionBridge.buildWsTextFrame("""{"type":"ping"}""")
             socket.getOutputStream().write(pingFrame)
             socket.getOutputStream().flush()
-            val reply = RemoteCompanionBridge.readWsTextFrame(socket.getInputStream())
-            assertNotNull(reply)
-            assertEquals("pong", JSONObject(reply!!).getString("type"))
+            var pongReceived = false
+            repeat(3) {
+                if (!pongReceived) {
+                    val reply = RemoteCompanionBridge.readWsTextFrame(socket.getInputStream())
+                    assertNotNull(reply)
+                    val type = JSONObject(reply!!).getString("type")
+                    if (type == "pong") {
+                        pongReceived = true
+                    } else {
+                        assertEquals("frame", type)
+                    }
+                }
+            }
+            assertTrue("Expected pong reply after ping", pongReceived)
         }
     }
 

@@ -52,6 +52,12 @@ object BuiltinPluginConfigMappings {
     const val SLUG_OMNIDESK_PERIPHERALS = "omnidesk-peripherals"
     const val SLUG_SWITCHCRAFT = "switchcraft"
     const val SLUG_NEXSCORE = "nexscore"
+    const val SLUG_SOURCE_ANDROID_OS = "source-android-os"
+    const val SLUG_SOURCE_WINDOWS_OS = "source-windows-os"
+    const val SLUG_SOURCE_REDROID = "source-redroid"
+    const val SLUG_SOURCE_HA_NOTIFICATIONS = "source-ha-notifications"
+    const val SLUG_SOURCE_WELLBEING = "source-wellbeing"
+    const val SLUG_SOURCE_SYSTEM_LIVE = "source-system-live"
     const val SLUG_HA_MYDEALZ_DEALS = "ha-mydealz-deals"
     const val SLUG_HA_FOODSHARING_ALERTS = "ha-foodsharing-alerts"
     const val SLUG_HA_MAIL_HUB_NOTIFY = "ha-mail-hub-notify"
@@ -115,11 +121,20 @@ object BuiltinPluginConfigMappings {
         OfficialPluginFallback(SLUG_SOUNDSCAPES, "Soundscapes", PluginKind.SYSTEM_FEATURE, "wellbeing"),
         OfficialPluginFallback(SLUG_CAST_HANDOFF, "Cast & Handoff", PluginKind.SYSTEM_FEATURE, "connectivity"),
         OfficialPluginFallback(SLUG_NOTIFICATION_BLOCKER, "Notification Blocker", PluginKind.SYSTEM_FEATURE, "wellbeing", listOf(PluginPlatform.ANDROID_PHONE)),
-        OfficialPluginFallback(SLUG_NOTIFICATION_ASSISTANT, "Notification Assistant", PluginKind.AUTONOMOUS_ASSISTANT, "ai", TV_PHONE_WIN),
         OfficialPluginFallback(SLUG_KIDS_PROFILES, "Kids Profiles", PluginKind.SYSTEM_FEATURE, "system", TV_PHONE),
         OfficialPluginFallback(SLUG_OMNIDESK_PERIPHERALS, "OmniDesk & Peripherals", PluginKind.SYSTEM_FEATURE, "peripherals", WIN_WEB, virtualAppId = "omnidesk"),
         OfficialPluginFallback(SLUG_SWITCHCRAFT, "SwitchCraft", PluginKind.VIRTUAL_APP, "packaging", WIN_WEB, virtualAppId = "switchcraft"),
         OfficialPluginFallback(SLUG_NEXSCORE, "NexScore", PluginKind.VIRTUAL_APP, "games", virtualAppId = "nexscore"),
+        OfficialPluginFallback(SLUG_SOURCE_ANDROID_OS, "Android OS Notifications", PluginKind.NOTIFICATION_SOURCE, "system", TV_PHONE),
+        OfficialPluginFallback(SLUG_SOURCE_WINDOWS_OS, "Windows OS Notifications", PluginKind.NOTIFICATION_SOURCE, "system", WIN_WEB),
+        OfficialPluginFallback(SLUG_SOURCE_REDROID, "Redroid Virtual Notifications", PluginKind.NOTIFICATION_SOURCE, "cloud"),
+        OfficialPluginFallback(SLUG_SOURCE_HA_NOTIFICATIONS, "Home Assistant Notifications", PluginKind.NOTIFICATION_SOURCE, "smart_home"),
+        OfficialPluginFallback(SLUG_SOURCE_WELLBEING, "Wellbeing & Eye Care Reminders", PluginKind.NOTIFICATION_SOURCE, "wellbeing"),
+        OfficialPluginFallback(SLUG_SOURCE_SYSTEM_LIVE, "System & Live Updates", PluginKind.NOTIFICATION_SOURCE, "system"),
+        OfficialPluginFallback(SLUG_HA_MYDEALZ_DEALS, "MyDealz Deals", PluginKind.NOTIFICATION_SOURCE, "deals"),
+        OfficialPluginFallback(SLUG_HA_FOODSHARING_ALERTS, "Foodsharing Alerts", PluginKind.NOTIFICATION_SOURCE, "community"),
+        OfficialPluginFallback(SLUG_HA_MAIL_HUB_NOTIFY, "Mail Hub Notifications", PluginKind.NOTIFICATION_SOURCE, "communications"),
+        OfficialPluginFallback(SLUG_HA_KADERMANAGER_EVENTS, "KaderManager Events", PluginKind.NOTIFICATION_SOURCE, "sports"),
         OfficialPluginFallback(SLUG_UPDATE_LAUNCHER_OTA, "Launcher OTA Updates", PluginKind.UPDATE_SOURCE, "system_play"),
         OfficialPluginFallback(SLUG_UPDATE_ANDROID_SYSTEM, "Android OS & Stores", PluginKind.UPDATE_SOURCE, "system_play", TV_PHONE),
         OfficialPluginFallback(SLUG_UPDATE_LAUNCHER_PLUGINS, "Launcher & Audio Plugins", PluginKind.UPDATE_SOURCE, "plugins"),
@@ -130,7 +145,7 @@ object BuiltinPluginConfigMappings {
 
     val ALL_OFFICIAL_SLUGS: Set<String> = ALL_OFFICIAL_PLUGINS.map { it.slug }.toSet()
 
-    /** Opt-in Home Assistant notification source plugins (kept separate until registered in repository.json). */
+    /** Opt-in Home Assistant notification source plugins (also registered in [ALL_OFFICIAL_PLUGINS]). */
     val NOTIFICATION_SOURCE_PLUGINS: List<OfficialPluginFallback> = listOf(
         OfficialPluginFallback(SLUG_HA_MYDEALZ_DEALS, "HA Mydealz Deals", PluginKind.NOTIFICATION_SOURCE, "notifications", TV_PHONE_WIN),
         OfficialPluginFallback(SLUG_HA_FOODSHARING_ALERTS, "HA Foodsharing Alerts", PluginKind.NOTIFICATION_SOURCE, "notifications", TV_PHONE_WIN),

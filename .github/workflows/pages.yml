@@ -36,7 +36,7 @@ jobs:
       deploy_target: "github-pages"
       config_path: ".website.yml"
       live_url: "https://faserf.github.io/smarthome-launcher/"
-      template_ref: "v11"
+      template_ref: "v11.3.0"
       node_version: "24"
     # Inherits LEGAL_IMPRESSUM_ADDRESS and other repository secrets
     secrets: inherit
