@@ -55,7 +55,8 @@ class AtAGlanceIntelligenceEngineTest {
         assertEquals(AtAGlanceCardKind.CALENDAR_URGENT, cards[0].kind)
         assertEquals(AtAGlanceCardKind.LIVE_UPDATE, cards[1].kind)
         assertEquals(AtAGlanceCardKind.DATE_WEATHER, cards[2].kind)
-        assertTrue(cards[2].subtitle.contains("1 light on"))
+        assertTrue(cards[2].subtitle.contains("Flight boarding"))
+        assertTrue(cards[2].chips.any { it.label.contains("1 light on") })
     }
 
     @Test

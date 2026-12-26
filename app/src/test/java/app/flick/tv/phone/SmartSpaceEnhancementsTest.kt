@@ -57,7 +57,7 @@ class SmartSpaceEnhancementsTest {
     @Test
     fun smartAnchorIconKey_neverBlankAcrossStates() {
         assertEquals("weather", SmartSpaceSignalsBridge.smartAnchorIconKey(true, 12, false, 0))
-        assertEquals("airplane", SmartSpaceSignalsBridge.smartAnchorIconKey(false, 12, true, 4))
+        assertEquals("home", SmartSpaceSignalsBridge.smartAnchorIconKey(false, 12, true, 4))
         assertEquals("morning", SmartSpaceSignalsBridge.smartAnchorIconKey(false, 8, false, 0))
         assertEquals("night", SmartSpaceSignalsBridge.smartAnchorIconKey(false, 22, false, 0))
         assertEquals("home", SmartSpaceSignalsBridge.smartAnchorIconKey(false, 15, false, 2))
@@ -90,8 +90,8 @@ class SmartSpaceEnhancementsTest {
         assertTrue(cards.any { it.id == "anchor_date" })
         assertFalse(cards.any { it.id == "low_battery" })
         val anchor = cards.first { it.id == "anchor_date" }
-        assertTrue(anchor.subtitle.contains("Good evening"))
-        assertTrue(anchor.subtitle.contains("4 lights on"))
+        assertFalse(anchor.subtitle.contains("4 lights on"))
+        assertTrue(anchor.chips.any { it.label == "27%" })
         assertTrue(anchor.chips.isNotEmpty())
         assertTrue(cards.any { it.id == "unread_messages" && it.headline.contains("WhatsApp") })
     }

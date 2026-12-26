@@ -90,7 +90,6 @@ object SmartSpaceSignalsBridge {
         lightsOnCount: Int,
     ): String = when {
         hasWeather -> "weather"
-        airplaneMode -> "airplane"
         hourOfDay in 5..10 -> "morning"
         hourOfDay in 21..23 || hourOfDay in 0..4 -> "night"
         lightsOnCount > 0 -> "home"
@@ -100,7 +99,7 @@ object SmartSpaceSignalsBridge {
     fun buildInlineChips(
         input: AtAGlanceInput,
         german: Boolean,
-        maxChips: Int = 4,
+        maxChips: Int = 3,
     ): List<SmartSpaceTelemetryChip> {
         val cap = maxChips.coerceIn(0, 6)
         if (cap == 0) return emptyList()
@@ -114,6 +113,15 @@ object SmartSpaceSignalsBridge {
                 label = SmartSpaceCopy.airplaneMode(german),
                 iconKey = "airplane",
                 action = SmartSpaceChipAction.OPEN_AIRPLANE,
+                isWarning = false,
+            )
+        }
+        if (deviceEnabled && input.dndActive) {
+            chips += SmartSpaceTelemetryChip(
+                id = "chip_dnd",
+                label = if (german) "Ruhe" else "DND",
+                iconKey = "night",
+                action = SmartSpaceChipAction.OPEN_NOTIFICATIONS,
                 isWarning = false,
             )
         }

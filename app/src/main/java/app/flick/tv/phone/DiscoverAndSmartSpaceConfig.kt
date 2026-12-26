@@ -205,7 +205,7 @@ data class DiscoverConfig(
 
 @Immutable
 data class SmartSpaceConfig(
-    val surfaceStyle: SmartSpaceSurfaceStyle = SmartSpaceSurfaceStyle.RICH_SMART_CARD,
+    val surfaceStyle: SmartSpaceSurfaceStyle = SmartSpaceSurfaceStyle.ADAPTIVE_BORDERLESS,
     val alignment: SmartSpaceAlignment = SmartSpaceAlignment.START,
     val fontScale: Float = 1.0f,
     val maxCards: Int = 5,

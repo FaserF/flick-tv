@@ -291,29 +291,41 @@ object AtAGlanceIntelligenceEngine {
             }
         }
 
-        // 9. Date / Weather Anchor (always present, integrates quiet inline Smart Home telemetry)
-        val smartHomeChip = buildList {
-            if (input.lightsOnCount > 0) add(SmartSpaceCopy.lightsOn(input.lightsOnCount, de))
-            if (input.climateTempLabel.isNotBlank()) add(input.climateTempLabel)
-            input.pvWatts?.takeIf { it > 50 }?.let { add("☀ ${it}W") }
-            input.powerWatts?.takeIf { it > 0 }?.let { add("$it W") }
-        }.takeIf { input.haConfigured && input.showSmartHomeInlineChip && enabled(SmartSpaceProviderId.SMART_HOME) && it.isNotEmpty() }
-            ?.joinToString(" · ").orEmpty()
-
         val hasWeather = input.weatherTempLabel.isNotBlank() && enabled(SmartSpaceProviderId.WEATHER)
+        val anchorChips = SmartSpaceSignalsBridge.buildInlineChips(input, de, maxChips = 3)
+        val chipLabelsLower = anchorChips.map { it.label.trim().lowercase() }.toSet()
         val anchorSub = buildList {
-            if (hasWeather) {
-                add(input.weatherTempLabel)
-                if (input.weatherConditionLabel.isNotBlank()) add(input.weatherConditionLabel)
-                if (input.weatherHighLowLabel.isNotBlank()) add(input.weatherHighLowLabel)
-            } else {
-                add(SmartSpaceSignalsBridge.timeOfDayGreeting(input.hourOfDay, de))
+            when {
+                hasWeather -> {
+                    add(input.weatherTempLabel)
+                    if (input.weatherConditionLabel.isNotBlank()) add(input.weatherConditionLabel)
+                    if (input.weatherHighLowLabel.isNotBlank()) add(input.weatherHighLowLabel)
+                }
+                enabled(SmartSpaceProviderId.CALENDAR_ALARM) && input.calendarTitle.isNotBlank() -> {
+                    add(input.calendarTitle.trim())
+                }
+                enabled(SmartSpaceProviderId.CALENDAR_ALARM) && input.nextAlarmLabel.isNotBlank() -> {
+                    add(if (de) "Wecker ${input.nextAlarmLabel}" else "Alarm ${input.nextAlarmLabel}")
+                }
+                enabled(SmartSpaceProviderId.DEVICE_SYSTEM) && input.isCharging && input.batteryPct in 1..100 -> {
+                    val eta = if (input.chargeEtaMin > 0) " · ${input.chargeEtaMin}m" else ""
+                    add("${input.batteryPct}%$eta")
+                }
+                enabled(SmartSpaceProviderId.DEVICE_SYSTEM) && input.batteryPct in 1..100 -> {
+                    add("${input.batteryPct}%")
+                }
+                else -> {
+                    add(SmartSpaceSignalsBridge.timeOfDayGreeting(input.hourOfDay, de))
+                }
             }
-            if (smartHomeChip.isNotBlank()) add(smartHomeChip)
-            if (input.dndActive && enabled(SmartSpaceProviderId.DEVICE_SYSTEM)) add(SmartSpaceCopy.dndActive(de))
-        }.joinToString(" · ")
+            if (input.haConfigured && input.showSmartHomeInlineChip && enabled(SmartSpaceProviderId.SMART_HOME)) {
+                if (input.climateTempLabel.isNotBlank() && input.climateTempLabel.trim().lowercase() !in chipLabelsLower) {
+                    add(input.climateTempLabel)
+                }
+            }
+        }.filter { part -> part.isNotBlank() && part.trim().lowercase() !in chipLabelsLower }
+            .joinToString(" · ")
 
-        val anchorChips = SmartSpaceSignalsBridge.buildInlineChips(input, de, maxChips = 4)
         val anchorIconKey = SmartSpaceSignalsBridge.smartAnchorIconKey(
             hasWeather = hasWeather,
             hourOfDay = input.hourOfDay,

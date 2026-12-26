@@ -380,6 +380,7 @@ fun PhoneAtAGlanceHeader(
                     surfaceStyle = smartCfg.surfaceStyle, alignment = smartCfg.alignment, fontScale = smartCfg.fontScale,
                     palette = palette, onClick = { onCardTap(card) },
                     onLongClick = { overviewCustomize = true; showOverview = true },
+                    onChipClick = onChipTap,
                 )
             }
         }
@@ -424,6 +425,7 @@ private fun SmartSpaceCardSurface(
     card: AtAGlanceCard, weather: WeatherReading?, clockStyle: PhoneClockStyle, timeLabel: String,
     surfaceStyle: SmartSpaceSurfaceStyle, alignment: SmartSpaceAlignment, fontScale: Float,
     palette: SmartSpacePalette, onClick: () -> Unit, onLongClick: () -> Unit,
+    onChipClick: (SmartSpaceTelemetryChip) -> Unit,
 ) {
     val isCentered = alignment == SmartSpaceAlignment.CENTER
     val hAlign = if (isCentered) Alignment.CenterHorizontally else Alignment.Start
@@ -451,7 +453,7 @@ private fun SmartSpaceCardSurface(
     }
     val inner: @Composable () -> Unit = {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = if (surfaceStyle == SmartSpaceSurfaceStyle.ADAPTIVE_BORDERLESS) 4.dp else 14.dp, vertical = if (surfaceStyle == SmartSpaceSurfaceStyle.ULTRA_COMPACT) 4.dp else 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = if (surfaceStyle == SmartSpaceSurfaceStyle.ADAPTIVE_BORDERLESS) 8.dp else 14.dp, vertical = if (surfaceStyle == SmartSpaceSurfaceStyle.ULTRA_COMPACT) 4.dp else 6.dp),
             horizontalAlignment = hAlign,
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
@@ -467,6 +469,30 @@ private fun SmartSpaceCardSurface(
                     }
                     if (card.actionLabel.isNotBlank()) {
                         Text(card.actionLabel, color = palette.chipFg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.clip(LauncherShapeTokens.Pill).background(palette.chipBg).clickable { card.secondaryPendingIntent?.let { runCatching { it.send() } } ?: onClick() }.padding(horizontal = 8.dp, vertical = 2.dp))
+                    }
+                }
+            }
+            if (card.chips.isNotEmpty() && surfaceStyle != SmartSpaceSurfaceStyle.ULTRA_COMPACT) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    card.chips.take(3).forEach { chip ->
+                        Text(
+                            text = chip.label,
+                            color = palette.primaryText.copy(alpha = 0.92f),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .clip(LauncherShapeTokens.Pill)
+                                .background(if (palette.useDarkText) Color(0xFF0F172A).copy(alpha = 0.12f) else Color(0xFF0B1120).copy(alpha = 0.42f))
+                                .border(0.75.dp, if (palette.useDarkText) Color(0xFF0F172A).copy(alpha = 0.16f) else Color.White.copy(alpha = 0.16f), LauncherShapeTokens.Pill)
+                                .clickable { onChipClick(chip) }
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
                     }
                 }
             }

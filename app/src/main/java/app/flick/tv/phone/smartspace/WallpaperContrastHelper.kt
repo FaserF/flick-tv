@@ -102,14 +102,14 @@ fun rememberSmartSpacePalette(surfaceStyle: SmartSpaceSurfaceStyle): SmartSpaceP
             )
             SmartSpaceSurfaceStyle.RICH_SMART_CARD -> SmartSpacePalette(
                 useDarkText = false,
-                primaryText = cs.onSurface,
-                secondaryText = cs.onSurfaceVariant,
+                primaryText = Color.White,
+                secondaryText = Color.White.copy(alpha = 0.80f),
                 iconTint = cs.primary,
                 urgentTint = Color(0xFFFB923C),
-                chipBg = cs.primaryContainer,
-                chipFg = cs.onPrimaryContainer,
-                containerColor = cs.surfaceContainerHigh.copy(alpha = 0.88f),
-                borderColor = cs.outlineVariant.copy(alpha = 0.34f),
+                chipBg = Color.White.copy(alpha = 0.14f),
+                chipFg = Color.White,
+                containerColor = Color(0xFF0E1525).copy(alpha = 0.44f),
+                borderColor = Color.White.copy(alpha = 0.14f),
                 textShadow = null,
             )
         }

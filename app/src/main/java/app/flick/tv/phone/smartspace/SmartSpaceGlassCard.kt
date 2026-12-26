@@ -126,7 +126,7 @@ internal fun SmartSpaceGlassCard(
         shape = cardShape,
         color = glassBg,
         border = BorderStroke(1.dp, borderColor),
-        shadowElevation = 6.dp,
+        shadowElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier
@@ -163,7 +163,7 @@ internal fun SmartSpaceGlassCard(
                         Text(
                             text = text,
                             color = palette.primaryText,
-                            fontSize = (18.5f * fontScale).sp,
+                            fontSize = (18.0f * fontScale).sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
