@@ -103,6 +103,7 @@ class EyeCareEcosystemCoordinator(
             authTokenProvider = { ecosystem.configStore.current.hermesToken },
             persistJson = { json -> prefs.edit().putString(KEY_WELLBEING_STATE, json).apply() },
             loadJson = { prefs.getString(KEY_WELLBEING_STATE, null) },
+            isTv = isTv,
         )
     }
 
@@ -139,6 +140,8 @@ class EyeCareEcosystemCoordinator(
     }
     private var lastWellbeingTickMs: Long = 0L
     private var lastAnyBreakPromptMs: Long = 0L
+    private var screenOffSinceMs: Long = 0L
+    private var activeSessionStartedMs: Long = 0L
     private var loopJob: Job? = null
     private var lastEnrichmentSyncMs: Long = 0L
     private var lastInsightFlushMs: Long = 0L
@@ -146,12 +149,18 @@ class EyeCareEcosystemCoordinator(
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
+            val nowMs = System.currentTimeMillis()
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> scope.launch {
-                    biasController.restore("screen_off")
-                    runTick()
+                    screenOffSinceMs = nowMs; lastWellbeingTickMs = 0L
+                    biasController.restore("screen_off"); runTick()
                 }
-                Intent.ACTION_SCREEN_ON -> scope.launch { runTick() }
+                Intent.ACTION_SCREEN_ON -> scope.launch {
+                    if (screenOffSinceMs == 0L || nowMs - screenOffSinceMs >= WellbeingReminderSync.IDLE_RESET_MS) {
+                        wellbeingSync.resetActiveSession(nowMs); activeSessionStartedMs = nowMs
+                    }
+                    screenOffSinceMs = 0L; lastWellbeingTickMs = nowMs; runTick()
+                }
             }
         }
     }
@@ -239,21 +248,30 @@ class EyeCareEcosystemCoordinator(
         return evaluated
     }
 
-    private suspend fun runTick() {
-        val tuning = ecosystem.tuning.current
-        val interactive = power?.isInteractive != false
-        val state = evaluateAndApplyFilter()
+    private fun canPromptNow(nowMs: Long, sessionMin: Int, graceElapsed: Boolean): Boolean =
+        graceElapsed &&
+            !breakPresenter.hasActiveOverlay &&
+            (lastAnyBreakPromptMs == 0L || nowMs - lastAnyBreakPromptMs >= MIN_GLOBAL_PROMPT_GAP_MS) &&
+            (!isTv || sessionMin >= 20)
 
+    private suspend fun runTick() {
+        val tuning = ecosystem.tuning.current; val interactive = power?.isInteractive != false
+        val state = evaluateAndApplyFilter(); val nowMs = System.currentTimeMillis()
         if (!interactive) {
-            tracker.tick(
-                MindfulTickInput(System.currentTimeMillis(), LocalDate.now().toString(), isInteractive = false),
-                breakRemindersEnabled = false,
-                dot202020Enabled = false,
-            )
+            if (screenOffSinceMs == 0L) screenOffSinceMs = nowMs
+            lastWellbeingTickMs = 0L
+            if (nowMs - screenOffSinceMs >= WellbeingReminderSync.IDLE_RESET_MS) wellbeingSync.resetActiveSession(nowMs)
+            tracker.tick(MindfulTickInput(nowMs, LocalDate.now().toString(), isInteractive = false), false, false)
             return
         }
-
-        val nowMs = System.currentTimeMillis()
+        if (screenOffSinceMs > 0L) {
+            if (nowMs - screenOffSinceMs >= WellbeingReminderSync.IDLE_RESET_MS) {
+                wellbeingSync.resetActiveSession(nowMs); activeSessionStartedMs = nowMs
+            }
+            screenOffSinceMs = 0L; lastWellbeingTickMs = nowMs
+        }
+        if (activeSessionStartedMs == 0L) activeSessionStartedMs = nowMs
+        val graceElapsed = nowMs - activeSessionStartedMs >= if (isTv) TV_POST_WAKE_GRACE_MS else PHONE_POST_WAKE_GRACE_MS
         val zdt = Instant.ofEpochMilli(nowMs).atZone(ZoneId.systemDefault())
         val usage = if (tuning.eyeCareBreakReminders || tuning.pgvectorEnrichmentEnabled || (isTv && tuning.eyeCareEnabled)) {
             usageMonitor.sample(nowMs, appContext.packageName)
@@ -284,33 +302,25 @@ class EyeCareEcosystemCoordinator(
             distiller.recordWellnessFeedback("break_accepted", res.sessionMinutes, zdt.dayOfWeek.value - 1, zdt.hour)
         }
         if (res.pulse202020Dot) edgeDot.pulse()
-        val canPromptNow = !breakPresenter.hasActiveOverlay && (lastAnyBreakPromptMs == 0L || nowMs - lastAnyBreakPromptMs >= MIN_GLOBAL_PROMPT_GAP_MS)
-        if (canPromptNow && res.reminder != null) {
-            lastAnyBreakPromptMs = nowMs
-            showBreakOverlay(res.reminder!!)
+        if (canPromptNow(nowMs, res.sessionMinutes, graceElapsed) && res.reminder != null) {
+            lastAnyBreakPromptMs = nowMs; showBreakOverlay(res.reminder!!)
         }
         if (tuning.eyeCareEnabled && tuning.eyeCareBreakReminders) {
             if (lastWellbeingTickMs == 0L) lastWellbeingTickMs = nowMs
-            val deltaMin = ((nowMs - lastWellbeingTickMs) / 60_000L).toInt()
+            // Clamp per-tick delta so standby/offline wall-clock gaps can never jump elapsed time.
+            val deltaMin = ((nowMs - lastWellbeingTickMs) / 60_000L).toInt().coerceIn(0, 2)
             if (deltaMin > 0) {
-                lastWellbeingTickMs += deltaMin * 60_000L
+                lastWellbeingTickMs = nowMs
                 val suppression = PresenceSuppression(
                     cinema = state.cinemaPaused || (isTv && usage?.suppressedByContext == true),
                     quietHours = zdt.hour >= 23 || zdt.hour < 6,
                 )
                 val dueEnvs = wellbeingSync.evaluateTick(
-                    deltaMinutes = deltaMin,
-                    nowMs = nowMs,
-                    suppression = suppression,
+                    deltaMinutes = deltaMin, nowMs = nowMs, suppression = suppression,
                     isGerman = Locale.getDefault().language.equals("de", ignoreCase = true),
-                    canTrigger = {
-                        !breakPresenter.hasActiveOverlay && (lastAnyBreakPromptMs == 0L || nowMs - lastAnyBreakPromptMs >= MIN_GLOBAL_PROMPT_GAP_MS)
-                    },
+                    canTrigger = { canPromptNow(nowMs, res.sessionMinutes, graceElapsed) },
                 )
-                dueEnvs.firstOrNull()?.let { env ->
-                    lastAnyBreakPromptMs = nowMs
-                    showBreakOverlay(env)
-                }
+                dueEnvs.firstOrNull()?.let { env -> lastAnyBreakPromptMs = nowMs; showBreakOverlay(env) }
             }
         }
 
@@ -480,6 +490,8 @@ class EyeCareEcosystemCoordinator(
         private const val KEY_WELLBEING_STATE = "wellbeing_state_json"
         private const val KEY_ENRICHMENT = "enrichment_profile_json"
         private const val TICK_INTERVAL_MS = 30_000L
+        private const val TV_POST_WAKE_GRACE_MS = 20L * 60_000L
+        private const val PHONE_POST_WAKE_GRACE_MS = 10L * 60_000L
         private const val MIN_GLOBAL_PROMPT_GAP_MS = 15L * 60_000L
         private const val FLUSH_INTERVAL_MS = 15L * 60_000L
         private const val ENRICHMENT_SYNC_INTERVAL_MS = 4L * 3_600_000L

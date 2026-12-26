@@ -20,14 +20,14 @@ class WellbeingReminderSyncTest {
         )
 
         val nowMs = 1_000_000L
-        val due = sync1.evaluateTick(deltaMinutes = 55, nowMs = nowMs, suppression = PresenceSuppression(), isGerman = true)
+        val due = sync1.evaluateTick(deltaMinutes = 65, nowMs = nowMs, suppression = PresenceSuppression(), isGerman = true)
         assertEquals(1, due.size)
         assertEquals("wellbeing_stand_up", due.first().id)
 
         sync1.acknowledge(WellbeingKind.STAND_UP, minCooldownMinutes = 30, nowMs = nowMs)
         sync1.snooze(WellbeingKind.EYE_CARE_20_20_20, snoozeMinutes = 5, nowMs = nowMs)
 
-        // Recreate instance simulating process restart
+        // Recreate instance simulating process restart (within active session)
         val sync2 = WellbeingReminderSync(
             baseUrlProvider = { "" },
             authTokenProvider = { "" },
@@ -41,12 +41,38 @@ class WellbeingReminderSyncTest {
 
         // Still suppressed 10 minutes after Hold-to-Dismiss
         val retriggered = sync2.evaluateTick(
-            deltaMinutes = 60,
+            deltaMinutes = 65,
             nowMs = nowMs + 10L * 60_000L,
             suppression = PresenceSuppression(),
             isGerman = true,
         )
         assertTrue(retriggered.none { it.id == "wellbeing_stand_up" })
+    }
+
+    @Test
+    fun tvDefaultsUseLongMovieIntervalsAndDisable202020() {
+        val staleOldTvJson = """
+            {"last_interactive_ms": 1000, "reminders": [
+                {"kind": "eye_care_20_20_20", "enabled": true, "interval_min": 20, "elapsed_min": 32},
+                {"kind": "stand_up", "enabled": true, "interval_min": 50, "elapsed_min": 40},
+                {"kind": "hydration_stretch", "enabled": true, "interval_min": 75, "elapsed_min": 35}
+            ]}
+        """.trimIndent()
+        val tvSync = WellbeingReminderSync(
+            baseUrlProvider = { "" },
+            authTokenProvider = { "" },
+            loadJson = { staleOldTvJson },
+            isTv = true,
+        )
+        val snap = tvSync.snapshotJson().getJSONArray("reminders")
+        val byKind = (0 until snap.length()).map(snap::getJSONObject).associateBy { it.getString("kind") }
+        // Stale elapsed_min reset after standby AND migrated to TV-friendly intervals
+        assertEquals(false, byKind.getValue("eye_care_20_20_20").getBoolean("enabled"))
+        assertEquals(0, byKind.getValue("eye_care_20_20_20").getInt("elapsed_min"))
+        assertEquals(120, byKind.getValue("stand_up").getInt("interval_min"))
+        assertEquals(0, byKind.getValue("stand_up").getInt("elapsed_min"))
+        assertEquals(120, byKind.getValue("hydration_stretch").getInt("interval_min"))
+        assertEquals(0, byKind.getValue("hydration_stretch").getInt("elapsed_min"))
     }
 
     @Test
@@ -56,8 +82,8 @@ class WellbeingReminderSyncTest {
             authTokenProvider = { "" },
         )
         val t0 = 2_000_000L
-        // Advance 80 min so all 3 reminders (20m, 50m, 75m) are due simultaneously
-        val firstBatch = sync.evaluateTick(deltaMinutes = 80, nowMs = t0, suppression = PresenceSuppression(), isGerman = true)
+        // Advance 95 min so all 3 phone reminders (45m, 60m, 90m) are due simultaneously
+        val firstBatch = sync.evaluateTick(deltaMinutes = 95, nowMs = t0, suppression = PresenceSuppression(), isGerman = true)
         assertEquals(1, firstBatch.size)
         assertEquals("wellbeing_stand_up", firstBatch.first().id)
 

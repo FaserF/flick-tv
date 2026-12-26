@@ -31,15 +31,44 @@ class WellbeingReminderSync(
         .build(),
     private val persistJson: ((String) -> Unit)? = null,
     private val loadJson: (() -> String?)? = null,
+    private val isTv: Boolean = false,
 ) {
-    private val states = linkedMapOf(
-        WellbeingKind.STAND_UP to WellbeingReminderState(WellbeingKind.STAND_UP),
-        WellbeingKind.EYE_CARE_20_20_20 to WellbeingReminderState(WellbeingKind.EYE_CARE_20_20_20),
-        WellbeingKind.HYDRATION_STRETCH to WellbeingReminderState(WellbeingKind.HYDRATION_STRETCH),
-    )
+    private var lastInteractiveMs: Long = 0L
+
+    private val states = if (isTv) {
+        linkedMapOf(
+            // TV sits across the room: disable 20-20-20 micro-nag and use 2h movie-friendly breaks.
+            WellbeingKind.STAND_UP to WellbeingReminderState(WellbeingKind.STAND_UP, enabled = true, intervalMinutes = 120),
+            WellbeingKind.EYE_CARE_20_20_20 to WellbeingReminderState(WellbeingKind.EYE_CARE_20_20_20, enabled = false, intervalMinutes = 90),
+            WellbeingKind.HYDRATION_STRETCH to WellbeingReminderState(WellbeingKind.HYDRATION_STRETCH, enabled = true, intervalMinutes = 120),
+        )
+    } else {
+        linkedMapOf(
+            // Phone is close-up: gentle 60m stand-up, 45m eye-care, 90m hydration (never nagging at 20m).
+            WellbeingKind.STAND_UP to WellbeingReminderState(WellbeingKind.STAND_UP, enabled = true, intervalMinutes = 60),
+            WellbeingKind.EYE_CARE_20_20_20 to WellbeingReminderState(WellbeingKind.EYE_CARE_20_20_20, enabled = true, intervalMinutes = 45),
+            WellbeingKind.HYDRATION_STRETCH to WellbeingReminderState(WellbeingKind.HYDRATION_STRETCH, enabled = true, intervalMinutes = 90),
+        )
+    }
 
     init {
         loadPersistedState()
+    }
+
+    fun resetActiveSession(nowMs: Long = System.currentTimeMillis()) {
+        synchronized(states) {
+            for ((kind, current) in states.toMap()) {
+                states[kind] = current.copy(elapsedMinutes = 0, lastPromptMs = 0L)
+            }
+            lastInteractiveMs = nowMs
+        }
+        persistState()
+    }
+
+    fun markInteractive(nowMs: Long) {
+        synchronized(states) {
+            lastInteractiveMs = nowMs
+        }
     }
 
     fun evaluateTick(
@@ -53,6 +82,7 @@ class WellbeingReminderSync(
         var changed = false
         var slotUsed = false
         synchronized(states) {
+            lastInteractiveMs = nowMs
             for ((kind, current) in states.toMap()) {
                 val res = WellbeingReminderEngine.evaluateTick(current, deltaMinutes, nowMs, suppression, isGerman)
                 val env = res.triggeredEnvelope
@@ -126,7 +156,9 @@ class WellbeingReminderSync(
                     .put("escalation", st.escalation.toJson()),
             )
         }
-        JSONObject().put("reminders", arr)
+        JSONObject()
+            .put("last_interactive_ms", lastInteractiveMs)
+            .put("reminders", arr)
     }
 
     private fun persistState() {
@@ -137,21 +169,45 @@ class WellbeingReminderSync(
     private fun loadPersistedState() {
         val raw = loadJson?.invoke()?.takeIf(String::isNotBlank) ?: return
         runCatching {
-            val arr = JSONObject(raw).optJSONArray("reminders") ?: return
+            val root = JSONObject(raw)
+            val arr = root.optJSONArray("reminders") ?: return
+            val persistedLastMs = root.optLong("last_interactive_ms", 0L).coerceAtLeast(0L)
+            val nowMs = System.currentTimeMillis()
+            val standbyElapsed = persistedLastMs > 0L && (nowMs - persistedLastMs) >= IDLE_RESET_MS
             synchronized(states) {
+                lastInteractiveMs = if (standbyElapsed) 0L else persistedLastMs
                 for (i in 0 until arr.length()) {
                     val obj = arr.optJSONObject(i) ?: continue
                     val kind = WellbeingKind.fromWire(obj.optString("kind")) ?: continue
                     val base = states[kind] ?: continue
                     val escObj = obj.optJSONObject("escalation")
                     val esc = if (escObj != null) EscalationSpec.fromJson(escObj) else EscalationEngine.initial(kind.defaultPreset)
+                    val savedInterval = obj.optInt("interval_min", base.intervalMinutes).coerceAtLeast(1)
+                    val migratedInterval = if (isTv) {
+                        when (kind) {
+                            WellbeingKind.EYE_CARE_20_20_20 -> if (savedInterval <= 30) 90 else savedInterval
+                            WellbeingKind.STAND_UP, WellbeingKind.HYDRATION_STRETCH -> maxOf(120, savedInterval)
+                            else -> savedInterval
+                        }
+                    } else {
+                        when (kind) {
+                            WellbeingKind.EYE_CARE_20_20_20 -> maxOf(45, savedInterval)
+                            WellbeingKind.STAND_UP -> maxOf(60, savedInterval)
+                            else -> savedInterval
+                        }
+                    }
+                    val migratedEnabled = if (isTv && kind == WellbeingKind.EYE_CARE_20_20_20 && savedInterval <= 30) {
+                        false
+                    } else {
+                        obj.optBoolean("enabled", base.enabled)
+                    }
                     states[kind] = base.copy(
-                        enabled = obj.optBoolean("enabled", base.enabled),
-                        intervalMinutes = obj.optInt("interval_min", base.intervalMinutes).coerceAtLeast(1),
-                        elapsedMinutes = obj.optInt("elapsed_min", 0).coerceAtLeast(0),
+                        enabled = migratedEnabled,
+                        intervalMinutes = migratedInterval,
+                        elapsedMinutes = if (standbyElapsed) 0 else obj.optInt("elapsed_min", 0).coerceAtLeast(0),
                         lastBreakMs = obj.optLong("last_break_ms", 0L).coerceAtLeast(0L),
                         snoozeUntilMs = obj.optLong("snooze_until_ms", 0L).coerceAtLeast(0L),
-                        lastPromptMs = obj.optLong("last_prompt_ms", 0L).coerceAtLeast(0L),
+                        lastPromptMs = if (standbyElapsed) 0L else obj.optLong("last_prompt_ms", 0L).coerceAtLeast(0L),
                         consecutiveDoneCount = obj.optInt("consecutive_done_count", 0).coerceAtLeast(0),
                         cooldownUntilMs = obj.optLong("cooldown_until_ms", 0L).coerceAtLeast(0L),
                         escalation = esc,
@@ -199,5 +255,6 @@ class WellbeingReminderSync(
 
     companion object {
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+        const val IDLE_RESET_MS = 8L * 60_000L
     }
 }

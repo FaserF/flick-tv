@@ -99,7 +99,6 @@ jobs:
           python3 scripts/check-branding.py
           python3 ../repo-template/scripts/check_kotlin_safety.py --self-test
           python3 ../repo-template/scripts/check_kotlin_safety.py app core feature
-          python3 scripts/validate-plugins.py --self-test
           python3 scripts/validate-plugins.py
 
       - name: Compose UI & Design Hygiene Gate

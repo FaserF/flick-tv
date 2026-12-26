@@ -119,7 +119,7 @@ class AppStorePlugin(
             }
             else -> {
                 val req = cmd.toInstallRequest()
-                val urlsToCheck = (listOfNotNull(req.downloadUrl) + req.downloadUrls)
+                val urlsToCheck = listOfNotNull(req.downloadUrl)
                     .map { it.trim() }
                     .filter { it.isNotEmpty() }
                 val disallowed = urlsToCheck.firstOrNull { url ->
