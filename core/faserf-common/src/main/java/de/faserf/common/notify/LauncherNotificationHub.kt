@@ -115,6 +115,34 @@ object LauncherNotificationHub {
         inbox.snoozeTopic(topic, durationMs, origin = origin)
     }
 
+    fun toSmartChannelHubCards(
+        cfg: FaserfRuntimeConfig,
+        excludedTitles: Set<String> = _activeHeroExcludedTitles.value,
+    ): List<SmartFeedCard> {
+        val raw = inbox.snapshot()
+        val clusters = de.faserf.notify.feed.SmartChannelNotificationAggregator.buildClusterCards(raw, maxClusters = 3)
+        return clusters
+            .filterNot { c -> c.title.trim().lowercase() in excludedTitles }
+            .map { c ->
+                SmartFeedCard(
+                    id = c.id,
+                    badge = if (c.metricBadge.isNotBlank()) "${c.eyebrow} · ${c.metricBadge}" else c.eyebrow,
+                    title = c.title,
+                    subtitle = c.subtitle,
+                    actionType = c.actionType.ifBlank { "open_notification_hub" },
+                    target = c.target,
+                    accentHex = c.accentHex,
+                    qrUrl = c.qrUrl,
+                    imageUrl = c.imageUrl,
+                    iconKey = if (c.category == de.faserf.notify.feed.SmartChannelCategory.ALERT) "alert" else "ha",
+                    quickActions = c.actions.take(2).map { act ->
+                        SmartFeedAction(id = act.id, label = act.label, actionType = act.actionType, target = act.target)
+                    },
+                    topic = c.target,
+                )
+            }
+    }
+
     fun toSmartFeedCards(
         cfg: FaserfRuntimeConfig,
         excludedTitles: Set<String> = _activeHeroExcludedTitles.value,

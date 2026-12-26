@@ -61,7 +61,6 @@ internal fun rememberSmartFeedCards(
     var haCards by remember { mutableStateOf<List<SmartFeedCard>>(emptyList()) }
     var aiMusicCard by remember { mutableStateOf<SmartFeedCard?>(null) }
     var hermesHubCard by remember { mutableStateOf<SmartFeedCard?>(null) }
-    var omniTip by remember { mutableStateOf<String?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val inboxItems by de.faserf.common.notify.LauncherNotificationHub.inbox.items.collectAsStateWithLifecycle()
     val heroExcludedTitles by de.faserf.common.notify.LauncherNotificationHub.activeHeroExcludedTitles.collectAsStateWithLifecycle()
@@ -118,19 +117,18 @@ internal fun rememberSmartFeedCards(
                 }
                 val freshHub = SmartFeedEngine.fetchHermesHubTip(ecoCfg, isPhoneMode)
                 if (freshHub != hermesHubCard) hermesHubCard = freshHub
-                val freshOmni = SmartFeedEngine.fetchOmniRouteTip(ecoCfg, isPhoneMode)
-                if (freshOmni != omniTip) omniTip = freshOmni
                 delay(5 * 60 * 1000L)
             }
         }
     }
 
-    return remember(ecoCfg, tuning.ambilightEnabled, tuning.ambilightSegmentEntities, tuning.ambilightWholeEntities, isPhoneMode, installedPackages, haCards, aiMusicCard, hermesHubCard, omniTip, inboxItems, heroExcludedTitles, playerUi?.track?.id, playerUi?.track?.title, playerUi?.track?.artist, playerUi?.track?.artworkUrl, playerUi?.isPlaying, playerUi?.codecBadge) {
+    return remember(ecoCfg, tuning.ambilightEnabled, tuning.ambilightSegmentEntities, tuning.ambilightWholeEntities, isPhoneMode, installedPackages, haCards, aiMusicCard, hermesHubCard, inboxItems, heroExcludedTitles, playerUi?.track?.id, playerUi?.track?.title, playerUi?.track?.artist, playerUi?.track?.artworkUrl, playerUi?.isPlaying, playerUi?.codecBadge) {
         val nowPlayingCard = buildNowPlayingFeedCard(ecoCfg, playerUi)
         val combinedExcluded = buildSet {
             addAll(heroExcludedTitles)
             playerUi?.track?.title?.trim()?.lowercase()?.takeIf(String::isNotEmpty)?.let(::add)
         }
+        val hubClusterCards = de.faserf.common.notify.LauncherNotificationHub.toSmartChannelHubCards(ecoCfg, excludedTitles = combinedExcluded)
         val unifiedInboxCards = de.faserf.common.notify.LauncherNotificationHub.toSmartFeedCards(ecoCfg, excludedTitles = combinedExcluded)
         val base = SmartFeedEngine.buildLocalFeed(
             cfg = ecoCfg,
@@ -140,26 +138,18 @@ internal fun rememberSmartFeedCards(
             ambilightEnabled = tuning.ambilightEnabled,
         )
         val extras = buildList {
+            addAll(hubClusterCards)
             addAll(unifiedInboxCards)
             nowPlayingCard?.let(::add)
             addAll(haCards)
             aiMusicCard?.takeIf { ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubTabEnabled }?.let(::add)
             hermesHubCard?.let(::add)
-            if (!omniTip.isNullOrBlank()) {
-                add(
-                    SmartFeedCard(
-                        id = "omni_tip",
-                        badge = "OMNIROUTE AI",
-                        title = omniTip!!,
-                        subtitle = "Dynamic suggestion for right now",
-                        actionType = "tab_hermes",
-                        accentHex = "#A78BFA",
-                        iconKey = "hermes",
-                    ),
-                )
-            }
         }
-        (extras + base).filterNot { c -> c.id != "media_now_playing" && c.title.trim().lowercase() in heroExcludedTitles }
+        (extras + base)
+            .filterNot { c ->
+                de.faserf.notify.feed.SmartChannelNotificationAggregator.isGenericFillerCard(c.id, c.title, c.subtitle)
+            }
+            .filterNot { c -> c.id != "media_now_playing" && c.title.trim().lowercase() in heroExcludedTitles }
             .distinctBy { it.id }
     }
 }

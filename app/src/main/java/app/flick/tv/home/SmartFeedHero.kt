@@ -142,61 +142,75 @@ fun SmartFeedHeroRow(
         }
     }
 
-    LazyRow(
-        state = rowState,
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalFadingEdges(rowState, startFade = 48.dp, endFade = 36.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(start = startPad, end = TvLayout.SafeHorizontal, top = 4.dp, bottom = 6.dp),
-    ) {
-        itemsIndexed(
-            cards,
-            key = { _, c -> c.id },
-            contentType = { _, c -> if (c.id == activeCard.id) "smart_feed_hero" else "smart_feed_mini" },
-        ) { index, card ->
-            val isExpanded = card.id == activeCard.id
-            val cardWidth by animateDpAsState(
-                targetValue = if (isExpanded) 520.dp else 136.dp,
-                animationSpec = tween(180),
-                label = "smartFeedCardW",
-            )
-            Box(modifier = Modifier.width(cardWidth)) {
-                if (isExpanded) {
-                    SmartFeedHeroCard(
-                        card = card,
-                        allCount = cards.size,
-                        activeIndex = index,
-                        showProgress = shouldRotate,
-                        progressProvider = { progressAnim.value },
-                        inlineQrEnabled = inlineQrEnabled,
-                        enabled = enabled,
-                        cardWidth = cardWidth,
-                        bodyModifier = bodyModifier(index, card).onFocusChanged { fs ->
-                            if (fs.hasFocus) activeCardId = resolveSmartFeedFocus(activeCardId, card.id)
-                        },
-                        onPrimaryClick = { onPrimaryClick(card) },
-                        onLongPressQr = { onLongPressQr(card) },
-                        onQuickAction = { action -> onQuickAction(card, action) },
-                    )
-                } else {
-                    SmartFeedMiniCard(
-                        card = card,
-                        isActive = false,
-                        enabled = enabled,
-                        cardWidth = cardWidth,
-                        modifier = miniModifier(index, card),
-                        onFocusChanged = { hasFocus ->
-                            // Auto-expand immediately on D-Pad focus — no manual expand/collapse trap.
-                            if (hasFocus) activeCardId = resolveSmartFeedFocus(activeCardId, card.id)
-                        },
-                        onClick = { onPrimaryClick(card) },
-                        onLongClick = { onLongPressQr(card) },
-                    )
-                }
+    // Calm fixed-width editorial telemetry rail powered by centralized FaserfSmartChannelKit.
+    val displayItems = remember(cards) {
+        cards.map { card ->
+            val accent = runCatching { Color(android.graphics.Color.parseColor(card.accentHex)) }
+                .getOrDefault(M3ExpressiveTokens.AccentPrimary)
+            val badgeParts = card.badge.split("·").map { it.trim() }
+            val eyebrow = badgeParts.firstOrNull().orEmpty().ifBlank { card.badge }
+            val metricBadge = when {
+                badgeParts.size > 1 -> badgeParts.last()
+                card.liveProgressPercent != null -> "${card.liveProgressPercent}%"
+                card.liveEtaLabel.isNotBlank() -> card.liveEtaLabel
+                else -> ""
             }
+            val primaryAction = card.quickActions.firstOrNull()?.label.orEmpty()
+            val secondaryAction = card.quickActions.getOrNull(1)?.label.orEmpty()
+            de.faserf.designsystem.channels.SmartChannelDisplayItem(
+                id = card.id,
+                eyebrow = eyebrow,
+                title = card.title,
+                subtitle = card.subtitle,
+                metricBadge = metricBadge,
+                accentColor = accent,
+                actionLabel = primaryAction,
+                secondaryActionLabel = secondaryAction,
+            )
         }
     }
+    val cardsById = remember(cards) { cards.associateBy { it.id } }
+    de.faserf.designsystem.channels.SmartChannelRail(
+        items = displayItems,
+        enabled = enabled,
+        startPad = startPad,
+        endPad = TvLayout.SafeHorizontal,
+        listState = rowState,
+        modifier = modifier.horizontalFadingEdges(rowState, startFade = 48.dp, endFade = 36.dp),
+        itemModifier = { index, item ->
+            val card = cardsById[item.id]
+            if (card != null) {
+                bodyModifier(index, card).onFocusChanged { fs ->
+                    if (fs.hasFocus) activeCardId = resolveSmartFeedFocus(activeCardId, card.id)
+                }
+            } else Modifier
+        },
+        leadingThumbnail = { item, size ->
+            val card = cardsById[item.id]
+            val url = card?.imageUrl.orEmpty()
+            if (url.isNotBlank()) {
+                AsyncImage(
+                    model = ImageRequest.Builder(context)
+                        .data(url)
+                        .size(120, 120)
+                        .crossfade(false)
+                        .build(),
+                    contentDescription = item.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(size),
+                )
+            }
+        },
+        onItemClick = { item ->
+            cardsById[item.id]?.let(onPrimaryClick)
+        },
+        onSecondaryAction = { item ->
+            val card = cardsById[item.id] ?: return@SmartChannelRail
+            val action = card.quickActions.getOrNull(1)
+            if (action != null) onQuickAction(card, action)
+            else onLongPressQr(card)
+        },
+    )
 }
 
 @Composable
