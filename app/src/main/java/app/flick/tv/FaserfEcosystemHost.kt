@@ -111,7 +111,7 @@ class FaserfEcosystemHost(private val context: Context) {
         )
     }
 
-    private val ioScope = CoroutineScope(SupervisorJob() + app.flick.tv.platform.TvBackgroundDispatcher.dispatcher)
+    internal val ioScope = CoroutineScope(SupervisorJob() + app.flick.tv.platform.TvBackgroundDispatcher.dispatcher)
 
     init {
         de.faserf.cinema.state.CinemaTrailerRouter.nativeTrailerLauncher = { videoId ->
@@ -135,43 +135,11 @@ class FaserfEcosystemHost(private val context: Context) {
     }
     val googleCastBridge: GoogleCastNsdBridge by lazy { GoogleCastNsdBridge(context.applicationContext) }
     val meshWsClient: de.faserf.hamqtt.HaRemoteSettingsWsClient by lazy {
-        de.faserf.hamqtt.HaRemoteSettingsWsClient(
-            localSchemaProvider = { null },
-            localMutator = { req ->
-                de.faserf.remotesettings.RemoteSettingsMutationResponse(
-                    ok = false,
-                    requestId = req.requestId,
-                    targetDeviceId = configStore.current.deviceId,
-                    entryId = req.entryId,
-                    error = "Settings provider unbound",
-                )
-            },
-        )
+        EcosystemDeviceMeshFactory.createMeshWsClient(configStore)
     }
     val deviceMeshBridge: app.flick.tv.cast.AndroidDeviceMeshBridge by lazy {
-        app.flick.tv.cast.AndroidDeviceMeshBridge(
-            context = context.applicationContext,
-            configStore = configStore,
-            playbackController = playbackController,
-            wsTransport = meshWsClient,
-            platform = if (de.faserf.common.DeviceModeHelper.isTvHardware(context)) {
-                de.faserf.mesh.MeshPlatform.ANDROID_TV
-            } else {
-                de.faserf.mesh.MeshPlatform.ANDROID_PHONE
-            },
-            onClipboardReceived = { text ->
-                runCatching {
-                    universalHandoff.clipboardService.ingestRemoteEntry(
-                        app.flick.tv.cast.ClipboardEntry(
-                            entryId = "mesh-${System.currentTimeMillis()}",
-                            text = text,
-                            kind = if (text.startsWith("http://") || text.startsWith("https://")) "url" else "text",
-                            sourceDevice = "fleet",
-                            timestampMs = System.currentTimeMillis(),
-                        ),
-                    )
-                }
-            },
+        EcosystemDeviceMeshFactory.createDeviceMeshBridge(
+            context, configStore, playbackController, meshWsClient, universalHandoff,
         )
     }
     val universalHandoff: UniversalHandoffCoordinator by lazy {
@@ -352,17 +320,7 @@ class FaserfEcosystemHost(private val context: Context) {
             }
         }
         startCastReceiver()
-        meshWsClient.onIncomingConnectCommand = { cmd -> deviceMeshBridge.executeConnectCommand(cmd) }
-        meshWsClient.onIncomingHandoff = { env -> deviceMeshBridge.executeIncomingHandoff(env) }
-        meshWsClient.onIncomingPullRequest = { reqId -> deviceMeshBridge.buildCurrentPullEnvelope(reqId) }
-        val cfgMesh = configStore.current
-        val haPrefs = context.getSharedPreferences("ha_mqtt_bridge", android.content.Context.MODE_PRIVATE)
-        val meshDevId = haPrefs.getString("ha_device_id", null).orEmpty().ifBlank { cfgMesh.deviceId }
-        val meshDevSecret = haPrefs.getString("ha_device_secret", null).orEmpty()
-        if (cfgMesh.haUrl.isNotBlank() && cfgMesh.haToken.isNotBlank() && meshDevId.isNotBlank() && meshDevSecret.isNotBlank()) {
-            meshWsClient.connect(cfgMesh.haUrl, cfgMesh.haToken, meshDevId, meshDevSecret)
-        }
-        deviceMeshBridge.startObservingPlayback()
+        EcosystemDeviceMeshFactory.bindAndStart(context, configStore, meshWsClient, deviceMeshBridge)
     }
 
     fun startCastReceiver() { if (isPluginActive("cast-handoff")) castHost.start() }
@@ -500,28 +458,12 @@ class FaserfEcosystemHost(private val context: Context) {
         return true
     }
 
-    fun handleIncomingIntent(intent: Intent?): Boolean {
-        if (intent == null) return false
-        if (EcosystemGlueHelpers.handleNfcHandoffIfPresent(intent, this)) return true
-        val data = intent.data
-        val scheme = data?.scheme?.lowercase().orEmpty()
-        if (scheme in setOf("faserf-app", "http", "https", "smarthome-launcher", "homeassistant") &&
-            EcosystemDeepLinkRouter.dispatch(context, data!!, this, standalone = true)
-        ) return true
-        if (data?.scheme.equals("mediahub", ignoreCase = true) && data?.host.equals("recognize", ignoreCase = true)) { openOverlay(EcosystemOverlay.Music, standalone = true); return true }
-        if (PassDeepLinkHandler.isPassUri(data)) { PassDeepLinkHandler.handle(data!!, configStore, ioScope); return true }
-        val extraSurface = intent.getStringExtra(AliasIconManager.EXTRA_START_SURFACE)
-        if (!extraSurface.isNullOrBlank()) return openSurfaceById(extraSurface, standalone = true)
-        val componentSurface = intent.component?.let { cmp ->
-            runCatching { context.packageManager.getActivityInfo(cmp, PackageManager.GET_META_DATA).metaData?.getString(AliasIconManager.EXTRA_START_SURFACE) }
-                .onFailure { FaserfLogger.w("EcosystemHost", "Unable to read activity metadata for ${cmp.className}", it) }
-                .getOrNull()
-        }
-        if (!componentSurface.isNullOrBlank()) return openSurfaceById(componentSurface, standalone = true)
-        launchedStandalone = false
-        handleAuthCallback(data)
-        return false
-    }
+    fun handleIncomingIntent(intent: Intent?): Boolean =
+        EcosystemDeviceMeshFactory.handleIncomingIntent(
+            context = context, intent = intent, host = this,
+            openOverlay = ::openOverlay, openSurfaceById = ::openSurfaceById,
+            setLaunchedStandalone = { launchedStandalone = it }, handleAuthCallback = ::handleAuthCallback,
+        )
 
     fun virtualEntries(installed: List<AppEntry>): List<AppEntry> {
         val cfg = configStore.current

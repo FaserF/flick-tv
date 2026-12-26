@@ -160,7 +160,7 @@ class DesktopAppController(
     val universalHandoff = createDesktopUniversalHandoff(initialPrefs.receiverName, http)
     val sharedSessionHost: DesktopSharedSessionHost by lazy {
         DesktopSharedSessionHost(
-            hostDeviceId = initialPrefs.receiverName.lowercase().replace(Regex("[^a-z0-9]+"), "-"),
+            hostDeviceId = DesktopDeviceMeshFactory.deviceIdFromName(initialPrefs.receiverName),
             hostName = initialPrefs.receiverName,
             baseUrlProvider = { _state.value.preferences.mediaHubBaseUrl },
             tokenProvider = { getSecret("launcher_bearer_token") },
@@ -168,7 +168,7 @@ class DesktopAppController(
     }
     val deviceMeshBridge: DesktopDeviceMeshBridge by lazy {
         DesktopDeviceMeshBridge(
-            localDeviceId = initialPrefs.receiverName.lowercase().replace(Regex("[^a-z0-9]+"), "-"),
+            localDeviceId = DesktopDeviceMeshFactory.deviceIdFromName(initialPrefs.receiverName),
             musicController = musicController,
             onNavigateRoute = { navigate(it) },
             onPlayVideo = { title, url, startSec -> playVideo(title, url, startSec) },
@@ -180,18 +180,12 @@ class DesktopAppController(
         )
     }
     val deviceMeshManager: de.faserf.mesh.DeviceMeshSessionManager by lazy {
-        val localId = initialPrefs.receiverName.lowercase().replace(Regex("[^a-z0-9]+"), "-")
-        val hybrid = de.faserf.mesh.HybridDeviceMeshTransport(
-            primaryWs = haSyncClient,
+        DesktopDeviceMeshFactory.createSessionManager(
+            localName = initialPrefs.receiverName,
+            haSyncClient = haSyncClient,
+            scope = scope,
             companionUrlLookup = { targetId -> deviceMeshManager.companionUrlFor(targetId) },
             companionTokenLookup = { getSecret("ha_access_token") },
-        )
-        de.faserf.mesh.DeviceMeshSessionManager(
-            localDeviceId = localId,
-            localDeviceName = initialPrefs.receiverName,
-            localPlatform = de.faserf.mesh.MeshPlatform.WINDOWS_DESKTOP,
-            transport = hybrid,
-            scope = scope,
         )
     }
 
@@ -201,9 +195,7 @@ class DesktopAppController(
         pluginHost.initialize(initialPrefs, ::updatePreferences)
         cast.start()
         universalHandoff.start()
-        haSyncClient.onIncomingConnectCommand = { cmd -> deviceMeshBridge.executeConnectCommand(cmd) }
-        haSyncClient.onIncomingHandoff = { env -> deviceMeshBridge.executeIncomingHandoff(env) }
-        haSyncClient.onIncomingPullRequest = { requester -> deviceMeshBridge.buildPullEnvelope(requester) }
+        DesktopDeviceMeshFactory.bindHaSync(haSyncClient, deviceMeshBridge)
         scope.launch {
             musicController.state.collect { _ ->
                 deviceMeshBridge.currentActivity()?.let { act ->
@@ -283,21 +275,9 @@ class DesktopAppController(
         executeOmniDeskCommand(action, params)
 
     private fun startCompanionServer(prefs: DesktopPreferences) {
-        companionServer = createCompanionServer(prefs).apply {
-            onMeshActivity = { deviceMeshBridge.currentActivity()?.toJson() }
-            onMeshConnectCommand = { json ->
-                deviceMeshBridge.executeConnectCommand(de.faserf.mesh.MeshConnectCommand.fromJson(json)).toJson()
-            }
-            onMeshHandoff = { json ->
-                deviceMeshBridge.executeIncomingHandoff(de.faserf.mesh.MeshHandoffEnvelope.fromJson(json)).toJson()
-            }
-            onMeshFileDrop = { json ->
-                val env = de.faserf.mesh.MeshHandoffEnvelope.fromJson(json).copy(
-                    kind = de.faserf.mesh.MeshHandoffKind.SHARED_FILE,
-                )
-                deviceMeshBridge.executeIncomingHandoff(env).toJson()
-            }
-        }.startSafely()
+        companionServer = DesktopDeviceMeshFactory.bindCompanionServer(
+            createCompanionServer(prefs), deviceMeshBridge,
+        ).startSafely()
     }
 
     fun navigate(route: DesktopRoute) {
@@ -481,52 +461,21 @@ class DesktopAppController(
         }
     }
 
-    fun sendRemoteKey(keyCode: String) {
-        val prefs = _state.value.preferences
-        if (prefs.tvCompanionHost.isBlank()) {
-            _state.update { it.copy(toast = "Set TV host in Settings or TV Remote") }
-            return
-        }
-        scope.launch {
-            val ok = tvRemote.sendKey(prefs.tvCompanionHost, prefs.tvCompanionPort, keyCode)
-            if (!ok) _state.update { it.copy(toast = "TV unreachable at ${prefs.tvCompanionHost}:${prefs.tvCompanionPort}") }
-        }
-    }
+    internal fun showToast(msg: String) = _state.update { it.copy(toast = msg) }
+    internal fun runAsync(block: suspend () -> Unit) { scope.launch { block() } }
 
-    fun sendRemoteText(text: String) {
-        val prefs = _state.value.preferences
-        if (prefs.tvCompanionHost.isBlank()) {
-            _state.update { it.copy(toast = "Set TV host in Settings or TV Remote") }
-            return
-        }
-        scope.launch {
-            val ok = tvRemote.sendText(prefs.tvCompanionHost, prefs.tvCompanionPort, text)
-            if (!ok) _state.update { it.copy(toast = "TV unreachable at ${prefs.tvCompanionHost}:${prefs.tvCompanionPort}") }
-        }
-    }
+    fun sendRemoteKey(keyCode: String) =
+        DesktopDeviceMeshFactory.sendRemoteKeyOrText(this, "key") { h, p -> tvRemote.sendKey(h, p, keyCode) }
+
+    fun sendRemoteText(text: String) =
+        DesktopDeviceMeshFactory.sendRemoteKeyOrText(this, "text") { h, p -> tvRemote.sendText(h, p, text) }
 
     fun handleDeepLink(raw: String) = handleDeepLinkImpl(raw)
 
     fun clearToast() = _state.update { it.copy(toast = null) }
 
     override fun close() {
-        updateManager.applyStagedUpdateOnExitIfPending()
-        updateManager.close()
-        discordRpc.close()
-        smtcBridge.clear()
-        haSyncClient.disconnect()
-        companionServer?.stop()
-        phoneLink.close()
-        nexScore.close()
-        relayClient.close()
-        downloadQueue.close()
-        roomAmbilight.close()
-        omnideskSidecar.close()
-        haLightClient.close()
-        universalHandoff.close()
-        clipboardSync.close()
-        cast.close()
-        mpvHost.close()
+        DesktopDeviceMeshFactory.closeAll(this, companionServer)
         scope.cancel()
     }
 
