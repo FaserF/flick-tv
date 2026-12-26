@@ -1,6 +1,8 @@
 name: Maintenance & Artifact Cleanup
 
 on:
+  pull_request:
+    types: [closed]
   workflow_dispatch:
 
 permissions:
@@ -14,5 +16,10 @@ concurrency:
 
 jobs:
   maintenance:
-    uses: FaserF/repo-template/.github/workflows/reusable-maintenance.yml@v11
+    uses: FaserF/repo-template/.github/workflows/reusable-maintenance.yml@main
+    with:
+      enable_ghcr_cleanup: true
+      ghcr_package_name: smarthome-launcher-hub
+      refresh_stats: true
+      template_ref: main
     secrets: inherit

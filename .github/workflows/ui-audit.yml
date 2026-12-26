@@ -1,0 +1,33 @@
+name: UI/UX Contract Audit
+
+on:
+  pull_request:
+    paths:
+      - "web/**"
+      - ".github/workflows/ui-audit.yml"
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/ui-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: ui-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ui-audit:
+    uses: FaserF/repo-template/.github/workflows/reusable-ui-audit.yml@main
+    with:
+      working_dir: web
+      dist_dir: web/dist
+      mode: web-spa
+      check_pwa: true
+      build_cmd: npm run build
+      template_ref: main
+    secrets: inherit

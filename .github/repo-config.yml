@@ -12,7 +12,21 @@ keep_local_workflows:
 - e2e.yml
 - pages.yml
 - release.yml
+- ui-audit.yml
 - update-mediaservicecore.yml
+frontend:
+  enabled: true
+  mode: web-spa
+testing:
+  container_e2e: true
+  container_port: "8198"
+  api_health_url: "/api/health"
+  e2e_routes: "/"
+  pwa_check: true
+  ux_compliance: true
+  static_e2e: false
+manifest:
+  enabled: true
 preflight:
   enabled: true
   profile: fullstack

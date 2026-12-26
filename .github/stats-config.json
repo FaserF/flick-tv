@@ -1,0 +1,27 @@
+{
+  "out": "web/src/assets/project_stats.json",
+  "extra_outputs": [
+    "app/src/main/assets/project_stats.json",
+    "desktop/app/src/main/resources/project_stats.json"
+  ],
+  "backend_dirs": [
+    "server",
+    "app",
+    "core",
+    "feature",
+    "desktop"
+  ],
+  "frontend_dirs": [
+    "web",
+    "demo-site"
+  ],
+  "subareas": {
+    "Android/TV App": "^app/",
+    "Core & Cinema Engine": "^core/",
+    "Feature Modules": "^feature/",
+    "Desktop & OmniDesk Rust": "^desktop/",
+    "Python Hub Server": "^server/",
+    "Web Mini-OS": "^(web|demo-site)/",
+    "Plugins & Docs": "^(plugins|docs)/"
+  }
+}

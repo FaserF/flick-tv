@@ -6,6 +6,7 @@ on:
       - "app/**"
       - "desktop/**"
       - "server/**"
+      - "web/**"
       - "e2e/**"
       - ".github/workflows/e2e.yml"
   schedule:
@@ -251,8 +252,97 @@ jobs:
       template_ref: "v11"
     secrets: inherit
 
+  web-hub-e2e:
+    name: Web Mini-OS & FastAPI Hub E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: FaserF/repo-template
+          ref: main
+          path: .faserf-template
+          sparse-checkout: |
+            scripts/test_ui_e2e.mjs
+            scripts/ui_e2e_crawler.mjs
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "26"
+          registry-url: "https://npm.pkg.github.com"
+          scope: "@faserf"
+
+      - name: Set up Python 3.15
+        id: py315
+        continue-on-error: true
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.15"
+      - name: Set up Python 3.14 (fallback)
+        if: steps.py315.outcome != 'success'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.14"
+
+      - name: Build Web Mini-OS SPA
+        working-directory: web
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f package-lock.json ]; then npm ci || npm install; else npm install; fi
+          npm run build
+
+      - name: Install Hub Server & Playwright Dependencies
+        run: |
+          pip install --quiet -r server/requirements.txt
+          npm install --no-save playwright @axe-core/playwright
+          npx playwright install --with-deps chromium
+
+      - name: Run Mini-OS & SPA Crawler E2E against Live Hub
+        env:
+          HUB_PORT: "18198"
+          MEDIA_HUB_INTERNAL_PORT: "18199"
+          HUB_ENABLE_MEDIA: "true"
+          HUB_ENABLE_HERMES: "false"
+          SWITCHCRAFT_ENABLED: "true"
+          MORPHE_ENABLED: "true"
+          NEXSCORE_ENABLED: "true"
+          HUB_STATIC_DIR: "web/dist"
+          DATA_DIR: "/tmp/shl-web-e2e-data"
+          HUB_URL: "http://127.0.0.1:18198"
+        run: |
+          mkdir -p "$DATA_DIR"
+          python3 -m server.entrypoint > /tmp/shl-hub-e2e.log 2>&1 &
+          HUB_PID=$!
+          trap 'kill $HUB_PID 2>/dev/null || true; wait $HUB_PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:18198/api/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18198/api/health
+          NODE_PATH="$(pwd)/node_modules" node web/e2e/mini_os_e2e.spec.mjs
+          node .faserf-template/scripts/test_ui_e2e.mjs \
+            --url http://127.0.0.1:18198 \
+            --mode web-spa \
+            --check-pwa \
+            --themes light,dark,oled \
+            --crawl \
+            --screenshots .tmp-web-e2e-shots
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always() && hashFiles('.tmp-web-e2e-shots/**') != ''
+        continue-on-error: true
+        with:
+          name: web-hub-e2e-screenshots
+          path: .tmp-web-e2e-shots/
+          retention-days: 3
+
   e2e-coverage-report:
-    needs: [desktop-e2e, android-e2e]
+    needs: [desktop-e2e, android-e2e, web-hub-e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
