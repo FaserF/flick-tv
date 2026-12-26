@@ -8,73 +8,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-enum class PhoneIconShape(val label: String) {
-    CIRCLE("Circle"),
-    SQUIRCLE("Squircle"),
-    ROUNDED_SQUARE("Rounded"),
-    TEARDROP("Teardrop"),
-}
-
-enum class PhoneSwipeDownAction(val label: String) {
-    NOTIFICATIONS("Notifications"),
-    UNIVERSAL_SEARCH("Universal Search"),
-    QUICK_SETTINGS("Quick Settings"),
-    SMART_HOME("Smart Home"),
-}
-
-enum class PhoneGestureSensitivity(val label: String) {
-    HIGH("High"),
-    BALANCED("Balanced"),
-    LOW("Low"),
-}
-
-enum class PhoneDoubleTapAction(val label: String) {
-    LOCK_SCREEN("Lock Screen"),
-    HERMES_AI("Ask Hermes / Gemini"),
-    HA_QUICK_CONTROL("Smart Home"),
-    NONE("Disabled"),
-}
-
-enum class PhoneClockStyle(val label: String) {
-    AT_A_GLANCE("At a Glance"),
-    PIXEL_LARGE("Pixel Large"),
-    COMPACT("Compact"),
-}
-
-enum class PhoneDockStyle(val label: String) {
-    PIXEL_TRANSPARENT("Pixel Clear"),
-    FLOATING_GLASS("Frosted Glass"),
-    PILL_OUTLINE("Pill Outline"),
-}
-
-enum class PhoneFolderStyle(val label: String) {
-    FROSTED_GLASS("Frosted Glass"),
-    MONET_TINTED("Monet Tinted"),
-    MINIMAL_CLEAR("Minimal Clear"),
-}
-
-enum class PhoneBadgeStyle(val label: String) {
-    COUNT("Number"),
-    DOT("Dot"),
-    OFF("Hidden"),
-}
-
-enum class PhoneIconSpacing(
-    val label: String,
-    val drawerHorizontalDp: Float,
-    val drawerVerticalDp: Float,
-) {
-    COMPACT("Compact", 4f, 12f),
-    PIXEL("Pixel Default", 8f, 18f),
-    SPACIOUS("Spacious", 12f, 24f),
-}
-
-enum class PhoneQsbAiTarget(val label: String) {
-    GOOGLE_AI_SEARCH("Google AI Search"),
-    HERMES_AI("Hermes AI"),
-    GEMINI_APP("Gemini App"),
-}
-
 @Immutable
 data class PhoneLauncherConfig(
     val autoDpiGrid: Boolean = true,
@@ -83,8 +16,9 @@ data class PhoneLauncherConfig(
     val dockSlots: Int = 5,
     val compactMargins: Boolean = false,
     val oneHandReachability: Boolean = true,
-    val iconShape: PhoneIconShape = PhoneIconShape.CIRCLE,
-    val themedIcons: Boolean = false,
+    val iconShape: PhoneIconShape = PhoneIconShape.SQUIRCLE,
+    val themedIcons: Boolean = true,
+    val themedDrawerIcons: Boolean = false,
     val iconScale: Float = 1.0f,
     val iconSpacing: PhoneIconSpacing = PhoneIconSpacing.PIXEL,
     val showHomeLabels: Boolean = true,
@@ -94,10 +28,15 @@ data class PhoneLauncherConfig(
     val hybridHotseatEnabled: Boolean = true,
     /** Number of rightmost dock slots reserved for AI suggestions (0=off, 1..7=count, -1=all). */
     val dockSuggestedCount: Int = 2,
+    val dockSuggestionRingEnabled: Boolean = true,
     val pixelOnDeviceAiEnabled: Boolean = true,
     val drawerAutoKeyboard: Boolean = true,
-    val drawerCategoryChips: Boolean = true,
+    val drawerCategoryChips: Boolean = false,
     val drawerAiCategorization: Boolean = true,
+    val homeAtAGlanceCompact: Boolean = true,
+    val popupShowDiagnostics: Boolean = false,
+    val popupShowBubbleAction: Boolean = true,
+    val minusOneCalmMode: Boolean = true,
     val liveSearchGoogle: Boolean = true,
     val liveSearchMedia: Boolean = true,
     val liveSearchStore: Boolean = true,
@@ -115,17 +54,19 @@ data class PhoneLauncherConfig(
     val qsbShowVoice: Boolean = true,
     val qsbShowLensQr: Boolean = true,
     val qsbShowAi: Boolean = true,
-    val qsbAiTarget: PhoneQsbAiTarget = PhoneQsbAiTarget.GOOGLE_AI_SEARCH,
+    val qsbAiTarget: PhoneQsbAiTarget = PhoneQsbAiTarget.HERMES_AI,
+    val qsbPosition: PhoneSearchBarPosition = PhoneSearchBarPosition.BOTTOM,
+    val drawerSearchPosition: PhoneSearchBarPosition = PhoneSearchBarPosition.BOTTOM,
     val liveClockIconEnabled: Boolean = true,
     val liveUpdatesEnabled: Boolean = true,
     val publishLauncherLiveUpdates: Boolean = true,
     val lockPromptShown: Boolean = false,
     val clockStyle: PhoneClockStyle = PhoneClockStyle.AT_A_GLANCE,
     val dockStyle: PhoneDockStyle = PhoneDockStyle.PIXEL_TRANSPARENT,
-    val folderStyle: PhoneFolderStyle = PhoneFolderStyle.FROSTED_GLASS,
+    val folderStyle: PhoneFolderStyle = PhoneFolderStyle.MONET_TINTED,
     val folderColumns: Int = 3,
     val folderAutoClose: Boolean = true,
-    val badgeStyle: PhoneBadgeStyle = PhoneBadgeStyle.COUNT,
+    val badgeStyle: PhoneBadgeStyle = PhoneBadgeStyle.DOT,
     val drawerOpacity: Float = 0.78f,
     val drawerColumns: Int = 4,
     val lockLayout: Boolean = false,
@@ -173,8 +114,9 @@ class PhoneLauncherPrefsStore(context: Context) {
         dockSlots = prefs.getInt(K_DOCK_SLOTS, 5).coerceIn(4, 7),
         compactMargins = prefs.getBoolean(K_COMPACT_MARGINS, false),
         oneHandReachability = prefs.getBoolean(K_REACHABILITY, true),
-        iconShape = parseEnum(prefs.getString(K_SHAPE, null), PhoneIconShape.CIRCLE),
-        themedIcons = prefs.getBoolean(K_THEMED, false),
+        iconShape = parseEnum(prefs.getString(K_SHAPE, null), PhoneIconShape.SQUIRCLE),
+        themedIcons = prefs.getBoolean(K_THEMED, true),
+        themedDrawerIcons = prefs.getBoolean(K_THEMED_DRAWER, false),
         iconScale = prefs.getFloat(K_SCALE, 1.0f).coerceIn(0.75f, 1.25f),
         iconSpacing = parseEnum(prefs.getString(K_ICON_SPACING, null), PhoneIconSpacing.PIXEL),
         showHomeLabels = prefs.getBoolean(K_HOME_LABELS, true),
@@ -183,10 +125,15 @@ class PhoneLauncherPrefsStore(context: Context) {
         showNotificationDots = prefs.getBoolean(K_DOTS, true),
         hybridHotseatEnabled = prefs.getBoolean(K_HYBRID_DOCK, true),
         dockSuggestedCount = prefs.getInt(K_DOCK_SUGGESTED, 2).coerceIn(-1, 7),
+        dockSuggestionRingEnabled = prefs.getBoolean(K_DOCK_RING, true),
         pixelOnDeviceAiEnabled = prefs.getBoolean(K_PIXEL_ON_DEVICE_AI, true),
         drawerAutoKeyboard = prefs.getBoolean(K_AUTO_KB, true),
-        drawerCategoryChips = prefs.getBoolean(K_CAT_CHIPS, true),
+        drawerCategoryChips = prefs.getBoolean(K_CAT_CHIPS, false),
         drawerAiCategorization = prefs.getBoolean(K_AI_CAT, true),
+        homeAtAGlanceCompact = prefs.getBoolean(K_AAG_COMPACT, true),
+        popupShowDiagnostics = prefs.getBoolean(K_POPUP_DIAG, false),
+        popupShowBubbleAction = prefs.getBoolean(K_POPUP_BUBBLE, true),
+        minusOneCalmMode = prefs.getBoolean(K_MINUS_ONE_CALM, true),
         liveSearchGoogle = prefs.getBoolean(K_LIVE_GOOGLE, true),
         liveSearchMedia = prefs.getBoolean(K_LIVE_MEDIA, true),
         liveSearchStore = prefs.getBoolean(K_LIVE_STORE, true),
@@ -204,17 +151,19 @@ class PhoneLauncherPrefsStore(context: Context) {
         qsbShowVoice = prefs.getBoolean(K_QSB_VOICE, true),
         qsbShowLensQr = prefs.getBoolean(K_QSB_QR, true),
         qsbShowAi = prefs.getBoolean(K_QSB_AI, true),
-        qsbAiTarget = parseEnum(prefs.getString(K_QSB_AI_TARGET, null), PhoneQsbAiTarget.GOOGLE_AI_SEARCH),
+        qsbAiTarget = parseEnum(prefs.getString(K_QSB_AI_TARGET, null), PhoneQsbAiTarget.HERMES_AI),
+        qsbPosition = parseEnum(prefs.getString(K_QSB_POSITION, null), PhoneSearchBarPosition.BOTTOM),
+        drawerSearchPosition = parseEnum(prefs.getString(K_DRAWER_SEARCH_POS, null), PhoneSearchBarPosition.BOTTOM),
         liveClockIconEnabled = prefs.getBoolean(K_LIVE_CLOCK_ICON, true),
         liveUpdatesEnabled = prefs.getBoolean(K_LIVE_UPDATES, true),
         publishLauncherLiveUpdates = prefs.getBoolean(K_PUBLISH_LIVE_UPDATES, true),
         lockPromptShown = prefs.getBoolean(K_LOCK_PROMPT, false),
         clockStyle = parseEnum(prefs.getString(K_CLOCK_STYLE, null), PhoneClockStyle.AT_A_GLANCE),
         dockStyle = parseEnum(prefs.getString(K_DOCK_STYLE, null), PhoneDockStyle.PIXEL_TRANSPARENT),
-        folderStyle = parseEnum(prefs.getString(K_FOLDER_STYLE, null), PhoneFolderStyle.FROSTED_GLASS),
+        folderStyle = parseEnum(prefs.getString(K_FOLDER_STYLE, null), PhoneFolderStyle.MONET_TINTED),
         folderColumns = prefs.getInt(K_FOLDER_COLS, 3).coerceIn(3, 4),
         folderAutoClose = prefs.getBoolean(K_FOLDER_AUTO_CLOSE, true),
-        badgeStyle = parseEnum(prefs.getString(K_BADGE_STYLE, null), PhoneBadgeStyle.COUNT),
+        badgeStyle = parseEnum(prefs.getString(K_BADGE_STYLE, null), PhoneBadgeStyle.DOT),
         drawerOpacity = prefs.getFloat(K_DRAWER_OPACITY, 0.78f).coerceIn(0.45f, 1.0f),
         drawerColumns = prefs.getInt(K_DRAWER_COLS, 4).coerceIn(3, 6),
         lockLayout = prefs.getBoolean(K_LOCK_LAYOUT, false),
@@ -241,6 +190,7 @@ class PhoneLauncherPrefsStore(context: Context) {
             .putBoolean(K_REACHABILITY, next.oneHandReachability)
             .putString(K_SHAPE, next.iconShape.name)
             .putBoolean(K_THEMED, next.themedIcons)
+            .putBoolean(K_THEMED_DRAWER, next.themedDrawerIcons)
             .putFloat(K_SCALE, next.iconScale)
             .putString(K_ICON_SPACING, next.iconSpacing.name)
             .putBoolean(K_HOME_LABELS, next.showHomeLabels)
@@ -249,10 +199,17 @@ class PhoneLauncherPrefsStore(context: Context) {
             .putBoolean(K_DOTS, next.showNotificationDots)
             .putBoolean(K_HYBRID_DOCK, next.hybridHotseatEnabled)
             .putInt(K_DOCK_SUGGESTED, next.dockSuggestedCount.coerceIn(-1, 7))
+            .putBoolean(K_DOCK_RING, next.dockSuggestionRingEnabled)
             .putBoolean(K_PIXEL_ON_DEVICE_AI, next.pixelOnDeviceAiEnabled)
             .putBoolean(K_AUTO_KB, next.drawerAutoKeyboard)
             .putBoolean(K_CAT_CHIPS, next.drawerCategoryChips)
             .putBoolean(K_AI_CAT, next.drawerAiCategorization)
+            .putBoolean(K_AAG_COMPACT, next.homeAtAGlanceCompact)
+            .putBoolean(K_POPUP_DIAG, next.popupShowDiagnostics)
+            .putBoolean(K_POPUP_BUBBLE, next.popupShowBubbleAction)
+            .putBoolean(K_MINUS_ONE_CALM, next.minusOneCalmMode)
+            .putString(K_QSB_POSITION, next.qsbPosition.name)
+            .putString(K_DRAWER_SEARCH_POS, next.drawerSearchPosition.name)
             .putBoolean(K_LIVE_GOOGLE, next.liveSearchGoogle)
             .putBoolean(K_LIVE_MEDIA, next.liveSearchMedia)
             .putBoolean(K_LIVE_STORE, next.liveSearchStore)
@@ -436,6 +393,14 @@ class PhoneLauncherPrefsStore(context: Context) {
         private const val K_REACHABILITY = "one_hand_reachability"
         private const val K_SHAPE = "icon_shape"
         private const val K_THEMED = "themed_icons"
+        private const val K_THEMED_DRAWER = "themed_drawer_icons"
+        private const val K_DOCK_RING = "dock_suggestion_ring"
+        private const val K_AAG_COMPACT = "home_at_a_glance_compact"
+        private const val K_POPUP_DIAG = "popup_show_diagnostics"
+        private const val K_POPUP_BUBBLE = "popup_show_bubble"
+        private const val K_MINUS_ONE_CALM = "minus_one_calm_mode"
+        private const val K_QSB_POSITION = "qsb_position"
+        private const val K_DRAWER_SEARCH_POS = "drawer_search_position"
         private const val K_SCALE = "icon_scale"
         private const val K_ICON_SPACING = "icon_spacing"
         private const val K_HOME_LABELS = "home_labels"

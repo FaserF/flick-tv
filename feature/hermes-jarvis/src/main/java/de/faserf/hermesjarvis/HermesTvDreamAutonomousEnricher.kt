@@ -30,7 +30,7 @@ internal object HermesTvDreamAutonomousEnricher {
         haStatesArr: JSONArray? = null,
     ): TvDreamIntelligence {
         val sp = context.getSharedPreferences("faserf_tv_dream_prefs", Context.MODE_PRIVATE)
-        val showNews = sp.getBoolean("screensaver_show_news", true)
+        val showNews = sp.getBoolean("screensaver_show_news", false)
         val showAlerts = sp.getBoolean("screensaver_show_smarthome_alerts", true)
         val topicsCsv = sp.getString("screensaver_news_topics", "TOP,TECHNOLOGY,WORLD,BUSINESS").orEmpty()
         val rssCsv = sp.getString("screensaver_custom_rss", "").orEmpty()

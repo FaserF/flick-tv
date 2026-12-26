@@ -243,10 +243,10 @@ fun PhoneBottomDockAndQsb(
                 .width(68.dp)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(28.dp))
-                .background(Color(0xA6101827))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.84f))
                 .border(
                     width = if (editMode) 1.5.dp else 1.dp,
-                    color = if (editMode) MaterialTheme.colorScheme.primary else Color(0x2EFFFFFF),
+                    color = if (editMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f),
                     shape = RoundedCornerShape(28.dp),
                 )
                 .onPlaced { coords -> if (coords.isAttached) onDockBoundsChanged?.invoke(coords.boundsInRoot()) }
@@ -260,14 +260,14 @@ fun PhoneBottomDockAndQsb(
                         .size(40.dp)
                         .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.90f)
                         .clip(CircleShape)
-                        .background(Color(0x33FFFFFF))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f))
                         .clickable {
                             PhoneHaptics.tick(view)
                             onOpenInstantSearch()
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Rounded.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                 }
             }
             Column(
@@ -348,7 +348,7 @@ fun PhoneBottomDockAndQsb(
                 .faserfSpatialShadow(shape = RoundedCornerShape(999.dp), elevated = false)
                 .pressScaleBounce(reducedMotion = reducedMotion, targetScale = 0.98f),
             leadingIcon = {
-                Icon(Icons.Rounded.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
             },
             trailingActions = {
                 if (config.qsbShowLensQr) {
@@ -363,7 +363,7 @@ fun PhoneBottomDockAndQsb(
                         Icon(
                             imageVector = Icons.Rounded.CenterFocusWeak,
                             contentDescription = stringResource(R.string.phone_google_open_lens),
-                            tint = FaserfDarkColors.Text,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -380,7 +380,7 @@ fun PhoneBottomDockAndQsb(
                         Icon(
                             imageVector = Icons.Rounded.Mic,
                             contentDescription = stringResource(R.string.phone_google_voice_search),
-                            tint = FaserfDarkColors.Text,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
                         )
                     }

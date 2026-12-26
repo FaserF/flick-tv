@@ -97,7 +97,7 @@ object SmartContextParser {
                     noisyKeywords.none { it in lowerEid || it in friendly.lowercase(Locale.ROOT) } &&
                     (lowerEid.contains("door") || lowerEid.contains("window") || lowerEid.contains("fenster") ||
                         lowerEid.contains("tur") || lowerEid.contains("smoke") || lowerEid.contains("leak") ||
-                        lowerEid.contains("water") || lowerEid.contains("rauch") || lowerEid.contains("problem") ||
+                        lowerEid.contains("water") || lowerEid.contains("rauch") ||
                         lowerEid.contains("tank") || lowerEid.contains("attachment")) -> {
                     val interpreted = HaAlertInterpreter.interpret(eid, friendly, state)
                     alertCard = SmartFeedCard(

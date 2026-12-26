@@ -73,5 +73,6 @@ class DreamTransitionPolicyTest {
         assertEquals("morning", resolveDreamScenario(hasActiveMedia = false, hourOfDay = 8))
         assertEquals("news", resolveDreamScenario(hasActiveMedia = false, hourOfDay = 14, manualMode = "news"))
         assertEquals("ambient", resolveDreamScenario(hasActiveMedia = false, hourOfDay = 14))
+        assertEquals("ambient", resolveDreamScenario(hasActiveMedia = true, hourOfDay = 23, powerWatts = 2400, layoutMode = "unified"))
     }
 }

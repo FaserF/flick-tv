@@ -132,6 +132,7 @@ fun PhoneAtAGlanceHeader(
     val personalizationStore = remember(context) { SmartSpacePersonalizationStore.get(context) }
     val personalizationState by personalizationStore.state.collectAsStateWithLifecycle()
     val smartCfg by store.smartSpace.collectAsStateWithLifecycle()
+    val phoneCfg by PhoneLauncherPrefsStore.get(context).state.collectAsStateWithLifecycle()
     val palette = rememberSmartSpacePalette(smartCfg.surfaceStyle)
     var showOverview by remember { mutableStateOf(false) }
     var overviewCustomize by remember { mutableStateOf(false) }
@@ -381,13 +382,15 @@ fun PhoneAtAGlanceHeader(
                 text = stringResource(R.string.phone_connect_cta),
                 color = palette.primaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 modifier = Modifier.padding(horizontal = 4.dp).clip(LauncherShapeTokens.Pill)
-                    .background(palette.containerColor.takeIf { it != Color.Transparent } ?: Color(0x660F172A))
-                    .border(1.dp, palette.iconTint.copy(alpha = 0.45f), LauncherShapeTokens.Pill)
+                    .background(palette.containerColor.takeIf { it != Color.Transparent } ?: MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f))
+                    .border(1.dp, palette.iconTint.copy(alpha = 0.35f), LauncherShapeTokens.Pill)
                     .clickable(onClick = onOpenSetup).padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
-        extraPill?.invoke()
-        PhoneContinuityCard()
+        if (!phoneCfg.homeAtAGlanceCompact) {
+            extraPill?.invoke()
+            PhoneContinuityCard()
+        }
     }
 
     if (showOverview) {

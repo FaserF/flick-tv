@@ -246,6 +246,31 @@ fun WallpaperAndStyleScreen(
                         labelOf = { it.label },
                         onSelect = { styleStore.setThemeMode(it) },
                     )
+                    Text("Theme packs", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        WallpaperThemePacks.all.forEach { pack ->
+                            val active = styleCfg.colorSource == pack.colorSource &&
+                                styleCfg.paletteStyle == pack.paletteStyle &&
+                                (pack.colorSource == MaterialYouColorSource.SYSTEM_DYNAMIC || styleCfg.selectedSeedArgb == pack.seedArgb)
+                            androidx.compose.material3.FilterChip(
+                                selected = active,
+                                onClick = {
+                                    configStore.update { it.copy(dynamicColorEnabled = true) }
+                                    styleStore.setColorSource(pack.colorSource)
+                                    styleStore.setPaletteStyle(pack.paletteStyle)
+                                    styleStore.setThemeMode(pack.themeMode)
+                                    styleStore.setContrast(pack.contrast)
+                                    if (pack.colorSource != MaterialYouColorSource.SYSTEM_DYNAMIC) {
+                                        styleStore.selectBasicSeed(pack.seedArgb)
+                                    }
+                                },
+                                label = { Text(pack.label) },
+                            )
+                        }
+                    }
                 }
 
                 // 2. Icons, Clock & Grid (Phone)
@@ -259,13 +284,25 @@ fun WallpaperAndStyleScreen(
                             onSelect = { st -> phonePrefsStore.update { it.copy(clockStyle = st) } },
                         )
                         StyleToggleRow(
-                            title = "Themed icons",
-                            subtitle = "Tint app icons using your Material You palette",
+                            title = "Themed icons (Home)",
+                            subtitle = "Tint Home screen icons using your Material You palette",
                             checked = phoneCfg.themedIcons,
                             onCheckedChange = { v ->
                                 phonePrefsStore.update { it.copy(themedIcons = v) }
                                 configStore.update { it.copy(phoneThemedIcons = v) }
                             },
+                        )
+                        StyleToggleRow(
+                            title = "Themed icons (App Drawer)",
+                            subtitle = "Keep full-color icons in Drawer when OFF (Pixel default)",
+                            checked = phoneCfg.themedDrawerIcons,
+                            onCheckedChange = { v -> phonePrefsStore.update { it.copy(themedDrawerIcons = v) } },
+                        )
+                        StyleToggleRow(
+                            title = "AI dock suggestion ring",
+                            subtitle = "Highlight predicted dock apps with a soft tonal ring",
+                            checked = phoneCfg.dockSuggestionRingEnabled,
+                            onCheckedChange = { v -> phonePrefsStore.update { it.copy(dockSuggestionRingEnabled = v) } },
                         )
                         Text(androidx.compose.ui.res.stringResource(app.flick.tv.R.string.style_icon_shape), color = scheme.onSurfaceVariant, fontSize = 12.sp)
                         StylePillRow(

@@ -94,7 +94,7 @@ fun PhoneFolderSheet(
     val context = LocalContext.current
     val prefsStore = remember(context) { PhoneLauncherPrefsStore.get(context) }
     val cols = config.folderColumns.coerceIn(3, 4)
-    val shape = remember { RoundedCornerShape(32.dp) }
+    val shape = remember { RoundedCornerShape(28.dp) }
 
     var editedTitle by remember(title) { mutableStateOf(title) }
     var addingApps by remember { mutableStateOf(false) }
@@ -114,18 +114,19 @@ fun PhoneFolderSheet(
     }
 
     val primary = MaterialTheme.colorScheme.primary
-    val isMonet = config.folderStyle == PhoneFolderStyle.MONET_TINTED
-    val contentColor = if (isMonet) MaterialTheme.colorScheme.onSurface else Color.White
-    val subtleSurface = if (isMonet) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f) else Color(0x22FFFFFF)
+    val scheme = MaterialTheme.colorScheme
+    val contentColor = scheme.onSurface
+    val subtleSurface = scheme.surfaceContainerHighest.copy(alpha = 0.72f)
 
     val containerBgModifier = when (config.folderStyle) {
         PhoneFolderStyle.FROSTED_GLASS -> Modifier
-            .background(Brush.verticalGradient(listOf(Color(0xEA172031), Color(0xEE101724))))
-            .border(1.dp, Brush.verticalGradient(listOf(Color(0x38FFFFFF), Color(0x12FFFFFF))), shape)
+            .background(scheme.surfaceContainerHigh.copy(alpha = 0.90f))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.32f), shape)
         PhoneFolderStyle.MONET_TINTED -> Modifier
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f))
-            .border(1.dp, primary.copy(alpha = 0.30f), shape)
-        PhoneFolderStyle.MINIMAL_CLEAR -> Modifier.background(Color(0xCC0C121E))
+            .background(scheme.surfaceContainerHigh.copy(alpha = 0.97f))
+            .border(1.dp, primary.copy(alpha = 0.24f), shape)
+        PhoneFolderStyle.MINIMAL_CLEAR -> Modifier
+            .background(scheme.surfaceContainer.copy(alpha = 0.88f))
     }
 
     val closeFolder = {

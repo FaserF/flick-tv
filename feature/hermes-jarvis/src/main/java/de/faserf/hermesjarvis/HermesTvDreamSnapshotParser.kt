@@ -74,6 +74,11 @@ internal object HermesTvDreamSnapshotParser {
                     if (!settings.showSmartHome && cat.contains("SMART HOME", true)) continue
                     if (!settings.showAgents && cat.contains("SWARM", true)) continue
                     if (!settings.showMedia && cat.contains("PLAYING", true)) continue
+                    if (!settings.showCalendar && cat.contains("CALENDAR", true)) continue
+                    if (!settings.showNews && cat.contains("NEWS", true)) continue
+                    if (!settings.showTransit && (cat.contains("COMMUTE", true) || cat.contains("TRANSIT", true))) continue
+                    if (!settings.showTimers && cat.contains("TIMER", true)) continue
+                    if (!settings.showAlerts && cat.contains("ALERT", true)) continue
                     add(
                         TvDreamInsightCard(
                             category = cat,

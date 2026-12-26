@@ -114,7 +114,7 @@ internal fun SmartSpaceGlassCard(
     }
     val badgeFg = if (card.isUrgent) palette.urgentTint else palette.iconTint
     val glassBg = palette.containerColor.takeIf { it != Color.Transparent }
-        ?: Color(0x7A0B1220)
+        ?: MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
     val borderColor = palette.borderColor.takeIf { it != Color.Transparent }
         ?: palette.primaryText.copy(alpha = 0.18f)
 

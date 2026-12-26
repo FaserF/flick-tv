@@ -246,11 +246,15 @@ fun PhoneAnchoredShortcutPopup(
                                 Text(sc.shortLabel, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 Box(
                                     contentAlignment = Alignment.Center,
-                                    modifier = Modifier.size(48.dp).clip(CircleShape).clickable { PhoneHaptics.confirm(view); onPinShortcut(sc); onDismiss() },
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer)
+                                        .clickable { PhoneHaptics.confirm(view); onPinShortcut(sc); onDismiss() },
                                 ) {
                                     Icon(
-                                        Icons.Rounded.Add, "Pin shortcut", tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp),
+                                        Icons.Rounded.Add, "Pin shortcut", tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 }
                             }

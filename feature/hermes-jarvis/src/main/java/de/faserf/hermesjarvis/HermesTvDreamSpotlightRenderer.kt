@@ -83,7 +83,7 @@ internal fun Context.renderDreamSpotlightStage(
             orientation = LinearLayout.VERTICAL
             background = dreamSpatialCardBg(
                 fillColor = if (isUrgent) SPOTLIGHT_URGENT_FILL else SPOTLIGHT_GLASS_FILL,
-                radiusDp = 20,
+                radiusDp = 24,
                 strokeWidthDp = 1f,
                 strokeColor = if (isUrgent) SPOTLIGHT_URGENT_BORDER else SPOTLIGHT_GLASS_BORDER,
             )

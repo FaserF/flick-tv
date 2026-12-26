@@ -168,7 +168,7 @@ fun PixelPhoneShell(
     var openFolder by remember { mutableStateOf<PhoneOpenFolderTarget?>(null) }; var editMode by remember { mutableStateOf(false) }
     val showTwoPane = hasMinusOne && viewportMetrics.supportsTwoPaneDetail && pagerState.currentPage >= minusOneOffset && !editMode
     var resizingWidgetId by remember { mutableStateOf<String?>(null) }; var draggingTile by remember { mutableStateOf(false) }
-    var showWidgetPicker by remember { mutableStateOf(false) }; var showSmartHomeSheet by remember { mutableStateOf(false) }
+    var showWidgetPicker by remember { mutableStateOf(false) }; var showSmartHomeSheet by remember { mutableStateOf(false) }; var showHomeMenu by remember { mutableStateOf(false) }
     var widgetFilterPkg by remember { mutableStateOf<String?>(null) }
     var showLockOptIn by remember { mutableStateOf(false) }; var oneHandPulledDown by remember { mutableStateOf(false) }
     var moveToPageTarget by remember { mutableStateOf<Pair<String, Int>?>(null) }
@@ -227,7 +227,7 @@ fun PixelPhoneShell(
     }
     val backTarget = resolvePhoneBackTarget(
         hasPopup = popupTarget != null, hasFolder = openFolder != null,
-        hasSheet = showWidgetPicker || showLockOptIn || showSmartHomeSheet || playerExpanded || moveToPageTarget != null,
+        hasSheet = showWidgetPicker || showLockOptIn || showSmartHomeSheet || showHomeMenu || playerExpanded || moveToPageTarget != null,
         isDrawerOpen = drawerSettledOpen, isEditOrResize = editMode || resizingWidgetId != null,
         currentPage = pagerState.currentPage, homePage = homePagerIndex,
     )
@@ -236,7 +236,7 @@ fun PixelPhoneShell(
         else when (backTarget) {
             PhoneBackTarget.POPUP -> popupTarget = null
             PhoneBackTarget.FOLDER -> openFolder = null
-            PhoneBackTarget.SHEET -> { showWidgetPicker = false; showLockOptIn = false; showSmartHomeSheet = false; playerExpanded = false; moveToPageTarget = null }
+            PhoneBackTarget.SHEET -> { showWidgetPicker = false; showLockOptIn = false; showSmartHomeSheet = false; showHomeMenu = false; playerExpanded = false; moveToPageTarget = null }
             PhoneBackTarget.DRAWER_OR_SEARCH -> { searchQuery = ""; keyboard?.hide(); focusManager.clearFocus(); drawerMotion.close() }
             PhoneBackTarget.EDIT_OR_RESIZE -> { editMode = false; resizingWidgetId = null }
             PhoneBackTarget.NON_HOME_PAGE -> scope.launch { pagerState.animateScrollToPage(homePagerIndex, animationSpec = FaserfMotion.spatialStandard()) }
@@ -390,7 +390,7 @@ fun PixelPhoneShell(
                                                 onLaunchShortcut = { sc, rect -> oneHandPulledDown = false; PhoneShortcuts.launchPinned(context, sc.packageName, sc.shortcutId, sc.intentUri, view, rect) },
                                                 onLongPressApp = { entry, _, rect -> oneHandPulledDown = false; popupTarget = PhonePopupTarget(entry, rect) },
                                                 onOpenFolder = { folder, rect -> oneHandPulledDown = false; openFolder = PhoneOpenFolderTarget.Grid(folder, rect) },
-                                                onEmptyLongPress = { editMode = true },
+                                                onEmptyLongPress = { showHomeMenu = true },
                                                 onEmptyDoubleTap = {
                                                     if (oneHandPulledDown) oneHandPulledDown = false else when (phoneCfg.doubleTapAction) {
                                                         PhoneDoubleTapAction.LOCK_SCREEN -> if (!PhoneSystemActions.tryLockScreen()) showLockOptIn = true
@@ -472,6 +472,7 @@ fun PixelPhoneShell(
                         onLaunchWithReveal = launchWithReveal, folderColumns = viewportMetrics.folderColumns, backTarget = backTarget, predictiveBackProgress = { backProgress },
                         appsByRef = appsByRef, onRequestMoveToPage = { id, page -> moveToPageTarget = id to page },
                     )
+                    if (showHomeMenu) app.flick.tv.phone.PhoneHomeLongPressMenu(remember(heroBrowse) { app.flick.tv.wallpaper.BuiltInWallpapers.items.take(5).map { it.drawable } }, 0, { _ -> onOpenWallpaperPicker?.invoke() }, { onOpenWallpaperPicker?.invoke() ?: onOpenSettings() }, { widgetFilterPkg = null; showWidgetPicker = true }, { scope.launch { drawerMotion.open() } }, { onOpenHomeSettings?.invoke() ?: onOpenSettings() }, { showHomeMenu = false })
                     moveToPageTarget?.let { (itemId, curPage) ->
                         PhoneMoveToPageDialog(
                             pageCount = workspace.pageCount, currentItemPage = curPage, defaultHomePage = workspace.defaultHomePage,
@@ -487,8 +488,23 @@ fun PixelPhoneShell(
                         PhoneSmartHomeSheet(cfg, haEntities, { e -> scope.launch { ecosystem?.haLiveRepo?.toggle(e.entityId) } }, { ecosystem?.openOverlay(EcosystemOverlay.LauncherThreeWay) }, onOpenHermes, onOpenMediaHub, { showSmartHomeSheet = false })
                     }
                     if (ecosystem != null) {
+                        val navBarDp = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
+                        val dockMeasuredDp = with(density) { (dockRootRect?.height ?: 0f).toDp() }
+                        val buddyBottomClearance = maxOf(180.dp, dockMeasuredDp + navBarDp + 16.dp)
                         app.flick.tv.cast.HandoffOverlayCluster(ecosystem.universalHandoff, { b -> ecosystem.openSurfaceById(b.appId) })
-                        AgyCompanionHost(ecosystem, cfg, isTv = false, cinemaPlaying = false, weatherCondition = weather?.condition?.label) { ecosystem.openOverlay(EcosystemOverlay.Agents()) }
+                        AgyCompanionHost(
+                            ecosystem = ecosystem,
+                            ecoCfg = cfg,
+                            isTv = false,
+                            cinemaPlaying = false,
+                            weatherCondition = weather?.condition?.label,
+                            bottomClearanceDp = buddyBottomClearance,
+                            onOpenAi = { DeviceModeHelper.launchAiAssistant(context, cfg, onOpenHermes) },
+                            onOpenSmartHome = { showSmartHomeSheet = true },
+                            onOpenSettings = onOpenSettings,
+                            onDisableCompanion = { ecosystem.configStore.update { it.copy(agyGlobalCompanionEnabled = false) } },
+                            onOpenAgents = { ecosystem.openOverlay(EcosystemOverlay.Agents()) },
+                        )
                     }
                 }
             },

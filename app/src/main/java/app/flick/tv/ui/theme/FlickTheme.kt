@@ -1,15 +1,22 @@
 package app.flick.tv.ui.theme
 
 import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.compositionLocalOf
+import app.flick.tv.phone.LocalMaterialYouConfig
+import app.flick.tv.phone.LocalMaterialYouIsDark
 import app.flick.tv.style.MaterialYouPrefsStore
 import app.flick.tv.style.toTvColorScheme
+import de.faserf.designsystem.tokens.LocalFaserfEco
+import de.faserf.designsystem.tokens.LocalFaserfIsDark
+import de.faserf.designsystem.tokens.LocalFaserfIsOled
+import de.faserf.designsystem.tokens.FaserfEco
 import de.faserf.wallpaperstyle.MaterialYouColorSource
+import de.faserf.wallpaperstyle.MaterialYouThemeMode
 import de.faserf.wallpaperstyle.MaterialYouTonalEngine
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -20,6 +27,7 @@ import androidx.compose.material3.LocalContentColor as M3LocalContentColor
 import androidx.compose.material3.MaterialTheme as M3MaterialTheme
 import androidx.compose.material3.darkColorScheme as m3DarkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Typography
@@ -142,7 +150,13 @@ fun FlickTheme(
     val context = LocalContext.current
     val styleStore = remember(context) { MaterialYouPrefsStore.get(context) }
     val styleCfg by styleStore.state.collectAsState()
-    val (colors, m3Colors) = remember(appearance, useDynamicColor, styleCfg, context) {
+    val systemDark = isSystemInDarkTheme()
+    val isDark = when (styleCfg.themeMode) {
+        MaterialYouThemeMode.SYSTEM -> systemDark
+        MaterialYouThemeMode.DARK -> true
+        MaterialYouThemeMode.LIGHT -> false
+    }
+    val (colors, m3Colors) = remember(appearance, useDynamicColor, styleCfg, context, isDark) {
         if (!useDynamicColor) {
             val palette = ThemeCatalog.resolve(appearance).colors
             palette.colorScheme() to palette.m3ColorScheme()
@@ -150,20 +164,22 @@ fun FlickTheme(
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         ) {
             runCatching {
-                dynamicMonetColorScheme(context) to dynamicDarkColorScheme(context).copy(
+                val m3 = (if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)).copy(
                     surfaceTint = Color.Transparent,
                 )
+                dynamicMonetColorScheme(context) to m3
             }.getOrElse {
                 val seed = MaterialYouTonalEngine.resolveSeedArgb(styleCfg)
-                val monet = MaterialYouTonalEngine.generate(seed, true, styleCfg.paletteStyle, styleCfg.contrast)
-                monet.toTvColorScheme() to monet.toM3ColorScheme(darkTheme = true)
+                val monet = MaterialYouTonalEngine.generate(seed, isDark, styleCfg.paletteStyle, styleCfg.contrast)
+                monet.toTvColorScheme() to monet.toM3ColorScheme(darkTheme = isDark)
             }
         } else {
             val seed = MaterialYouTonalEngine.resolveSeedArgb(styleCfg)
-            val monet = MaterialYouTonalEngine.generate(seed, true, styleCfg.paletteStyle, styleCfg.contrast)
-            monet.toTvColorScheme() to monet.toM3ColorScheme(darkTheme = true)
+            val monet = MaterialYouTonalEngine.generate(seed, isDark, styleCfg.paletteStyle, styleCfg.contrast)
+            monet.toTvColorScheme() to monet.toM3ColorScheme(darkTheme = isDark)
         }
     }
+    val isOled = isDark && m3Colors.background == Color.Black
     val m3Typography = remember(largeText) { faserfTypography(largeText = largeText) }
     val tvTypography = remember(m3Typography) { m3Typography.toTvTypography() }
     MaterialTheme(colorScheme = colors, typography = tvTypography) {
@@ -173,8 +189,13 @@ fun FlickTheme(
             shapes = FaserfShapes,
         ) {
             CompositionLocalProvider(
-                LocalContentColor provides FlickColors.Foreground,
-                M3LocalContentColor provides FlickColors.Foreground,
+                LocalContentColor provides m3Colors.onBackground,
+                M3LocalContentColor provides m3Colors.onBackground,
+                LocalFaserfIsDark provides isDark,
+                LocalFaserfIsOled provides isOled,
+                LocalFaserfEco provides FaserfEco.APP,
+                LocalMaterialYouConfig provides styleCfg,
+                LocalMaterialYouIsDark provides isDark,
                 content = content,
             )
         }

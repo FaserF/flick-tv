@@ -127,10 +127,12 @@ fun PhoneAdaptiveIconTile(
     onSwipeUp: ((Rect?) -> Unit)? = null,
     fillCellWidth: Boolean = false,
     labelColor: Color? = null,
+    themedOverride: Boolean? = null,
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
-    val bitmap = rememberCachedPhoneIcon(entry, config.iconShape, config.themedIcons, config.iconPackPackage)
+    val useThemed = themedOverride ?: config.themedIcons
+    val bitmap = rememberCachedPhoneIcon(entry, config.iconShape, useThemed, config.iconPackPackage)
     val shape = remember(config.iconShape) { phoneShapeFor(config.iconShape) }
     val boundsHolder = remember { TileBoundsHolder() }
     var pressed by remember { mutableStateOf(false) }
@@ -220,11 +222,11 @@ fun PhoneAdaptiveIconTile(
             if (useLiveClock) {
                 DynamicClockIcon(
                     shape = shape,
-                    themed = config.themedIcons,
+                    themed = useThemed,
                     size = resolvedIconSize,
                     contentDesc = entry.name,
-                    modifier = if (isAiSuggestion) {
-                        Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.85f), shape)
+                    modifier = if (isAiSuggestion && config.dockSuggestionRingEnabled) {
+                        Modifier.border(2.5.dp, MaterialTheme.colorScheme.tertiaryContainer, shape)
                     } else Modifier,
                 )
             } else Box(
@@ -237,7 +239,9 @@ fun PhoneAdaptiveIconTile(
                         else m
                     }
                     .let { m ->
-                        if (isAiSuggestion) m.border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.85f), shape)
+                        if (isAiSuggestion && config.dockSuggestionRingEnabled) {
+                            m.border(2.5.dp, MaterialTheme.colorScheme.tertiaryContainer, shape)
+                        }
                         else m
                     },
                 contentAlignment = Alignment.Center,

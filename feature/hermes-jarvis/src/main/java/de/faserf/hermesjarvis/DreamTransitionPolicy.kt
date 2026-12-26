@@ -66,9 +66,11 @@ internal fun resolveDreamScenario(
     hourOfDay: Int,
     powerWatts: Int? = null,
     manualMode: String = "",
+    layoutMode: String = "auto_scenarios",
 ): String {
     val norm = manualMode.trim().lowercase()
     if (norm.isNotEmpty() && norm != "auto" && norm in DREAM_SCENARIOS) return norm
+    if (layoutMode.trim().lowercase() == "unified") return "ambient"
     return when {
         hasWarning -> "ambient"
         hasActiveMedia -> "media"

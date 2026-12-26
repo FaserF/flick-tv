@@ -44,9 +44,11 @@ data class TvDreamSettings(
     val kenBurnsEnabled: Boolean = true,
     val oledShiftEnabled: Boolean = true,
     val showWeather: Boolean = true,
-    val showSmartHome: Boolean = true,
-    val showAgents: Boolean = true,
-    val showMedia: Boolean = true,
+    val showSmartHome: Boolean = true, val showAgents: Boolean = false, val showMedia: Boolean = true,
+    val showCalendar: Boolean = true, val showAllDayEvents: Boolean = true, val showTimers: Boolean = true,
+    val showAlerts: Boolean = true, val showTransit: Boolean = true, val showNews: Boolean = false,
+    val showIntegrations: Boolean = false, val layoutMode: String = "unified",
+    val calendarLookaheadHours: Int = 48, val excludedAlertEntitiesCsv: String = "", val excludedCalendarsCsv: String = "",
     val showDreamLyrics: Boolean = true,
     val showSeconds: Boolean = false,
     val energySaver: Boolean = true,
@@ -129,9 +131,15 @@ object HermesTvDreamConfig {
             kenBurnsEnabled = sp.getBoolean("screensaver_ken_burns", true),
             oledShiftEnabled = sp.getBoolean("screensaver_oled_shift", true),
             showWeather = sp.getBoolean("screensaver_show_weather", true),
-            showSmartHome = sp.getBoolean("screensaver_show_smarthome", true),
-            showAgents = sp.getBoolean("screensaver_show_agents", true),
-            showMedia = sp.getBoolean("screensaver_show_media", true),
+            showSmartHome = sp.getBoolean("screensaver_show_smarthome", true), showAgents = sp.getBoolean("screensaver_show_agents", false),
+            showMedia = sp.getBoolean("screensaver_show_media", true), showCalendar = sp.getBoolean("screensaver_show_calendar", true),
+            showAllDayEvents = sp.getBoolean("screensaver_show_all_day", true), showTimers = sp.getBoolean("screensaver_show_timers", true),
+            showAlerts = sp.getBoolean("screensaver_show_smarthome_alerts", true), showTransit = sp.getBoolean("screensaver_show_transit", true),
+            showNews = sp.getBoolean("screensaver_show_news", false), showIntegrations = sp.getBoolean("screensaver_show_integrations", false),
+            layoutMode = sp.getString("screensaver_layout_mode", "unified").orEmpty().ifBlank { "unified" },
+            calendarLookaheadHours = sp.getInt("screensaver_calendar_lookahead_hours", 48).coerceIn(12, 168),
+            excludedAlertEntitiesCsv = sp.getString("screensaver_excluded_alert_entities", "").orEmpty(),
+            excludedCalendarsCsv = sp.getString("screensaver_excluded_calendars", "").orEmpty(),
             showDreamLyrics = eco.mediaHubNativeEnabled && eco.mediaHubScreensaverLyricsEnabled,
             showSeconds = sp.getBoolean("screensaver_show_seconds", false),
             energySaver = sp.getBoolean("screensaver_energy_saver", true),
@@ -308,12 +316,10 @@ object HermesTvDreamConfig {
                 }
             }.getOrDefault(emptyList())
         } else emptyList()
-        val insights = haInsights.ifEmpty {
-            listOf(TvDreamInsightCard("AMBIENT MODE", "✨", "Smart Home Ambient", "${walls.size} 4K wallpapers in rotation.", "#38BDF8"))
-        }
+        val insights = haInsights
         val base = TvDreamIntelligence(
             insights = insights,
-            kpis = listOf("Wallpapers: ${walls.size}", "Insights: ${insights.size}", "Interval: ${settings.intervalSeconds}s"),
+            kpis = emptyList(),
             wallpapers = walls.distinctBy { it.url },
             isFallback = haInsights.isEmpty() && dbfBoard == null,
         )

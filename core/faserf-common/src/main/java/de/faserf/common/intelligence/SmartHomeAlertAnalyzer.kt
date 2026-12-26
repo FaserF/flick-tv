@@ -64,7 +64,7 @@ object SmartHomeAlertAnalyzer {
         "led blue", "blue:network", "blue:system", "ax3600", "status_led",
         "programm", "program", "last_done", "letzter", "remind", "assistent",
     )
-    private val SECURITY_CLASSES = setOf("smoke", "gas", "moisture", "tamper", "carbon_monoxide", "problem", "safety")
+    private val SECURITY_CLASSES = setOf("smoke", "gas", "moisture", "tamper", "carbon_monoxide")
     private val APPLIANCE_KEYWORDS = listOf(
         "washer", "washing", "dryer", "dishwasher", "waschmaschine", "trockner", "spülmaschine", "geschirrspüler",
         "reiskocher", "rice_cooker", "airfryer", "air_fryer", "fritteuse", "heissluft", "heißluft",
@@ -355,11 +355,13 @@ object SmartHomeAlertAnalyzer {
             if (parts.size >= 2) break
         }
         if (parts.isNotEmpty()) return parts.joinToString(" · ")
-        return when {
-            deviceClass == "problem" && german -> "Problem erkannt (keine Details von HA)"
-            deviceClass == "problem" -> "Problem detected (no details from HA)"
-            german -> "Sicherheitsalarm"
-            else -> "Security alert"
+        return when (deviceClass) {
+            "smoke" -> if (german) "Rauchmelder ausgelöst" else "Smoke alarm triggered"
+            "gas" -> if (german) "Gasalarm aktiv" else "Gas alert active"
+            "moisture" -> if (german) "Wasserleck erkannt" else "Water leak detected"
+            "tamper" -> if (german) "Manipulation erkannt" else "Tamper detected"
+            "carbon_monoxide" -> if (german) "CO-Warnung aktiv" else "CO warning active"
+            else -> if (german) "Sensor ausgelöst" else "Sensor triggered"
         }
     }
 

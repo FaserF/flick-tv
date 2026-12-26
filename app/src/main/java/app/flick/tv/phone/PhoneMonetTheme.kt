@@ -28,31 +28,53 @@ import de.faserf.wallpaperstyle.MaterialYouColorSource
 import de.faserf.wallpaperstyle.MaterialYouConfig
 import de.faserf.wallpaperstyle.MaterialYouThemeMode
 import de.faserf.wallpaperstyle.MaterialYouTonalEngine
-import de.faserf.common.M3ExpressiveTokens
-import de.faserf.designsystem.tokens.FaserfDarkColors
+import de.faserf.designsystem.tokens.FaserfEco
 import de.faserf.designsystem.tokens.FaserfShapes
 import de.faserf.designsystem.tokens.FaserfTypography
+import de.faserf.designsystem.tokens.LocalFaserfEco
+import de.faserf.designsystem.tokens.LocalFaserfIsDark
+import de.faserf.designsystem.tokens.LocalFaserfIsOled
 
 private val FallbackDark = darkColorScheme(
-    primary = Color(0xFF93C5FD),
-    onPrimary = Color(0xFF0A192F),
-    secondaryContainer = Color(0xFF1E3A5F),
-    onSecondaryContainer = Color(0xFFE0F2FE),
-    surface = Color(0xFF0B1220),
-    surfaceContainerHigh = Color(0xFF162033),
-    onSurface = Color(0xFFF8FAFC),
-    onSurfaceVariant = M3ExpressiveTokens.OnSurfaceMuted,
+    primary = Color(0xFFA8C7FA),
+    onPrimary = Color(0xFF062E6F),
+    primaryContainer = Color(0xFF283A5A),
+    onPrimaryContainer = Color(0xFFD3E3FD),
+    secondaryContainer = Color(0xFF333842),
+    onSecondaryContainer = Color(0xFFE0E3EB),
+    background = Color(0xFF121316),
+    onBackground = Color(0xFFE6E8EE),
+    surface = Color(0xFF121316),
+    onSurface = Color(0xFFE6E8EE),
+    surfaceContainerLowest = Color(0xFF121316),
+    surfaceContainerLow = Color(0xFF181A1F),
+    surfaceContainer = Color(0xFF1D2025),
+    surfaceContainerHigh = Color(0xFF252830),
+    surfaceContainerHighest = Color(0xFF2D313B),
+    onSurfaceVariant = Color(0xFFA7AEBC),
+    outline = Color(0xFF474C59),
+    outlineVariant = Color(0xFF353944),
 )
 
 private val FallbackLight = lightColorScheme(
-    primary = Color(0xFF1D4ED8),
+    primary = Color(0xFF1A56DB),
     onPrimary = Color.White,
+    primaryContainer = Color(0xFFD3E3FD),
+    onPrimaryContainer = Color(0xFF062E6F),
     secondaryContainer = Color(0xFFDBEAFE),
     onSecondaryContainer = Color(0xFF1E3A8A),
-    surface = Color(0xFFF8FAFC),
-    surfaceContainerHigh = FaserfDarkColors.Text,
-    onSurface = M3ExpressiveTokens.SurfaceContainer,
-    onSurfaceVariant = Color(0xFF475569),
+    background = Color(0xFFF4F5F8),
+    onBackground = Color(0xFF191C21),
+    surface = Color(0xFFF4F5F8),
+    onSurface = Color(0xFF191C21),
+    surfaceContainerLowest = Color(0xFFF4F5F8),
+    surfaceContainerLow = Color(0xFFFAFBFD),
+    surfaceContainer = Color(0xFFFFFFFF),
+    surfaceContainerHigh = Color(0xFFECEFF4),
+    surfaceContainerHighest = Color(0xFFE2E6EE),
+    onSurfaceVariant = Color(0xFF565D6B),
+    outline = Color(0xFF7B8291),
+    outlineVariant = Color(0xFFD2D7E2),
 )
 
 val LocalMaterialYouConfig = compositionLocalOf { MaterialYouConfig() }
@@ -109,9 +131,13 @@ fun PhoneMonetTheme(
     val store = remember(context) { MaterialYouPrefsStore.get(context) }
     val styleCfg by store.state.collectAsState()
     val (scheme, resolvedDark) = rememberResolvedMaterialYouScheme(useDynamicColor, darkTheme)
+    val isOled = resolvedDark && scheme.background == Color.Black
     CompositionLocalProvider(
         LocalMaterialYouConfig provides styleCfg,
         LocalMaterialYouIsDark provides resolvedDark,
+        LocalFaserfIsDark provides resolvedDark,
+        LocalFaserfIsOled provides isOled,
+        LocalFaserfEco provides FaserfEco.APP,
     ) {
         MaterialTheme(
             colorScheme = scheme,

@@ -255,7 +255,7 @@ class HermesTvDreamService : DreamService() {
     private fun currentScenario(): String {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val hasMedia = settings.showMedia && (mediaCoordinator?.mediaOverrideActive == true || intelligence.mediaPlaying.isNotEmpty())
-        return resolveDreamScenario(hasMedia, intelligence.warning.isNotBlank(), settings.energySaver, hour, intelligence.powerWatts, intelligence.scenarioOverride)
+        return resolveDreamScenario(hasMedia, intelligence.warning.isNotBlank(), settings.energySaver, hour, intelligence.powerWatts, intelligence.scenarioOverride, settings.layoutMode)
     }
     private fun renderIntelligence() {
         updateStatusChrome()
