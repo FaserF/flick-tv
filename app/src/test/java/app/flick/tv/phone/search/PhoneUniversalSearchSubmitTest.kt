@@ -87,6 +87,25 @@ class PhoneUniversalSearchSubmitTest {
     }
 
     @Test
+    fun syntheticMusicOrYoutubeMusicNeverAutoLaunchesOnEnter() {
+        val ytmItem = UniversalSearchItem(
+            id = "music:ytm:weather",
+            kind = SearchResultKind.MUSIC_TRACK,
+            scope = SearchScope.MUSIC,
+            title = "YouTube Music: \"weather\"",
+            subtitle = "Direkt auf YT Music suchen",
+            baseScore = 95.0,
+        )
+        val state = UniversalSearchState(
+            parsed = ParsedSearchQuery("weather", "weather", SearchScope.ALL, false, false),
+            topHit = ytmItem,
+        )
+        assertFalse(isSafeTopHitForSubmit("weather", state, ytmItem))
+        val decision = resolveUniversalSearchSubmit("weather", state, topApp = null, searchPool = listOf(youtubeApp))
+        assertEquals(SearchSubmitDecision.WebAiSearch("weather"), decision)
+    }
+
+    @Test
     fun explicitMediaCommandStillAllowsYoutubeTopHit() {
         val item = ytVideoItem("Funny Cats Compilation")
         val state = UniversalSearchState(

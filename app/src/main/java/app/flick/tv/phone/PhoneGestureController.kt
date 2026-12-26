@@ -248,7 +248,7 @@ fun Modifier.phoneHomeGestures(
     val slopPx = maxOf(viewConfiguration.touchSlop, spec.minSlopDp * densityPx)
     val flickThresholdPx = spec.drawerFlickDpPerSec * densityPx
     awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         if (!canStartGesture()) return@awaitEachGesture
         val w = size.width.toFloat()
         val h = size.height.toFloat()
@@ -267,7 +267,7 @@ fun Modifier.phoneHomeGestures(
         var holdJob: Job? = null
 
         while (true) {
-            val event = awaitPointerEvent(PointerEventPass.Main)
+            val event = awaitPointerEvent(PointerEventPass.Initial)
             val pressed = event.changes.filter { it.pressed }
             if (pressed.isEmpty()) break
 

@@ -50,7 +50,7 @@
         <service
             android:name="de.faserf.hamqtt.phonelink.PhoneLinkService"
             android:exported="false"
-            android:foregroundServiceType="connectedDevice|mediaProjection" />
+            android:foregroundServiceType="dataSync|connectedDevice|mediaProjection" />
 
         <activity
             android:name="de.faserf.hamqtt.phonelink.MediaProjectionConsentActivity"

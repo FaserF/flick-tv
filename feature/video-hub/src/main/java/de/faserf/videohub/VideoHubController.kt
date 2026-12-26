@@ -288,7 +288,7 @@ class VideoHubController(
                 return native
             }
         }
-        val active = if (updateUiState) ensureActiveBackend() else _uiState.value.activeBackend ?: gateway.resolveBackend(settings.preferredPackageOrTier)
+        val active = if (updateUiState) ensureActiveBackend() else resolvedBackend ?: gateway.resolveBackend(_uiState.value.preferredBackendOverride)
         if (active == null || active.searchAuthority.isNullOrBlank()) {
             val fallback = safeCall("fallback search") { gateway.searchFallback(trimmed) }.map(VideoSearchResult::toUiItem).filterWithSettings(settings)
             if (fallback.isNotEmpty() || active == null || !allowExternalLaunch) {

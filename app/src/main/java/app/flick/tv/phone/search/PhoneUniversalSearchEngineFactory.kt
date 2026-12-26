@@ -95,7 +95,8 @@ internal fun rememberUniversalSearchSession(
         )
     }
     val active = searchQuery.isNotBlank() || activeChipScope != SearchScope.ALL
-    LaunchedEffect(searchQuery, activeChipScope, haLiveSnap.lastUpdatedMs, contactMatches, shortcutMatches, pluginHits, appSearchHits) {
+    // Exclude haLiveSnap.lastUpdatedMs so live HA WebSocket ticks never cancel/restart an active search.
+    LaunchedEffect(searchQuery, activeChipScope, contactMatches, shortcutMatches, pluginHits, appSearchHits) {
         if (!active) {
             state = UniversalSearchState()
             return@LaunchedEffect

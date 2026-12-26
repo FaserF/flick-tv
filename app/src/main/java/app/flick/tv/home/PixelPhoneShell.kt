@@ -250,8 +250,9 @@ fun PixelPhoneShell(
             backProgress = 0f; handleBack()
         } catch (_: CancellationException) { backProgress = 0f }
     }
-    val edgePx = with(density) { 28.dp.toPx() }
-    val bottomPx = maxOf(WindowInsets.navigationBars.getBottom(density).toFloat() + with(density) { 56.dp.toPx() }, with(density) { 80.dp.toPx() })
+    val edgePx = with(density) { 20.dp.toPx() }
+    // Keep only the system navigation gesture pill excluded so swiping up from Dock/QSB opens the Drawer.
+    val bottomPx = maxOf(WindowInsets.navigationBars.getBottom(density).toFloat() + with(density) { 10.dp.toPx() }, with(density) { 28.dp.toPx() })
     val canStartHomeGesture = { !drawerMotion.isSettledOpen && !pagerState.isScrollInProgress && popupTarget == null && openFolder == null && !draggingTile && !editMode && !showWidgetPicker && !showSmartHomeSheet }
     val dockBlock: @Composable (Boolean) -> Unit = { isRail ->
         PhoneBottomDockAndQsb(

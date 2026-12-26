@@ -68,7 +68,7 @@ internal sealed interface SearchSubmitDecision {
     data object None : SearchSubmitDecision
 }
 
-/** Ensures a non-explicit media/video hit only auto-launches on Enter when its title matches the query. */
+/** Ensures non-explicit Enter submission only auto-launches safe direct entities (never YouTube/Spotify/synthetic links). */
 internal fun isSafeTopHitForSubmit(
     searchQuery: String,
     universalState: UniversalSearchState,
@@ -77,12 +77,22 @@ internal fun isSafeTopHitForSubmit(
     val trimmed = searchQuery.trim()
     if (trimmed.isEmpty()) return false
     if (!universalState.parsed.raw.trim().equals(trimmed, ignoreCase = true)) return false
-    if (topItem.kind == SearchResultKind.MEDIA_ITEM && !universalState.parsed.isExplicitCommand) {
-        val ql = universalState.parsed.cleanQuery.trim().ifBlank { trimmed }.lowercase(Locale.ROOT)
-        val tl = topItem.title.trim().lowercase(Locale.ROOT)
-        return tl == ql || tl.startsWith(ql) || tl.contains(ql)
+    if (universalState.parsed.isExplicitCommand) return true
+    val syntheticId = topItem.id.startsWith("music:ytm:") ||
+        topItem.id.startsWith("music:spotify:") ||
+        topItem.id.startsWith("store:")
+    if (syntheticId) return false
+    return when (topItem.kind) {
+        SearchResultKind.APP,
+        SearchResultKind.MATH,
+        SearchResultKind.HA_DEVICE,
+        SearchResultKind.LAUNCHER_SETTING,
+        SearchResultKind.CONTACT,
+        SearchResultKind.APP_SHORTCUT,
+        SearchResultKind.PLUGIN_ITEM,
+        -> true
+        else -> false
     }
-    return true
 }
 
 /** Pure JVM resolver for keyboard IME Enter submission (guards against stale async state). */
@@ -158,7 +168,7 @@ internal fun handleUniversalSearchSubmit(
         }
         is SearchSubmitDecision.WebAiSearch -> {
             onHideKeyboard()
-            PhoneSystemActions.openGoogleAiSearch(context, decision.query)
+            PhoneSystemActions.openWebSearch(context, decision.query)
         }
         SearchSubmitDecision.None -> Unit
     }

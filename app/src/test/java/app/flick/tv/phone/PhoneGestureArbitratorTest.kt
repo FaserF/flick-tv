@@ -31,10 +31,15 @@ class PhoneGestureArbitratorTest {
             GestureAxisLock.HORIZONTAL,
             PhoneGestureArbitrator.resolveAxisLock(totalDx = -100f, totalDy = -75f, slopPx = 40f, spec = balanced),
         )
-        // ~48° diagonal (dx=70, dy=77) stays UNDECIDED instead of misfiring vertical
+        // ~48° diagonal (dx=70, dy=77) has zero dead zone and locks cleanly HORIZONTAL
         assertEquals(
-            GestureAxisLock.UNDECIDED,
+            GestureAxisLock.HORIZONTAL,
             PhoneGestureArbitrator.resolveAxisLock(totalDx = 70f, totalDy = 77f, slopPx = 40f, spec = balanced),
+        )
+        // Steeper upward thumb swipe (dx=50, dy=-80) locks reliably VERTICAL_UP
+        assertEquals(
+            GestureAxisLock.VERTICAL_UP,
+            PhoneGestureArbitrator.resolveAxisLock(totalDx = 50f, totalDy = -80f, slopPx = 40f, spec = balanced),
         )
     }
 

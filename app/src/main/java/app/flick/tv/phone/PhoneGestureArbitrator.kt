@@ -79,9 +79,8 @@ object PhoneGestureArbitrator {
     }
 
     /**
-     * Resolves an explicit one-shot axis lock after movement exceeds [slopPx].
-     * Curved thumb swipes intended for horizontal paging lock cleanly to [GestureAxisLock.HORIZONTAL]
-     * instead of tripping vertical drawer or notification shade gestures.
+     * Resolves an explicit one-shot axis lock after movement exceeds [slopPx] with zero diagonal dead zone.
+     * Clearly vertical swipes (`ay >= ax * 1.15f`) lock vertical; curved horizontal thumb swipes lock [GestureAxisLock.HORIZONTAL].
      */
     fun resolveAxisLock(
         totalDx: Float,
@@ -94,9 +93,8 @@ object PhoneGestureArbitrator {
         val ax = abs(totalDx)
         val ay = abs(totalDy)
         return when {
-            ax >= ay * spec.horizontalLockRatio -> GestureAxisLock.HORIZONTAL
-            ay > ax * spec.verticalDomRatio -> if (totalDy < 0f) GestureAxisLock.VERTICAL_UP else GestureAxisLock.VERTICAL_DOWN
-            else -> GestureAxisLock.UNDECIDED
+            ay >= ax * 1.15f -> if (totalDy < 0f) GestureAxisLock.VERTICAL_UP else GestureAxisLock.VERTICAL_DOWN
+            else -> GestureAxisLock.HORIZONTAL
         }
     }
 

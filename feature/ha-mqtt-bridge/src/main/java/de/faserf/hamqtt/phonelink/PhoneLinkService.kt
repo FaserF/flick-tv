@@ -92,11 +92,14 @@ class PhoneLinkService : Service() {
         val notif = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val type = if (withMediaProjection && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
             } else {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             }
-            startForeground(NOTIF_ID, notif, type)
+            runCatching { startForeground(NOTIF_ID, notif, type) }.onFailure { err ->
+                FaserfLogger.w(TAG, "startForeground type=$type deferred: ${err.message}")
+                runCatching { startForeground(NOTIF_ID, notif) }
+            }
         } else {
             startForeground(NOTIF_ID, notif)
         }
