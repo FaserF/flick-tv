@@ -60,6 +60,7 @@ internal fun UpdatesOverlayContent(
     val prefs = remember(context) { UpdatePreferencesStore(context) }
     val fleet = HaMqttBridgeService.fleetUpdaterOrNull()
     val items by (fleet?.allItems ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
+    val categories by (fleet?.categories ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
     val checking by (fleet?.isChecking ?: remember { MutableStateFlow(false) }).collectAsState()
     val morpheRun by (fleet?.morpheLastRun ?: remember { MutableStateFlow(null) }).collectAsState()
     val installedApps = remember(fleet) { fleet?.installedAppSummaries().orEmpty() }
@@ -153,7 +154,7 @@ internal fun UpdatesOverlayContent(
                 showTopBar = false,
                 onBack = dismissOverlay,
                 onCheckAll = { scope.launch { fleet.checkAll() } },
-                onUpdateItem = { item -> scope.launch { fleet.runUpdate(item) } },
+                onUpdateItem = { item, backup -> scope.launch { fleet.runUpdate(item, backup = backup) } },
                 onCancelItem = { item ->
                     updateController?.cancel()
                     scope.launch {
@@ -162,7 +163,12 @@ internal fun UpdatesOverlayContent(
                     }
                     onMessage(context.getString(R.string.update_cancelled, item.title))
                 },
-                onSkipItem = { item -> scope.launch { fleet.haClient.callUpdateService("skip", item.id) } },
+                onSkipItem = { item -> scope.launch { fleet.skipItem(item) } },
+                onClearSkipItem = { item -> scope.launch { fleet.clearSkipItem(item) } },
+                onRefreshItem = { item -> scope.launch { fleet.refreshItem(item) } },
+                onLoadReleaseNotes = { item -> fleet.loadReleaseNotes(item) },
+                registeredCategories = categories,
+                defaultHaBackup = fleet.haOptionsProvider().backupBeforeUpdate,
                 onUpdateAll = { pending -> scope.launch { pending.forEach { fleet.runUpdate(it) } } },
                 onTriggerMorpheRebuild = { scope.launch { fleet.triggerMorpheRebuild(); onMessage("Morphe rebuild triggered") } },
                 onAddCustomSource = { src ->

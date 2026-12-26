@@ -1,0 +1,22 @@
+configuration:
+  enabled:
+    name: Enable Home Assistant Updates
+    description: Show Home Assistant update.* entities inside the central updater.
+  backup_before_update:
+    name: Backup Before Update
+    description: Default backup flag when installing HA updates supporting backups.
+  use_websocket:
+    name: Use WebSocket Streaming
+    description: Stream live state_changed progress and fetch full release notes via /api/websocket.
+  fetch_full_release_notes:
+    name: Fetch Full Release Notes
+    description: Load complete Markdown changelogs via update/release_notes.
+  include_up_to_date:
+    name: Include Up-to-Date Entities
+    description: Show HA update.* entities that currently have no pending update.
+  entity_exclude_globs:
+    name: Exclude Entity Globs
+    description: Comma-separated entity_id glob patterns to exclude.
+  ha_url_override:
+    name: HA URL Override
+    description: Optional override URL; leaves empty to reuse Home Assistant plugin credentials.

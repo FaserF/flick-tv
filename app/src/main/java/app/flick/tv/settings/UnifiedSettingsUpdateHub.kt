@@ -18,7 +18,7 @@ import de.faserf.settingsui.SettingsCardGroup
 import de.faserf.settingsui.SettingsEntry
 import de.faserf.settingsui.SettingsTone
 import de.faserf.updater.BuiltInUpdateCatalog
-import de.faserf.updater.UpdateCategory
+import de.faserf.updater.UpdateCategoryIds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -199,6 +199,21 @@ internal fun buildUnifiedUpdateHubGroups(
                     )
                 },
             ),
+            SettingsEntry.Action(
+                id = "upd_aurora_store",
+                title = "Aurora Store Updates",
+                summary = "Open Aurora Store for anonymous Play app updates",
+                iconKey = "apps",
+                iconTint = SettingsTone.TEAL,
+                onClick = {
+                    val launch = context.packageManager.getLaunchIntentForPackage(BuiltInUpdateCatalog.PKG_AURORA_STORE)
+                    if (launch != null) {
+                        launchIntent(launch, null, "Aurora Store")
+                    } else {
+                        onMessage("Aurora Store is not installed on this device")
+                    }
+                },
+            ),
         ),
     )
 
@@ -238,7 +253,7 @@ internal fun buildUnifiedUpdateHubGroups(
     )
 
     val catalogEntries = BuiltInUpdateCatalog.specs
-        .filter { it.category in setOf(UpdateCategory.APPS, UpdateCategory.MORPHE) }
+        .filter { it.categoryId in setOf(UpdateCategoryIds.APPS, UpdateCategoryIds.MORPHE) }
         .map { spec ->
             val live = fleetItems.firstOrNull { it.id == spec.id }
             val badge = when {
@@ -266,7 +281,7 @@ internal fun buildUnifiedUpdateHubGroups(
         }
 
     val fleetHaEntries = buildList {
-        pendingFleet.filter { it.category == UpdateCategory.FLEET_HA || it.category == UpdateCategory.CUSTOM }.forEach { item ->
+        pendingFleet.filter { it.categoryId == UpdateCategoryIds.HOME_ASSISTANT || it.categoryId == UpdateCategoryIds.CUSTOM }.forEach { item ->
             add(
                 SettingsEntry.Action(
                     id = "upd_fleet_${item.id}",

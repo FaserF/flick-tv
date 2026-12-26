@@ -1,0 +1,52 @@
+slug: update-source-homeassistant
+name: Home Assistant Updates
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Integrates all Home Assistant update.* entities with live WebSocket progress, full release notes, release URLs, versions, backup toggle, skip/clear_skip, and loop prevention.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/update-source-homeassistant
+kind: update_source
+category: home_assistant
+virtual_app_id:
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+availability: default_on
+preset_defaults:
+  minimal_standalone: false
+  default: true
+  faserf_default: true
+engine: native:update-source-homeassistant
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - update_source
+capabilities:
+  - update_source
+  - settings_panel
+permissions:
+  - network
+  - secret_storage
+allowed_domains: []
+options:
+  enabled: true
+  backup_before_update: true
+  use_websocket: true
+  fetch_full_release_notes: true
+  include_up_to_date: false
+  entity_exclude_globs: ""
+  ha_url_override: ""
+schema:
+  enabled: bool
+  backup_before_update: bool
+  use_websocket: bool
+  fetch_full_release_notes: bool
+  include_up_to_date: bool
+  entity_exclude_globs: str
+  ha_url_override: url
+secrets:
+  - access_token_override

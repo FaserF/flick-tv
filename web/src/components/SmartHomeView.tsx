@@ -3,6 +3,7 @@ import { Archive, Download, Lightbulb, RefreshCw, Settings, Thermometer, Trash2,
 import { useI18n } from "../i18n";
 import { fetchClientBootstrap } from "../lib/api";
 import { TvRemoteCard } from "./TvRemoteCard";
+import { UpdatesHubPanel } from "./UpdatesHubPanel";
 import { HandoffActionButton } from "./handoff/HandoffActionButton";
 import type { UniversalHandoffPayload } from "../lib/handoffTypes";
 import {
@@ -414,6 +415,7 @@ export function SmartHomeView({
               </button>
             )}
           </div>
+          <UpdatesHubPanel />
         </section>
       </div>
     </div>

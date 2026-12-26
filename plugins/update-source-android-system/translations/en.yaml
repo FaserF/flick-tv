@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Enable Android OS & Stores
+    description: Monitor OS OTA, Mainline, Play Store, and Aurora Store.
+  track_os_ota:
+    name: Track Android OS OTA
+    description: Check system firmware and security patch status.
+  track_play_system:
+    name: Track Play System Updates
+    description: Check Google Play System (Mainline) module status.
+  track_play_store:
+    name: Track Play Store
+    description: Monitor Play Store client and app updates.
+  track_aurora_store:
+    name: Track Aurora Store
+    description: Monitor Aurora Store installation and launch updates.

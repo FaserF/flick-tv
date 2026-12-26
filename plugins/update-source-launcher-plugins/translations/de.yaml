@@ -1,0 +1,4 @@
+configuration:
+  enabled:
+    name: Plugin-Updates aktivieren
+    description: Updates für Launcher- und Audio-Erweiterungen prüfen.

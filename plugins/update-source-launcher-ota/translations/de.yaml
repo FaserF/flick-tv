@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Launcher-OTA aktivieren
+    description: GitHub-Releases auf SmartHome-Launcher-Updates prüfen.
+  include_prerelease:
+    name: Vorabversionen einbeziehen
+    description: Neben stabilen Releases auch Beta-/Dev-Builds verfolgen.

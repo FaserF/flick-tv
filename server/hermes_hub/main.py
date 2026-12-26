@@ -98,6 +98,7 @@ from .trading_webhooks import trading_routes
 from .tv_launcher_wallpaper import tv_launcher_wallpaper_routes
 from .tv_remote_adb import tv_adb_routes
 from .tv_screensaver import tv_screensaver_routes
+from .update_engine_api import update_engine_routes
 from .updates import updates_v1_routes
 from .upstream import upstream
 from .voice_gateway import voice_gateway_routes
@@ -379,6 +380,7 @@ def create_app() -> web.Application:
     app.router.add_routes(mobile_media_routes)
     app.router.add_routes(update_routes)
     app.router.add_routes(updates_v1_routes)
+    app.router.add_routes(update_engine_routes)
     app.router.add_routes(notification_router_routes)
     app.router.add_routes(notification_routes)
     app.router.add_routes(notification_mesh_routes)

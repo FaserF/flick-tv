@@ -1,0 +1,39 @@
+slug: update-source-morphe
+name: Morphe Updates
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Tracks Morphe Manager, MicroG RE, and Morphe Portal patched APKs with one-tap server rebuild action.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/update-source-morphe
+kind: update_source
+category: morphe
+virtual_app_id:
+builtin: true
+default_enabled: false
+core_protected: false
+removable: true
+availability: opt_in
+preset_defaults:
+  minimal_standalone: false
+  default: false
+  faserf_default: true
+engine: native:update-source-morphe
+platforms:
+  - android_tv
+  - android_phone
+  - web
+facets:
+  - update_source
+capabilities:
+  - update_source
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: false
+  auto_check_runs: true
+schema:
+  enabled: bool
+  auto_check_runs: bool
+secrets: []

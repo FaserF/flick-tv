@@ -180,6 +180,59 @@ export async function fetchFleetUpdateStatus(): Promise<UpdateStatus> {
   }
 }
 
+export interface ManagedUpdateItem {
+  id: string;
+  provider_id: string;
+  category: string;
+  category_label?: string;
+  title: string;
+  source_label?: string;
+  installed_version: string;
+  latest_version: string;
+  skipped_version?: string;
+  has_update: boolean;
+  phase: string;
+  progress_pct?: number | null;
+  changelog_markdown?: string;
+  release_url?: string;
+  icon_url?: string;
+  supports_remote_trigger?: boolean;
+  supports_backup?: boolean;
+  supports_skip?: boolean;
+  supports_release_notes?: boolean;
+}
+
+export async function fetchManagedUpdateItems(): Promise<{ items: ManagedUpdateItem[] }> {
+  return apiJson<{ items: ManagedUpdateItem[] }>("/api/v1/updates/items");
+}
+
+export async function triggerUpdateEngineCheck(): Promise<{ items: ManagedUpdateItem[] }> {
+  return apiJson<{ items: ManagedUpdateItem[] }>("/api/v1/updates/check", { method: "POST", body: JSON.stringify({ force: true }) });
+}
+
+export async function installManagedUpdateItem(itemId: string, backup?: boolean): Promise<{ ok: boolean; error?: string }> {
+  return apiJson<{ ok: boolean; error?: string }>(`/api/v1/updates/items/${encodeURIComponent(itemId)}/install`, {
+    method: "POST",
+    body: JSON.stringify(backup === undefined ? {} : { backup }),
+  });
+}
+
+export async function skipManagedUpdateItem(itemId: string): Promise<{ ok: boolean }> {
+  return apiJson<{ ok: boolean }>(`/api/v1/updates/items/${encodeURIComponent(itemId)}/skip`, { method: "POST" });
+}
+
+export async function clearSkipUpdateItem(itemId: string): Promise<{ ok: boolean }> {
+  return apiJson<{ ok: boolean }>(`/api/v1/updates/items/${encodeURIComponent(itemId)}/clear-skip`, { method: "POST" });
+}
+
+export async function refreshManagedUpdateItem(itemId: string): Promise<{ ok: boolean }> {
+  return apiJson<{ ok: boolean }>(`/api/v1/updates/items/${encodeURIComponent(itemId)}/refresh`, { method: "POST" });
+}
+
+export async function fetchUpdateItemReleaseNotes(itemId: string): Promise<{ release_notes: string }> {
+  return apiJson<{ release_notes: string }>(`/api/v1/updates/items/${encodeURIComponent(itemId)}/release-notes`);
+}
+
 export async function resolveFleetUpdate(
   packageName = "de.fabiseitz.launcher",
   sourceHint = "fdroid",

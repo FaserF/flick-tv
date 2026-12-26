@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Apps- & Store-Updater aktivieren
+    description: GitHub, Forgejo, App-Stores und eigene Quellen prüfen.
+  monitor_antigravity_manual:
+    name: Antigravity-APK überwachen
+    description: Google Antigravity Split-APKs manuell über APKMirror/Store überwachen.
+  enable_github:
+    name: GitHub-Releases aktivieren
+    description: Apps aus GitHub-Releases verfolgen.
+  enable_forgejo:
+    name: Forgejo/Gitea aktivieren
+    description: Apps aus Forgejo/Gitea-Instanzen verfolgen.
+  enable_stores:
+    name: App-Stores aktivieren
+    description: APKMirror, APKPure, Uptodown und F-Droid verfolgen.

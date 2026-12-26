@@ -1,0 +1,44 @@
+slug: update-source-android-system
+name: Android OS & Stores
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Tracks Android / Android TV OS OTA, Google Play System (Mainline), Play Store client, Play Store apps, and Aurora Store updates.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/update-source-android-system
+kind: update_source
+category: system_play
+virtual_app_id:
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+availability: default_on
+preset_defaults:
+  minimal_standalone: true
+  default: true
+  faserf_default: true
+engine: native:update-source-android-system
+platforms:
+  - android_tv
+  - android_phone
+facets:
+  - update_source
+capabilities:
+  - update_source
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  track_os_ota: true
+  track_play_system: true
+  track_play_store: true
+  track_aurora_store: true
+schema:
+  enabled: bool
+  track_os_ota: bool
+  track_play_system: bool
+  track_play_store: bool
+  track_aurora_store: bool
+secrets: []

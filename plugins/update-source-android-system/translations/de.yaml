@@ -1,0 +1,16 @@
+configuration:
+  enabled:
+    name: Android-OS & Stores aktivieren
+    description: OS-OTA, Mainline, Play Store und Aurora Store überwachen.
+  track_os_ota:
+    name: Android-OS-OTA verfolgen
+    description: System-Firmware und Sicherheitspatch-Status prüfen.
+  track_play_system:
+    name: Play-Systemupdates verfolgen
+    description: Google Play System (Mainline)-Status prüfen.
+  track_play_store:
+    name: Play Store verfolgen
+    description: Play Store-Client und App-Updates überwachen.
+  track_aurora_store:
+    name: Aurora Store verfolgen
+    description: Aurora Store-Installation und Updates öffnen.

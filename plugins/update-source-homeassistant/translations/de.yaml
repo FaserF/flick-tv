@@ -1,0 +1,22 @@
+configuration:
+  enabled:
+    name: Home-Assistant-Updates aktivieren
+    description: Home-Assistant-update.*-Entitäten im zentralen Updater anzeigen.
+  backup_before_update:
+    name: Backup vor Update
+    description: Standard-Backup-Option bei HA-Updates mit Backup-Unterstützung.
+  use_websocket:
+    name: WebSocket-Streaming nutzen
+    description: Live-Fortschritt und vollständige Release-Notes über /api/websocket laden.
+  fetch_full_release_notes:
+    name: Vollständige Changelogs laden
+    description: Komplette Markdown-Changelogs via update/release_notes abrufen.
+  include_up_to_date:
+    name: Aktuelle Entitäten anzeigen
+    description: Auch HA-update.*-Entitäten ohne verfügbares Update anzeigen.
+  entity_exclude_globs:
+    name: Entitäten ausschließen (Globs)
+    description: Kommagetrennte entity_id-Muster zum Ausblenden.
+  ha_url_override:
+    name: HA-URL-Überschreibung
+    description: Optionaler URL-Override; leer lassen, um die Home-Assistant-Plugin-Zugangsdaten zu nutzen.

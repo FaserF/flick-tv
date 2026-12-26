@@ -1,0 +1,7 @@
+configuration:
+  enabled:
+    name: Enable Morphe Updates
+    description: Track MicroG RE, Morphe Manager, and Morphe Portal builds.
+  auto_check_runs:
+    name: Check Build Runs
+    description: Display latest Morphe Portal rebuild status.

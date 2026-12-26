@@ -1,0 +1,38 @@
+slug: update-source-launcher-plugins
+name: Launcher & Audio Plugins
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Tracks updates for installed SmartHome Launcher plugins, Media Hub server extensions, and audio providers.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/update-source-launcher-plugins
+kind: update_source
+category: plugins
+virtual_app_id:
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+availability: default_on
+preset_defaults:
+  minimal_standalone: true
+  default: true
+  faserf_default: true
+engine: native:update-source-launcher-plugins
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - update_source
+capabilities:
+  - update_source
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+schema:
+  enabled: bool
+secrets: []

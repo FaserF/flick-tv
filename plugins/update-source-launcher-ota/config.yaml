@@ -1,0 +1,40 @@
+slug: update-source-launcher-ota
+name: Launcher OTA Updates
+version: 1.0.0
+schema_version: "2.0"
+author: FaserF
+description: Checks and installs SmartHome Launcher self-updates from GitHub Releases with SHA-256 verification across Android, Desktop, and Web.
+url: https://github.com/FaserF/smarthome-launcher/tree/main/plugins/update-source-launcher-ota
+kind: update_source
+category: system_play
+virtual_app_id:
+builtin: true
+default_enabled: true
+core_protected: false
+removable: true
+availability: default_on
+preset_defaults:
+  minimal_standalone: true
+  default: true
+  faserf_default: true
+engine: native:update-source-launcher-ota
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - update_source
+capabilities:
+  - update_source
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+  include_prerelease: false
+schema:
+  enabled: bool
+  include_prerelease: bool
+secrets: []

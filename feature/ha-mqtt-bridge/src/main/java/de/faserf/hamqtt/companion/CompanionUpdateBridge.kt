@@ -40,7 +40,9 @@ internal object CompanionUpdateBridge {
         server.onUpdatesSnapshot = {
             val cfg = configStore.current
             JSONArray().apply {
-                fleetUpdater.localItemsSnapshot().forEach { put(serializeItem(it, cfg)) }
+                fleetUpdater.localItemsSnapshot()
+                    .filterNot { it.isHomeAssistantOrigin() }
+                    .forEach { put(serializeItem(it, cfg)) }
             }
         }
 
@@ -131,16 +133,22 @@ internal object CompanionUpdateBridge {
             UpdateTargetKind.PLAY_SYSTEM,
             UpdateTargetKind.PLAY_STORE_APP,
             UpdateTargetKind.PLAY_STORE_APPS,
+            UpdateTargetKind.AURORA_STORE,
             -> "intent_accessibility"
             UpdateTargetKind.LAUNCHER_PLUGINS -> "api"
             else -> FleetApkInstaller.resolveInstallMethod(cfg)
         }
         return JSONObject()
             .put("id", item.id)
+            .put("provider_id", item.providerId)
+            .put("category", item.categoryId)
+            .put("category_label", item.categoryLabel)
+            .put("origin", item.origin)
             .put("name", item.title)
             .put("source", item.sourceLabel.ifBlank { item.kind.name.lowercase() })
             .put("installed_version", item.installedVersion)
             .put("latest_version", item.latestVersion)
+            .put("skipped_version", item.skippedVersion)
             .put("update_available", item.hasUpdate)
             .put("in_progress", inProgress)
             .put("progress", item.progressPct ?: JSONObject.NULL)
@@ -151,6 +159,10 @@ internal object CompanionUpdateBridge {
             .put("last_checked", item.updatedAtMs)
             .put("release_notes", item.changelogMarkdown)
             .put("release_url", item.releaseUrl)
+            .put("icon_url", item.iconUrl)
+            .put("supports_backup", item.supportsBackup)
+            .put("supports_skip", item.supportsSkip)
+            .put("supports_release_notes", item.supportsReleaseNotes)
             .put("package_name", item.packageName)
             .put("installed", item.detectionState == DetectionState.DETECTED)
             .put("enabled", true)

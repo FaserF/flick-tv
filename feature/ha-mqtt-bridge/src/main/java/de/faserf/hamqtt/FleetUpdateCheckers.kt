@@ -19,7 +19,7 @@ import de.faserf.updater.ManagedUpdateItem
 import de.faserf.updater.MorpheBuildRunStatus
 import de.faserf.updater.MorphePortalSource
 import de.faserf.updater.PackageAutoMapper
-import de.faserf.updater.UpdateCategory
+import de.faserf.updater.UpdateCategoryIds
 import de.faserf.updater.UpdateChannel
 import de.faserf.updater.UpdateRepository
 import de.faserf.updater.UpdateTargetKind
@@ -53,7 +53,8 @@ internal class FleetUpdateCheckers(
             subtitle = spec.subtitle,
             packageName = spec.packageCandidates.firstOrNull().orEmpty(),
             kind = spec.kind,
-            category = spec.category,
+            categoryId = spec.categoryId,
+            categoryLabel = spec.categoryLabel,
             sourceLabel = spec.sourceLabel,
             sourceRef = spec.sourceRef,
             detectionState = state,
@@ -82,7 +83,8 @@ internal class FleetUpdateCheckers(
             subtitle = spec.subtitle,
             packageName = pkg,
             kind = spec.kind,
-            category = spec.category,
+            categoryId = spec.categoryId,
+            categoryLabel = spec.categoryLabel,
             sourceLabel = spec.sourceLabel,
             sourceRef = spec.sourceRef,
             detectionState = DetectionState.DETECTED,
@@ -198,7 +200,8 @@ internal class FleetUpdateCheckers(
                 subtitle = spec.subtitle,
                 packageName = installed.packageName,
                 kind = spec.kind,
-                category = spec.category,
+                categoryId = spec.categoryId,
+            categoryLabel = spec.categoryLabel,
                 sourceLabel = spec.sourceLabel,
                 sourceRef = spec.sourceRef,
                 detectionState = DetectionState.DETECTED,
@@ -217,7 +220,8 @@ internal class FleetUpdateCheckers(
             title = spec.title,
             packageName = installed.packageName,
             kind = spec.kind,
-            category = spec.category,
+            categoryId = spec.categoryId,
+            categoryLabel = spec.categoryLabel,
             sourceLabel = res.source.label,
             sourceRef = spec.sourceRef,
             detectionState = DetectionState.DETECTED,
@@ -248,7 +252,7 @@ internal class FleetUpdateCheckers(
                     subtitle = "Configure Morphe Portal URL in Settings",
                     packageName = pair.second,
                     kind = UpdateTargetKind.MORPHE_APP,
-                    category = UpdateCategory.MORPHE,
+                    categoryId = UpdateCategoryIds.MORPHE,
                     sourceLabel = "Morphe Portal",
                     detectionState = if (inst != null) DetectionState.UNCONFIGURED else DetectionState.NOT_DETECTED,
                     installedVersion = inst?.versionName.orEmpty(),
@@ -270,7 +274,7 @@ internal class FleetUpdateCheckers(
                 title = BuiltInUpdateCatalog.KNOWN_MORPHE_APPS[app.appName.lowercase()]?.first ?: app.appName,
                 packageName = app.packageName,
                 kind = UpdateTargetKind.MORPHE_APP,
-                category = UpdateCategory.MORPHE,
+                categoryId = UpdateCategoryIds.MORPHE,
                 sourceLabel = "Morphe",
                 sourceRef = app.source,
                 detectionState = if (inst != null) DetectionState.DETECTED else DetectionState.NOT_DETECTED,
@@ -302,7 +306,7 @@ internal class FleetUpdateCheckers(
             title = src.name,
             subtitle = src.repoOrUrl,
             kind = kind,
-            category = UpdateCategory.CUSTOM,
+            categoryId = UpdateCategoryIds.CUSTOM,
             sourceLabel = src.sourceType.label,
             sourceRef = src.repoOrUrl,
             packageCandidates = listOfNotNull(matched?.packageName ?: src.packageName.takeIf { it.isNotBlank() }),

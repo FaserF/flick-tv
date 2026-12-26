@@ -56,6 +56,12 @@ object BuiltinPluginConfigMappings {
     const val SLUG_HA_FOODSHARING_ALERTS = "ha-foodsharing-alerts"
     const val SLUG_HA_MAIL_HUB_NOTIFY = "ha-mail-hub-notify"
     const val SLUG_HA_KADERMANAGER_EVENTS = "ha-kadermanager-events"
+    const val SLUG_UPDATE_LAUNCHER_OTA = "update-source-launcher-ota"
+    const val SLUG_UPDATE_ANDROID_SYSTEM = "update-source-android-system"
+    const val SLUG_UPDATE_LAUNCHER_PLUGINS = "update-source-launcher-plugins"
+    const val SLUG_UPDATE_APPS = "update-source-apps"
+    const val SLUG_UPDATE_MORPHE = "update-source-morphe"
+    const val SLUG_UPDATE_HOME_ASSISTANT = "update-source-homeassistant"
 
     /** Fallback metadata used when binding runtime before bundled YAML assets finish parsing. */
     data class OfficialPluginFallback(
@@ -114,6 +120,12 @@ object BuiltinPluginConfigMappings {
         OfficialPluginFallback(SLUG_OMNIDESK_PERIPHERALS, "OmniDesk & Peripherals", PluginKind.SYSTEM_FEATURE, "peripherals", WIN_WEB, virtualAppId = "omnidesk"),
         OfficialPluginFallback(SLUG_SWITCHCRAFT, "SwitchCraft", PluginKind.VIRTUAL_APP, "packaging", WIN_WEB, virtualAppId = "switchcraft"),
         OfficialPluginFallback(SLUG_NEXSCORE, "NexScore", PluginKind.VIRTUAL_APP, "games", virtualAppId = "nexscore"),
+        OfficialPluginFallback(SLUG_UPDATE_LAUNCHER_OTA, "Launcher OTA Updates", PluginKind.UPDATE_SOURCE, "system_play"),
+        OfficialPluginFallback(SLUG_UPDATE_ANDROID_SYSTEM, "Android OS & Stores", PluginKind.UPDATE_SOURCE, "system_play", TV_PHONE),
+        OfficialPluginFallback(SLUG_UPDATE_LAUNCHER_PLUGINS, "Launcher & Audio Plugins", PluginKind.UPDATE_SOURCE, "plugins"),
+        OfficialPluginFallback(SLUG_UPDATE_APPS, "Apps & Stores Updater", PluginKind.UPDATE_SOURCE, "apps"),
+        OfficialPluginFallback(SLUG_UPDATE_MORPHE, "Morphe Updates", PluginKind.UPDATE_SOURCE, "morphe", TV_PHONE),
+        OfficialPluginFallback(SLUG_UPDATE_HOME_ASSISTANT, "Home Assistant Updates", PluginKind.UPDATE_SOURCE, "home_assistant"),
     )
 
     val ALL_OFFICIAL_SLUGS: Set<String> = ALL_OFFICIAL_PLUGINS.map { it.slug }.toSet()

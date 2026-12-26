@@ -11,7 +11,7 @@ import de.faserf.updater.BuiltInUpdateCatalog
 import de.faserf.updater.DetectionState
 import de.faserf.updater.InstallPhase
 import de.faserf.updater.ManagedUpdateItem
-import de.faserf.updater.UpdateCategory
+import de.faserf.updater.UpdateCategoryIds
 import de.faserf.updater.UpdateTargetKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -56,7 +56,7 @@ class SystemAndPlayUpdater(
             title = "System OS",
             subtitle = "Security patch $patch",
             kind = UpdateTargetKind.SYSTEM_OS,
-            category = UpdateCategory.SYSTEM_AND_PLAY,
+            categoryId = UpdateCategoryIds.SYSTEM_PLAY,
             sourceLabel = "Android OTA",
             detectionState = DetectionState.DETECTED,
             installedVersion = installed,
@@ -102,7 +102,7 @@ class SystemAndPlayUpdater(
             subtitle = "Project Mainline modules",
             packageName = BuiltInUpdateCatalog.PKG_PLAY_SYSTEM,
             kind = UpdateTargetKind.PLAY_SYSTEM,
-            category = UpdateCategory.SYSTEM_AND_PLAY,
+            categoryId = UpdateCategoryIds.SYSTEM_PLAY,
             sourceLabel = "Mainline",
             detectionState = if (info != null) DetectionState.DETECTED else DetectionState.NOT_DETECTED,
             installedVersion = installed,
@@ -162,7 +162,7 @@ class SystemAndPlayUpdater(
             subtitle = "Play Store client app",
             packageName = BuiltInUpdateCatalog.PKG_PLAY_STORE,
             kind = UpdateTargetKind.PLAY_STORE_APP,
-            category = UpdateCategory.SYSTEM_AND_PLAY,
+            categoryId = UpdateCategoryIds.SYSTEM_PLAY,
             sourceLabel = "Play Store",
             detectionState = if (info != null) DetectionState.DETECTED else DetectionState.NOT_DETECTED,
             installedVersion = ver,
@@ -219,7 +219,7 @@ class SystemAndPlayUpdater(
             subtitle = notice.ifBlank { "All apps managed via Google Play" },
             packageName = BuiltInUpdateCatalog.PKG_PLAY_STORE,
             kind = UpdateTargetKind.PLAY_STORE_APPS,
-            category = UpdateCategory.SYSTEM_AND_PLAY,
+            categoryId = UpdateCategoryIds.SYSTEM_PLAY,
             sourceLabel = "Play Store",
             detectionState = if (installed) DetectionState.DETECTED else DetectionState.NOT_DETECTED,
             installedVersion = label,
@@ -254,6 +254,45 @@ class SystemAndPlayUpdater(
                     null
                 }
             },
+        )
+    }
+
+    fun checkAuroraStore(): ManagedUpdateItem {
+        val info = runCatching {
+            context.packageManager.getPackageInfo(BuiltInUpdateCatalog.PKG_AURORA_STORE, 0)
+        }.getOrNull()
+        val ver = info?.versionName.orEmpty().ifBlank { "not installed" }
+        val code = info?.let { if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else @Suppress("DEPRECATION") it.versionCode.toLong() } ?: 0L
+        return ManagedUpdateItem(
+            id = BuiltInUpdateCatalog.ID_AURORA_STORE,
+            providerId = "update-source-android-system",
+            deviceId = devId(),
+            deviceName = devName(),
+            title = "Aurora Store",
+            subtitle = if (info != null) "Anonymous Play Store updates" else "Not installed on this device",
+            packageName = BuiltInUpdateCatalog.PKG_AURORA_STORE,
+            kind = UpdateTargetKind.AURORA_STORE,
+            categoryId = UpdateCategoryIds.SYSTEM_PLAY,
+            sourceLabel = "Aurora Store",
+            detectionState = if (info != null) DetectionState.DETECTED else DetectionState.NOT_DETECTED,
+            installedVersion = if (info != null) ver else "",
+            installedVersionCode = code,
+            latestVersion = if (info != null) ver else "",
+            updatedAtMs = System.currentTimeMillis(),
+        )
+    }
+
+    suspend fun triggerAuroraStoreUpdates(current: ManagedUpdateItem) = withContext(Dispatchers.IO) {
+        monitorSystemTrigger(
+            current = current,
+            openScreen = {
+                val launch = context.packageManager.getLaunchIntentForPackage(BuiltInUpdateCatalog.PKG_AURORA_STORE)
+                if (launch != null) {
+                    runCatching { context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
+            },
+            clickCandidates = listOf("Updates", "Update all", "Alle aktualisieren"),
+            checkCompleted = { null },
         )
     }
 
@@ -309,7 +348,7 @@ class SystemAndPlayUpdater(
                 title = "Launcher & Audio Plugins",
                 subtitle = "Configure Media Hub URL in Settings",
                 kind = UpdateTargetKind.LAUNCHER_PLUGINS,
-                category = UpdateCategory.APPS,
+                categoryId = UpdateCategoryIds.PLUGINS,
                 sourceLabel = "Media Hub API",
                 detectionState = DetectionState.UNCONFIGURED,
                 updatedAtMs = System.currentTimeMillis(),
@@ -337,7 +376,7 @@ class SystemAndPlayUpdater(
                     title = "Launcher & Audio Plugins",
                     subtitle = "$total extension(s) on Media Hub",
                     kind = UpdateTargetKind.LAUNCHER_PLUGINS,
-                    category = UpdateCategory.APPS,
+                    categoryId = UpdateCategoryIds.PLUGINS,
                     sourceLabel = "Media Hub API",
                     detectionState = DetectionState.DETECTED,
                     installedVersion = "$total installed",
@@ -354,7 +393,7 @@ class SystemAndPlayUpdater(
                 title = "Launcher & Audio Plugins",
                 subtitle = "Media Hub extension check failed",
                 kind = UpdateTargetKind.LAUNCHER_PLUGINS,
-                category = UpdateCategory.APPS,
+                categoryId = UpdateCategoryIds.PLUGINS,
                 sourceLabel = "Media Hub API",
                 detectionState = DetectionState.DETECTED,
                 error = err.message.orEmpty(),
