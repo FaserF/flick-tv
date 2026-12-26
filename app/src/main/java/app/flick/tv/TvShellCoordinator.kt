@@ -423,20 +423,12 @@ internal fun TvShellCoordinator(
         }
         val miniPlayer by miniPlayerFlow.collectAsStateWithLifecycle(initialValue = Triple(false, "", false))
         val navigateLauncherTab: (LauncherTab) -> Unit = { target ->
-            when (target) {
-                LauncherTab.Movies -> ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "cinema"))
-                LauncherTab.Series -> ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "cinema"))
-                LauncherTab.Collections -> ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "cinema"))
-                LauncherTab.Seerr -> ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "discover"))
-                LauncherTab.LiveTv -> ecosystem.openOverlay(EcosystemOverlay.Media(initialTab = "live_offline"))
-                LauncherTab.Music -> ecosystem.openOverlay(EcosystemOverlay.Music)
-                else -> onSelectTab(target)
-            }
+            navigateTvHeaderTab(target, ecosystem, onSelectTab)
         }
         val currentLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0) ?: java.util.Locale.ENGLISH; val isDe = remember(currentLocale) { currentLocale.language.equals("de", ignoreCase = true) }
         val hideUnavail = ecoCfg.hideUnavailableFeatures
-        val tabAvailHints = remember(ecoCfg, isDe) { app.flick.tv.home.unavailableTabHintsFor(ecoCfg, isDe) }
-        val tabAvailOk: (String) -> Boolean = { fid -> !hideUnavail || de.faserf.common.FeatureAvailabilityResolver.forFeature(ecoCfg, fid).available }
+        val tabAvailHints = remember(ecoCfg, isDe) { resolveTvHeaderTabHints(ecoCfg, isDe) }
+        val tabAvailOk: (String) -> Boolean = { fid -> isTvHeaderTabAvailable(ecoCfg, fid) }
         val pActive: (String) -> Boolean = ecosystem::isPluginActive
         if (!(selectedTab == LauncherTab.ForYou && homePanelOpen)) {
             GoogleTvTopTabs(
@@ -452,7 +444,7 @@ internal fun TvShellCoordinator(
                 showMusicTab = musicEnabled && tabAvailOk("music") && pActive("media-hub"), showHomeTab = ecoCfg.tvHomeTabEnabled && tabAvailOk("tab_home") && pActive("homeassistant"),
                 showHermesTab = ecoCfg.tvHermesTabEnabled && tabAvailOk("tab_hermes") && pActive("hermes-ai"), showAgentsTab = ecoCfg.agyPluginEnabled && tabAvailOk("tab_agents") && pActive("antigravity"), showWidgetsTab = ecoCfg.tvWidgetsTabEnabled,
                 unavailableTabHints = tabAvailHints,
-                onUnavailableTabClick = { t -> app.flick.tv.home.featureIdForLauncherTab(t)?.let { fid -> configurePromptTarget = de.faserf.common.FeatureAvailabilityResolver.forFeature(ecoCfg, fid) } },
+                onUnavailableTabClick = { t -> promptTargetForUnavailableTab(ecoCfg, t)?.let { configurePromptTarget = it } },
                 showMiniPlayer = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubMiniPlayerEnabled,
                 nowPlayingTitle = miniPlayer.second, nowPlayingPlaying = miniPlayer.third,
                 onOpenNowPlaying = { onShowNowPlaying(true) },
@@ -495,6 +487,3 @@ internal fun TvShellCoordinator(
     }
     }
 }
-
-internal fun isTvHomeFocusBlocked(searchOpen: Boolean, nowPlayingOpen: Boolean, notificationsOpen: Boolean, inputsOpen: Boolean, qrOpen: Boolean, detailOpen: Boolean): Boolean =
-    searchOpen || nowPlayingOpen || notificationsOpen || inputsOpen || qrOpen || detailOpen

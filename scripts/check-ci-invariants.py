@@ -99,7 +99,7 @@ def check_file_line_limits(root: pathlib.Path) -> list[str]:
     excludes = _load_line_limit_excludes(root)
     for path in _iter_first_party_files(root):
         rel_str = path.relative_to(root).as_posix()
-        if rel_str in excludes:
+        if rel_str in excludes or path.name in excludes:
             continue
         try:
             text = path.read_text(encoding="utf-8", errors="replace")

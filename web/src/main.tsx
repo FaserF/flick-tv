@@ -20,9 +20,9 @@ if (rootEl) {
 
 if (typeof window !== "undefined" && "serviceWorker" in navigator) {
   const inIngress = window.location.pathname.includes("/api/hassio_ingress/");
-  if (!inIngress && (window.isSecureContext || window.location.hostname === "localhost")) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => undefined);
-    });
+  const isLoopback =
+    window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+  if (!inIngress && (window.isSecureContext || isLoopback)) {
+    navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => undefined);
   }
 }

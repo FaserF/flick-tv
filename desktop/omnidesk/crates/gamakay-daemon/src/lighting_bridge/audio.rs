@@ -46,7 +46,7 @@ impl WasapiAudioVisualizer {
         }
     }
 
-    fn render_frame(&mut self, t_sec: f32) -> [Rgb; RGB_STREAM_SLOTS] {
+    pub(crate) fn render_frame(&mut self, t_sec: f32) -> [Rgb; RGB_STREAM_SLOTS] {
         // Decay existing bands smoothly
         for b in &mut self.band_levels {
             *b *= 0.84;

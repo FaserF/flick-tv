@@ -448,35 +448,18 @@ internal fun FaserfOverlayHost(
                 )
             }
         }
-        val showFloatingMiniPlayer = ecoCfg.mediaHubNativeEnabled && ecoCfg.mediaHubMiniPlayerEnabled &&
-            ecoOverlay != EcosystemOverlay.None &&
-            ecoOverlay != EcosystemOverlay.Music &&
-            ecoOverlay !is EcosystemOverlay.Media &&
-            ecoOverlay !is EcosystemOverlay.Cinema &&
-            ecoOverlay !is EcosystemOverlay.Video
-        if (showFloatingMiniPlayer) {
-            androidx.compose.foundation.layout.Box(
-                modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
-            ) {
-                app.flick.tv.media.UnifiedMediaMiniPlayerBar(ecosystem = ecosystem)
-            }
-        }
-        val activeDockedVideo = dockedVideoPip
-        if (isTv && activeDockedVideo != null && activeDockedVideo.visible && ecoOverlay !is EcosystemOverlay.Video) {
-            TvInAppPipHost(
-                state = activeDockedVideo,
-                onExpand = { val id = dockedVideoId; dockedVideoPip = null; ecosystem.openOverlay(EcosystemOverlay.Video(initialVideoId = id)) },
-                onTogglePlayPause = { dockedVideoPip = activeDockedVideo.copy(isPlaying = !activeDockedVideo.isPlaying) },
-                onCycleCorner = { dockedVideoPip = activeDockedVideo.copy(corner = activeDockedVideo.corner.next()) },
-                onDismiss = { dockedVideoPip = null; dockedVideoId = null },
-                tvTier = tvTier,
-            ) {
-                androidx.compose.foundation.layout.Box(
-                    modifier = androidx.compose.ui.Modifier.fillMaxSize(),
-                    contentAlignment = androidx.compose.ui.Alignment.Center,
-                ) { Text(if (activeDockedVideo.isPlaying) "PLAYING" else "PAUSED") }
-            }
-        } } } } } }
+        FaserfOverlayMiniPlayerAndPip(
+            isTv = isTv,
+            ecoCfg = ecoCfg,
+            ecoOverlay = ecoOverlay,
+            ecosystem = ecosystem,
+            tvTier = tvTier,
+            dockedVideoPip = dockedVideoPip,
+            dockedVideoId = dockedVideoId,
+            onUpdatePip = { dockedVideoPip = it },
+            onDismissPip = { dockedVideoPip = null; dockedVideoId = null },
+            modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
+        ) } } } } } }
 
     pendingPairing?.let { req ->
         AlertDialog(

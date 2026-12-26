@@ -480,18 +480,12 @@ fun PixelPhoneShell(
                             onDismiss = { moveToPageTarget = null },
                         )
                     }
-                    de.faserf.designsystem.motion.SharedContainerMorphHost(
-                        visible = showSmartHomeSheet,
-                        predictiveBackProgress = { if (backTarget == PhoneBackTarget.SHEET) backProgress else 0f },
-                        maxScrimAlpha = 0.45f,
-                    ) {
-                        PhoneSmartHomeSheet(cfg, haEntities, { e -> scope.launch { ecosystem?.haLiveRepo?.toggle(e.entityId) } }, { ecosystem?.openOverlay(EcosystemOverlay.LauncherThreeWay) }, onOpenHermes, onOpenMediaHub, { showSmartHomeSheet = false })
-                    }
-                    if (ecosystem != null) {
-                        val clearance = maxOf(180.dp, with(density) { ((dockRootRect?.height ?: 0f) + WindowInsets.navigationBars.getBottom(density)).toDp() } + 16.dp)
-                        app.flick.tv.cast.HandoffOverlayCluster(ecosystem.universalHandoff, { b -> ecosystem.openSurfaceById(b.appId) })
-                        AgyCompanionHost(ecosystem, cfg, false, false, weather?.condition?.label, clearance, { DeviceModeHelper.launchAiAssistant(context, cfg, onOpenHermes) }, { showSmartHomeSheet = true }, onOpenSettings, { ecosystem.configStore.update { it.copy(agyGlobalCompanionEnabled = false) } }) { ecosystem.openOverlay(EcosystemOverlay.Agents()) }
-                    }
+                    PixelPhoneSmartHomeAndCompanionOverlays(
+                        scope, ecosystem, cfg, haEntities, weather, dockRootRect?.height ?: 0f,
+                        showSmartHomeSheet, { if (backTarget == PhoneBackTarget.SHEET) backProgress else 0f },
+                        { showSmartHomeSheet = true }, onOpenHermes, onOpenMediaHub, onOpenSettings,
+                        { showSmartHomeSheet = false },
+                    )
                 }
             },
             sheet = { if (playbackController != null) ImmersivePlayerOverlay(playbackController, glassTier, onCollapse = { playerExpanded = false }) },

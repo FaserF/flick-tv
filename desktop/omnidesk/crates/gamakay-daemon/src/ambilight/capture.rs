@@ -66,7 +66,7 @@ pub(super) struct DxgiScreenCapture {
 }
 
 impl DxgiScreenCapture {
-    fn try_new() -> Option<Self> {
+    pub(super) fn try_new() -> Option<Self> {
         unsafe {
             let factory: IDXGIFactory1 = CreateDXGIFactory1().ok()?;
             let mut i = 0;
@@ -123,7 +123,7 @@ impl DxgiScreenCapture {
         }
     }
 
-    fn capture_edges_and_glow(
+    pub(super) fn capture_edges_and_glow(
         &mut self,
         left_count: usize,
         top_count: usize,
@@ -259,10 +259,10 @@ pub(super) struct GdiScreenCapture {
 unsafe impl Send for GdiScreenCapture {}
 
 impl GdiScreenCapture {
-    fn is_secure_desktop_active(&self) -> bool {
+    pub(super) fn is_secure_desktop_active(&self) -> bool {
         is_secure_desktop_active()
     }
-    fn try_new() -> Option<Self> {
+    pub(super) fn try_new() -> Option<Self> {
         use windows::Win32::Graphics::Gdi::{
             BI_RGB, BITMAPINFO, BITMAPINFOHEADER, COLORONCOLOR, CreateCompatibleDC,
             CreateDIBSection, DIB_RGB_COLORS, DeleteDC, GetDC, ReleaseDC, SelectObject,
@@ -323,7 +323,7 @@ impl GdiScreenCapture {
         }
     }
 
-    fn capture_edges_and_glow(
+    pub(super) fn capture_edges_and_glow(
         &mut self,
         left_count: usize,
         top_count: usize,

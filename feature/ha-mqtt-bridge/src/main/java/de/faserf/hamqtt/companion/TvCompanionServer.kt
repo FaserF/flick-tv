@@ -406,57 +406,20 @@ class TvCompanionServer(
     }
 
     private fun registerMdns() {
-        runCatching {
-            val mgr = context.getSystemService(Context.NSD_SERVICE) as NsdManager
-            nsdManager = mgr
-            val info = NsdServiceInfo().apply {
-                serviceName = "SmartTV-${Build.MODEL.take(18)}"
-                serviceType = SERVICE_TYPE
-                setPort(port)
-            }
-            val launcherInfo = NsdServiceInfo().apply {
-                val isTv = context.packageManager.hasSystemFeature("android.software.leanback")
-                serviceName = "SmartHomeLauncher-${Build.MODEL.take(18)}"
-                serviceType = "_faserf-launcher._tcp."
-                setPort(port)
-                setAttribute("device_class", if (isTv) "android_tv" else "android_mobile")
-            }
-            val listener = object : NsdManager.RegistrationListener {
-                override fun onServiceRegistered(serviceInfo: NsdServiceInfo) = Unit
-                override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
-                override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) = Unit
-                override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
-            }
-            regListener = listener
-            mgr.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
-            val launcherListener = object : NsdManager.RegistrationListener {
-                override fun onServiceRegistered(serviceInfo: NsdServiceInfo) = Unit
-                override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
-                override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) = Unit
-                override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
-            }
-            launcherRegListener = launcherListener
-            runCatching { mgr.registerService(launcherInfo, NsdManager.PROTOCOL_DNS_SD, launcherListener) }
-        }
+        val (mgr, mainL, launcherL) = TvCompanionMdnsAndAssets.register(context, SERVICE_TYPE, port)
+        nsdManager = mgr
+        regListener = mainL
+        launcherRegListener = launcherL
     }
 
     private fun unregisterMdns() {
-        runCatching { regListener?.let { nsdManager?.unregisterService(it) } }
+        TvCompanionMdnsAndAssets.unregister(nsdManager, regListener, launcherRegListener)
         regListener = null
-        runCatching { launcherRegListener?.let { nsdManager?.unregisterService(it) } }
         launcherRegListener = null
     }
 
     private fun serveAsset(output: OutputStream, assetPath: String, contentType: String) {
-        val bytes = runCatching { context.assets.open(assetPath).use { it.readBytes() } }.getOrNull()
-        if (bytes == null) {
-            writeJson(output, 404, """{"ok":false,"error":"Asset missing"}""")
-            return
-        }
-        val hdr = "HTTP/1.1 200 OK\r\nContent-Type: $contentType\r\nContent-Length: ${bytes.size}\r\nCache-Control: no-store\r\nContent-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
-        output.write(hdr.toByteArray(Charsets.US_ASCII))
-        output.write(bytes)
-        output.flush()
+        TvCompanionMdnsAndAssets.serveAsset(context, output, assetPath, contentType, ::writeJson)
     }
 
     private fun serveFile(output: OutputStream, file: File) {
