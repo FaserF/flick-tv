@@ -33,6 +33,8 @@ def test_resolve_upstream_routes_media_and_hermes() -> None:
     assert resolve_upstream("/api/together/rooms", media, hermes) == ("media_hub", media)
     assert resolve_upstream("/api/backups/list", media, hermes) == ("media_hub", media)
     assert resolve_upstream("/api/v1/group-sessions", media, hermes) == ("media_hub", media)
+    assert resolve_upstream("/api/v1/podcasts", media, hermes) == ("media_hub", media)
+    assert resolve_upstream("/api/ws/watch-party/v2", media, hermes) == ("media_hub", media)
     assert resolve_upstream("/api/ws/playback", media, hermes) == ("media_hub", media)
     assert resolve_upstream("/ws/playback", media, hermes) == ("media_hub", media)
 

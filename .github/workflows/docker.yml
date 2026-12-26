@@ -3,7 +3,6 @@ name: Docker Hub Image (Multi-Arch)
 on:
   push:
     branches: [main]
-    tags: ["v*"]
     paths:
       - "Dockerfile"
       - "app-identity.json"
@@ -24,6 +23,12 @@ on:
       - ".github/stats-config.json"
       - ".github/workflows/docker.yml"
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      push_image:
+        description: "Push multi-arch image to GHCR after smoke & CVE checks"
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -34,7 +39,7 @@ permissions:
 
 jobs:
   docker:
-    name: Build & Publish ghcr.io/faserf/smarthome-launcher-hub
+    name: Smoke, Scan & Publish ghcr.io/faserf/smarthome-launcher-hub
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -53,17 +58,9 @@ jobs:
           python3 /tmp/faserf-stats/collect_stats.py --repo-root . --json --contributors --deps
 
       - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && !(github.event_name == 'workflow_call' && inputs.push_image == false)
 
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
-
-      - name: Log in to GHCR
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Extract Docker metadata
         id: meta
@@ -76,23 +73,61 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest,enable={{is_default_branch}}
 
-      - name: Build and push multi-arch image
+      - name: Build local linux/amd64 image for runtime smoke & CVE scan
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
-          platforms: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: smarthome-launcher-hub:smoke
           cache-from: type=gha
           cache-to: type=gha,mode=max
           secrets: |
             NODE_AUTH_TOKEN=${{ secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
 
+      - name: Boot container & verify /api/health and SPA root
+        run: |
+          CID=$(docker run -d --name shl-hub-smoke \
+            -p 127.0.0.1:18198:8198 \
+            -e HUB_ENABLE_MEDIA=true \
+            -e HUB_ENABLE_HERMES=false \
+            -e SWITCHCRAFT_ENABLED=true \
+            -e MORPHE_ENABLED=true \
+            -e NEXSCORE_ENABLED=true \
+            smarthome-launcher-hub:smoke)
+          trap 'docker rm -f "$CID" >/dev/null 2>&1 || true' EXIT
+          READY=false
+          for _ in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:18198/api/health >/tmp/hub-health.json 2>/dev/null; then
+              READY=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$READY" != "true" ]; then
+            docker logs --tail 80 "$CID" || true
+            echo "::error::Container failed /api/health smoke check."
+            exit 1
+          fi
+          cat /tmp/hub-health.json
+          BODY=$(curl -fsS http://127.0.0.1:18198/)
+          echo "$BODY" | grep -qi "<!doctype html"
+
       - name: Install Trivy
         uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
           version: "v0.72.0"
+
+      - name: Scan Image for CRITICAL Vulnerabilities (fixable)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: "image"
+          image-ref: "smarthome-launcher-hub:smoke"
+          severity: "CRITICAL"
+          ignore-unfixed: true
+          exit-code: "1"
+          skip-setup-trivy: true
 
       - name: Generate CycloneDX SBOM (Trivy)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -111,3 +146,24 @@ jobs:
           name: docker-sbom-${{ steps.meta.outputs.version || github.ref_name }}
           path: sbom.json
           retention-days: 30
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request' && !(github.event_name == 'workflow_call' && inputs.push_image == false)
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push verified multi-arch image to GHCR
+        if: github.event_name != 'pull_request' && !(github.event_name == 'workflow_call' && inputs.push_image == false)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          secrets: |
+            NODE_AUTH_TOKEN=${{ secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}

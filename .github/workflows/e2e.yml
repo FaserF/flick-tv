@@ -1,6 +1,19 @@
 name: Unified E2E Suite (Desktop + Virtual Android + Coverage)
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "core/**"
+      - "feature/**"
+      - "plugins/**"
+      - "desktop/**"
+      - "server/**"
+      - "web/**"
+      - "demo-site/**"
+      - "e2e/**"
+      - ".github/workflows/e2e.yml"
   pull_request:
     paths:
       - "app/**"
@@ -10,10 +23,11 @@ on:
       - "desktop/**"
       - "server/**"
       - "web/**"
+      - "demo-site/**"
       - "e2e/**"
       - ".github/workflows/e2e.yml"
   schedule:
-    - cron: "30 2 * * *"  # Nightly live/full E2E run on Dell runner
+    - cron: "30 2 * * *"
   workflow_dispatch:
     inputs:
       profile:
@@ -31,14 +45,22 @@ on:
         description: "Prebuilt Windows installer artifact name (optional)"
         type: string
         default: ""
-      apk_artifact_name:
-        description: "Prebuilt Android APK artifact name (optional)"
+      apk_phone_artifact_name:
+        description: "Prebuilt Android Phone ARM64 APK artifact name (optional)"
+        type: string
+        default: ""
+      apk_tv_artifact_name:
+        description: "Prebuilt Android TV ARMv7 APK artifact name (optional)"
         type: string
         default: ""
       profile:
         description: "E2E profile (mock, docker, live)"
         type: string
         default: "mock"
+      tier:
+        description: "Execution tier (pr, main, release)"
+        type: string
+        default: "main"
       strict:
         description: "Hard gate mode (fail if Android/Desktop E2E cannot run)"
         type: boolean
@@ -66,7 +88,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: FaserF/repo-template
-          ref: main
+          ref: v11
           path: repo-template
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -78,34 +100,45 @@ jobs:
         with:
           cache-read-only: false
 
-      - name: Build Windows Desktop Installer for E2E
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+
+      - name: Build OmniDesk sidecar & Windows Desktop Installer for E2E
         working-directory: smarthome-launcher
         shell: pwsh
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          .\desktop\gradlew.bat -p desktop --parallel --build-cache :app:createDistributable
+          cargo build --release --manifest-path desktop/omnidesk/Cargo.toml -p gamakay-daemon
+          $sidecarDst = "desktop/app/omnidesk"
+          New-Item -ItemType Directory -Path $sidecarDst -Force | Out-Null
+          Copy-Item -LiteralPath "desktop/omnidesk/target/release/gamakay-daemon.exe" -Destination (Join-Path $sidecarDst "gamakay-daemon.exe") -Force
+          $appVersion = "0.8.2"
+          $gradleText = Get-Content -Raw "desktop/app/build.gradle.kts"
+          if ($gradleText -match 'smarthomelauncher\.version[\s\S]*?getOrElse\("([^"]+)"\)') { $appVersion = $Matches[1] }
+          .\desktop\gradlew.bat -p desktop --parallel --build-cache "-Psmarthomelauncher.version=$appVersion" :app:fetchMpvWindows :app:createDistributable
           $appDir = "desktop/app/build/compose/binaries/main/app"
           $appImage = Join-Path $appDir "SmartHomeLauncher"
           if (-not (Test-Path -LiteralPath $appImage -PathType Container)) { $appImage = $appDir }
           $distDir = "desktop/app/build/dist"
           New-Item -ItemType Directory -Path $distDir -Force | Out-Null
-          if (Test-Path -LiteralPath "desktop/app/packaging/windows/build-installer.ps1") {
-            pwsh -File desktop/app/packaging/windows/build-installer.ps1 -X64AppDir $appImage -Version "0.5.0" -OutputDir $distDir
-          }
+          pwsh -File desktop/app/packaging/windows/build-installer.ps1 -X64AppDir $appImage -Version $appVersion -OutputDir $distDir
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: smarthome-launcher-windows-x64
           path: smarthome-launcher/desktop/app/build/dist/*.exe
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 3
 
   build-android-e2e:
-    if: ${{ inputs.apk_artifact_name == '' }}
+    if: ${{ inputs.apk_phone_artifact_name == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ (github.event_name == 'pull_request' && fromJSON('["arm64"]')) || fromJSON('["arm64","armv7-tv"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -114,7 +147,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: FaserF/repo-template
-          ref: main
+          ref: v11
           path: repo-template
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -140,19 +173,26 @@ jobs:
             ${{ env.ANDROID_SDK_ROOT }}/build-tools/37.0.0
           key: android-sdk-37.1-bt-37.0.0-${{ runner.os }}
 
-      - name: Build ARM64 Debug APK for E2E
+      - name: Build Android Shard (${{ matrix.shard }}) for E2E
         working-directory: smarthome-launcher
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
           if [ "${{ steps.cache-sdk.outputs.cache-hit }}" != "true" ]; then
             sdkmanager 'platforms;android-37.1' 'build-tools;37.0.0'
           fi
-          sh ./gradlew --parallel --build-cache -PtvOnly=false -PtargetAbi=arm64-v8a assembleStandardDebug
           mkdir -p out-apks
-          cp app/build/outputs/apk/standard/debug/*.apk out-apks/SmartHomeLauncher-e2e-arm64.apk
+          if [ "$SHARD" = "arm64" ]; then
+            sh ./gradlew --parallel --build-cache -PtvOnly=false assembleFullFleetDebug
+            cp app/build/outputs/apk/fullFleet/debug/*.apk out-apks/SmartHomeLauncher-e2e-arm64.apk
+          else
+            sh ./gradlew --parallel --build-cache -PtvOnly=true assembleStandardDebug
+            cp app/build/outputs/apk/standard/debug/*.apk out-apks/SmartHomeLauncher-e2e-tv-armv7.apk
+          fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: apk-shard-arm64
+          name: apk-shard-${{ matrix.shard }}
           path: smarthome-launcher/out-apks/*.apk
           if-no-files-found: error
           retention-days: 3
@@ -173,90 +213,54 @@ jobs:
       java_version: "25"
       docker_compose_file: "e2e/fixtures/docker-compose.yml"
       run_windows: true
-      run_linux: false
+      run_linux: true
+      run_macos: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'schedule' || inputs.tier == 'release' }}
+      strict: ${{ inputs.strict == true || startsWith(github.ref, 'refs/tags/v') }}
       template_ref: "v11"
     secrets: inherit
 
-  linux-compose-e2e:
-    name: Linux Headless Compose UI E2E
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          path: smarthome-launcher
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: FaserF/repo-template
-          ref: main
-          path: repo-template
-
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
-        with:
-          distribution: temurin
-          java-version: "25"
-
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
-
-      - name: Install xvfb
-        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends xvfb
-
-      - name: Start Docker Fixtures
-        working-directory: smarthome-launcher
-        run: |
-          if [ -f "e2e/fixtures/docker-compose.yml" ]; then
-            docker compose -f "e2e/fixtures/docker-compose.yml" up -d --wait
-          fi
-
-      - name: Run Headless Compose UI Tests
-        working-directory: smarthome-launcher/desktop
-        env:
-          GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          chmod +x ./gradlew
-          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" ./gradlew --no-daemon :app:test
-
-      - name: Stop Docker Fixtures
-        if: always()
-        working-directory: smarthome-launcher
-        run: |
-          if [ -f "e2e/fixtures/docker-compose.yml" ]; then
-            docker compose -f "e2e/fixtures/docker-compose.yml" down -v --remove-orphans || true
-          fi
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always()
-        continue-on-error: true
-        with:
-          name: desktop-linux-compose-e2e-artifacts
-          path: |
-            smarthome-launcher/desktop/**/build/test-results/test/**
-            smarthome-launcher/desktop/**/build/reports/tests/test/**
-          if-no-files-found: ignore
-          retention-days: 5
-
-  android-e2e:
+  android-phone-e2e:
     needs: [build-android-e2e]
     if: always() && (needs.build-android-e2e.result == 'success' || needs.build-android-e2e.result == 'skipped')
     uses: FaserF/repo-template/.github/workflows/reusable-android-e2e.yml@v11
     with:
-      apk_artifact_name: ${{ inputs.apk_artifact_name || 'apk-shard-arm64' }}
+      apk_artifact_name: ${{ inputs.apk_phone_artifact_name || 'apk-shard-arm64' }}
       package_name: de.fabiseitz.launcher
       main_activity: de.fabiseitz.launcher/app.flick.tv.MainActivity
       dpad_smoke_keys: "22 20 19 4"
-      verify_script: "scripts/e2e-verify-views.sh"
       ctl_flows_dir: "e2e/flows/android"
       common_flows_dir: "e2e/flows/common"
+      device_profile: "phone"
+      enable_emulator_fallback: true
       virtual_android_image: "redroid/redroid:15.0.0_64only-latest"
       runner: ${{ github.event_name == 'schedule' && 'dell-worker' || 'auto' }}
+      strict: ${{ inputs.strict == true || startsWith(github.ref, 'refs/tags/v') }}
+      continue_on_unavailable: ${{ !(inputs.strict == true || startsWith(github.ref, 'refs/tags/v')) }}
+      template_ref: "v11"
+    secrets: inherit
+
+  android-tv-e2e:
+    needs: [build-android-e2e]
+    if: always() && (github.event_name != 'pull_request' || inputs.tier == 'release') && (needs.build-android-e2e.result == 'success' || needs.build-android-e2e.result == 'skipped')
+    uses: FaserF/repo-template/.github/workflows/reusable-android-e2e.yml@v11
+    with:
+      apk_artifact_name: ${{ inputs.apk_tv_artifact_name || 'apk-shard-armv7-tv' }}
+      package_name: de.fabiseitz.launcher
+      main_activity: de.fabiseitz.launcher/app.flick.tv.MainActivity
+      dpad_smoke_keys: "22 20 19 4"
+      ctl_flows_dir: "e2e/flows/android"
+      common_flows_dir: "e2e/flows/common"
+      device_profile: "tv"
+      enable_emulator_fallback: true
+      virtual_android_image: "redroid/redroid:15.0.0_64only-latest"
+      runner: "auto"
+      strict: ${{ inputs.strict == true || startsWith(github.ref, 'refs/tags/v') }}
       continue_on_unavailable: ${{ !(inputs.strict == true || startsWith(github.ref, 'refs/tags/v')) }}
       template_ref: "v11"
     secrets: inherit
 
   web-hub-e2e:
-    name: Web Mini-OS & FastAPI Hub E2E
+    name: Web Mini-OS, Cast, Demo-Site & FastAPI Hub E2E
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -265,7 +269,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: FaserF/repo-template
-          ref: main
+          ref: v11
           path: .faserf-template
           sparse-checkout: |
             scripts/test_ui_e2e.mjs
@@ -289,13 +293,13 @@ jobs:
         with:
           python-version: "3.14"
 
-      - name: Build Web Mini-OS SPA
-        working-directory: web
+      - name: Build Web Mini-OS SPA & Demo Site
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
-          if [ -f package-lock.json ]; then npm ci || npm install; else npm install; fi
-          npm run build
+          (cd web && npm ci && npm run build)
+          node demo-site/build.mjs
+          node --test demo-site/demo-site.test.mjs
 
       - name: Install Hub Server & Playwright Dependencies
         run: |
@@ -303,27 +307,28 @@ jobs:
           npm install --no-save playwright @axe-core/playwright
           npx playwright install --with-deps chromium
 
-      - name: Run Mini-OS & SPA Crawler E2E against Live Hub
+      - name: Run Mini-OS, Cast, Demo-Site & SPA Crawler E2E against Live Hub
         env:
           HUB_PORT: "18198"
           MEDIA_HUB_INTERNAL_PORT: "18199"
           HUB_ENABLE_MEDIA: "true"
-          HUB_ENABLE_HERMES: "false"
+          HUB_ENABLE_HERMES: "true"
           SWITCHCRAFT_ENABLED: "true"
           MORPHE_ENABLED: "true"
           NEXSCORE_ENABLED: "true"
           HUB_STATIC_DIR: "web/dist"
           DATA_DIR: "/tmp/shl-web-e2e-data"
           HUB_URL: "http://127.0.0.1:18198"
+          DEMO_URL: "http://127.0.0.1:18200"
         run: |
           mkdir -p "$DATA_DIR"
           python3 -m server.entrypoint > /tmp/shl-hub-e2e.log 2>&1 &
           HUB_PID=$!
-          trap 'kill $HUB_PID 2>/dev/null || true; wait $HUB_PID 2>/dev/null || true' EXIT
+          python3 -m http.server 18200 --directory demo-site/dist > /tmp/shl-demo-e2e.log 2>&1 &
+          DEMO_PID=$!
+          trap 'kill $HUB_PID $DEMO_PID 2>/dev/null || true; wait $HUB_PID $DEMO_PID 2>/dev/null || true' EXIT
           for _ in $(seq 1 45); do
-            if curl -fsS http://127.0.0.1:18198/api/health >/dev/null 2>&1; then
-              break
-            fi
+            curl -fsS http://127.0.0.1:18198/api/health >/dev/null 2>&1 && break
             sleep 1
           done
           curl -fsS http://127.0.0.1:18198/api/health
@@ -345,55 +350,60 @@ jobs:
           retention-days: 3
 
   e2e-coverage-report:
-    needs: [desktop-e2e, android-e2e, web-hub-e2e]
+    needs: [desktop-e2e, android-phone-e2e, android-tv-e2e, web-hub-e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      STRICT_MODE: ${{ inputs.strict == true || startsWith(github.ref, 'refs/tags/v') }}
+      RES_DESKTOP: ${{ needs.desktop-e2e.result }}
+      RES_PHONE: ${{ needs.android-phone-e2e.result }}
+      RES_TV: ${{ needs.android-tv-e2e.result }}
+      RES_WEB: ${{ needs.web-hub-e2e.result }}
+      IS_PR: ${{ github.event_name == 'pull_request' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: FaserF/repo-template
-          ref: v11
-          path: .repo-template
-          sparse-checkout: packages/faserf-ctl
-
-      - name: Set up Python 3.15
-        id: py315
-        continue-on-error: true
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: "3.15"
-      - name: Set up Python 3.14 (fallback)
-        if: steps.py315.outcome != 'success'
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: "3.14"
-
-      - name: Generate E2E Flow Coverage Report
+      - name: Enforce E2E Matrix Gate & Generate Summary
         run: |
-          pip install --quiet ./.repo-template/packages/faserf-ctl pyyaml
-          mkdir -p e2e-report
           python3 - <<'PY'
-          import json
-          from pathlib import Path
-          import yaml
+          import json, os, pathlib, sys, yaml
 
-          flows = sorted(Path("e2e/flows").rglob("*.yaml"))
-          summary = {"total_flows": len(flows), "suites": {}, "flows": []}
+          results = {
+              "desktop-e2e": os.environ["RES_DESKTOP"],
+              "android-phone-e2e": os.environ["RES_PHONE"],
+              "android-tv-e2e": os.environ["RES_TV"],
+              "web-hub-e2e": os.environ["RES_WEB"],
+          }
+          strict = os.environ.get("STRICT_MODE", "false") == "true"
+          is_pr = os.environ.get("IS_PR", "false") == "true"
+
+          flows = sorted(pathlib.Path("e2e/flows").rglob("*.yaml"))
+          summary = {"results": results, "strict": strict, "total_flows": len(flows), "suites": {}}
           for fp in flows:
-              doc = yaml.safe_load(fp.read_text(encoding="utf-8"))
+              doc = yaml.safe_load(fp.read_text(encoding="utf-8")) or {}
               suite = fp.parent.name
               summary["suites"][suite] = summary["suites"].get(suite, 0) + 1
-              summary["flows"].append({
-                  "file": str(fp),
-                  "name": doc.get("name"),
-                  "platform": doc.get("platform"),
-                  "steps": len(doc.get("steps") or []),
-              })
-          Path("e2e-report/coverage.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-          print(f"Verified {len(flows)} E2E YAML flows across {summary['suites']}")
+          pathlib.Path("e2e-report").mkdir(exist_ok=True)
+          pathlib.Path("e2e-report/coverage.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+
+          failed = []
+          lines = ["### Unified E2E Matrix Report", "| Suite | Result |", "|---|---|"]
+          for name, res in results.items():
+              lines.append(f"| `{name}` | `{res}` |")
+              if res in {"failure", "cancelled", "timed_out"}:
+                  failed.append(f"{name}={res}")
+              elif strict and res == "skipped" and not (is_pr and name == "android-tv-e2e"):
+                  failed.append(f"{name}=skipped(strict)")
+          lines.append(f"\nVerified **{len(flows)}** YAML flows: `{summary['suites']}`")
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as fh:
+                  fh.write("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          if failed:
+              print(f"::error::E2E matrix gate failed: {', '.join(failed)}")
+              sys.exit(1)
           PY
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

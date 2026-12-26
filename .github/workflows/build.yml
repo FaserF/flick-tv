@@ -6,15 +6,11 @@ on:
     paths-ignore:
       - "docs/**"
       - "**/*.md"
-      - "web/**"
-      - "server/**"
       - ".github/ISSUE_TEMPLATE/**"
-    tags: ["v*"]
   pull_request:
     paths-ignore:
       - "docs/**"
       - "**/*.md"
-      - "web/**"
   workflow_dispatch:
     inputs:
       apk_targets:
@@ -27,9 +23,27 @@ on:
         type: boolean
         default: false
       run_lint:
-        description: "Run lintStandardRelease in checks job"
+        description: "Run lintStandardRelease/lintFullFleetRelease in checks job"
         type: boolean
         default: true
+  workflow_call:
+    inputs:
+      apk_targets:
+        description: "APK matrix targets to build (arm64, all, none)"
+        type: string
+        default: "all"
+      build_windows:
+        description: "Build Windows desktop installer & portable zip"
+        type: boolean
+        default: true
+      run_lint:
+        description: "Run Android Lint checks"
+        type: boolean
+        default: true
+      publish_assets:
+        description: "Publish release assets directly from build.yml"
+        type: boolean
+        default: false
 
 concurrency:
   group: android-ci-${{ github.workflow }}-${{ github.ref }}
@@ -45,7 +59,7 @@ env:
 jobs:
   checks-and-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -54,7 +68,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: FaserF/repo-template
-          ref: main
+          ref: v11
           path: repo-template
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -109,11 +123,18 @@ jobs:
           python3 ../repo-template/scripts/check_compose_ui_hygiene.py --self-test
           python3 ../repo-template/scripts/check_compose_ui_hygiene.py .
 
-      - name: Run Unit Tests & Optional Lint
+      - name: Windows Packaging Unit Tests
+        working-directory: smarthome-launcher
+        run: |
+          python3 -m pip install --quiet pytest
+          pytest -q desktop/app/packaging/windows/test_windows_packaging.py
+
+      - name: Run All Android Unit/Robolectric Tests & Lint
         working-directory: smarthome-launcher
         env:
           EVENT_NAME: ${{ github.event_name }}
           RUN_LINT: ${{ inputs.run_lint }}
+          REF_NAME: ${{ github.ref }}
         run: |
           set -euo pipefail
           TASKS=(
@@ -146,17 +167,21 @@ jobs:
           )
           if [ "$EVENT_NAME" != "workflow_dispatch" ] || [ "$RUN_LINT" = "true" ]; then
             TASKS+=(lintStandardRelease)
+            if [ "$REF_NAME" = "refs/heads/main" ] || [[ "$REF_NAME" == refs/tags/v* ]] || [ "$EVENT_NAME" = "workflow_call" ]; then
+              TASKS+=(lintFullFleetRelease)
+            fi
           fi
           sh ./gradlew --parallel --build-cache "${TASKS[@]}"
 
   build-apk:
+    needs: [checks-and-tests]
     if: github.event_name != 'workflow_dispatch' || inputs.apk_targets != 'none'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: ${{ !startsWith(github.ref, 'refs/tags/v') }}
       matrix:
-        include: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.apk_targets == 'all') && fromJSON('[{"shard":"arm64"},{"shard":"armv7-tv"}]') || fromJSON('[{"shard":"arm64"}]') }}
+        include: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_call' || inputs.apk_targets == 'all') && fromJSON('[{"shard":"arm64"},{"shard":"armv7-tv"}]') || fromJSON('[{"shard":"arm64"},{"shard":"armv7-tv-smoke"}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -165,7 +190,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: FaserF/repo-template
-          ref: main
+          ref: v11
           path: repo-template
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -238,11 +263,10 @@ jobs:
           fi
           mkdir -p out-apks
           BT="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1)"
-
           APP_VER="$(grep -oE 'versionName\s*=.*"[0-9][^"]*"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)"/\1/' || true)"
-          if [ -z "$APP_VER" ]; then APP_VER="0.5.7"; fi
+          if [ -z "$APP_VER" ]; then APP_VER="0.8.2"; fi
           APP_CODE="$(grep -oE 'versionCode\s*=[^0-9]*[0-9]+' app/build.gradle.kts | head -n1 | grep -oE '[0-9]+' || true)"
-          if [ -z "$APP_CODE" ]; then APP_CODE="277"; fi
+          if [ -z "$APP_CODE" ]; then APP_CODE="8002"; fi
           VERSION_PROPS=()
           if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
             TAG_VER="${GITHUB_REF_NAME#v}"
@@ -258,21 +282,24 @@ jobs:
             env "${SIGN_ENV[@]}" sh ./gradlew --parallel --build-cache \
               "${VERSION_PROPS[@]}" -PtvOnly=false -PtargetAbi=arm64-v8a assembleFullFleetRelease
             cp "app/build/outputs/apk/fullFleet/release/app-fullFleet-release${APK_SUFFIX}.apk" "out-apks/SmartHomeLauncher-${APP_VER}-arm64-fullfleet.apk"
-            ARM64_BADGING="$("$BT/aapt2" dump badging "out-apks/SmartHomeLauncher-${APP_VER}-arm64-fullfleet.apk")"
-            printf '%s\n' "$ARM64_BADGING" | grep -E "uses-feature-not-required:( name=)?'android\.software\.leanback'"
+            "$BT/aapt2" dump badging "out-apks/SmartHomeLauncher-${APP_VER}-arm64-fullfleet.apk" | grep -E "uses-feature-not-required:( name=)?'android\.software\.leanback'"
+          elif [ "$SHARD" = "armv7-tv-smoke" ]; then
+            sh ./gradlew --parallel --build-cache -PtvOnly=true -PtargetAbi=armeabi-v7a assembleStandardDebug
+            cp "app/build/outputs/apk/standard/debug/app-standard-debug.apk" "out-apks/SmartHomeLauncher-${APP_VER}-tv-armv7-debug.apk"
+            "$BT/aapt2" dump badging "out-apks/SmartHomeLauncher-${APP_VER}-tv-armv7-debug.apk" | grep -E "uses-feature:( name=)?'android\.software\.leanback'"
           else
             env "${SIGN_ENV[@]}" sh ./gradlew --parallel --build-cache \
               "${VERSION_PROPS[@]}" -PtvOnly=true -PtargetAbi=armeabi-v7a assembleStandardRelease
             cp "app/build/outputs/apk/standard/release/app-standard-release${APK_SUFFIX}.apk" "out-apks/SmartHomeLauncher-${APP_VER}-tv-armv7.apk"
-            TV_BADGING="$("$BT/aapt2" dump badging "out-apks/SmartHomeLauncher-${APP_VER}-tv-armv7.apk")"
-            printf '%s\n' "$TV_BADGING" | grep -E "uses-feature:( name=)?'android\.software\.leanback'"
+            "$BT/aapt2" dump badging "out-apks/SmartHomeLauncher-${APP_VER}-tv-armv7.apk" | grep -E "uses-feature:( name=)?'android\.software\.leanback'"
           fi
 
           for apk in out-apks/*.apk; do
-            if [ "$HAS_KEYSTORE" = "true" ]; then
+            if [ "$HAS_KEYSTORE" = "true" ] && [ "$SHARD" != "armv7-tv-smoke" ]; then
               "$BT/apksigner" verify --print-certs "$apk"
             fi
             "$BT/zipalign" -c -P 16 -v 4 "$apk" | tail -n 5
+            python3 scripts/check-16kb-alignment.py "$apk"
           done
           ls -lh out-apks/
 
@@ -283,88 +310,16 @@ jobs:
           if-no-files-found: error
           retention-days: 5
 
-  publish-release:
-    needs: [checks-and-tests, build-apk, windows-desktop, virtual-android-e2e]
-    permissions:
-      contents: write
-      packages: read
-    if: >-
-      always() &&
-      startsWith(github.ref, 'refs/tags/v') &&
-      needs.checks-and-tests.result == 'success' &&
-      needs.build-apk.result == 'success' &&
-      needs.windows-desktop.result == 'success' &&
-      (needs.virtual-android-e2e.result == 'success' || needs.virtual-android-e2e.result == 'skipped')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: FaserF/repo-template
-          ref: main
-          path: repo-template
-
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
-        with:
-          pattern: apk-shard-*
-          merge-multiple: true
-          path: release-apks
-
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
-        with:
-          name: smarthome-launcher-windows-x64
-          path: release-apks
-
-      - name: Generate unified SHA256SUMS.txt
-        working-directory: release-apks
-        run: |
-          rm -f SHA256SUMS.txt
-          ls -lh
-          shopt -s nullglob
-          ASSETS=(*.apk *.exe *.zip *.msi)
-          sha256sum -- "${ASSETS[@]}" | LC_ALL=C sort -k2 > SHA256SUMS.txt
-          cat SHA256SUMS.txt
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: smarthome-launcher-release-apk
-          path: release-apks/*
-          if-no-files-found: error
-
-      - name: Publish Release Assets
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
-        with:
-          files: release-apks/*
-
-      - name: Auto-Deploy Release via MCPHub ADB (Pixel & Wohnzimmer TV)
-        working-directory: release-apks
-        env:
-          MCPHUB_URL: ${{ secrets.MCPHUB_URL }}
-          MCPHUB_TOKEN: ${{ secrets.MCPHUB_TOKEN }}
-          HA_WEBHOOK_URL: ${{ secrets.HA_WEBHOOK_URL }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
-          APK_PACKAGE_MAP_JSON: '{"SmartHomeLauncher":"de.fabiseitz.launcher","Smart-Home-Launcher":"de.fabiseitz.launcher","smarthome-launcher":"de.fabiseitz.launcher"}'
-        run: |
-          if [ -z "$MCPHUB_URL" ] || [ -z "$MCPHUB_TOKEN" ]; then
-            echo "::notice::MCPHUB_URL/MCPHUB_TOKEN not configured on repository; skipping CI ADB push."
-            exit 0
-          fi
-          mkdir -p ./deploy-pixel ./deploy-tv
-          cp SmartHomeLauncher-*-arm64-fullfleet.apk ./deploy-pixel/
-          cp SmartHomeLauncher-*-tv-armv7.apk ./deploy-tv/
-          APKS_DIR=./deploy-pixel ADB_DEVICE="pixel" python3 ../repo-template/scripts/mcphub_adb_deploy.py || true
-          APKS_DIR=./deploy-tv ADB_DEVICE="tv" TELEGRAM_NOTIFY_ENABLED="false" python3 ../repo-template/scripts/mcphub_adb_deploy.py || true
-
   windows-desktop:
+    needs: [checks-and-tests]
     if: >-
       startsWith(github.ref, 'refs/tags/v') ||
       github.ref == 'refs/heads/main' ||
       github.event_name == 'pull_request' ||
-      (github.event_name == 'workflow_dispatch' && inputs.build_windows == true)
+      (github.event_name == 'workflow_dispatch' && inputs.build_windows == true) ||
+      (github.event_name == 'workflow_call' && inputs.build_windows == true)
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     outputs:
       artifact_name: smarthome-launcher-windows-x64
     steps:
@@ -375,7 +330,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: FaserF/repo-template
-          ref: main
+          ref: v11
           path: repo-template
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -407,8 +362,8 @@ jobs:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $appVersion = "0.5.7"
-          $appBuild = "277"
+          $appVersion = "0.8.2"
+          $appBuild = "8002"
           $gradleText = Get-Content -Raw "desktop/app/build.gradle.kts"
           if ($gradleText -match 'smarthomelauncher\.version[\s\S]*?getOrElse\("([^"]+)"\)') {
             $appVersion = $Matches[1]
@@ -444,24 +399,5 @@ jobs:
             smarthome-launcher/desktop/app/build/dist/*.zip
             smarthome-launcher/desktop/app/build/dist/*.exe
             smarthome-launcher/desktop/app/build/dist/*.msi
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 5
-
-  virtual-android-e2e:
-    needs: build-apk
-    if: (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && vars.ENABLE_VIRTUAL_ANDROID_E2E == 'true'
-    uses: FaserF/repo-template/.github/workflows/reusable-android-e2e.yml@v11
-    with:
-      apk_artifact_name: apk-shard-arm64
-      apk_path: ""
-      package_name: de.fabiseitz.launcher
-      main_activity: de.fabiseitz.launcher/app.flick.tv.MainActivity
-      dpad_smoke_keys: "22 20 19 4"
-      verify_script: "scripts/e2e-verify-views.sh"
-      ctl_flows_dir: "e2e/flows/android"
-      common_flows_dir: "e2e/flows/common"
-      virtual_android_image: "redroid/redroid:15.0.0_64only-latest"
-      runner: virtual-android
-      continue_on_unavailable: true
-      template_ref: "v11"
-    secrets: inherit

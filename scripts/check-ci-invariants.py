@@ -263,6 +263,41 @@ def check_workflow_hygiene(root: pathlib.Path) -> list[str]:
     return errors
 
 
+def check_module_test_files(root: pathlib.Path) -> list[str]:
+    """Ensure every :core:* and :feature:* module has at least one test file."""
+    errors: list[str] = []
+    for group in ("core", "feature"):
+        base = root / group
+        if not base.is_dir():
+            continue
+        for mod_dir in sorted(p for p in base.iterdir() if p.is_dir() and (p / "build.gradle.kts").is_file()):
+            test_dir = mod_dir / "src" / "test"
+            tests = [p for p in test_dir.rglob("*") if p.is_file() and p.suffix in {".kt", ".java"}] if test_dir.is_dir() else []
+            if not tests:
+                errors.append(
+                    f"{group}/{mod_dir.name}:1: [MODULE_TEST_PRESENCE] Module has zero unit tests under src/test/"
+                )
+    return errors
+
+
+def check_release_and_alignment_gates(root: pathlib.Path) -> list[str]:
+    """Ensure 16 KB alignment runs in build.yml, release.yml forbids soft-skip, and no unpinned main fetches."""
+    errors: list[str] = []
+    wf_dir = root / ".github" / "workflows"
+    build_yml = wf_dir / "build.yml"
+    if build_yml.is_file() and "check-16kb-alignment.py" not in build_yml.read_text(encoding="utf-8"):
+        errors.append(".github/workflows/build.yml:1: [ALIGN_16KB_GATE] Missing scripts/check-16kb-alignment.py call")
+    release_yml = wf_dir / "release.yml"
+    if release_yml.is_file() and "continue_on_unavailable: true" in release_yml.read_text(encoding="utf-8"):
+        errors.append(".github/workflows/release.yml:1: [RELEASE_STRICT_GATE] release.yml must not set continue_on_unavailable: true")
+    if wf_dir.is_dir():
+        for wf in sorted(wf_dir.glob("*.yml")):
+            for ln, line in enumerate(wf.read_text(encoding="utf-8").splitlines(), start=1):
+                if "FaserF/repo-template/main/" in line:
+                    errors.append(f".github/workflows/{wf.name}:{ln}: [PINNED_TEMPLATE_REF] Unpinned FaserF/repo-template/main/ fetch (use v11)")
+    return errors
+
+
 def self_test() -> int:
     with tempfile.TemporaryDirectory() as td:
         tmp = pathlib.Path(td)
@@ -309,6 +344,8 @@ def main(argv: list[str]) -> int:
     errors = [
         *check_file_line_limits(root),
         *check_gradle_ci_test_parity(root),
+        *check_module_test_files(root),
+        *check_release_and_alignment_gates(root),
         *check_gateway_prefix_parity(root),
         *check_web_api_auth_parity(root),
         *check_workflow_hygiene(root),
