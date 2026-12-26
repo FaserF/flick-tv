@@ -1,5 +1,16 @@
 import { apiJson } from "./api";
 import {
+  ALL_PLATFORMS,
+  type PluginAvailability,
+  type PluginCatalogMeta,
+  type PluginCategory,
+  type PluginKind,
+  type PluginPlatformCapability,
+  type PluginPlatformId,
+  type PluginSchemaField,
+  type PluginStoreFilter,
+} from "./pluginsTypes";
+import {
   loadPwaApps,
   mergePwaApps,
   normalizePwaApp,
