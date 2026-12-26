@@ -82,7 +82,7 @@ pub fn verify_windows_hello(message: &str) -> WindowsHelloResponse {
 
     let status = (|| -> anyhow::Result<UserConsentVerificationResult> {
         let op = UserConsentVerifier::RequestVerificationAsync(&HSTRING::from(message))?;
-        Ok(op.get()?)
+        Ok(op.join()?)
     })();
 
     match status {

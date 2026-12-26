@@ -76,7 +76,7 @@ object DefaultHomePersistence {
 
     suspend fun attemptPrivilegedRestore(
         context: Context,
-        adbClient: LocalAdbShellClient? = null,
+        adbClient: LoopbackAdbClient? = null,
         adbHost: String = "127.0.0.1",
         adbPort: Int = 5555,
         ignoreCooldown: Boolean = false,

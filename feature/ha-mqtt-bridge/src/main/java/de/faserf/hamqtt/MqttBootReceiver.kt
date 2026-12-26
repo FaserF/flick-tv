@@ -28,11 +28,8 @@ class MqttBootReceiver : BroadcastReceiver() {
                 val appCtx = context.applicationContext
                 CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                     try {
-                        val cfg = runCatching { EcosystemConfigStore.readFastBootstrap(appCtx) }.getOrNull()
                         DefaultHomePersistence.attemptPrivilegedRestore(
                             context = appCtx,
-                            adbHost = cfg?.localAdbHost?.ifBlank { "127.0.0.1" } ?: "127.0.0.1",
-                            adbPort = cfg?.localAdbPort?.takeIf { it > 0 } ?: 5555,
                         )
                     } finally {
                         pending.finish()
