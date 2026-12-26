@@ -69,7 +69,9 @@ internal fun Context.renderDreamSpotlightStage(
 ) {
     insightsRow.removeAllViews()
     val primary = stage.primaryCard ?: run { insightsRow.visibility = View.GONE; return }
-    val cards = listOfNotNull(primary, stage.secondaryCard)
+    // Matches HA ambient-render.ts: single spotlight column (<= 760dp) unless a pinned alert splits 2-col
+    val useSplit = primary.isPinnable && stage.secondaryCard != null
+    val cards = if (useSplit) listOfNotNull(primary, stage.secondaryCard) else listOf(primary)
     insightsRow.visibility = View.VISIBLE
     cards.forEachIndexed { pos, item ->
         val accent = parseDreamColorSafe(item.accentHex)
@@ -144,7 +146,7 @@ internal fun Context.renderDreamSpotlightStage(
             cv.addView(dots)
         }
         val lp = LinearLayout.LayoutParams(
-            if (cards.size == 1) dreamDp(680) else 0,
+            if (cards.size == 1) dreamDp(760) else 0,
             WRAP_CONTENT,
             if (cards.size == 1) 0f else (if (pos == 0) 1.15f else 0.85f),
         ).apply { if (pos < cards.lastIndex) marginEnd = dreamDp(12) }

@@ -20,9 +20,11 @@ private val GLASS_FILL = Color.argb(72, 15, 23, 42) // rgba(15, 23, 42, 0.28)
 private val GLASS_BORDER = Color.argb(28, 255, 255, 255) // white/11%
 private val PINNED_KPI_FILL = Color.argb(82, 15, 23, 42) // rgba(15, 23, 42, 0.32)
 private val PINNED_KPI_BORDER = Color.argb(66, 56, 189, 248)
-private val DWD_WARNING_FILL = Color.argb(148, 127, 29, 29) // red-900/58%
-private val DWD_WARNING_BORDER = Color.argb(166, 248, 113, 113) // red-400/65%
-private val AMBER_DOT_COLOR = Color.parseColor("#F59E0B")
+private val DWD_WARNING_FILL = Color.argb(194, 185, 28, 28) // rgba(185, 28, 28, 0.76)
+private val DWD_WARNING_BORDER = Color.argb(199, 248, 113, 113) // rgba(248, 113, 113, 0.78)
+private val OFFLINE_PILL_FILL = Color.argb(189, 15, 23, 42) // rgba(15, 23, 42, 0.74)
+private val OFFLINE_PILL_BORDER = Color.argb(115, 251, 191, 36) // rgba(251, 191, 36, 0.45)
+private val AMBER_DOT_COLOR = Color.parseColor("#FBBF24")
 private val RED_DOT_COLOR = Color.parseColor("#F87171")
 
 internal data class TvDreamViews(
@@ -88,11 +90,11 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
     root.addView(bgImageA, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     root.addView(bgImageB, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
-    // Gradient scrim matching TV Ambient Card: #020617 35% -> 78%
+    // Gradient scrim matching HA ambient-styles.ts: 0.44 top -> 0.14 clear center -> 0.66 bottom
     val dimDelta = ((settings.dimPercent.coerceIn(10, 85) - 35) / 100f) * 0.45f
-    val topAlpha = ((0.35f + dimDelta).coerceIn(0.20f, 0.72f) * 255).toInt()
-    val midAlpha = ((0.54f + dimDelta).coerceIn(0.32f, 0.82f) * 255).toInt()
-    val botAlpha = ((0.78f + dimDelta).coerceIn(0.62f, 0.94f) * 255).toInt()
+    val topAlpha = ((0.44f + dimDelta).coerceIn(0.24f, 0.74f) * 255).toInt()
+    val midAlpha = ((0.14f + dimDelta * 0.5f).coerceIn(0.06f, 0.48f) * 255).toInt()
+    val botAlpha = ((0.66f + dimDelta).coerceIn(0.50f, 0.90f) * 255).toInt()
     val vignetteView = View(this).apply {
         background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
@@ -110,7 +112,8 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
 
     val contentColumn = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dreamDp(48), dreamDp(36), dreamDp(48), dreamDp(36))
+        // Matches HA ambient-styles.ts padding: 2.6rem 3.4rem 1.8rem (~42dp top, 54dp horiz, 29dp bottom)
+        setPadding(dreamDp(54), dreamDp(42), dreamDp(54), dreamDp(29))
     }
 
     // Top row: Left = Clock + Date + Scenario badge + conditional HA Offline Pill; Right = Weather + Forecast + DWD Warning
@@ -128,62 +131,69 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
         gravity = Gravity.BOTTOM
     }
     val clockTv = TextView(this).apply {
-        textSize = 68f
+        textSize = 72f
         setTextColor(Color.WHITE)
-        typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        typeface = Typeface.DEFAULT_BOLD
+        letterSpacing = -0.04f
+        fontFeatureSettings = "tnum"
+        setShadowLayer(dreamDp(18).toFloat(), 0f, dreamDp(4).toFloat(), Color.argb(145, 0, 0, 0))
         includeFontPadding = false
     }
     val secTv = TextView(this).apply {
-        textSize = 22f
-        setTextColor(Color.parseColor("#94A3B8"))
-        setPadding(dreamDp(4), 0, 0, dreamDp(8))
+        textSize = 24f
+        setTextColor(Color.argb(217, 203, 213, 225))
+        fontFeatureSettings = "tnum"
+        setPadding(dreamDp(6), 0, 0, dreamDp(10))
         visibility = View.GONE
     }
     clockRow.addView(clockTv)
     clockRow.addView(secTv)
     val dateTv = TextView(this).apply {
-        textSize = 15.5f
-        setTextColor(Color.parseColor("#E2E8F0"))
-        setPadding(dreamDp(2), dreamDp(4), 0, 0)
+        textSize = 17f
+        setTypeface(null, Typeface.BOLD)
+        setTextColor(Color.argb(235, 226, 232, 240))
+        setShadowLayer(dreamDp(10).toFloat(), 0f, dreamDp(2).toFloat(), Color.argb(128, 0, 0, 0))
+        setPadding(dreamDp(2), dreamDp(6), 0, 0)
     }
 
+    // Matches HA ambient-render.ts top-left order: badge-row ABOVE clock-wrap ABOVE date
     val badgeRow = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(0, dreamDp(10), 0, 0)
+        setPadding(0, 0, 0, dreamDp(8))
     }
     val scenarioBadgeTv = TextView(this).apply {
         text = getString(R.string.dream_badge_auto)
-        textSize = 10f
+        textSize = 10.5f
         typeface = Typeface.MONOSPACE
         setTypeface(typeface, Typeface.BOLD)
-        letterSpacing = 0.09f
-        setTextColor(Color.parseColor("#CBD5E1"))
+        letterSpacing = 0.10f
+        setTextColor(Color.argb(217, 226, 232, 240))
         background = dreamRoundedBg(GLASS_FILL, 99, 1f, GLASS_BORDER)
-        setPadding(dreamDp(12), dreamDp(5), dreamDp(12), dreamDp(5))
+        setPadding(dreamDp(12), dreamDp(4), dreamDp(12), dreamDp(4))
     }
     val haOfflinePill = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        background = dreamRoundedBg(GLASS_FILL, 99, 1f, GLASS_BORDER)
-        setPadding(dreamDp(11), dreamDp(5), dreamDp(12), dreamDp(5))
+        background = dreamRoundedBg(OFFLINE_PILL_FILL, 99, 1f, OFFLINE_PILL_BORDER)
+        setPadding(dreamDp(11), dreamDp(4), dreamDp(12), dreamDp(4))
         visibility = View.GONE
         addView(buildStatusDot(AMBER_DOT_COLOR, sizeDp = 7, marginEndDp = 7))
         addView(
             TextView(this@buildTvDreamViews).apply {
                 text = getString(R.string.dream_ha_offline_fallback)
-                textSize = 11f
+                textSize = 10.5f
                 setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor("#E2E8F0"))
+                setTextColor(AMBER_DOT_COLOR)
                 maxLines = 1
             },
         )
     }
     badgeRow.addView(scenarioBadgeTv, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
     badgeRow.addView(haOfflinePill, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dreamDp(8) })
+    leftTopCol.addView(badgeRow)
     leftTopCol.addView(clockRow)
     leftTopCol.addView(dateTv)
-    leftTopCol.addView(badgeRow)
     topRow.addView(leftTopCol, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
 
     val weatherSection = LinearLayout(this).apply {
@@ -239,7 +249,7 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
     val warningTv = TextView(this).apply {
         textSize = 11.5f
         setTypeface(null, Typeface.BOLD)
-        setTextColor(Color.parseColor("#FEE2E2"))
+        setTextColor(Color.WHITE)
         maxLines = 3
         ellipsize = TextUtils.TruncateAt.END
         maxWidth = dreamDp(460)
@@ -331,8 +341,8 @@ internal fun Context.renderDreamIntelligence(
             val chip = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = dreamRoundedBg(GLASS_FILL, 8, 1f, GLASS_BORDER)
-                setPadding(dreamDp(8), dreamDp(4), dreamDp(8), dreamDp(4))
+                background = dreamRoundedBg(GLASS_FILL, 10, 1f, GLASS_BORDER)
+                setPadding(dreamDp(10), dreamDp(5), dreamDp(10), dreamDp(5))
             }
             chip.addView(TextView(this).apply {
                 text = "${slot.time} ${slot.icon} "
