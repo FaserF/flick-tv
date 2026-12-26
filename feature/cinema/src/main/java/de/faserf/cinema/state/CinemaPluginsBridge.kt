@@ -10,6 +10,7 @@ import de.faserf.cinemaproto.api.EmbyJellyfinBridgeStatus
 import de.faserf.cinemaproto.api.FaserfPluginsApi
 import de.faserf.cinemaproto.api.MediaItem
 import de.faserf.cinemaproto.api.MediaServerApiClient
+import de.faserf.cinemaproto.api.StreamHubPlaybackEvent
 import de.faserf.cinemaproto.api.StreamHubStatus
 import de.faserf.cinemaproto.api.SuggestarrFeedItem
 import de.faserf.cinemaproto.api.YoutubePluginStatus
@@ -78,6 +79,39 @@ object CinemaPluginsBridge {
 
     suspend fun fetchSuggestarrFeed(api: FaserfPluginsApi, limit: Int = 20): List<SuggestarrFeedItem> =
         safeCall("suggestarr") { api.getSuggestarrFeed(limit = limit) }.orEmpty()
+
+    suspend fun fetchStreamHubPlaybackEvents(api: FaserfPluginsApi, sinceSeq: Long = 0L): List<StreamHubPlaybackEvent> =
+        safeCall("streamHubEvents") { api.getStreamHubPlaybackEvents(sinceSeq) }.orEmpty()
+
+    /** Sends a redacted 1-tap playback failure report to `IssueReporter` with playback context. */
+    suspend fun reportPlaybackFailure(
+        api: FaserfPluginsApi,
+        itemId: String,
+        title: String,
+        positionMs: Long,
+        streamMode: String,
+        errorMessage: String,
+    ): Boolean = safeCall("reportPlaybackFailure") {
+        val posSec = (positionMs / 1000L).coerceAtLeast(0L)
+        val details = "title=$title | mode=$streamMode | pos=${posSec}s | error=$errorMessage"
+        api.reportIssue(itemId = itemId, category = "playback_failure", message = details, source = "smarthome-launcher")
+        true
+    } ?: false
+
+    /** Prefers `youtube-jellyfin` native trailer streams, falling back cleanly to [fallbackUrl]. */
+    suspend fun resolveBestTrailer(
+        client: MediaServerApiClient,
+        itemId: String,
+        fallbackUrl: String? = null,
+    ): NativeTrailerStream? {
+        fetchNativeTrailerStream(client, itemId)?.let { return it }
+        val clean = fallbackUrl?.trim().orEmpty()
+        return if (clean.startsWith("http://", true) || clean.startsWith("https://", true)) {
+            NativeTrailerStream(streamUrl = clean, title = "Trailer")
+        } else {
+            null
+        }
+    }
 
     /**
      * Queries `youtube-jellyfin` (`/api/youtubePlugin/trailers/{itemId}`) for a natively playable

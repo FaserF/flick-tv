@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from typing import Any
@@ -332,6 +333,45 @@ def build_cinema_router(state: Any, get_user: Any) -> APIRouter:
     @router.get("/JellyfinEnhanced/public-config", dependencies=user_auth)
     async def passthrough_jellyfin_enhanced_config(request: Request, server_id: str = "") -> Response:
         return await _proxy_plugin("JellyfinEnhanced", "public-config", request, server_id=server_id)
+
+    @router.get("/plugins/health", dependencies=user_auth)
+    async def plugins_health(server_id: str = "") -> dict[str, Any]:
+        """Probe all FaserF & companion Jellyfin plugins in parallel."""
+        from .youtube_jellyfin_adapter import resolve_youtube_backend
+
+        srv = pick_cinema_server(state, server_id)
+        yt_backend = resolve_youtube_backend(state)
+        if srv is None:
+            return {"configured": False, "server_id": None, "youtube_backend": yt_backend, "plugins": {}}
+
+        probes = {
+            "streamhub": "/StreamHub/Status",
+            "ai_search": "/AiSearch/Health",
+            "youtube": "/api/youtubePlugin/status",
+            "emby_federation": "/api/embyPlugin/status",
+            "issue_reporter": "/IssueReporter/Status",
+            "home_screen_sections": "/HomeScreen/Sections",
+            "jellyfin_enhanced": "/JellyfinEnhanced/public-config",
+        }
+        headers = {"X-Emby-Token": srv["api_key"]} if srv.get("api_key") else {}
+
+        async def _probe_one(client: httpx.AsyncClient, name: str, path: str) -> tuple[str, dict[str, Any]]:
+            try:
+                resp = await client.get(f"{srv['url']}{path}", headers=headers)
+                ok = 200 <= resp.status_code < 300
+                data = resp.json() if ok and resp.content and "json" in resp.headers.get("content-type", "") else {}
+                return name, {"available": ok, "status_code": resp.status_code, "version": data.get("version") or data.get("Version") if isinstance(data, dict) else None}
+            except (httpx.HTTPError, ValueError) as exc:
+                return name, {"available": False, "error": str(exc)}
+
+        async with httpx.AsyncClient(timeout=3.0) as client:
+            results = await asyncio.gather(*(_probe_one(client, n, p) for n, p in probes.items()))
+        return {
+            "configured": True,
+            "server_id": srv["id"],
+            "youtube_backend": yt_backend,
+            "plugins": dict(results),
+        }
 
     attach_streamhub_routes(router, state, get_user)
     router.include_router(build_watch_party_router(state, get_user))
