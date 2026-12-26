@@ -51,6 +51,8 @@ data class DesktopPluginStoreState(
     val fetchedRepoEntries: List<PluginRepositoryEntry> = emptyList(),
     val fetchedRepo: NormalizedGitHubRepo? = null,
     val activeTab: String = "official",
+    val selectedPluginSlug: String? = null,
+    val catalogMeta: Map<String, DesktopPluginCatalogMeta> = emptyMap(),
     val generatedBundle: GeneratedPluginBundle? = null,
     val previewDoc: PluginUiDocument? = null,
     val lastHookOutput: String? = null,
@@ -143,6 +145,14 @@ class DesktopPluginHost(
                     }
             } else emptyList()
         }.orEmpty()
+        val loadedMeta = root?.resolve("changelog-cache.json")?.let { cacheFile ->
+            if (Files.isRegularFile(cacheFile)) {
+                runCatching { DesktopPluginCatalogMetaParser.parse(Files.readString(cacheFile)) }.getOrDefault(emptyMap())
+            } else {
+                emptyMap()
+            }
+        }.orEmpty()
+        _state.value = _state.value.copy(catalogMeta = loadedMeta)
         refreshState(audioExtensions = audioExtensions, onSync = onPreferencesUpdated, sync = false)
         miniOsKernel.boot()
     }
@@ -191,6 +201,13 @@ class DesktopPluginHost(
 
     fun selectTab(tab: String) {
         _state.value = _state.value.copy(activeTab = tab)
+    }
+
+    fun selectPlugin(slug: String?) {
+        _state.value = _state.value.copy(
+            activeTab = if (slug != null) "official" else _state.value.activeTab,
+            selectedPluginSlug = slug,
+        )
     }
 
     fun setPluginEnabled(

@@ -1,5 +1,10 @@
 # SmartHome Launcher Plugins & Unified Store
 
+[![Open Store in SmartHome Launcher](https://img.shields.io/badge/Open%20Store-Smart%20Home%20Launcher-0284c7?style=for-the-badge)](https://faserf.github.io/smarthome-launcher/my/?redirect=store)
+
+> **Live Marketplace:** Browse all **58 plugins**, audio extensions, SDK examples, changelogs, and configuration schemas at **[faserf.github.io/smarthome-launcher/store/](https://faserf.github.io/smarthome-launcher/store/)**.
+> **Universal App Links (`/my/`):** Share deep links that open in Android, Windows Desktop, or your self-hosted Web PWA via **[faserf.github.io/smarthome-launcher/my/](https://faserf.github.io/smarthome-launcher/my/)**.
+
 SmartHome Launcher (`GPL-3.0-only`) is built on a **Mini-OS Kernel + Modular Plugin** architecture
 (`schema_version: "2.0"`) spanning **Android TV**, **Android Phones & Tablets**, **Windows Desktop**,
 and **Web PWA / Hub Server**.

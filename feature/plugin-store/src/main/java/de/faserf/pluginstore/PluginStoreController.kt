@@ -80,6 +80,7 @@ class PluginStoreController(
     val uiState: StateFlow<PluginStoreUiState> = _uiState.asStateFlow()
 
     private val docsBySlug = ConcurrentHashMap<String, String>()
+    private val catalogMetaBySlug = ConcurrentHashMap<String, PluginCatalogMeta>()
     private val translationsEnBySlug = ConcurrentHashMap<String, PluginTranslations>()
     private val translationsDeBySlug = ConcurrentHashMap<String, PluginTranslations>()
     private val translationsBySlug = ConcurrentHashMap<String, PluginTranslations>()
@@ -94,6 +95,7 @@ class PluginStoreController(
         catalog.officialPlugins.forEach { asset ->
             val manifest = BuiltinPluginConfigBridge.normalizeOfficialManifest(asset.manifest)
             docsBySlug[manifest.slug] = asset.docsMarkdown
+            asset.catalogMeta?.let { catalogMetaBySlug[manifest.slug] = it }
             asset.translationsEn?.let { translationsEnBySlug[manifest.slug] = it }
             asset.translationsDe?.let { translationsDeBySlug[manifest.slug] = it }
             (asset.translationsEn ?: asset.translationsDe)?.let { translationsBySlug[manifest.slug] = it }
@@ -135,7 +137,16 @@ class PluginStoreController(
 
     fun selectTab(tab: PluginStoreTab) { _uiState.update { it.copy(activeTab = tab, errorMessage = null, statusMessage = null) } }
     fun selectCategory(category: PluginStoreCategoryFilter) { _uiState.update { it.copy(selectedCategory = category) } }
-    fun selectPlugin(slug: String?) { _uiState.update { it.copy(selectedPluginSlug = slug, validationErrors = emptyList(), errorMessage = null) } }
+    fun selectPlugin(slug: String?) {
+        _uiState.update { cur ->
+            val targetTab = if (slug != null && cur.plugins.any { it.slug == slug && it.manifest.builtin }) {
+                PluginStoreTab.OFFICIAL
+            } else {
+                cur.activeTab
+            }
+            cur.copy(activeTab = targetTab, selectedPluginSlug = slug, validationErrors = emptyList(), errorMessage = null)
+        }
+    }
 
     fun isPluginActive(slug: String): Boolean {
         val plugin = registry.get(slug) ?: return slug == BuiltinPluginConfigBridge.SLUG_APP_STORE
@@ -478,7 +489,7 @@ class PluginStoreController(
     }
 
     fun refreshPluginCards() {
-        val cards = PluginStoreLifecycleHelper.buildCards(registry, configStore, currentPlatform, docsBySlug, translationsBySlug, healthBySlug, ::unmetDependencies)
+        val cards = PluginStoreLifecycleHelper.buildCards(registry, configStore, currentPlatform, docsBySlug, translationsBySlug, healthBySlug, ::unmetDependencies, catalogMetaBySlug)
         _uiState.update { it.copy(plugins = cards, currentPlatform = currentPlatform) }
     }
 

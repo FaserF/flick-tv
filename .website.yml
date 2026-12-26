@@ -1,6 +1,6 @@
 site:
   title: Smart Home Launcher
-  description: Mini-OS Control Center & Super-App Hub for Android TV, Smartphones, Windows & Web — 38 modular plugins (1 core OS, 33 default-on, 4 opt-in), Generic PWA Host, 3 presets, single-Docker quickstart, Home Assistant MQTT, Cinema (libmpv), Music & encrypted Cast.
+  description: Mini-OS Control Center & Super-App Hub for Android TV, Smartphones, Windows & Web — 58 modular plugins (1 core OS, 47 default-on, 10 opt-in), Generic PWA Host, 3 presets, single-Docker quickstart, Home Assistant MQTT, Cinema (libmpv), Music & encrypted Cast.
   url: https://faserf.github.io/smarthome-launcher/
   base_path: /smarthome-launcher
   repo_url: https://github.com/FaserF/smarthome-launcher
@@ -29,6 +29,9 @@ site:
     - label: Live Demo
       href: /demo/
       i18n_key: nav.demo
+    - label: Store
+      href: /store/
+      i18n_key: nav.store
     - label: Docs
       href: /docs/
       i18n_key: nav.docs
@@ -50,7 +53,7 @@ hero:
   status_icon: home
   title: Your Unified Mini-OS Hub for
   highlight: TV, Phone, Desktop & Web
-  subtitle: "One open-source Mini-OS uniting 38 modular plugins (1 core OS + 33 default-on + 4 opt-in: OmniDesk, SwitchCraft, Morphe, NexScore), 25 Virtual Apps, Generic PWA Host, 3 built-in presets, single-Docker quickstart, Home Assistant MQTT, Cinema (libmpv), Music, 4-tier Video & AI agents."
+  subtitle: "One open-source Mini-OS uniting 58 modular plugins (1 core OS + 47 default-on + 10 opt-in), 25 Virtual Apps, Generic PWA Host, 3 built-in presets, single-Docker quickstart, Home Assistant MQTT, Cinema (libmpv), Music, 4-tier Video & AI agents."
   light_image: docs/assets/screenshots/tv-home.webp
   dark_image: docs/assets/screenshots/tv-home.webp
   image_alt: Smart Home Launcher Compose TV home screen with apps dock and wallpapers
@@ -133,7 +136,7 @@ showcase_tabs:
       subtitle: 13 Core apps plus 12 Hermes domain apps — Chats, Monitor, Routines, News, Coding, Agora, Memory, Finance, GameSeerr, Shop Studio, OmniDesk & Web Apps.
       bullets:
         - Native drawer icons, TV banners & faserf-app:// deep links
-        - Unified Store with 38 modular plugins & AI Studio
+        - Unified Store with 58 modular plugins & AI Studio
         - Sandboxed Rhino 1.7.15 & Node.js 24 plugin runtimes
       light_image: docs/assets/screenshots/phone-hermes-apps.png
       dark_image: docs/assets/screenshots/phone-hermes-apps.png
@@ -215,12 +218,12 @@ bento:
       dark_image: docs/assets/screenshots/web-hermes-dark.webp
       image_alt: Smart Home Launcher Web Hub Hermes view
     - eyebrow: Plugin Platform
-      title: 38 Modular Plugins & Generic PWA Host
-      body: 1 core OS (app-store), 33 default-on, and 4 opt-in plugins (omnidesk-peripherals, switchcraft, morphe, nexscore), Generic PWA Host (pwa-apps), Rhino 1.7.15 & Node.js 24 sandboxes, and AES-256-GCM E2EE Fleet Sync.
+      title: 58 Modular Plugins & Generic PWA Host
+      body: 1 core OS (app-store), 47 default-on, and 10 opt-in plugins, Generic PWA Host (pwa-apps), Rhino 1.7.15 & Node.js 24 sandboxes, and AES-256-GCM E2EE Fleet Sync.
       icon: sliders
       col_span: 4
-      href: /docs/plugins/
-      link_label: Plugin docs
+      href: /store/
+      link_label: Browse Store
     - eyebrow: Cross-Device Security
       title: AES-256-GCM Cast, Handoff & Phone Link
       body: Encrypted _faserf-cast._tcp. (:48640) casting with ECDH + 6-digit SAS, NFC/WS continuity handoff, clipboard sync, TV Remote (:8765 / ADB) & Phone Link.
@@ -288,6 +291,18 @@ docs:
   include_architecture: true
   exclude: ["screenshots/about.png", "screenshots/README.md"]
 
+store:
+  enabled: true
+  title: Smart Home Launcher Store
+  subtitle: Home Assistant-style Marketplace for all 58 modular plugins, audio extensions, and SDK examples — with 1:1 version parity, git changelogs, and universal /my/ App Links.
+  app_scheme: faserf-app
+  alt_schemes:
+    - smarthome-launcher
+  android_package: de.fabiseitz.launcher
+  pwa_protocol: web+smarthome
+  releases_url: https://github.com/FaserF/smarthome-launcher/releases
+  my_enabled: true
+
 i18n:
   en:
     nav:
@@ -296,6 +311,7 @@ i18n:
       features: Features
       downloads: Downloads
       demo: Live Demo
+      store: Store
       docs: Docs
     footer:
       imprint: Imprint (§ 5 DDG)
@@ -304,7 +320,7 @@ i18n:
       status_pill: Mini-OS Control Center · GPL-3.0-only
       title: Your Unified Mini-OS Hub for
       highlight: TV, Phone, Desktop & Web
-      subtitle: "One open-source Mini-OS uniting 38 modular plugins (1 core OS + 33 default-on + 4 opt-in: OmniDesk, SwitchCraft, Morphe, NexScore), 25 Virtual Apps, Generic PWA Host, 3 built-in presets, single-Docker quickstart, Home Assistant MQTT, Cinema (libmpv), Music, 4-tier Video & AI agents."
+      subtitle: "One open-source Mini-OS uniting 58 modular plugins (1 core OS + 47 default-on + 10 opt-in), 25 Virtual Apps, Generic PWA Host, 3 built-in presets, single-Docker quickstart, Home Assistant MQTT, Cinema (libmpv), Music, 4-tier Video & AI agents."
       action:
         "0": Download Releases
         "1": Read Docs
@@ -390,6 +406,7 @@ i18n:
       features: Funktionen
       downloads: Downloads
       demo: Live-Demo
+      store: Store
       docs: Doku
     footer:
       imprint: Impressum (§ 5 DDG)
@@ -469,7 +486,7 @@ i18n:
         body: MQTT Auto-Discovery, REST-Drawer, Google Home + Matter, Gemini for Home, Hermes & Antigravity Agents.
       "6":
         eyebrow: Plugin-Plattform
-        title: 38 modulare Plugins & Generic PWA Host
+        title: 58 modulare Plugins & Generic PWA Host
         body: 1 Core-OS, 33 Standard, 4 Opt-in (OmniDesk, SwitchCraft, Morphe, NexScore), Rhino 1.7.15 & Node.js 24 Sandboxes & E2EE Fleet Sync.
         link_label: Plugin-Doku
       "7":

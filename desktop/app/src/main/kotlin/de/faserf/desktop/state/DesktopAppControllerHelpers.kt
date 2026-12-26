@@ -205,7 +205,16 @@ internal fun DesktopAppController.publishPresenceAndSmtc(playback: ActivePlaybac
 }
 
 internal fun DesktopAppController.handleDeepLinkImpl(raw: String) {
-    val parsed = de.faserf.cinemaproto.settings.FaserfDeepLinks.parse(raw)
+    val trimmed = raw.trim()
+    val storeTarget = parseStoreDeepLink(trimmed)
+    if (storeTarget != null) {
+        val (tab, slug) = storeTarget
+        if (!slug.isNullOrBlank()) pluginHost.selectPlugin(slug)
+        else if (!tab.isNullOrBlank()) pluginHost.selectTab(tab)
+        navigate(DesktopRoute.STORE)
+        return
+    }
+    val parsed = de.faserf.cinemaproto.settings.FaserfDeepLinks.parse(trimmed)
     if (parsed != null) {
         when (parsed) {
             is de.faserf.cinemaproto.settings.FaserfDeepLink.CinemaOpen,
@@ -217,7 +226,7 @@ internal fun DesktopAppController.handleDeepLinkImpl(raw: String) {
             -> navigate(DesktopRoute.MUSIC)
             is de.faserf.cinemaproto.settings.FaserfDeepLink.Store -> {
                 parsed.tab?.takeIf { it.isNotBlank() }?.let(pluginHost::selectTab)
-                navigate(DesktopRoute.SETTINGS)
+                navigate(DesktopRoute.STORE)
             }
             is de.faserf.cinemaproto.settings.FaserfDeepLink.VideoPlay -> {
                 navigate(DesktopRoute.VIDEO)
@@ -229,7 +238,7 @@ internal fun DesktopAppController.handleDeepLinkImpl(raw: String) {
         }
         return
     }
-    val lower = raw.trim().lowercase()
+    val lower = trimmed.lowercase()
     when {
         lower.startsWith("faserf-app://tv_remote") || lower.startsWith("faserf-app://remote") -> navigate(DesktopRoute.TV_REMOTE)
         lower.startsWith("faserf-app://nexscore") -> navigate(DesktopRoute.NEXSCORE)
@@ -238,6 +247,33 @@ internal fun DesktopAppController.handleDeepLinkImpl(raw: String) {
         lower.startsWith("faserf-app://settings") -> navigate(DesktopRoute.SETTINGS)
         else -> navigate(DesktopRoute.HUB)
     }
+}
+
+internal fun parseStoreDeepLink(raw: String): Pair<String?, String?>? {
+    val uri = runCatching { java.net.URI(raw) }.getOrNull() ?: return null
+    val scheme = uri.scheme?.lowercase().orEmpty()
+    if (scheme != "faserf-app" && scheme != "smarthome-launcher") return null
+    val host = uri.host?.lowercase().orEmpty()
+    if (host !in setOf("store", "plugins", "plugin_store")) return null
+    val segs = uri.path.orEmpty().split('/').filter { it.isNotBlank() }
+    val params = uri.rawQuery.orEmpty().split('&').mapNotNull { part ->
+        val eq = part.indexOf('=')
+        if (eq <= 0) null
+        else part.substring(0, eq).lowercase() to java.net.URLDecoder.decode(part.substring(eq + 1), "UTF-8")
+    }.toMap()
+    val slug = params["plugin"]?.takeIf { it.isNotBlank() }
+        ?: params["slug"]?.takeIf { it.isNotBlank() }
+        ?: when {
+            segs.firstOrNull()?.lowercase() in setOf("plugin", "plugins") -> segs.getOrNull(1)
+            host == "plugins" && segs.isNotEmpty() && segs[0].lowercase() !in setOf("official", "audio", "github", "studio") -> segs[0]
+            else -> null
+        }
+    val tab = when {
+        slug != null -> "official"
+        segs.firstOrNull()?.lowercase() in setOf("audio", "audio_extensions") -> "audio"
+        else -> params["tab"] ?: segs.firstOrNull()
+    }
+    return tab to slug
 }
 
 internal fun DesktopAppController.createVideoController(

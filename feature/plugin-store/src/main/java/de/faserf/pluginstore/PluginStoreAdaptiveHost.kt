@@ -26,6 +26,7 @@ fun PluginStoreAdaptiveHost(
     onExportedJson: (slug: String, json: String) -> Unit = { _, _ -> },
     topContentInset: Dp = 0.dp,
     initialTab: PluginStoreTab? = null,
+    initialPluginSlug: String? = null,
     appsTabContent: (@Composable () -> Unit)? = null,
     onSyncNow: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -33,8 +34,12 @@ fun PluginStoreAdaptiveHost(
     val state by controller.uiState.collectAsState()
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(initialTab, appsTabContent != null) {
+    LaunchedEffect(initialTab, initialPluginSlug, appsTabContent != null) {
         when {
+            !initialPluginSlug.isNullOrBlank() -> {
+                controller.selectTab(PluginStoreTab.OFFICIAL)
+                controller.selectPlugin(initialPluginSlug)
+            }
             initialTab != null -> controller.selectTab(initialTab)
             appsTabContent != null && state.activeTab == PluginStoreTab.OFFICIAL -> Unit
         }

@@ -57,6 +57,7 @@ internal object PluginStoreLifecycleHelper {
         translationsBySlug: Map<String, PluginTranslations>,
         healthBySlug: Map<String, PluginHealthReport>,
         unmetDependencies: (String) -> List<String>,
+        catalogMetaBySlug: Map<String, PluginCatalogMeta> = emptyMap(),
     ): List<PluginCardItem> = registry.list().map { plugin ->
         val m = plugin.manifest
         val cfg = configStore.load(m)
@@ -90,6 +91,7 @@ internal object PluginStoreLifecycleHelper {
             platformMode = platformMode,
             availability = m.availability,
             companionRequirements = m.companionRequirements,
+            catalogMeta = catalogMetaBySlug[m.slug] ?: if (m.builtin) PluginChangelogCache.fallbackFor(m.slug) else null,
         )
     }
 

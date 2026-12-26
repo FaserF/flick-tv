@@ -88,6 +88,8 @@ fun PluginConfigForm(
                 OutlinedButton(onClick = onClose) { Text(stringResource(R.string.plugin_store_close)) }
             }
 
+            PluginDetailMetaSection(item = item)
+
             manifest.schema.entries.forEach { (key, spec) ->
                 val label = item.translations?.resolve("configuration.$key.name", key) ?: key
                 val errorText = errorByField[key]?.message

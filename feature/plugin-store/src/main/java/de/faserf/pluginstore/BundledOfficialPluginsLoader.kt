@@ -21,6 +21,7 @@ data class BundledOfficialPluginAsset(
     val translationsEn: PluginTranslations?,
     val translationsDe: PluginTranslations?,
     val pluginJs: String? = null,
+    val catalogMeta: PluginCatalogMeta? = null,
 )
 
 /**
@@ -77,6 +78,8 @@ object BundledOfficialPluginsLoader {
             return null
         }
 
+        val changelogBySlug = readText("${prefix}changelog-cache.json")?.let(PluginChangelogCache::parse).orEmpty()
+
         val plugins = index.plugins.mapNotNull { entry ->
             val slugDir = "${prefix}${entry.path.trim('/')}/"
             val configYaml = readText("${slugDir}config.yaml") ?: run {
@@ -110,6 +113,7 @@ object BundledOfficialPluginsLoader {
                 translationsEn = en,
                 translationsDe = de,
                 pluginJs = pluginJs,
+                catalogMeta = changelogBySlug[entry.slug] ?: PluginChangelogCache.fallbackFor(entry.slug, index.url),
             )
         }
 

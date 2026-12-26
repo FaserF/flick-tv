@@ -40,7 +40,11 @@ sealed interface EcosystemOverlay {
     data class HaHybridApp(val appId: String) : EcosystemOverlay
     data object HaAppBuilder : EcosystemOverlay
     data class Agents(val entryId: String? = null, val sessionId: String? = null) : EcosystemOverlay
-    data class StoreAndPlugins(val initialTab: String? = null, val initialAppId: String? = null) : EcosystemOverlay
+    data class StoreAndPlugins(
+        val initialTab: String? = null,
+        val initialAppId: String? = null,
+        val initialPluginSlug: String? = null,
+    ) : EcosystemOverlay
     data object StreamingHub : EcosystemOverlay
     data class MessagingHub(val initialThreadId: String? = null) : EcosystemOverlay
     data class GoogleHome(val initialFocusId: String? = null, val initialKind: String? = null) : EcosystemOverlay

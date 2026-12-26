@@ -75,6 +75,7 @@ data class PluginCardItem(
     val platformMode: PluginPlatformMode = if (isSupportedOnCurrentPlatform) PluginPlatformMode.NATIVE else PluginPlatformMode.UNSUPPORTED,
     val availability: PluginAvailability = manifest.availability,
     val companionRequirements: List<String> = manifest.companionRequirements,
+    val catalogMeta: PluginCatalogMeta? = null,
 ) {
     val slug: String get() = manifest.slug
     val isBuiltin: Boolean get() = manifest.builtin

@@ -230,6 +230,15 @@ def test_v2_fastapi_and_disk_persistence_roundtrip(tmp_path: Path) -> None:
     save_ledger(tmp_path, "user_v2", loaded)
     assert load_ledger(tmp_path, "user_v2")["entries"]["soundscapes"]["kind"] == "system_feature"
 
+    cat_resp = client.get("/api/v1/launcher/plugins/catalog", headers=headers)
+    assert cat_resp.status_code == 200
+    cat = cat_resp.json()
+    assert len(cat["plugins"]) >= 38
+    ha_entry = next(p for p in cat["plugins"] if p["slug"] == "homeassistant")
+    assert ha_entry["store_url"].endswith("/store/homeassistant/")
+    assert ha_entry["my_url"].endswith("/my/?redirect=plugin&slug=homeassistant")
+    assert isinstance(ha_entry["changelog"], list)
+
 
 @pytest.mark.skipif(not HAS_NODE, reason="node not available on PATH")
 def test_sandbox_recognizes_v2_facet_hooks() -> None:

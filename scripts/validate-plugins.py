@@ -340,6 +340,53 @@ def validate_examples_dir(examples_dir: Path, errors: list[str]) -> None:
             errors.append(f"examples/{slug}/config.yaml: example plugins must set core_protected=false")
 
 
+def validate_changelog_cache(plugins_dir: Path, known_slugs: set[str], errors: list[str]) -> None:
+    """Validate plugins/changelog-cache.json when present."""
+    cache_path = plugins_dir / "changelog-cache.json"
+    if not cache_path.is_file():
+        return
+    try:
+        cache = json.loads(cache_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as exc:
+        errors.append(f"changelog-cache.json: invalid JSON ({exc})")
+        return
+    if not isinstance(cache, dict) or cache.get("schema_version") != "1.0":
+        errors.append("changelog-cache.json: schema_version must be '1.0'")
+        return
+    cached_plugins = cache.get("plugins")
+    if not isinstance(cached_plugins, dict):
+        errors.append("changelog-cache.json: 'plugins' must be an object")
+        return
+    missing = sorted(s for s in known_slugs if s and s not in cached_plugins)
+    if missing:
+        errors.append(f"changelog-cache.json: missing plugin slug(s) {missing}")
+    iso_re = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+    private_markers = ("100.64.", "tailnet.")
+    raw_text = cache_path.read_text(encoding="utf-8").lower()
+    for marker in private_markers:
+        if marker in raw_text:
+            errors.append(f"changelog-cache.json: forbidden private marker '{marker}' found")
+    for slug, meta in cached_plugins.items():
+        if not isinstance(meta, dict):
+            errors.append(f"changelog-cache.json[{slug}]: entry must be an object")
+            continue
+        for date_key in ("updated_at", "created_at"):
+            val = str(meta.get(date_key) or "")
+            if val and not iso_re.match(val):
+                errors.append(f"changelog-cache.json[{slug}].{date_key}: invalid ISO date {val!r}")
+        entries = meta.get("changelog")
+        if not isinstance(entries, list):
+            errors.append(f"changelog-cache.json[{slug}].changelog: must be a list")
+            continue
+        for idx, item in enumerate(entries):
+            if not isinstance(item, dict):
+                errors.append(f"changelog-cache.json[{slug}].changelog[{idx}]: must be an object")
+                continue
+            for req in ("date", "sha", "short_sha", "subject", "type"):
+                if req not in item or not str(item[req]).strip():
+                    errors.append(f"changelog-cache.json[{slug}].changelog[{idx}]: missing '{req}'")
+
+
 def validate_plugins_dir(
     plugins_dir: Path,
     require_official: bool = True,
@@ -401,6 +448,7 @@ def validate_plugins_dir(
 
     if validate_examples:
         validate_examples_dir(plugins_dir / "examples", errors)
+    validate_changelog_cache(plugins_dir, known_slugs, errors)
     return errors
 
 

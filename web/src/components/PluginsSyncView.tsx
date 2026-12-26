@@ -8,12 +8,16 @@ import {
 import { useI18n } from "../i18n";
 import { AgyShowcaseCard } from "./AgyShowcaseCard";
 import { MorpheAppsPanel } from "./MorpheAppsPanel";
+import { PluginDetailModal } from "./PluginDetailModal";
 import { PluginSyncCard } from "./PluginSyncCard";
 import { PwaAppsPanel } from "./PwaAppsPanel";
 import { HandoffActionButton } from "./handoff/HandoffActionButton";
 import type { UniversalHandoffPayload } from "../lib/handoffTypes";
 import {
+  PUBLIC_STORE_BASE,
+  buildPwaConnectUrl,
   checkExtensionUpdates,
+  fetchPluginCatalog,
   fetchPluginSyncState,
   installExtensionFromUrl,
   isOptInPlugin,
@@ -45,13 +49,16 @@ export function PluginsSyncView({
   onHandoff,
   onOpenSwitchCraft,
   onOpenNexScore,
+  initialPluginSlug,
 }: {
   onHandoff?: (payload: UniversalHandoffPayload) => void;
   onOpenSwitchCraft?: () => void;
   onOpenNexScore?: () => void;
+  initialPluginSlug?: string | null;
 } = {}) {
   const { t } = useI18n();
   const [plugins, setPlugins] = useState<SyncedPluginItem[]>([]);
+  const [detailPlugin, setDetailPlugin] = useState<SyncedPluginItem | null>(null);
   const [pwaApps, setPwaApps] = useState<PwaAppEntry[]>([]);
   const [synced, setSynced] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
@@ -64,13 +71,29 @@ export function PluginsSyncView({
   const [draftOptions, setDraftOptions] = useState<Record<string, string>>({});
 
   const loadSync = useCallback(async () => {
-    const st = await fetchPluginSyncState();
-    setPlugins(st.plugins);
+    const [st, catalogMap] = await Promise.all([fetchPluginSyncState(), fetchPluginCatalog()]);
+    const merged = st.plugins.map((p) => (catalogMap[p.id] ? { ...p, catalog_meta: catalogMap[p.id] } : p));
+    setPlugins(merged);
     setPwaApps(st.pwaApps);
     setSynced(st.synced);
     setLastSyncedAt(st.lastSyncedAt);
     setTombstones(st.tombstones);
-  }, []);
+    if (initialPluginSlug) {
+      const target = merged.find((p) => p.id === initialPluginSlug);
+      if (target) setDetailPlugin(target);
+      else if (catalogMap[initialPluginSlug]) {
+        setDetailPlugin({
+          id: initialPluginSlug,
+          name: initialPluginSlug,
+          version: "1.0.0",
+          enabled: true,
+          installed: true,
+          category: "builtin",
+          catalog_meta: catalogMap[initialPluginSlug],
+        });
+      }
+    }
+  }, [initialPluginSlug]);
 
   useEffect(() => {
     void loadSync();
@@ -230,6 +253,22 @@ export function PluginsSyncView({
           <p className="text-sm text-text-muted">{t("plugins.subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={`${PUBLIC_STORE_BASE}/store/`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-semibold text-text hover:border-accent"
+          >
+            Live Web Store
+          </a>
+          <a
+            href={buildPwaConnectUrl()}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-accent/40 bg-accent-soft px-3 py-2 text-xs font-semibold text-accent-text hover:bg-accent/20"
+          >
+            Connect PWA to /my/
+          </a>
           <HandoffActionButton
             onOpen={onHandoff}
             payload={{
@@ -330,6 +369,7 @@ export function PluginsSyncView({
               onToggle={(item) => void handleToggle(item)}
               onUpgrade={(item) => void handleUpgrade(item)}
               onOpenOptions={openOptions}
+              onOpenDetails={setDetailPlugin}
               onUninstall={(item) => void handleUninstall(item)}
               onReinstall={(id) => void handleReinstall(id)}
               onOpenSwitchCraft={p.id === "switchcraft" ? onOpenSwitchCraft : undefined}
@@ -397,6 +437,10 @@ export function PluginsSyncView({
             <button type="button" onClick={() => setEditing(null)} className="rounded-xl border border-border bg-surface px-3.5 py-2 text-xs text-text hover:bg-surface-2">{t("plugins.options_cancel")}</button>
           </div>
         </form>
+      )}
+
+      {detailPlugin && (
+        <PluginDetailModal plugin={detailPlugin} onClose={() => setDetailPlugin(null)} />
       )}
 
       <AgyShowcaseCard />

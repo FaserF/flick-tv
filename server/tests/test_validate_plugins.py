@@ -140,3 +140,40 @@ def test_default_enabled_mismatch_and_missing_js_engine(tmp_path: Path) -> None:
 
 def test_repo_plugins_dir_passes() -> None:
     assert vp.validate_plugins_dir(REPO_ROOT / "plugins") == []
+
+
+def test_changelog_cache_generator_and_validation(tmp_path: Path) -> None:
+    gen_path = REPO_ROOT / "scripts" / "generate-plugin-changelog.py"
+    gen_spec = importlib.util.spec_from_file_location("generate_plugin_changelog", gen_path)
+    assert gen_spec is not None and gen_spec.loader is not None
+    gen = importlib.util.module_from_spec(gen_spec)
+    gen_spec.loader.exec_module(gen)
+
+    assert gen.parse_commit_type("feat(plugins): add store") == "feat"
+    assert gen.parse_commit_type("fix: repair link") == "fix"
+    assert gen.parse_commit_type("Update README") == "change"
+
+    urls = gen.build_plugin_urls("homeassistant", "plugins/homeassistant", gen.DEFAULT_REPO_URL, gen.DEFAULT_SITE_URL, "faserf-app")
+    assert urls["store_url"] == "https://faserf.github.io/smarthome-launcher/store/homeassistant/"
+    assert urls["my_url"] == "https://faserf.github.io/smarthome-launcher/my/?redirect=plugin&slug=homeassistant"
+    assert urls["app_link"] == "faserf-app://store/plugin/homeassistant"
+
+    cache_path = REPO_ROOT / "plugins" / "changelog-cache.json"
+    assert cache_path.is_file(), "plugins/changelog-cache.json must exist"
+    cache = json.loads(cache_path.read_text(encoding="utf-8"))
+    repo = json.loads((REPO_ROOT / "plugins" / "repository.json").read_text(encoding="utf-8"))
+    repo_slugs = {e["slug"] for e in repo["plugins"]}
+    assert cache["schema_version"] == "1.0"
+    assert repo_slugs.issubset(set(cache["plugins"].keys()))
+    assert "spotify-bridge" in cache["audio_extensions"]
+    assert "hello-virtual-app" in cache["examples"]
+    assert gen.main(["--check"]) == 0
+
+    bad = tmp_path / "bad"
+    _make_fixture(bad, "2.0", removable=True, core_protected=False)
+    (bad / "changelog-cache.json").write_text(
+        json.dumps({"schema_version": "1.0", "plugins": {}}),
+        encoding="utf-8",
+    )
+    errs = vp.validate_plugins_dir(bad, require_official=False, validate_examples=False)
+    assert any("missing plugin slug" in e for e in errs)

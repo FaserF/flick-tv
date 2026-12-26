@@ -42,6 +42,9 @@ internal object EcosystemDeepLinkRouter {
         }
         if (scheme == "smarthome-launcher") {
             val target = uri.host.orEmpty().ifBlank { uri.pathSegments.firstOrNull().orEmpty() }.lowercase()
+            if (target in setOf("store", "plugins", "plugin_store")) {
+                return dispatchStoreDeepLink(uri, target, ecosystem, standalone)
+            }
             return if (target.isNotBlank()) ecosystem.openSurfaceById(target, standalone = standalone) else false
         }
         if (scheme != "faserf-app") return false
@@ -49,17 +52,7 @@ internal object EcosystemDeepLinkRouter {
         val firstSeg = uri.pathSegments.firstOrNull()?.lowercase().orEmpty()
 
         return when (host) {
-            "store", "plugins", "plugin_store" -> {
-                val appId = uri.getQueryParameter("id")?.takeIf { it.isNotBlank() }
-                    ?: if (firstSeg == "app") uri.pathSegments.getOrNull(1)?.takeIf { it.isNotBlank() } else null
-                val tab = when {
-                    appId != null || firstSeg == "app" || firstSeg == "apps" -> "apps"
-                    firstSeg.isNotBlank() -> firstSeg
-                    else -> uri.getQueryParameter("tab")?.takeIf { it.isNotBlank() }
-                }
-                ecosystem.openOverlay(EcosystemOverlay.StoreAndPlugins(initialTab = tab, initialAppId = appId), standalone)
-                true
-            }
+            "store", "plugins", "plugin_store" -> dispatchStoreDeepLink(uri, host, ecosystem, standalone)
             "app-store", "app_store", "appstore" -> {
                 val appId = uri.getQueryParameter("id")?.takeIf { it.isNotBlank() }
                     ?: uri.pathSegments.lastOrNull()?.takeIf { it.isNotBlank() && it != "details" }
@@ -187,6 +180,37 @@ internal object EcosystemDeepLinkRouter {
             }
             else -> if (host.isNotBlank()) ecosystem.openSurfaceById(host, standalone = standalone) else false
         }
+    }
+
+    private fun dispatchStoreDeepLink(
+        uri: Uri,
+        host: String,
+        ecosystem: FaserfEcosystemHost,
+        standalone: Boolean,
+    ): Boolean {
+        val segs = uri.pathSegments
+        val firstSeg = segs.firstOrNull()?.lowercase().orEmpty()
+        val pluginSlug = uri.getQueryParameter("plugin")?.takeIf { it.isNotBlank() }
+            ?: uri.getQueryParameter("slug")?.takeIf { it.isNotBlank() }
+            ?: when {
+                firstSeg == "plugin" || firstSeg == "plugins" -> segs.getOrNull(1)?.takeIf { it.isNotBlank() }
+                host == "plugins" && firstSeg.isNotBlank() && firstSeg !in setOf("official", "audio", "audio_extensions", "github", "studio", "ai_studio", "apps") -> firstSeg
+                else -> null
+            }
+        val appId = uri.getQueryParameter("id")?.takeIf { it.isNotBlank() }
+            ?: if (firstSeg == "app") segs.getOrNull(1)?.takeIf { it.isNotBlank() } else null
+        val tab = when {
+            pluginSlug != null -> "official"
+            firstSeg == "audio" || firstSeg == "audio_extensions" -> "audio_extensions"
+            appId != null || firstSeg == "app" || firstSeg == "apps" -> "apps"
+            firstSeg.isNotBlank() -> firstSeg
+            else -> uri.getQueryParameter("tab")?.takeIf { it.isNotBlank() }
+        }
+        ecosystem.openOverlay(
+            EcosystemOverlay.StoreAndPlugins(initialTab = tab, initialAppId = appId, initialPluginSlug = pluginSlug),
+            standalone,
+        )
+        return true
     }
 
     /** Routes verified public & private HTTP(S) App Links into the appropriate launcher target. */

@@ -39,6 +39,8 @@ export interface InitialShellContext {
   initialMediaTab: MediaSuiteTab;
   mode: ShellMode;
   subAppContext?: ResolvedSubAppContext;
+  initialPluginSlug?: string | null;
+  initialStoreTab?: string | null;
 }
 
 export interface LocationLike {
@@ -95,6 +97,65 @@ export function resolveInitialShellContext(loc?: LocationLike): InitialShellCont
   }
 
   const initialMediaTab: MediaSuiteTab = explicitMediaTab ?? "discover";
+
+const DIRECT_ROUTES: ReadonlySet<AppRouteId> = new Set([
+  "home", "media", "apps", "antigravity", "plugins", "smarthome",
+  "routines", "notifications", "hermes", "comms", "switchcraft", "nexscore", "settings", "about",
+]);
+
+function parseProtocolOrHashDeepLink(rawHash: string, params: URLSearchParams): {
+  route?: AppRouteId;
+  pluginSlug?: string | null;
+  storeTab?: string | null;
+} | null {
+  const h = rawHash.replace(/^#/, "");
+  const pluginQuery = params.get("plugin") || params.get("slug");
+  if (h.startsWith("link=")) {
+    const decoded = decodeURIComponent(h.slice(5)).trim();
+    const cleaned = decoded.replace(/^(?:web\+smarthome|faserf-app|smarthome-launcher):\/\//i, "");
+    const [pathPart, qsPart = ""] = cleaned.split("?");
+    const segs = pathPart.split("/").filter(Boolean).map((s) => s.toLowerCase());
+    const innerParams = new URLSearchParams(qsPart);
+    const host = segs[0] ?? "";
+    if (host === "store" || host === "plugins" || host === "plugin_store") {
+      const slug = innerParams.get("plugin") || innerParams.get("slug")
+        || ((segs[1] === "plugin" || segs[1] === "plugins") ? segs[2] : null);
+      const tab = innerParams.get("tab") || (segs[1] === "audio" ? "audio" : null);
+      return { route: "plugins", pluginSlug: slug ?? null, storeTab: tab };
+    }
+    if (DIRECT_ROUTES.has(host as AppRouteId)) {
+      return { route: host as AppRouteId };
+    }
+  }
+  const [hashPath, hashQs = ""] = h.split("?");
+  const hashParams = new URLSearchParams(hashQs);
+  const normPath = hashPath.replace(/^\/+/, "").toLowerCase();
+  if (normPath === "plugins" || normPath === "store" || normPath.startsWith("store/plugin/") || normPath.startsWith("plugins/")) {
+    const segs = normPath.split("/").filter(Boolean);
+    const slug = hashParams.get("plugin") || hashParams.get("slug") || pluginQuery
+      || ((segs[1] === "plugin" || segs[1] === "plugins") ? segs[2] : (segs[0] === "plugins" && segs[1] ? segs[1] : null));
+    const tab = hashParams.get("tab") || params.get("tab");
+    return { route: "plugins", pluginSlug: slug ?? null, storeTab: tab };
+  }
+  if (DIRECT_ROUTES.has(normPath as AppRouteId)) {
+    return { route: normPath as AppRouteId, pluginSlug: pluginQuery ?? null };
+  }
+  if (pluginQuery) {
+    return { route: "plugins", pluginSlug: pluginQuery };
+  }
+  return null;
+}
+
+  const deepLink = parseProtocolOrHashDeepLink(source.hash ?? "", params);
+  if (deepLink?.route) {
+    return {
+      initialRoute: deepLink.route,
+      initialMediaTab,
+      mode: deepLink.route === "media" ? "music" : "hub",
+      initialPluginSlug: deepLink.pluginSlug ?? null,
+      initialStoreTab: deepLink.storeTab ?? null,
+    };
+  }
 
   const isAboutPath = /^\/about(\/|$)/.test(pathname) || pathname.endsWith("/about");
   const isAboutHash = hash === "#about" || hash.startsWith("#about?") || hash.startsWith("#/about");

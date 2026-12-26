@@ -38,7 +38,7 @@ class LinkRegistrationTest {
         )
         val desktop = LinkRegistration.linuxDesktopFile(Path.of("/opt/testuser/My Apps/bin/SmartHomeLauncher"))
         assertTrue("Exec=\"/opt/testuser/My Apps/bin/SmartHomeLauncher\" %u\n" in desktop)
-        assertTrue("MimeType=x-scheme-handler/faserf-app;\n" in desktop)
+        assertTrue("MimeType=x-scheme-handler/faserf-app;x-scheme-handler/smarthome-launcher;\n" in desktop)
         assertTrue("NoDisplay=true\n" in desktop)
     }
 

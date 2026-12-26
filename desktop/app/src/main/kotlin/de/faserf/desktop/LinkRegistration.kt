@@ -16,6 +16,7 @@ import kotlin.io.path.invariantSeparatorsPathString
 object LinkRegistration {
     private const val TAG = "LinkRegistration"
     const val SCHEME = "faserf-app"
+    val SCHEMES = listOf("faserf-app", "smarthome-launcher")
 
     fun register() {
         val launcher = System.getProperty("jpackage.app-path")?.let(Path::of) ?: return
@@ -50,12 +51,13 @@ object LinkRegistration {
         val target = launcher.parent?.resolveSibling("smarthomelauncher.sh")?.takeIf(Files::isRegularFile) ?: launcher
         val quoted = target.invariantSeparatorsPathString.replace(Regex("""[\\"`$]"""), """\\$0""").replace("%", "%%")
         val exec = "\"$quoted\" %u".replace("\\", "\\\\")
+        val mimes = SCHEMES.joinToString(";") { "x-scheme-handler/$it" }
         return """
             |[Desktop Entry]
             |Type=Application
             |Name=Smart Home Launcher
             |Exec=$exec
-            |MimeType=x-scheme-handler/$SCHEME;
+            |MimeType=$mimes;
             |NoDisplay=true
             |Terminal=false
             |
@@ -64,17 +66,19 @@ object LinkRegistration {
 
     private fun registerWindows(launcher: Path) {
         val root = WindowsRegistry.Root.CURRENT_USER
-        val key = "Software\\Classes\\$SCHEME"
         val command = windowsCommand(launcher)
-        if (WindowsRegistry.string(root, "$key\\shell\\open\\command", "") == command) return
-        fun write(path: String, value: String, data: String) {
-            check(WindowsRegistry.setString(root, path, value, data)) { "Could not write $path" }
+        for (scheme in SCHEMES) {
+            val key = "Software\\Classes\\$scheme"
+            if (WindowsRegistry.string(root, "$key\\shell\\open\\command", "") == command) continue
+            fun write(path: String, value: String, data: String) {
+                check(WindowsRegistry.setString(root, path, value, data)) { "Could not write $path" }
+            }
+            write(key, "", "URL:Smart Home Launcher")
+            write(key, "URL Protocol", "")
+            write("$key\\DefaultIcon", "", "\"$launcher\",0")
+            write("$key\\shell\\open\\command", "", command)
+            DesktopLog.i(TAG) { "Registered $scheme:// protocol handler" }
         }
-        write(key, "", "URL:Smart Home Launcher")
-        write(key, "URL Protocol", "")
-        write("$key\\DefaultIcon", "", "\"$launcher\",0")
-        write("$key\\shell\\open\\command", "", command)
-        DesktopLog.i(TAG) { "Registered $SCHEME:// protocol handler" }
     }
 
     private fun registerLinux(launcher: Path) {
@@ -86,15 +90,17 @@ object LinkRegistration {
         if (Files.isRegularFile(file) && Files.readString(file) == content) return
         Files.createDirectories(applications)
         Files.writeString(file, content)
-        try {
-            val process = ProcessBuilder("xdg-mime", "default", file.fileName.toString(), "x-scheme-handler/$SCHEME")
-                .redirectErrorStream(true)
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .start()
-            if (process.waitFor() != 0) DesktopLog.w(TAG) { "xdg-mime returned ${process.exitValue()}" }
-        } catch (e: IOException) {
-            DesktopLog.w(TAG) { "xdg-mime unavailable: ${e.message}" }
+        for (scheme in SCHEMES) {
+            try {
+                val process = ProcessBuilder("xdg-mime", "default", file.fileName.toString(), "x-scheme-handler/$scheme")
+                    .redirectErrorStream(true)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .start()
+                if (process.waitFor() != 0) DesktopLog.w(TAG) { "xdg-mime ($scheme) returned ${process.exitValue()}" }
+            } catch (e: IOException) {
+                DesktopLog.w(TAG) { "xdg-mime unavailable: ${e.message}" }
+            }
+            DesktopLog.i(TAG) { "Registered $scheme:// protocol handler" }
         }
-        DesktopLog.i(TAG) { "Registered $SCHEME:// protocol handler" }
     }
 }

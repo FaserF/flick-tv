@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { ArrowUpCircle, ExternalLink, Lock, RotateCcw, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ArrowUpCircle, ExternalLink, Info, Lock, RotateCcw, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useI18n } from "../i18n";
 import {
   ALL_PLATFORMS,
+  buildPluginDocsUrl,
   formatPluginKindLabel,
   getWebCapability,
   isOptInPlugin,
@@ -30,6 +31,7 @@ export interface PluginSyncCardProps {
   onToggle: (plugin: SyncedPluginItem) => void;
   onUpgrade: (plugin: SyncedPluginItem) => void;
   onOpenOptions: (plugin: SyncedPluginItem) => void;
+  onOpenDetails?: (plugin: SyncedPluginItem) => void;
   onUninstall: (plugin: SyncedPluginItem) => void;
   onReinstall: (id: string) => void;
   onOpenSwitchCraft?: () => void;
@@ -41,6 +43,7 @@ export function PluginSyncCard({
   onToggle,
   onUpgrade,
   onOpenOptions,
+  onOpenDetails,
   onUninstall,
   onReinstall,
   onOpenSwitchCraft,
@@ -78,6 +81,11 @@ export function PluginSyncCard({
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="truncate text-sm font-semibold text-text">{p.name}</span>
             <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-text-muted">v{p.version}</span>
+            {p.catalog_meta?.updated_at && (
+              <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-text-subtle">
+                {p.catalog_meta.updated_at}
+              </span>
+            )}
             <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[10px] uppercase text-accent-text">
               {formatPluginKindLabel(p.kind) ?? p.category}
             </span>
@@ -170,6 +178,25 @@ export function PluginSyncCard({
             {t("plugins.upgrade", { version: p.pending_update.version })}
           </button>
         )}
+        {onOpenDetails && (
+          <button
+            type="button"
+            onClick={() => onOpenDetails(p)}
+            className="inline-flex items-center gap-1 rounded-xl border border-border bg-bg/70 px-3 py-1.5 text-xs text-text hover:bg-surface-2"
+          >
+            <Info className="h-3.5 w-3.5" aria-hidden="true" />
+            Details
+          </button>
+        )}
+        <a
+          href={p.catalog_meta?.docs_url || buildPluginDocsUrl(p.id)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 rounded-xl border border-border bg-bg/70 px-3 py-1.5 text-xs text-text hover:bg-surface-2"
+        >
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          Docs
+        </a>
         <button
           type="button"
           onClick={() => onOpenOptions(p)}

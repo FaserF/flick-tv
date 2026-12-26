@@ -62,4 +62,13 @@
     <string name="plugin_store_show">Show</string>
     <string name="plugin_store_hide">Hide</string>
     <string name="plugin_store_secret_placeholder">Leave blank to keep stored secret</string>
+    <string name="plugin_store_updated_date">Updated %1$s</string>
+    <string name="plugin_store_commits_count">%1$d commits</string>
+    <string name="plugin_store_open_web_store">Web Store</string>
+    <string name="plugin_store_docs_link">Docs</string>
+    <string name="plugin_store_source_link">Source</string>
+    <string name="plugin_store_report_issue">Report Issue</string>
+    <string name="plugin_store_share_my_link">Share Link</string>
+    <string name="plugin_store_changelog_title">Changelog (%1$d)</string>
+    <string name="plugin_store_full_history">View full history on GitHub</string>
 </resources>

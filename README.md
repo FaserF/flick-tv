@@ -13,7 +13,7 @@ One open-source (`GPL-3.0-only`) **Mini-OS Super-App** uniting **Android TV**, *
 [![GitHub Release](https://img.shields.io/github/v/release/FaserF/smarthome-launcher?style=flat-square)](https://github.com/FaserF/smarthome-launcher/releases)
 [![License](https://img.shields.io/badge/license-GPL--3.0--only-blue?style=flat-square)](https://github.com/FaserF/smarthome-launcher/blob/main/LICENSE)
 
-[Website & Docs](https://faserf.github.io/smarthome-launcher/) · [Live Demo](https://faserf.github.io/smarthome-launcher/demo/) · [Showcase](#-showcase) · [Why It's More Than a Launcher](#-everything-in-one-hub) · [25 Virtual Apps](#-25-virtual-apps) · [Interfaces](#-interfaces--connectors) · [Native Android](#-native-android-capabilities) · [Quickstart](#-quickstart) · [Downloads](#-downloads)
+[Website & Docs](https://faserf.github.io/smarthome-launcher/) · [Plugin Store](https://faserf.github.io/smarthome-launcher/store/) · [Open in App (/my/)](https://faserf.github.io/smarthome-launcher/my/?redirect=store) · [Live Demo](https://faserf.github.io/smarthome-launcher/demo/) · [Showcase](#-showcase) · [Why It's More Than a Launcher](#-everything-in-one-hub) · [25 Virtual Apps](#-25-virtual-apps) · [Interfaces](#-interfaces--connectors) · [Native Android](#-native-android-capabilities) · [Quickstart](#-quickstart) · [Downloads](#-downloads)
 
 > [!NOTE]
 > **Configurable & Standalone-Ready (`GPL-3.0-only`):** Runs completely standalone out of the box with zero hardcoded personal hosts or entities, or connects to your own Home Assistant, Media Hub, and AI stack via first-run Setup Wizards, 3 built-in presets, and a one-time bootstrap config. Clean, universal Pull Requests are welcome.

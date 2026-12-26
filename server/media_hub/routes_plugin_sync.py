@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from .auth import AuthPrincipal
+from .plugin_catalog_service import load_plugin_catalog
 
 _LOGGER = logging.getLogger("media_hub.plugin_sync")
 _SEMVER_PART_RE = re.compile(r"\d+")
@@ -352,6 +353,10 @@ def build_plugin_sync_router(state: Any, get_user: Any, data_dir: Path) -> APIRo
     """Create authenticated GET/POST `/api/v1/launcher/plugins/sync` routes."""
     router = APIRouter(tags=["launcher-plugin-sync"])
     user_auth = [Depends(get_user)]
+
+    @router.get("/api/v1/launcher/plugins/catalog", dependencies=user_auth)
+    async def get_plugin_catalog() -> dict[str, Any]:
+        return load_plugin_catalog()
 
     @router.get("/api/v1/launcher/plugins/sync", dependencies=user_auth)
     async def get_plugin_sync(

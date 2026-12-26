@@ -62,4 +62,13 @@
     <string name="plugin_store_show">Anzeigen</string>
     <string name="plugin_store_hide">Ausblenden</string>
     <string name="plugin_store_secret_placeholder">Leer lassen, um den gespeicherten Wert zu behalten</string>
+    <string name="plugin_store_updated_date">Aktualisiert %1$s</string>
+    <string name="plugin_store_commits_count">%1$d Commits</string>
+    <string name="plugin_store_open_web_store">Web-Store</string>
+    <string name="plugin_store_docs_link">Doku</string>
+    <string name="plugin_store_source_link">Quellcode</string>
+    <string name="plugin_store_report_issue">Problem melden</string>
+    <string name="plugin_store_share_my_link">Link teilen</string>
+    <string name="plugin_store_changelog_title">Änderungen (%1$d)</string>
+    <string name="plugin_store_full_history">Vollständigen Verlauf auf GitHub öffnen</string>
 </resources>

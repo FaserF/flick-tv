@@ -71,6 +71,52 @@ export interface PluginSchemaField {
   placeholder?: string;
 }
 
+export interface PluginChangelogEntry {
+  date: string;
+  sha: string;
+  short_sha: string;
+  subject: string;
+  type: string;
+  commit_url?: string;
+}
+
+export interface PluginCatalogMeta {
+  updated_at?: string;
+  created_at?: string;
+  commit_count?: number;
+  changelog?: PluginChangelogEntry[];
+  docs_markdown?: string;
+  store_url?: string;
+  docs_url?: string;
+  source_url?: string;
+  issues_url?: string;
+  my_url?: string;
+  app_link?: string;
+}
+
+export const PUBLIC_STORE_BASE = "https://faserf.github.io/smarthome-launcher";
+export const PUBLIC_REPO_BASE = "https://github.com/FaserF/smarthome-launcher";
+
+export function buildPluginStoreUrl(slug: string): string {
+  return `${PUBLIC_STORE_BASE}/store/${encodeURIComponent(slug)}/`;
+}
+export function buildPluginDocsUrl(slug: string): string {
+  return `${PUBLIC_STORE_BASE}/docs/plugins/${encodeURIComponent(slug)}/`;
+}
+export function buildPluginSourceUrl(slug: string): string {
+  return `${PUBLIC_REPO_BASE}/tree/main/plugins/${encodeURIComponent(slug)}`;
+}
+export function buildPluginMyLink(slug: string): string {
+  return `${PUBLIC_STORE_BASE}/my/?redirect=plugin&slug=${encodeURIComponent(slug)}`;
+}
+export function buildPluginAppLink(slug: string): string {
+  return `faserf-app://store/plugin/${encodeURIComponent(slug)}`;
+}
+export function buildPwaConnectUrl(origin?: string): string {
+  const base = origin ?? (typeof window !== "undefined" ? window.location.origin : "");
+  return `${PUBLIC_STORE_BASE}/my/?set_instance=${encodeURIComponent(base)}`;
+}
+
 export interface SyncedPluginItem {
   id: string;
   name: string;
@@ -93,6 +139,7 @@ export interface SyncedPluginItem {
   raw_category?: string;
   description?: string;
   repo_url?: string;
+  catalog_meta?: PluginCatalogMeta;
   pending_update?: { version: string } | null;
   settings?: Record<string, unknown>;
   schema?: PluginSchemaField[];
@@ -463,4 +510,31 @@ export async function saveExtensionOptions(extId: string, settings: Record<strin
     { method: "POST", body: JSON.stringify({ settings }) },
   );
   return res.settings ?? settings;
+}
+
+export async function fetchPluginCatalog(): Promise<Record<string, PluginCatalogMeta>> {
+  try {
+    const res = await apiJson<{ plugins?: Array<Record<string, unknown>> }>("/api/v1/launcher/plugins/catalog");
+    const map: Record<string, PluginCatalogMeta> = {};
+    for (const item of res.plugins ?? []) {
+      const slug = String(item.slug ?? "").trim();
+      if (!slug) continue;
+      map[slug] = {
+        updated_at: typeof item.updated_at === "string" ? item.updated_at : undefined,
+        created_at: typeof item.created_at === "string" ? item.created_at : undefined,
+        commit_count: typeof item.commit_count === "number" ? item.commit_count : undefined,
+        changelog: Array.isArray(item.changelog) ? (item.changelog as PluginChangelogEntry[]) : undefined,
+        docs_markdown: typeof item.docs_markdown === "string" ? item.docs_markdown : undefined,
+        store_url: typeof item.store_url === "string" ? item.store_url : undefined,
+        docs_url: typeof item.docs_url === "string" ? item.docs_url : undefined,
+        source_url: typeof item.source_url === "string" ? item.source_url : undefined,
+        issues_url: typeof item.issues_url === "string" ? item.issues_url : undefined,
+        my_url: typeof item.my_url === "string" ? item.my_url : undefined,
+        app_link: typeof item.app_link === "string" ? item.app_link : undefined,
+      };
+    }
+    return map;
+  } catch {
+    return {};
+  }
 }

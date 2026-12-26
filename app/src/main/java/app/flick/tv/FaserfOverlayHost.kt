@@ -279,15 +279,21 @@ internal fun FaserfOverlayHost(
                     onBack = dismissOverlay,
                 )
                 is EcosystemOverlay.StoreAndPlugins -> {
-                    LaunchedEffect(target.initialTab) {
-                        target.initialTab?.takeIf { it.isNotBlank() }?.let { rawTab ->
-                            ecosystem.pluginStoreController.selectTab(PluginStoreTab.fromId(rawTab))
+                    LaunchedEffect(target.initialTab, target.initialPluginSlug) {
+                        if (!target.initialPluginSlug.isNullOrBlank()) {
+                            ecosystem.pluginStoreController.selectTab(PluginStoreTab.OFFICIAL)
+                            ecosystem.pluginStoreController.selectPlugin(target.initialPluginSlug)
+                        } else {
+                            target.initialTab?.takeIf { it.isNotBlank() }?.let { rawTab ->
+                                ecosystem.pluginStoreController.selectTab(PluginStoreTab.fromId(rawTab))
+                            }
                         }
                     }
                     PluginStoreAdaptiveHost(
                         controller = ecosystem.pluginStoreController,
                         isTv = isTv,
                         tvOnly = BuildConfig.TV_ONLY,
+                        initialPluginSlug = target.initialPluginSlug,
                         onBackHome = dismissOverlay,
                         onSyncNow = { scope.launch { ecosystem.pluginStoreController.syncWithMediaHub() } },
                         onExportedJson = { slug, jsonPayload ->

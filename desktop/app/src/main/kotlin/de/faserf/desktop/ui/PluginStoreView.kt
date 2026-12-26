@@ -18,6 +18,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,9 @@ fun PluginStoreView(controller: DesktopAppController) {
     var expandedSlug by remember { mutableStateOf<String?>(null) }
     var selectedExt by remember { mutableStateOf<AudioExtensionCatalogEntry?>(null) }
     var activeFilter by remember { mutableStateOf(DesktopPluginFilter.ALL) }
+    LaunchedEffect(store.selectedPluginSlug) {
+        if (!store.selectedPluginSlug.isNullOrBlank()) expandedSlug = store.selectedPluginSlug
+    }
 
     val tabs = listOf(
         "official" to tr("desk_plugin_tab_official"),
@@ -79,6 +83,10 @@ fun PluginStoreView(controller: DesktopAppController) {
             ) {
                 Text(tr("desk_plugin_store_title"), fontWeight = FontWeight.SemiBold, color = DesktopColors.TextPrimary)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        modifier = Modifier.faserfPointerHand(),
+                        onClick = { openExternalBrowserUrl("https://faserf.github.io/smarthome-launcher/store/") },
+                    ) { Text("Web Store") }
                     de.faserf.desktop.ui.handoff.HandoffActionButton(
                         onClick = {
                             controller.openHandoff(
@@ -157,7 +165,9 @@ fun PluginStoreView(controller: DesktopAppController) {
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("${plugin.name} (${plugin.version})", color = DesktopColors.TextPrimary, fontWeight = FontWeight.Medium)
+                                    val meta = store.catalogMeta[plugin.slug]
+                                    val updatedSuffix = meta?.updatedAt?.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+                                    Text("${plugin.name} (${plugin.version})$updatedSuffix", color = DesktopColors.TextPrimary, fontWeight = FontWeight.Medium)
                                     Text(plugin.description, color = DesktopColors.TextMuted, style = MaterialTheme.typography.bodySmall)
                                     Row(
                                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -206,10 +216,8 @@ fun PluginStoreView(controller: DesktopAppController) {
                                     }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    if (plugin.schema.isNotEmpty() || plugin.allSecretKeys().isNotEmpty()) {
-                                        TextButton(onClick = { expandedSlug = if (expandedSlug == plugin.slug) null else plugin.slug }) {
-                                            Text(tr("desk_configure"))
-                                        }
+                                    TextButton(onClick = { expandedSlug = if (expandedSlug == plugin.slug) null else plugin.slug }) {
+                                        Text(tr("desk_configure"))
                                     }
                                     if (!isProtected) {
                                         if (isInstalled) {
@@ -232,7 +240,10 @@ fun PluginStoreView(controller: DesktopAppController) {
                                 }
                             }
                             if (expandedSlug == plugin.slug) {
-                                PluginOptionsForm(plugin, cfg?.options.orEmpty(), controller)
+                                DesktopPluginMetaBar(plugin.slug, store.catalogMeta[plugin.slug])
+                                if (plugin.schema.isNotEmpty() || plugin.allSecretKeys().isNotEmpty()) {
+                                    PluginOptionsForm(plugin, cfg?.options.orEmpty(), controller)
+                                }
                             }
                         }
                     }

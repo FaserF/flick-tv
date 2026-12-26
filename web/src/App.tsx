@@ -64,6 +64,7 @@ function AppShellInner() {
   const initialCtx = useMemo(() => resolveInitialShellContext(), []);
 
   const [route, setRoute] = useState<RouteId>(initialCtx.initialRoute);
+  const [pluginSlugParam, setPluginSlugParam] = useState<string | null>(initialCtx.initialPluginSlug ?? null);
   const [mediaTab, setMediaTab] = useState<MediaSuiteTab>(initialCtx.initialMediaTab);
   const [shellMode] = useState(initialCtx.mode);
   const [theme, setTheme] = useState<ThemeMode>(readStoredTheme);
@@ -108,8 +109,11 @@ function AppShellInner() {
 
   useEffect(() => {
     const onHashChange = () => {
-      const h = window.location.hash.toLowerCase();
-      if (h === "#about" || h.startsWith("#/about")) setRoute("about");
+      const next = resolveInitialShellContext();
+      if (next.initialRoute !== "home" || window.location.hash.toLowerCase().startsWith("#home")) {
+        setRoute(next.initialRoute);
+      }
+      if (next.initialPluginSlug) setPluginSlugParam(next.initialPluginSlug);
     };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
@@ -358,7 +362,14 @@ function AppShellInner() {
           )}
           {route === "apps" && <SuiteAppsView onNavigate={setRoute} onHandoff={openHandoffPicker} />}
           {route === "antigravity" && <AntigravityView onHandoff={openHandoffPicker} />}
-          {route === "plugins" && <PluginsSyncView onHandoff={openHandoffPicker} onOpenSwitchCraft={() => setRoute("switchcraft")} onOpenNexScore={() => setRoute("nexscore")} />}
+          {route === "plugins" && (
+            <PluginsSyncView
+              initialPluginSlug={pluginSlugParam}
+              onHandoff={openHandoffPicker}
+              onOpenSwitchCraft={() => setRoute("switchcraft")}
+              onOpenNexScore={() => setRoute("nexscore")}
+            />
+          )}
           {route === "switchcraft" && (
             <SwitchCraftView optInDisabled={!switchcraftEnabled} onEnablePlugin={() => setFeatureOverrides((p) => ({ ...p, switchcraft: true }))} onHandoff={openHandoffPicker} />
           )}
