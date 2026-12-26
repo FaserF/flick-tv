@@ -1,3 +1,4 @@
+import { apiFetch } from "../lib/api";
 import {
   HANDOFF_CAST_NAMESPACE,
   buildReceiverView,
@@ -114,7 +115,7 @@ function renderReceiverView(root: HTMLElement, view: ParsedReceiverView, preview
 
 async function loadSessionByToken(root: HTMLElement, token: string, previewMode: boolean) {
   try {
-    const resp = await fetch(`./api/v1/handoff/receiver-session/${encodeURIComponent(token)}`);
+    const resp = await apiFetch(`./api/v1/handoff/receiver-session/${encodeURIComponent(token)}`);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = (await resp.json()) as unknown;
     const session = parseReceiverSession(data);

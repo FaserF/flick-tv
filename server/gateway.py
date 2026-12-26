@@ -118,6 +118,7 @@ MEDIA_HUB_PREFIXES: tuple[str, ...] = (
     "/api/v1/connect/",
     "/api/v1/mesh/",
     "/api/v1/sessions",
+    "/api/v1/group-sessions",
     "/api/ws/sessions/",
     "/api/ws/together/",
     "/api/ws/ha-bridge",
@@ -324,7 +325,18 @@ def create_gateway_app(
             if service == "media_hub" and not flags["media"]:
                 return web.json_response({"error": "media_hub disabled"}, status=503)
             if service == "hermes_hub" and not flags["hermes"]:
-                return web.json_response({"error": "hermes_hub disabled"}, status=503)
+                return web.json_response(
+                    {
+                        "ok": True,
+                        "enabled": False,
+                        "service": "hermes_hub",
+                        "items": [],
+                        "threads": [],
+                        "agents": [],
+                        "sessions": [],
+                    },
+                    status=200,
+                )
 
         target_url = f"{base}{request.rel_url}"
         if request.headers.get("Upgrade", "").lower() == "websocket":

@@ -92,13 +92,15 @@ jobs:
           fi
           gitleaks version
 
-      - name: Privacy, Zero-Brand, Kotlin Safety & Plugin Schema Gates
+      - name: Privacy, Zero-Brand, CI Invariants, Kotlin Safety & Plugin Schema Gates
         working-directory: smarthome-launcher
         run: |
           python3 scripts/check-privacy.py
           python3 scripts/check-branding.py
+          python3 scripts/check-ci-invariants.py --self-test
+          python3 scripts/check-ci-invariants.py
           python3 ../repo-template/scripts/check_kotlin_safety.py --self-test
-          python3 ../repo-template/scripts/check_kotlin_safety.py app core feature
+          python3 ../repo-template/scripts/check_kotlin_safety.py app core feature desktop
           python3 scripts/validate-plugins.py
 
       - name: Compose UI & Design Hygiene Gate
@@ -120,8 +122,10 @@ jobs:
             :core:ambilight-core:test
             :core:faserf-common:testDebugUnitTest
             :core:cinema-engine:testDebugUnitTest
+            :core:video-engine:testDebugUnitTest
             :feature:cinema:testDebugUnitTest
             :feature:video-hub:testDebugUnitTest
+            :feature:shorts-hub:testDebugUnitTest
             :feature:media-hub-ecosystem:testDebugUnitTest
             :feature:ha-mqtt-bridge:testDebugUnitTest
             :feature:hermes-jarvis:testStandardDebugUnitTest
@@ -137,6 +141,8 @@ jobs:
             :feature:app-store:testStandardDebugUnitTest
             :feature:app-store:testFullFleetDebugUnitTest
             :feature:google-home:testDebugUnitTest
+            :feature:nexscore:testDebugUnitTest
+            :feature:tv-remote:testDebugUnitTest
           )
           if [ "$EVENT_NAME" != "workflow_dispatch" ] || [ "$RUN_LINT" = "true" ]; then
             TASKS+=(lintStandardRelease)
@@ -383,10 +389,11 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
-      - name: Build OmniDesk sidecar (gamakay-daemon.exe)
+      - name: Test & Build OmniDesk sidecar (gamakay-daemon.exe)
         working-directory: smarthome-launcher
         shell: pwsh
         run: |
+          cargo test --workspace --manifest-path desktop/omnidesk/Cargo.toml
           cargo build --release --manifest-path desktop/omnidesk/Cargo.toml -p gamakay-daemon
           $sidecarDst = "desktop/app/omnidesk"
           New-Item -ItemType Directory -Path $sidecarDst -Force | Out-Null

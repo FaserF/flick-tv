@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - "app/**"
+      - "core/**"
+      - "feature/**"
+      - "plugins/**"
       - "desktop/**"
       - "server/**"
       - "web/**"

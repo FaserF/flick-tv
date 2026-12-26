@@ -32,6 +32,7 @@ def test_resolve_upstream_routes_media_and_hermes() -> None:
     assert resolve_upstream("/api/cast/peers", media, hermes) == ("media_hub", media)
     assert resolve_upstream("/api/together/rooms", media, hermes) == ("media_hub", media)
     assert resolve_upstream("/api/backups/list", media, hermes) == ("media_hub", media)
+    assert resolve_upstream("/api/v1/group-sessions", media, hermes) == ("media_hub", media)
     assert resolve_upstream("/api/ws/playback", media, hermes) == ("media_hub", media)
     assert resolve_upstream("/ws/playback", media, hermes) == ("media_hub", media)
 
@@ -155,5 +156,27 @@ def test_ws_proxy_bidirectional_relay() -> None:
                 await ws.send_str("ping")
                 reply = await ws.receive_str(timeout=2)
                 assert reply == "echo:ping"
+
+    asyncio.run(run())
+
+
+def test_gateway_returns_200_degraded_when_hermes_disabled() -> None:
+    async def run() -> None:
+        saved = os.environ.get("HUB_ENABLE_HERMES")
+        os.environ["HUB_ENABLE_HERMES"] = "false"
+        try:
+            gw = create_gateway_app(media_url="http://127.0.0.1:1", hermes_url="http://127.0.0.1:1")
+            async with TestClient(TestServer(gw)) as client:
+                resp = await client.get("/api/threads")
+                assert resp.status == 200
+                body = await resp.json()
+                assert body["ok"] is True
+                assert body["enabled"] is False
+                assert body["threads"] == []
+        finally:
+            if saved is None:
+                os.environ.pop("HUB_ENABLE_HERMES", None)
+            else:
+                os.environ["HUB_ENABLE_HERMES"] = saved
 
     asyncio.run(run())
