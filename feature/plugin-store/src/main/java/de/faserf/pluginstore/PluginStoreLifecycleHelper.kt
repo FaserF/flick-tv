@@ -39,13 +39,13 @@ internal object PluginStoreLifecycleHelper {
             PluginStoreCategoryFilter.VIRTUAL_APPS ->
                 m.kind == PluginKind.VIRTUAL_APP || m.kind == PluginKind.HYBRID && !m.virtualAppId.isNullOrBlank()
             PluginStoreCategoryFilter.INTERFACES ->
-                m.kind == PluginKind.INTERFACE
+                m.kind == PluginKind.INTERFACE || m.kind == PluginKind.NOTIFICATION_SOURCE
             PluginStoreCategoryFilter.SYSTEM ->
                 m.kind == PluginKind.SYSTEM_FEATURE || cat == "system" || cat == "wellbeing" || cat == "peripherals" || cat == "apps"
             PluginStoreCategoryFilter.MEDIA_AUDIO ->
                 cat == "media" || cat == "audio" || m.kind == PluginKind.MEDIA_PROVIDER || m.kind == PluginKind.AUDIO_PROVIDER
             PluginStoreCategoryFilter.COMMUNITY_AI ->
-                !m.builtin || cat == "ai" || cat == "automation" || cat == "communications"
+                !m.builtin || m.kind == PluginKind.AUTONOMOUS_ASSISTANT || cat == "ai" || cat == "automation" || cat == "communications"
         }
     }
 

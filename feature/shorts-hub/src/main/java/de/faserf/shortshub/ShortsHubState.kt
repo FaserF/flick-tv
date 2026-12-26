@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.shortshub
 
+import de.faserf.notify.EscalationPreset
+import de.faserf.notify.EscalationSpec
+import de.faserf.notify.escalation.EscalationEngine
 import de.faserf.shorts.ShortAlgorithmInspection
 import de.faserf.shorts.ShortFeedFilter
 import de.faserf.shorts.ShortItem
@@ -36,6 +39,7 @@ data class ShortsHubUiState(
     val policy: WellbeingPolicy = WellbeingPolicy(),
     val usage: WellbeingUsageSnapshot = WellbeingUsageSnapshot(),
     val gateDecision: WellbeingGateDecision = WellbeingGateDecision.Allowed(),
+    val escalationSpec: EscalationSpec = EscalationEngine.initial(EscalationPreset.SHORTS_AGGRESSIVE),
     val startDelayCompleted: Boolean = false,
     val activeIndex: Int = 0,
     val likedIds: Set<String> = emptySet(),

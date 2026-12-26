@@ -177,7 +177,7 @@ class TvCompanionServer(
                         .put("manufacturer", Build.MANUFACTURER)
                         .put("android", Build.VERSION.RELEASE)
                         .put("port", port)
-                        .put("capabilities", org.json.JSONArray(listOf("remote", "apps", "processes", "screenshot", "updates", "tweaks", "debloat", "sideload", "shell", "settings_sync", "backup", "ha_provision")))
+                        .put("capabilities", org.json.JSONArray(listOf("remote", "apps", "processes", "screenshot", "updates", "tweaks", "debloat", "sideload", "shell", "settings_sync", "backup", "ha_provision", "files", "learn_sendevent")))
                     writeJson(output, 200, info.toString())
                 }
                 req.method == "POST" && path == "/api/v1/pair" -> {
@@ -236,20 +236,23 @@ class TvCompanionServer(
                 if (f != null && f.isFile) actions.installUploadedFile(f, f.name)
                 else JSONObject().put("ok", false).put("error", "File not found")
             }
-            req.method == "GET" && path == "/api/v1/files" -> actions.listFilesJson(query["path"].orEmpty())
-            req.method == "POST" && path == "/api/v1/files/upload" -> {
+            req.method == "GET" && path == "/api/v1/files" -> {
+                val f = query["path"]?.takeIf(String::isNotBlank)?.let(actions::resolveSafePath)
+                if (f != null && f.isFile) { serveFile(output, f); return }
+                actions.listFilesJson(query["path"].orEmpty())
+            }
+            req.method == "POST" && (path == "/api/v1/files" || path == "/api/v1/files/upload") -> {
                 val dir = query["path"].orEmpty().ifBlank { "Download" }
                 val name = req.headers["x-filename"] ?: query["name"] ?: "upload_${System.currentTimeMillis()}"
-                val limited = BoundedInputStream(input, req.contentLength)
-                actions.saveUploadedFile(dir, URLDecoder.decode(name, "UTF-8"), limited)
+                actions.saveUploadedFile(dir, URLDecoder.decode(name, "UTF-8"), BoundedInputStream(input, req.contentLength))
+            }
+            req.method == "POST" && path == "/api/v1/learn_sendevent" -> {
+                val dur = readJsonBody(input, req.contentLength).optInt("duration_s", 15)
+                actions.learnSendEvent(dur)
             }
             req.method == "GET" && path == "/api/v1/files/download" -> {
                 val f = actions.resolveSafePath(query["path"].orEmpty())
-                if (f == null || !f.isFile) {
-                    writeJson(output, 404, """{"ok":false,"error":"Not found"}""")
-                } else {
-                    serveFile(output, f)
-                }
+                if (f == null || !f.isFile) writeJson(output, 404, """{"ok":false,"error":"Not found"}""") else serveFile(output, f)
                 return
             }
             req.method == "DELETE" && path == "/api/v1/files" -> actions.deleteFile(query["path"].orEmpty())
@@ -306,16 +309,10 @@ class TvCompanionServer(
                 onUpdateInstall?.invoke(b.optString("id"), b.optString("version").ifBlank { null })
                     ?: JSONObject().put("ok", false).put("error", "Update handler unavailable")
             }
-            req.method == "GET" && path == "/api/v1/settings/snapshot" ->
-                JSONObject().put("ok", true).put("settings", onSettingsSnapshot?.invoke() ?: JSONObject())
-            req.method == "POST" && path == "/api/v1/settings/patch" ->
-                onSettingsPatch?.invoke(readJsonBody(input, req.contentLength).optJSONObject("patch") ?: JSONObject())
-                    ?: JSONObject().put("ok", true)
-            req.method == "POST" && path == "/api/v1/backup/export" ->
-                onBackupExport?.invoke() ?: JSONObject().put("ok", false).put("error", "Backup handler unavailable")
-            req.method == "POST" && path == "/api/v1/backup/restore" ->
-                onBackupRestore?.invoke(readJsonBody(input, req.contentLength))
-                    ?: JSONObject().put("ok", false).put("error", "Restore handler unavailable")
+            req.method == "GET" && path == "/api/v1/settings/snapshot" -> JSONObject().put("ok", true).put("settings", onSettingsSnapshot?.invoke() ?: JSONObject())
+            req.method == "POST" && path == "/api/v1/settings/patch" -> onSettingsPatch?.invoke(readJsonBody(input, req.contentLength).optJSONObject("patch") ?: JSONObject()) ?: JSONObject().put("ok", true)
+            req.method == "POST" && path == "/api/v1/backup/export" -> onBackupExport?.invoke() ?: JSONObject().put("ok", false).put("error", "Backup handler unavailable")
+            req.method == "POST" && path == "/api/v1/backup/restore" -> onBackupRestore?.invoke(readJsonBody(input, req.contentLength)) ?: JSONObject().put("ok", false).put("error", "Restore handler unavailable")
             else -> {
                 writeJson(output, 404, JSONObject().put("ok", false).put("error", "Not found: $path").toString())
                 return

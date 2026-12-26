@@ -123,7 +123,16 @@ class LauncherPresetEngineTest {
         val default = LauncherPresetEngine.pluginDefaults(LauncherPreset.DEFAULT)
         val faserf = LauncherPresetEngine.pluginDefaults(LauncherPreset.FASERF_DEFAULT)
 
-        for (slug in listOf("omnidesk-peripherals", "switchcraft", "morphe")) {
+        for (slug in listOf(
+            "omnidesk-peripherals",
+            "switchcraft",
+            "morphe",
+            "nexscore",
+            "ha-mydealz-deals",
+            "ha-foodsharing-alerts",
+            "ha-mail-hub-notify",
+            "ha-kadermanager-events",
+        )) {
             assertEquals(false, minimal[slug])
             assertEquals(false, default[slug])
             assertEquals(true, faserf[slug])

@@ -37,6 +37,13 @@ internal object DesktopPluginV2Support {
         "nexscore",
     )
 
+    val HA_NOTIFICATION_SOURCE_SLUGS = listOf(
+        "ha-mydealz-deals",
+        "ha-foodsharing-alerts",
+        "ha-mail-hub-notify",
+        "ha-kadermanager-events",
+    )
+
     fun platformModeForDesktop(manifest: PluginManifest): PluginPlatformMode =
         manifest.platformModeFor(PluginPlatform.WINDOWS)
 
@@ -50,7 +57,11 @@ internal object DesktopPluginV2Support {
         if (availability == PluginAvailability.OPT_IN) "desk_plugin_availability_opt_in" else null
 
     fun isEnabledForPreset(manifest: PluginManifest, presetId: String): Boolean =
-        manifest.isEnabledForPreset(presetId)
+        if (manifest.slug in HA_NOTIFICATION_SOURCE_SLUGS) {
+            presetId.equals("faserf_default", ignoreCase = true)
+        } else {
+            manifest.isEnabledForPreset(presetId)
+        }
 
     fun normalizeManifestForV2(manifest: PluginManifest): PluginManifest {
         val coreProtected = manifest.slug == "app-store" || manifest.coreProtected
@@ -68,7 +79,10 @@ internal object DesktopPluginV2Support {
                 !manifest.virtualAppId.isNullOrBlank() ||
                 "virtual_app" in manifest.facets
         DesktopPluginFilter.INTERFACES ->
-            manifest.kind == PluginKind.INTERFACE || "connector_interface" in manifest.facets
+            manifest.kind == PluginKind.INTERFACE ||
+                manifest.kind == PluginKind.NOTIFICATION_SOURCE ||
+                "connector_interface" in manifest.facets ||
+                "notification_source" in manifest.facets
         DesktopPluginFilter.SYSTEM ->
             manifest.kind == PluginKind.SYSTEM_FEATURE ||
                 manifest.category.lowercase() in setOf("system", "wellbeing", "peripherals", "apps")
@@ -79,7 +93,9 @@ internal object DesktopPluginV2Support {
                 "media_provider" in manifest.facets ||
                 "audio_provider" in manifest.facets
         DesktopPluginFilter.COMMUNITY_AI ->
-            !manifest.builtin || manifest.category.equals("ai", ignoreCase = true)
+            !manifest.builtin ||
+                manifest.kind == PluginKind.AUTONOMOUS_ASSISTANT ||
+                manifest.category.equals("ai", ignoreCase = true)
     }
 
     fun platformBadgeLabel(platform: PluginPlatform): String = when (platform) {

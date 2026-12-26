@@ -1,8 +1,10 @@
 package de.faserf.hamqtt
 
+import android.app.UiModeManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -14,6 +16,7 @@ import android.service.notification.StatusBarNotification
 import de.faserf.common.DreamNowPlayingSnapshot
 import de.faserf.common.FaserfLogger
 import de.faserf.common.NowPlayingDreamBus
+import de.faserf.notify.redroid.RedroidNotificationTranslator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -121,6 +124,16 @@ class LauncherNotificationListenerService : NotificationListenerService() {
         if (pkg !in plConfig.mutedPackages) {
             val obj = NotificationActionHelper.sbnToJson(this, sbn)
             if (obj.optString("title").isNotBlank() || obj.optString("text").isNotBlank()) {
+                val deviceId = de.faserf.common.EcosystemConfigStore.get(this).current.deviceId
+                val isTvMode = (getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)
+                    ?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+                val source = if (RedroidNotificationTranslator.isRedroidDeviceId(deviceId)) "redroid" else "native"
+                obj.put("source", source)
+                if (deviceId.isNotBlank()) obj.put("source_device_id", deviceId)
+                if (isTvMode) {
+                    obj.put("tv", org.json.JSONObject().put("suppress_stock_toast", true))
+                    obj.put("suppress_stock_toast", true)
+                }
                 de.faserf.hamqtt.phonelink.PhoneLinkEventBus.emit("notification_posted", obj)
             }
         }
@@ -161,10 +174,13 @@ class LauncherNotificationListenerService : NotificationListenerService() {
         val appLabel = runCatching {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
         }.getOrDefault(pkg.substringAfterLast('.'))
+        val deviceId = cfg.deviceId.ifBlank { Build.MODEL.orEmpty() }
+        val source = if (RedroidNotificationTranslator.isRedroidDeviceId(deviceId)) "redroid" else "phone_mirror"
         val body = org.json.JSONObject()
             .put("title", "$appLabel: $title".take(100))
             .put("message", text.take(240))
-            .put("source", "phone_mirror")
+            .put("source", source)
+            .put("source_device_id", deviceId)
             .put("duration", 7)
             .toString()
         HaMqttBridgeService.publishToPairedTv("notify/command", body)

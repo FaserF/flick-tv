@@ -112,7 +112,7 @@ class DesktopHaSyncClient(
                 "event" -> {
                     val ev = msg.optJSONObject("event") ?: return
                     val evType = ev.optString("event_type")
-                    if (evType == "hermes_incoming_call" || evType == "hermes_call_ended") {
+                    if (evType == "hermes_incoming_call" || evType == "hermes_call_ended" || evType == "wellbeing_sync") {
                         onSynergyEvent(evType, ev.optJSONObject("data") ?: JSONObject())
                         return
                     }
@@ -121,6 +121,10 @@ class DesktopHaSyncClient(
                         val rawData = ev.optJSONObject("data")
                         val notifyPayload = rawData?.optJSONObject("data") ?: rawData ?: ev
                         val requestId = ev.optString("request_id").ifBlank { rawData?.optString("request_id").orEmpty() }
+                        runCatching {
+                            val env = de.faserf.notify.NotificationEnvelope.fromJson(notifyPayload)
+                            de.faserf.desktop.windows.LauncherWindowsSupport.showNotificationEnvelope(env)
+                        }
                         runCatching { onNotifyCommand(notifyPayload) }
                         if (requestId.isNotBlank()) {
                             sendCommandResult(requestId, success = true)

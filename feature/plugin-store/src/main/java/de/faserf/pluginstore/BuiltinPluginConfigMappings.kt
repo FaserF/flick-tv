@@ -47,10 +47,15 @@ object BuiltinPluginConfigMappings {
     const val SLUG_SOUNDSCAPES = "soundscapes"
     const val SLUG_CAST_HANDOFF = "cast-handoff"
     const val SLUG_NOTIFICATION_BLOCKER = "notification-blocker"
+    const val SLUG_NOTIFICATION_ASSISTANT = "notification-assistant"
     const val SLUG_KIDS_PROFILES = "kids-profiles"
     const val SLUG_OMNIDESK_PERIPHERALS = "omnidesk-peripherals"
     const val SLUG_SWITCHCRAFT = "switchcraft"
     const val SLUG_NEXSCORE = "nexscore"
+    const val SLUG_HA_MYDEALZ_DEALS = "ha-mydealz-deals"
+    const val SLUG_HA_FOODSHARING_ALERTS = "ha-foodsharing-alerts"
+    const val SLUG_HA_MAIL_HUB_NOTIFY = "ha-mail-hub-notify"
+    const val SLUG_HA_KADERMANAGER_EVENTS = "ha-kadermanager-events"
 
     /** Fallback metadata used when binding runtime before bundled YAML assets finish parsing. */
     data class OfficialPluginFallback(
@@ -104,6 +109,7 @@ object BuiltinPluginConfigMappings {
         OfficialPluginFallback(SLUG_SOUNDSCAPES, "Soundscapes", PluginKind.SYSTEM_FEATURE, "wellbeing"),
         OfficialPluginFallback(SLUG_CAST_HANDOFF, "Cast & Handoff", PluginKind.SYSTEM_FEATURE, "connectivity"),
         OfficialPluginFallback(SLUG_NOTIFICATION_BLOCKER, "Notification Blocker", PluginKind.SYSTEM_FEATURE, "wellbeing", listOf(PluginPlatform.ANDROID_PHONE)),
+        OfficialPluginFallback(SLUG_NOTIFICATION_ASSISTANT, "Notification Assistant", PluginKind.AUTONOMOUS_ASSISTANT, "ai", TV_PHONE_WIN),
         OfficialPluginFallback(SLUG_KIDS_PROFILES, "Kids Profiles", PluginKind.SYSTEM_FEATURE, "system", TV_PHONE),
         OfficialPluginFallback(SLUG_OMNIDESK_PERIPHERALS, "OmniDesk & Peripherals", PluginKind.SYSTEM_FEATURE, "peripherals", WIN_WEB, virtualAppId = "omnidesk"),
         OfficialPluginFallback(SLUG_SWITCHCRAFT, "SwitchCraft", PluginKind.VIRTUAL_APP, "packaging", WIN_WEB, virtualAppId = "switchcraft"),
@@ -111,6 +117,14 @@ object BuiltinPluginConfigMappings {
     )
 
     val ALL_OFFICIAL_SLUGS: Set<String> = ALL_OFFICIAL_PLUGINS.map { it.slug }.toSet()
+
+    /** Opt-in Home Assistant notification source plugins (kept separate until registered in repository.json). */
+    val NOTIFICATION_SOURCE_PLUGINS: List<OfficialPluginFallback> = listOf(
+        OfficialPluginFallback(SLUG_HA_MYDEALZ_DEALS, "HA Mydealz Deals", PluginKind.NOTIFICATION_SOURCE, "notifications", TV_PHONE_WIN),
+        OfficialPluginFallback(SLUG_HA_FOODSHARING_ALERTS, "HA Foodsharing Alerts", PluginKind.NOTIFICATION_SOURCE, "notifications", TV_PHONE_WIN),
+        OfficialPluginFallback(SLUG_HA_MAIL_HUB_NOTIFY, "HA Mail Hub Notify", PluginKind.NOTIFICATION_SOURCE, "notifications", TV_PHONE_WIN),
+        OfficialPluginFallback(SLUG_HA_KADERMANAGER_EVENTS, "HA Kadermanager Events", PluginKind.NOTIFICATION_SOURCE, "notifications", TV_PHONE_WIN),
+    )
 
     fun fallbackManifest(entry: OfficialPluginFallback): PluginManifest = PluginManifest(
         slug = entry.slug,
@@ -329,6 +343,11 @@ object BuiltinPluginConfigMappings {
             SLUG_OMNIROUTE -> configured(runtime.omniRouteUrl.isNotBlank(), "OmniRoute configured", "OmniRoute URL not configured")
             SLUG_VIRTUAL_ANDROID -> configured(runtime.virtualAndroidUrl.isNotBlank(), "Cloud Phone configured", "Cloud Phone URL not configured")
             SLUG_OMNIDESK_PERIPHERALS -> PluginHealthStatus.HEALTHY to "Windows Desktop plugin"
+            SLUG_HA_MYDEALZ_DEALS,
+            SLUG_HA_FOODSHARING_ALERTS,
+            SLUG_HA_MAIL_HUB_NOTIFY,
+            SLUG_HA_KADERMANAGER_EVENTS,
+            -> configured(runtime.haUrl.isNotBlank(), "Notification source ready", "Requires Home Assistant URL")
             else -> PluginHealthStatus.HEALTHY to "Ready"
         }
         return PluginHealthReport(slug = manifest.slug, status = status, message = msg)

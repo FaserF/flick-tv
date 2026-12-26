@@ -275,12 +275,20 @@ object LauncherPresetEngine {
             "switchcraft" to false,
             "morphe" to false,
             "nexscore" to false,
+            "ha-mydealz-deals" to false,
+            "ha-foodsharing-alerts" to false,
+            "ha-mail-hub-notify" to false,
+            "ha-kadermanager-events" to false,
         )
         LauncherPreset.FASERF_DEFAULT -> mapOf(
             "omnidesk-peripherals" to true,
             "switchcraft" to true,
             "morphe" to true,
             "nexscore" to true,
+            "ha-mydealz-deals" to true,
+            "ha-foodsharing-alerts" to true,
+            "ha-mail-hub-notify" to true,
+            "ha-kadermanager-events" to true,
         )
     }
 

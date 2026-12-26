@@ -57,6 +57,7 @@ import de.faserf.hamqtt.digest.DigestClusterSummary
 import de.faserf.hamqtt.digest.NotificationDigestCategory
 import de.faserf.hamqtt.digest.NotificationDigestCoordinator
 import de.faserf.hamqtt.digest.SnapchatNotificationClassifier
+import de.faserf.notify.SyncState
 import de.faserf.pixelai.AiExecutionTier
 import de.faserf.pixelai.AiSummaryRequest
 import de.faserf.pixelai.DefaultAiCoreDetector
@@ -88,7 +89,27 @@ fun AiNotificationHubScreen(
     val config by coordinator.config.collectAsState()
     val listenerConnected = LauncherNotificationListenerService.instance != null
 
+    var activeTab by remember { mutableStateOf(UnifiedNotifTab.ACTIVE) }
+    var sourceFilter by remember { mutableStateOf(NotifSourceFilter.ALL) }
     var activeFilter by remember { mutableStateOf(HubFilter.ALL) }
+    val v2Envelopes by NotificationHubV2Store.envelopes.collectAsState()
+    val eyeCare = remember(context) { (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.eyeCare }
+    LaunchedEffect(Unit) { NotificationHubV2Store.pruneExpired() }
+    val sourceFilteredEnvelopes = remember(v2Envelopes, sourceFilter) {
+        v2Envelopes.filter { env -> sourceFilter.source == null || env.source == sourceFilter.source }
+    }
+    val activeEnvelopes = remember(sourceFilteredEnvelopes) {
+        sourceFilteredEnvelopes.filter { it.syncState == SyncState.ACTIVE }
+    }
+    val draftEnvelopes = remember(sourceFilteredEnvelopes) {
+        sourceFilteredEnvelopes.filter {
+            it.syncState == SyncState.AI_DIGEST || it.aiDraftReply != null || it.aiReflexPrompt != null
+        }
+    }
+    val dismissedEnvelopes = remember(sourceFilteredEnvelopes) {
+        sourceFilteredEnvelopes.filter { it.syncState.isDismissed }
+    }
+    val snoozedTopics = remember(activeTab, v2Envelopes) { eyeCare?.formattedSnoozes().orEmpty() }
     var expandedKeys by remember(initialClusterKey) {
         mutableStateOf(if (!initialClusterKey.isNullOrBlank()) setOf(initialClusterKey) else emptySet())
     }
@@ -319,6 +340,77 @@ fun AiNotificationHubScreen(
         }
 
         item {
+            UnifiedNotifTabBar(selectedTab = activeTab, onSelect = { activeTab = it })
+        }
+
+        item {
+            NotifSourceFilterRow(selected = sourceFilter, onSelect = { sourceFilter = it })
+        }
+
+        if (activeTab == UnifiedNotifTab.ACTIVE && activeEnvelopes.isNotEmpty()) {
+            items(activeEnvelopes, key = { "v2_act_${it.effectiveId}" }) { env ->
+                EnvelopeV2Card(
+                    envelope = env,
+                    onDismiss = {
+                        NotificationHubV2Store.dismiss(env.effectiveId)
+                        onMessage("Dismissed ${env.title}")
+                    },
+                    onApproveReflex = {
+                        NotificationHubV2Store.resolveReflex(env.effectiveId, approved = true)
+                        onMessage("Reflex rule saved")
+                    },
+                    onDenyReflex = {
+                        NotificationHubV2Store.resolveReflex(env.effectiveId, approved = false)
+                        onMessage("Reflex dismissed")
+                    },
+                    onUseDraft = { draft -> onMessage("Draft ready: ${draft.take(40)}") },
+                )
+            }
+        }
+
+        if (activeTab == UnifiedNotifTab.AI_DRAFTS_DIGEST && draftEnvelopes.isNotEmpty()) {
+            items(draftEnvelopes, key = { "v2_dft_${it.effectiveId}" }) { env ->
+                EnvelopeV2Card(
+                    envelope = env,
+                    onDismiss = { NotificationHubV2Store.dismiss(env.effectiveId, byAi = true) },
+                    onApproveReflex = {
+                        NotificationHubV2Store.resolveReflex(env.effectiveId, approved = true)
+                        onMessage("Reflex approved: ${env.aiReflexPrompt?.patternId.orEmpty()}")
+                    },
+                    onDenyReflex = {
+                        NotificationHubV2Store.resolveReflex(env.effectiveId, approved = false)
+                        onMessage("Reflex skipped")
+                    },
+                    onUseDraft = { draft -> onMessage("Draft sent: ${draft.take(40)}") },
+                )
+            }
+        }
+
+        if (activeTab == UnifiedNotifTab.SNOOZED) {
+            if (snoozedTopics.isEmpty()) {
+                item { EmptyV2TabCard("No snoozed topics") }
+            } else {
+                items(snoozedTopics, key = { "snz_${it.first}" }) { (topic, until) ->
+                    SnoozedTopicEntryCard(topic, until, onClear = { eyeCare?.clearSnooze(topic); onMessage("Resumed $topic") })
+                }
+            }
+        }
+
+        if (activeTab == UnifiedNotifTab.DISMISSED_7D) {
+            if (dismissedEnvelopes.isEmpty()) {
+                item { EmptyV2TabCard("No dismissed notifications in the last 7 days") }
+            } else {
+                items(dismissedEnvelopes, key = { "v2_dis_${it.effectiveId}" }) { env ->
+                    EnvelopeV2Card(
+                        envelope = env,
+                        showRestore = true,
+                        onRestore = { NotificationHubV2Store.restore(env.effectiveId); onMessage("Restored ${env.title}") },
+                    )
+                }
+            }
+        }
+
+        if (activeTab == UnifiedNotifTab.ACTIVE || activeTab == UnifiedNotifTab.AI_DRAFTS_DIGEST) item {
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -332,6 +424,7 @@ fun AiNotificationHubScreen(
             }
         }
 
+        if (activeTab == UnifiedNotifTab.ACTIVE || activeTab == UnifiedNotifTab.AI_DRAFTS_DIGEST) {
         if (filteredClusters.isEmpty()) {
             item {
                 Card(
@@ -371,6 +464,7 @@ fun AiNotificationHubScreen(
                     onClear = { coordinator.clearCluster(context, cluster.clusterKey) },
                 )
             }
+        }
         }
     }
 }

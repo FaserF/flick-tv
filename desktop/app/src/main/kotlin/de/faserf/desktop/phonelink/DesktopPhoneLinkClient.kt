@@ -394,7 +394,19 @@ class DesktopPhoneLinkClient(
             val title = o.optString("title")
             val text = o.optString("text")
             if (key.isNotBlank() && seenNotifs.add(key) && title.isNotBlank()) {
-                onToastNotify(title, text)
+                val env = runCatching {
+                    de.faserf.notify.NotificationEnvelope.fromJson(
+                        JSONObject(o.toString()).put("id", key).put("message", o.optString("message").ifBlank { text }),
+                    )
+                }.getOrNull()
+                if (env != null) {
+                    de.faserf.desktop.windows.LauncherWindowsSupport.showNotificationEnvelope(
+                        envelope = env,
+                        fallbackTrayNotify = onToastNotify,
+                    )
+                } else {
+                    onToastNotify(title, text)
+                }
             }
             PhoneNotificationItem(
                 key = key,
@@ -408,6 +420,9 @@ class DesktopPhoneLinkClient(
         }
         _state.update { it.copy(notifications = items) }
     }
+
+    fun pollWindowsOsNotifications(deviceId: String = "windows-desktop"): List<de.faserf.notify.NotificationEnvelope> =
+        de.faserf.desktop.windows.LauncherWindowsSupport.pollOsNotifications(deviceId)
 
     private fun parseThreads(arr: JSONArray) {
         val items = (0 until arr.length()).mapNotNull { i ->

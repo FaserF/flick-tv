@@ -1,5 +1,12 @@
 package app.flick.tv.notifications
 
+import de.faserf.notify.AiDraftReplySpec
+import de.faserf.notify.AiReflexPromptSpec
+import de.faserf.notify.AndroidNotificationExtras
+import de.faserf.notify.EscalationSpec
+import de.faserf.notify.NotificationSource
+import de.faserf.notify.TvNotificationExtras
+
 data class NoticeAction(val actionId: String, val label: String, val noticeId: String = "", val camera: String? = null)
 
 data class TvNotice(
@@ -11,6 +18,14 @@ data class TvNotice(
     val persistent: Boolean = false,
     val timeoutMillis: Long = 8_000,
     val interactive: Boolean = false,
+    val source: NotificationSource = NotificationSource.NATIVE,
+    val escalation: EscalationSpec? = null,
+    val androidExtras: AndroidNotificationExtras? = null,
+    val tvExtras: TvNotificationExtras? = null,
+    val aiDraftReply: AiDraftReplySpec? = null,
+    val aiReflexPrompt: AiReflexPromptSpec? = null,
+    val dismissId: String = "",
+    val clearNotification: Boolean = false,
 )
 
 sealed interface NoticePhoto {
@@ -36,6 +51,7 @@ internal object NoticePolicy {
 
     fun sanitize(notice: TvNotice): TvNotice? {
         if (!identifier.matches(notice.id)) return null
+        if (notice.clearNotification) return notice
         val title = notice.title.trim().take(100)
         val message = notice.message.trim().take(2048)
         if (title.isBlank() && message.isBlank()) return null

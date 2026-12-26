@@ -33,7 +33,7 @@ kotlin {
 
 dependencies {
     api(project(":core:faserf-common"))
-    api("de.faserf:video-bridge-core:11.1.0")
+    api("de.faserf:video-bridge-core:11.2.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("org.json:json:20240303")

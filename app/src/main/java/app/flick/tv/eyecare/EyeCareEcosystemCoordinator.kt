@@ -33,6 +33,8 @@ import de.faserf.notify.insights.LauncherEnrichmentProfile
 import de.faserf.notify.insights.LauncherInsightDistiller
 import de.faserf.notify.snooze.SnoozePreset
 import de.faserf.notify.snooze.TopicSnoozeLedger
+import de.faserf.notify.wellbeing.PresenceSuppression
+import de.faserf.notify.wellbeing.WellbeingKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -82,6 +84,12 @@ class EyeCareEcosystemCoordinator(
     val distiller: LauncherInsightDistiller by lazy {
         val devId = ecosystem.configStore.current.deviceId.ifBlank { if (isTv) "android_tv" else "android_phone" }
         LauncherInsightDistiller(deviceId = devId, deviceRole = if (isTv) "tv" else "phone")
+    }
+    val wellbeingSync: WellbeingReminderSync by lazy {
+        WellbeingReminderSync(
+            baseUrlProvider = { ecosystem.configStore.current.hermesUrl },
+            authTokenProvider = { ecosystem.configStore.current.hermesToken },
+        )
     }
 
     private val _targetState = MutableStateFlow(CircadianTargetState.INACTIVE)
@@ -232,6 +240,18 @@ class EyeCareEcosystemCoordinator(
         }
         if (res.pulse202020Dot) edgeDot.pulse()
         res.reminder?.let { showBreakOverlay(it) }
+        if (tuning.eyeCareEnabled && tuning.eyeCareBreakReminders) {
+            val suppression = PresenceSuppression(
+                cinema = state.cinemaPaused,
+                quietHours = zdt.hour >= 23 || zdt.hour < 6,
+            )
+            wellbeingSync.evaluateTick(
+                deltaMinutes = 1,
+                nowMs = nowMs,
+                suppression = suppression,
+                isGerman = Locale.getDefault().language.equals("de", ignoreCase = true),
+            ).forEach { env -> showBreakOverlay(env) }
+        }
 
         biasController.evaluateDarkRoomBias(
             isTv = isTv,
@@ -380,6 +400,18 @@ class EyeCareEcosystemCoordinator(
         }
     }
 
+    fun acknowledgeWellbeing(kind: WellbeingKind) {
+        val devId = ecosystem.configStore.current.deviceId.ifBlank { if (isTv) "android_tv" else "android_phone" }
+        wellbeingSync.acknowledge(kind)
+        scope.launch { wellbeingSync.pushAcknowledge(kind, devId) }
+    }
+
+    fun snoozeWellbeing(kind: WellbeingKind, minutes: Int = 5) {
+        val devId = ecosystem.configStore.current.deviceId.ifBlank { if (isTv) "android_tv" else "android_phone" }
+        wellbeingSync.snooze(kind, minutes)
+        scope.launch { wellbeingSync.pushSnooze(kind, devId, minutes) }
+    }
+
     fun statusJson(): JSONObject {
         val drv = driver.currentStatus
         val tgt = _targetState.value
@@ -406,6 +438,7 @@ class EyeCareEcosystemCoordinator(
             .put("has_overlay_permission", drv.hasOverlayPermission)
             .put("has_native_night_display", drv.hasNativeNightDisplay)
             .put("pending_insights", distiller.pendingCount())
+            .put("wellbeing_reminders", wellbeingSync.snapshotJson().optJSONArray("reminders"))
             .put("active_snoozes", snoozeLedger.toJson().optJSONArray("snoozes"))
     }
 

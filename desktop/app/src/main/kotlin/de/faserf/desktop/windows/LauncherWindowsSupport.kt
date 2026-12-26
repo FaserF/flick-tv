@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package de.faserf.desktop.windows
 
+import de.faserf.notify.NotificationEnvelope
 import org.json.JSONObject
 import java.awt.SystemTray
 
@@ -19,7 +20,7 @@ data class LauncherPermissionsSnapshot(
 }
 
 /**
- * Smart Home Launcher constants and thin delegates onto `de.faserf:desktop-windows-core:11.0.0`.
+ * Smart Home Launcher constants and thin delegates onto `de.faserf:desktop-windows-core:11.2.0`.
  */
 object LauncherWindowsSupport {
     const val APP_NAME = "SmartHomeLauncher"
@@ -95,4 +96,25 @@ object LauncherWindowsSupport {
     fun setAutostart(enabled: Boolean, exePath: String? = null): Boolean = permissions.setAutostart(enabled, exePath)
     fun buildFirewallScript(): String = permissions.buildFirewallScript()
     fun requestElevatedFirewallRules(): Boolean = permissions.requestElevatedFirewallRules()
+
+    fun showNotificationEnvelope(
+        envelope: NotificationEnvelope,
+        mutedApps: Set<String> = emptySet(),
+        respectFocusAssist: Boolean = true,
+        fallbackTrayNotify: (String, String) -> Unit = { _, _ -> },
+    ): Boolean = WindowsToastBridge.showEnvelope(
+        envelope = envelope,
+        appUserModelId = APP_USER_MODEL_ID,
+        appLabel = APP_LABEL,
+        urlScheme = "smarthomelauncher",
+        mutedApps = mutedApps,
+        respectFocusAssist = respectFocusAssist,
+        fallbackTrayNotify = fallbackTrayNotify,
+    )
+
+    fun pollOsNotifications(deviceId: String = "windows-desktop"): List<NotificationEnvelope> =
+        WindowsNotificationListenerBridge.pollNotifications(deviceId = deviceId)
+
+    fun removeOsNotification(notificationId: String): Boolean =
+        WindowsNotificationListenerBridge.removeOsNotification(notificationId)
 }

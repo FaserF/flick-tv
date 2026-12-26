@@ -2,6 +2,9 @@
 package de.faserf.shortshub
 
 import de.faserf.common.FaserfLogger
+import de.faserf.notify.EscalationPreset
+import de.faserf.notify.EscalationTier
+import de.faserf.notify.escalation.EscalationEngine
 import de.faserf.shorts.OnDeviceShortVectorEngine
 import de.faserf.shorts.ShortEngagementEvent
 import de.faserf.shorts.ShortFeedFilter
@@ -100,15 +103,37 @@ class ShortsHubController(
     }
 
     fun dismissMicroBreakOrBatch() {
-        _uiState.update { it.copy(usage = wellbeingEngine.resetBatchCounter(it.usage), gateDecision = WellbeingGateDecision.Allowed(dopamineSaturation = wellbeingEngine.calculateDopamineSaturation(it.policy, it.usage.sessionWatchedSec))) }
+        val resetEsc = EscalationEngine.initial(EscalationPreset.SHORTS_AGGRESSIVE)
+        _uiState.update {
+            it.copy(
+                usage = wellbeingEngine.resetBatchCounter(it.usage),
+                escalationSpec = resetEsc,
+                gateDecision = WellbeingGateDecision.Allowed(dopamineSaturation = wellbeingEngine.calculateDopamineSaturation(it.policy, it.usage.sessionWatchedSec)),
+            )
+        }
         persistWellbeing()
     }
 
     fun grantWellbeingExtension() {
         val now = nowMsProvider()
         _uiState.update {
-            val nextUsage = wellbeingEngine.grantExtension(it.policy, it.usage, now)
-            it.copy(usage = nextUsage, gateDecision = wellbeingEngine.evaluateEntry(it.policy, nextUsage, now, startDelayCompleted = true))
+            val nextEsc = EscalationEngine.snooze(it.escalationSpec)
+            val nextUsage = if (nextEsc.tier == EscalationTier.CRITICAL_OVERLAY) {
+                it.usage
+            } else {
+                wellbeingEngine.grantExtension(it.policy, it.usage, now)
+            }
+            val nextGate = wellbeingEngine.evaluateEntry(it.policy, nextUsage, now, startDelayCompleted = true)
+            it.copy(
+                usage = nextUsage,
+                escalationSpec = nextEsc,
+                gateDecision = nextGate,
+                statusBanner = if (nextEsc.tier == EscalationTier.CRITICAL_OVERLAY) {
+                    "Snooze cap reached — hold to dismiss break required"
+                } else {
+                    it.statusBanner
+                },
+            )
         }
         persistWellbeing()
         syncWellbeingToHubAsync()
@@ -120,7 +145,12 @@ class ShortsHubController(
             if (s.gateDecision !is WellbeingGateDecision.Allowed) return@update s
             val nextUsage = wellbeingEngine.recordWatchTick(s.policy, s.usage, deltaSec, now)
             val nextGate = wellbeingEngine.evaluateEntry(s.policy, nextUsage, now, startDelayCompleted = true)
-            s.copy(usage = nextUsage, gateDecision = nextGate)
+            val nextEsc = if (nextGate !is WellbeingGateDecision.Allowed) {
+                EscalationEngine.escalate(s.escalationSpec)
+            } else {
+                s.escalationSpec
+            }
+            s.copy(usage = nextUsage, gateDecision = nextGate, escalationSpec = nextEsc)
         }
         if (_uiState.value.usage.watchedSecToday % 10L == 0L) persistWellbeing()
     }

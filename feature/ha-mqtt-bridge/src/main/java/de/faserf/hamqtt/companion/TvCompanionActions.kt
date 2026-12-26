@@ -253,8 +253,14 @@ class TvCompanionActions(
     }
 
     fun resolveSafePath(relPath: String): File? {
-        val root = Environment.getExternalStorageDirectory().canonicalFile
         val clean = relPath.trim().trimStart('/').replace('\\', '/')
+        if (clean.startsWith("app/", ignoreCase = true) || clean.equals("app", ignoreCase = true)) {
+            val appRoot = context.filesDir.canonicalFile
+            val sub = clean.removePrefix("app").removePrefix("APP").trimStart('/')
+            val candidate = if (sub.isBlank()) appRoot else File(appRoot, sub).canonicalFile
+            return if (candidate.path == appRoot.path || candidate.path.startsWith(appRoot.path + File.separator)) candidate else null
+        }
+        val root = Environment.getExternalStorageDirectory().canonicalFile
         val candidate = if (clean.isBlank()) root else File(root, clean).canonicalFile
         return if (candidate.path == root.path || candidate.path.startsWith(root.path + File.separator)) candidate else null
     }
@@ -355,6 +361,28 @@ class TvCompanionActions(
         }
         val res = adb.shell(cmd, adbHost(), adbPort())
         return JSONObject().put("ok", res.isSuccess).put("output", res.getOrDefault("").trim())
+    }
+
+    suspend fun learnSendEvent(durationSeconds: Int = 15): JSONObject = withContext(Dispatchers.IO) {
+        val clamped = durationSeconds.coerceIn(1, 15)
+        val res = adb.shell("timeout $clamped getevent -lt 2>&1 || true", adbHost(), adbPort())
+        adb.close()
+        if (res.isFailure) {
+            return@withContext JSONObject()
+                .put("ok", false)
+                .put("error", res.exceptionOrNull()?.message ?: "getevent capture failed")
+        }
+        val events = JSONArray()
+        res.getOrDefault("").lineSequence()
+            .map { it.trim() }
+            .filter { it.startsWith("[") || it.contains("EV_") }
+            .take(200)
+            .forEach { events.put(it) }
+        JSONObject()
+            .put("ok", true)
+            .put("duration_s", clamped)
+            .put("count", events.length())
+            .put("events", events)
     }
 
     suspend fun runShell(command: String): JSONObject {

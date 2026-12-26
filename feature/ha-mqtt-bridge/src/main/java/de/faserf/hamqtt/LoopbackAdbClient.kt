@@ -3,21 +3,30 @@ package de.faserf.hamqtt
 import android.util.Log
 import dadb.AdbKeyPair
 import dadb.Dadb
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.Closeable
 import java.io.File
 
 /**
  * On-device local ADB loopback client (`dev.mobile:dadb` connecting to 127.0.0.1:5555).
- * Eliminates external Home Assistant ADB server connections for keys, text input,
- * shell/deep-links, `pm install -r`, and Play Store / OS update orchestration.
+ * Uses an ephemeral 15-second idle-lease auto-close so `127.0.0.1:5555` is never held open idle.
  */
 class LoopbackAdbClient(
     private val keyDir: File,
-) {
+    private val idleLeaseMs: Long = DEFAULT_IDLE_LEASE_MS,
+) : Closeable {
     private val mutex = Mutex()
+    private val leaseScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var idleCloseJob: Job? = null
+    private var inFlight: Int = 0
     private var dadb: Dadb? = null
     @Volatile
     var connected: Boolean = false
@@ -25,6 +34,49 @@ class LoopbackAdbClient(
     @Volatile
     var lastError: String = ""
         private set
+
+    private fun scheduleIdleCloseLocked() {
+        idleCloseJob?.cancel()
+        idleCloseJob = leaseScope.launch {
+            delay(idleLeaseMs)
+            mutex.withLock {
+                if (dadb != null && inFlight == 0) {
+                    runCatching { dadb?.close() }
+                    dadb = null
+                    connected = false
+                    Log.d(TAG, "Loopback ADB idle lease expired (${idleLeaseMs}ms); closed")
+                }
+            }
+        }
+    }
+
+    private suspend fun <T> withLease(host: String, port: Int, block: (Dadb) -> T): Result<T> =
+        withContext(Dispatchers.IO) {
+            if (!ensureConnected(host, port)) {
+                return@withContext Result.failure(IllegalStateException("Local ADB unavailable: $lastError"))
+            }
+            val conn = mutex.withLock {
+                idleCloseJob?.cancel()
+                inFlight++
+                dadb
+            } ?: return@withContext Result.failure(IllegalStateException("No ADB session"))
+            try {
+                Result.success(block(conn))
+            } catch (err: Exception) {
+                mutex.withLock {
+                    runCatching { dadb?.close() }
+                    connected = false
+                    dadb = null
+                    lastError = err.message ?: "ADB error"
+                }
+                Result.failure(err)
+            } finally {
+                mutex.withLock {
+                    inFlight = (inFlight - 1).coerceAtLeast(0)
+                    if (inFlight == 0 && dadb != null) scheduleIdleCloseLocked()
+                }
+            }
+        }
 
     private fun ensureKeyPair(): AdbKeyPair {
         val priv = File(keyDir, "adbkey")
@@ -39,7 +91,10 @@ class LoopbackAdbClient(
     suspend fun ensureConnected(host: String = "127.0.0.1", port: Int = 5555): Boolean =
         withContext(Dispatchers.IO) {
             mutex.withLock {
-                if (dadb != null && connected) return@withLock true
+                if (dadb != null && connected) {
+                    scheduleIdleCloseLocked()
+                    return@withLock true
+                }
                 runCatching {
                     val keys = ensureKeyPair()
                     val conn = Dadb.create(host, port, keys)
@@ -48,9 +103,11 @@ class LoopbackAdbClient(
                     dadb = conn
                     connected = true
                     lastError = ""
-                    Log.i(TAG, "Loopback ADB connected to $host:$port")
+                    scheduleIdleCloseLocked()
+                    Log.i(TAG, "Loopback ADB connected to $host:$port (idle lease ${idleLeaseMs}ms)")
                     true
                 }.getOrElse { err ->
+                    idleCloseJob?.cancel()
                     connected = false
                     lastError = err.message ?: "ADB connect failed"
                     dadb = null
@@ -61,21 +118,10 @@ class LoopbackAdbClient(
         }
 
     suspend fun shell(command: String, host: String = "127.0.0.1", port: Int = 5555): Result<String> =
-        withContext(Dispatchers.IO) {
-            if (!ensureConnected(host, port)) {
-                return@withContext Result.failure(IllegalStateException("Local ADB unavailable: $lastError"))
-            }
-            runCatching {
-                val res = dadb?.shell(command) ?: error("No ADB session")
-                if (res.exitCode != 0 && res.allOutput.isBlank()) {
-                    error("exit=${res.exitCode}")
-                }
-                res.allOutput
-            }.onFailure {
-                connected = false
-                dadb = null
-                lastError = it.message ?: "shell error"
-            }
+        withLease(host, port) { conn ->
+            val res = conn.shell(command)
+            if (res.exitCode != 0 && res.allOutput.isBlank()) error("exit=${res.exitCode}")
+            res.allOutput
         }
 
     suspend fun pushFile(localFile: File, remotePath: String, host: String = "127.0.0.1", port: Int = 5555): Result<Unit> =
@@ -180,12 +226,19 @@ class LoopbackAdbClient(
             .orEmpty()
 
     fun disconnect() {
+        idleCloseJob?.cancel()
+        idleCloseJob = null
         runCatching { dadb?.close() }
         dadb = null
         connected = false
     }
 
+    override fun close() {
+        disconnect()
+    }
+
     companion object {
         private const val TAG = "LoopbackAdbClient"
+        const val DEFAULT_IDLE_LEASE_MS = 15_000L
     }
 }
