@@ -215,7 +215,6 @@ fun MusicPhoneScreen(
         FaserfVirtualTab(MusicPhoneTab.DISCOVER.id, MusicPhoneTab.DISCOVER.label, Icons.Rounded.Explore),
         FaserfVirtualTab(MusicPhoneTab.LIBRARY.id, MusicPhoneTab.LIBRARY.label, Icons.Rounded.LibraryMusic),
         FaserfVirtualTab(MusicPhoneTab.RADIO.id, MusicPhoneTab.RADIO.label, Icons.Rounded.Radio),
-        FaserfVirtualTab(MusicPhoneTab.SEARCH.id, MusicPhoneTab.SEARCH.label, Icons.Rounded.Search),
     )
 
     val visualLook = if (ui.amoledBlack) {

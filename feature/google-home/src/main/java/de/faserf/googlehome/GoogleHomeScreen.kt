@@ -157,15 +157,19 @@ fun GoogleHomeScreen(
                         "Google Home",
                     )
                 }) { Icon(Icons.Rounded.Cast, contentDescription = "Handoff Google Home", tint = M3ExpressiveTokens.AccentPrimary) }
-                OutlinedButton(onClick = { showCreateDialog = true }) { Text(stringResource(R.string.google_home_help_create)) }
-                Button(onClick = { scope.launch { statusMessage = driver.startCommissioning().message } }) {
-                    Text(stringResource(R.string.google_home_add_device))
-                }
             },
         ) {
             LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = padding, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 item {
-                    Text(stringResource(R.string.google_home_subtitle, caps.driverKind, allDevices.size), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.google_home_subtitle, caps.driverKind, allDevices.size), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { showCreateDialog = true }) { Text(stringResource(R.string.google_home_help_create), maxLines = 1) }
+                            Button(onClick = { scope.launch { statusMessage = driver.startCommissioning().message } }) {
+                                Text(stringResource(R.string.google_home_add_device), maxLines = 1)
+                            }
+                        }
+                    }
                 }
 
         if (relayDriver != null) {

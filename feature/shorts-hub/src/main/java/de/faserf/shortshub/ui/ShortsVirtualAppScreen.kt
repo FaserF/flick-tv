@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -177,6 +179,7 @@ fun ShortsVirtualAppScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ShortsOnboardingDialog(onSkip: () -> Unit, onStart: (List<String>) -> Unit) {
     val topics = listOf("tech", "science", "cooking", "music", "fitness", "comedy", "travel", "coding")
@@ -184,14 +187,17 @@ private fun ShortsOnboardingDialog(onSkip: () -> Unit, onStart: (List<String>) -
     Dialog(onDismissRequest = onSkip) {
         Column(modifier = Modifier.fillMaxWidth().background(Color(0xFF151924), RoundedCornerShape(22.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.shorts_onboarding_title), color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                topics.take(4).forEach { t ->
-                    FilterChip(selected = t in picked, onClick = { if (t in picked) picked.remove(t) else picked.add(t) }, label = { Text(t) })
-                }
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                topics.drop(4).forEach { t ->
-                    FilterChip(selected = t in picked, onClick = { if (t in picked) picked.remove(t) else picked.add(t) }, label = { Text(t) })
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                topics.forEach { t ->
+                    FilterChip(
+                        selected = t in picked,
+                        onClick = { if (t in picked) picked.remove(t) else picked.add(t) },
+                        label = { Text(t, maxLines = 1, softWrap = false) },
+                    )
                 }
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

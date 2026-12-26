@@ -57,6 +57,7 @@ import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.designsystem.components.FaserfEmptyStateCard
 import de.faserf.designsystem.components.FaserfGlassChip
 import de.faserf.designsystem.components.FaserfGlassChipRow
+import de.faserf.designsystem.components.LocalBottomBarInsetDp
 import de.faserf.designsystem.shell.FaserfVirtualAppShell
 import de.faserf.designsystem.shell.FaserfVirtualTab
 import de.faserf.designsystem.stage.FaserfGlassAmbientStage
@@ -190,7 +191,7 @@ fun PluginStorePhoneScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(vertical = 4.dp),
+                contentPadding = PaddingValues(top = 4.dp, bottom = LocalBottomBarInsetDp.current + 20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 when (state.activeTab) {

@@ -56,6 +56,7 @@ import androidx.tv.material3.Text
 import de.faserf.cast.handoff.HandoffContentKind
 import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.common.handoff.UniversalHandoffBridgeHost
+import de.faserf.designsystem.components.LocalBottomBarInsetDp
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.glass.GlassSurface
 import de.faserf.designsystem.shell.FaserfVirtualAppShell
@@ -187,7 +188,12 @@ fun PluginStoreTvScreen(
             val selected = state.selectedPlugin
             if (selected != null) {
                 LazyColumn(
-                    contentPadding = PaddingValues(horizontal = FaserfTvTokens.ShelfStartDp.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(
+                        start = FaserfTvTokens.ShelfStartDp.dp,
+                        top = 4.dp,
+                        end = FaserfTvTokens.ShelfStartDp.dp,
+                        bottom = LocalBottomBarInsetDp.current + 20.dp,
+                    ),
                     modifier = Modifier.weight(1f),
                 ) {
                     item {
@@ -207,7 +213,12 @@ fun PluginStoreTvScreen(
                 }
             } else {
                 LazyColumn(
-                    contentPadding = PaddingValues(horizontal = FaserfTvTokens.ShelfStartDp.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(
+                        start = FaserfTvTokens.ShelfStartDp.dp,
+                        top = 4.dp,
+                        end = FaserfTvTokens.ShelfStartDp.dp,
+                        bottom = LocalBottomBarInsetDp.current + 20.dp,
+                    ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f),
                 ) {
