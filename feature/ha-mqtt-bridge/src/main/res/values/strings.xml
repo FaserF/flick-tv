@@ -3,4 +3,7 @@
     <string name="hamqtt_channel_name">Smart Home Bridge</string>
     <string name="hamqtt_status_connected">Connected to Home Assistant</string>
     <string name="hamqtt_status_disconnected">Disconnected from Home Assistant</string>
+    <string name="hamqtt_a11y_label">Launcher Controls</string>
+    <string name="hamqtt_a11y_summary">Screen lock, Recents gestures, key mapping &amp; local automation</string>
+    <string name="hamqtt_a11y_description">Enables optional launcher shortcuts and automation:\n• Double-tap to lock the screen\n• Swipe gestures for Recents, Notifications &amp; Quick Settings\n• Hardware key remapping &amp; local Home Assistant controls\n\nPrivacy: Runs 100% locally on your device. Never reads passwords, banking apps, or sends screen content to any cloud.</string>
 </resources>

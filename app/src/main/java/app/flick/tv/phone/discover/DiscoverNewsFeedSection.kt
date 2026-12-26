@@ -19,10 +19,12 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.ThumbDown
+import androidx.compose.material.icons.rounded.ThumbDownOffAlt
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material.icons.rounded.ThumbUpOffAlt
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -72,7 +74,9 @@ internal fun DiscoverNewsFeedSection(
     onMuteSource: (String) -> Unit,
     modifier: Modifier = Modifier,
     likedUrls: Set<String> = emptySet(),
+    dislikedUrls: Set<String> = emptySet(),
     onToggleLike: ((NewsArticle) -> Unit)? = null,
+    onToggleDislike: ((NewsArticle) -> Unit)? = null,
     onOpenInterests: (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -176,9 +180,11 @@ internal fun DiscoverNewsFeedSection(
             article = hero,
             isBookmarked = hero.url in bookmarkedUrls,
             isLiked = hero.url in likedUrls,
+            isDisliked = hero.url in dislikedUrls,
             german = german,
             onOpen = { onOpenArticle(hero) },
             onToggleLike = onToggleLike?.let { cb -> { cb(hero) } },
+            onToggleDislike = onToggleDislike?.let { cb -> { cb(hero) } },
             onToggleBookmark = { onToggleBookmark(hero) },
             onShare = { onShareArticle(hero) },
             onMute = { onMuteSource(hero.sourceName) },
@@ -189,9 +195,11 @@ internal fun DiscoverNewsFeedSection(
                 article = art,
                 isBookmarked = art.url in bookmarkedUrls,
                 isLiked = art.url in likedUrls,
+                isDisliked = art.url in dislikedUrls,
                 german = german,
                 onOpen = { onOpenArticle(art) },
                 onToggleLike = onToggleLike?.let { cb -> { cb(art) } },
+                onToggleDislike = onToggleDislike?.let { cb -> { cb(art) } },
                 onToggleBookmark = { onToggleBookmark(art) },
                 onShare = { onShareArticle(art) },
                 onMute = { onMuteSource(art.sourceName) },
@@ -205,9 +213,11 @@ private fun NewsHeroCard(
     article: NewsArticle,
     isBookmarked: Boolean,
     isLiked: Boolean,
+    isDisliked: Boolean,
     german: Boolean,
     onOpen: () -> Unit,
     onToggleLike: (() -> Unit)?,
+    onToggleDislike: (() -> Unit)?,
     onToggleBookmark: () -> Unit,
     onShare: () -> Unit,
     onMute: () -> Unit,
@@ -259,7 +269,7 @@ private fun NewsHeroCard(
                 if (article.summary.isNotBlank()) {
                     Text(article.summary, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                NewsActionRow(isBookmarked, isLiked, onToggleLike, onToggleBookmark, onShare, onMute)
+                NewsActionRow(isBookmarked, isLiked, isDisliked, german, onToggleLike, onToggleDislike, onToggleBookmark, onShare, onMute)
             }
         }
     }
@@ -270,9 +280,11 @@ private fun NewsCompactCard(
     article: NewsArticle,
     isBookmarked: Boolean,
     isLiked: Boolean,
+    isDisliked: Boolean,
     german: Boolean,
     onOpen: () -> Unit,
     onToggleLike: (() -> Unit)?,
+    onToggleDislike: (() -> Unit)?,
     onToggleBookmark: () -> Unit,
     onShare: () -> Unit,
     onMute: () -> Unit,
@@ -306,7 +318,7 @@ private fun NewsCompactCard(
                     }
                 }
             }
-            NewsActionRow(isBookmarked, isLiked, onToggleLike, onToggleBookmark, onShare, onMute)
+            NewsActionRow(isBookmarked, isLiked, isDisliked, german, onToggleLike, onToggleDislike, onToggleBookmark, onShare, onMute)
         }
     }
 }
@@ -315,7 +327,10 @@ private fun NewsCompactCard(
 private fun NewsActionRow(
     isBookmarked: Boolean,
     isLiked: Boolean,
+    isDisliked: Boolean,
+    german: Boolean,
     onToggleLike: (() -> Unit)?,
+    onToggleDislike: (() -> Unit)?,
     onToggleBookmark: () -> Unit,
     onShare: () -> Unit,
     onMute: () -> Unit,
@@ -326,8 +341,18 @@ private fun NewsActionRow(
             IconButton(onClick = onToggleLike, modifier = Modifier.size(34.dp)) {
                 Icon(
                     if (isLiked) Icons.Rounded.ThumbUp else Icons.Rounded.ThumbUpOffAlt,
-                    contentDescription = "More like this",
+                    contentDescription = if (german) "Mehr davon" else "More like this",
                     tint = if (isLiked) cs.primary else cs.onSurfaceVariant,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+        }
+        if (onToggleDislike != null) {
+            IconButton(onClick = onToggleDislike, modifier = Modifier.size(34.dp)) {
+                Icon(
+                    if (isDisliked) Icons.Rounded.ThumbDown else Icons.Rounded.ThumbDownOffAlt,
+                    contentDescription = if (german) "Weniger davon" else "Less like this",
+                    tint = if (isDisliked) cs.error else cs.onSurfaceVariant,
                     modifier = Modifier.size(17.dp),
                 )
             }
@@ -335,16 +360,16 @@ private fun NewsActionRow(
         IconButton(onClick = onToggleBookmark, modifier = Modifier.size(34.dp)) {
             Icon(
                 if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                contentDescription = "Bookmark",
+                contentDescription = if (german) "Merken" else "Bookmark",
                 tint = if (isBookmarked) cs.primary else cs.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
             )
         }
         IconButton(onClick = onShare, modifier = Modifier.size(34.dp)) {
-            Icon(Icons.Rounded.Share, contentDescription = "Share", tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Share, contentDescription = if (german) "Teilen" else "Share", tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
         }
         IconButton(onClick = onMute, modifier = Modifier.size(34.dp)) {
-            Icon(Icons.Rounded.VolumeOff, contentDescription = "Mute source", tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.VisibilityOff, contentDescription = if (german) "Quelle ausblenden" else "Hide source", tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
         }
     }
 }

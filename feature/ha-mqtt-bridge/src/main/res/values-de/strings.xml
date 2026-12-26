@@ -3,4 +3,7 @@
     <string name="hamqtt_channel_name">Smart-Home-Bridge</string>
     <string name="hamqtt_status_connected">Mit Home Assistant verbunden</string>
     <string name="hamqtt_status_disconnected">Von Home Assistant getrennt</string>
+    <string name="hamqtt_a11y_label">Launcher-Steuerung</string>
+    <string name="hamqtt_a11y_summary">Bildschirmsperre, Gesten, Tastenbelegung &amp; lokale Automation</string>
+    <string name="hamqtt_a11y_description">Aktiviert optionale Launcher-Gesten und Automationen:\n• Doppeltippen zum Sperren des Bildschirms\n• Gesten für Letzte Apps, Benachrichtigungen &amp; Schnelleinstellungen\n• Optionale Tastenbelegung &amp; lokale Home-Assistant-Steuerung\n\nDatenschutz: Läuft 100 % lokal auf dem Gerät. Liest keine Passwörter oder Banking-Apps und sendet keine Bildschirminhalte in eine Cloud.</string>
 </resources>

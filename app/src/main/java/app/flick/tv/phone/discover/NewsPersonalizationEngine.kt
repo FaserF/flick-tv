@@ -15,6 +15,7 @@ data class NewsAffinityProfile(
     val sourceWeights: Map<String, Float> = emptyMap(),
     val keywordWeights: Map<String, Float> = emptyMap(),
     val likedUrls: Set<String> = emptySet(),
+    val dislikedUrls: Set<String> = emptySet(),
 )
 
 /**
@@ -109,8 +110,9 @@ class NewsPersonalizationStore private constructor(
         val alreadyLiked = article.url in current.likedUrls
         val sign = if (alreadyLiked) -1f else 1f
         val nextLiked = if (alreadyLiked) current.likedUrls - article.url else (current.likedUrls + article.url).toList().takeLast(200).toSet()
+        val nextDisliked = current.dislikedUrls - article.url
         val updated = applyDeltas(
-            current.copy(likedUrls = nextLiked),
+            current.copy(likedUrls = nextLiked, dislikedUrls = nextDisliked),
             article,
             topicDelta = 4f * sign,
             sourceDelta = 2.5f * sign,
@@ -119,6 +121,24 @@ class NewsPersonalizationStore private constructor(
         _profile.value = updated
         persist(updated)
         return !alreadyLiked
+    }
+
+    fun toggleDislike(article: NewsArticle): Boolean {
+        val current = _profile.value
+        val alreadyDisliked = article.url in current.dislikedUrls
+        val sign = if (alreadyDisliked) 1f else -1f
+        val nextDisliked = if (alreadyDisliked) current.dislikedUrls - article.url else (current.dislikedUrls + article.url).toList().takeLast(200).toSet()
+        val nextLiked = current.likedUrls - article.url
+        val updated = applyDeltas(
+            current.copy(likedUrls = nextLiked, dislikedUrls = nextDisliked),
+            article,
+            topicDelta = 4f * sign,
+            sourceDelta = 3f * sign,
+            keywordDelta = 2f * sign,
+        )
+        _profile.value = updated
+        persist(updated)
+        return !alreadyDisliked
     }
 
     fun recordMute(sourceName: String) {
@@ -176,7 +196,11 @@ class NewsPersonalizationStore private constructor(
             obj.optJSONArray("liked")?.let { arr ->
                 for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }?.let(liked::add)
             }
-            NewsAffinityProfile(topics, sources, keywords, liked)
+            val disliked = mutableSetOf<String>()
+            obj.optJSONArray("disliked")?.let { arr ->
+                for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }?.let(disliked::add)
+            }
+            NewsAffinityProfile(topics, sources, keywords, liked, disliked)
         }.getOrDefault(NewsAffinityProfile())
     }
 
@@ -186,6 +210,7 @@ class NewsPersonalizationStore private constructor(
             .put("sources", encodeFloatMap(profile.sourceWeights))
             .put("keywords", encodeFloatMap(profile.keywordWeights))
             .put("liked", JSONArray(profile.likedUrls.toList()))
+            .put("disliked", JSONArray(profile.dislikedUrls.toList()))
         prefs.edit().putString(KEY_JSON, root.toString()).apply()
     }
 

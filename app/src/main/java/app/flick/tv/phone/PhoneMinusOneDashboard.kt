@@ -411,11 +411,21 @@ fun PhoneMinusOneDashboard(
                             newsArticles = GoogleNewsRssEngine.filterAndDedupe(newsArticles, discoverCfg.mutedNewsSources + src)
                         },
                         likedUrls = affinityProfile.likedUrls,
+                        dislikedUrls = affinityProfile.dislikedUrls,
                         onToggleLike = { art ->
                             val liked = personalizationStore.toggleLike(art)
                             Toast.makeText(
                                 context,
                                 if (liked) (if (german) "Mehr davon in Für dich" else "More like this in For You")
+                                else (if (german) "Bewertung entfernt" else "Feedback removed"),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        },
+                        onToggleDislike = { art ->
+                            val disliked = personalizationStore.toggleDislike(art)
+                            Toast.makeText(
+                                context,
+                                if (disliked) (if (german) "Weniger davon in Für dich" else "Less like this in For You")
                                 else (if (german) "Bewertung entfernt" else "Feedback removed"),
                                 Toast.LENGTH_SHORT,
                             ).show()
@@ -471,19 +481,12 @@ fun PhoneMinusOneDashboard(
     readerArticle?.let { art ->
         val isBookmarked = discoverCfg.bookmarkedArticles.any { it.url == art.url }
         NewsArticleReaderSheet(
-            article = art,
-            isBookmarked = isBookmarked,
-            german = german,
-            ecoConfig = ecoConfig,
-            onToggleBookmark = {
-                store.toggleBookmark(art)
-                personalizationStore.recordBookmark(art)
-            },
-            onMuteSource = { src ->
-                store.muteNewsSource(src)
-                personalizationStore.recordMute(src)
-                newsArticles = GoogleNewsRssEngine.filterAndDedupe(newsArticles, discoverCfg.mutedNewsSources + src)
-            },
+            article = art, isBookmarked = isBookmarked, german = german, ecoConfig = ecoConfig,
+            isLiked = art.url in affinityProfile.likedUrls, isDisliked = art.url in affinityProfile.dislikedUrls,
+            onToggleLike = { val ok = personalizationStore.toggleLike(art); Toast.makeText(context, if (ok) (if (german) "Mehr davon" else "More like this") else (if (german) "Entfernt" else "Removed"), Toast.LENGTH_SHORT).show() },
+            onToggleDislike = { val ok = personalizationStore.toggleDislike(art); Toast.makeText(context, if (ok) (if (german) "Weniger davon" else "Less like this") else (if (german) "Entfernt" else "Removed"), Toast.LENGTH_SHORT).show() },
+            onToggleBookmark = { store.toggleBookmark(art); personalizationStore.recordBookmark(art) },
+            onMuteSource = { src -> store.muteNewsSource(src); personalizationStore.recordMute(src); newsArticles = GoogleNewsRssEngine.filterAndDedupe(newsArticles, discoverCfg.mutedNewsSources + src); readerArticle = null },
             onDismiss = { readerArticle = null },
         )
     }

@@ -68,4 +68,6 @@ data class ExtractedArticleContent(
     val readingMinutes: Int = 1,
     val sourceUrl: String,
     val isFallbackOnly: Boolean = false,
+    val failureReason: String = "",
+    val extractedVia: String = "",
 )

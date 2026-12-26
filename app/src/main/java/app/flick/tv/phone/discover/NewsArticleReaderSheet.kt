@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: MIT
 package app.flick.tv.phone.discover
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,11 +25,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.OpenInBrowser
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TextDecrease
 import androidx.compose.material.icons.rounded.TextIncrease
-import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.ThumbDown
+import androidx.compose.material.icons.rounded.ThumbDownOffAlt
+import androidx.compose.material.icons.rounded.ThumbUp
+import androidx.compose.material.icons.rounded.ThumbUpOffAlt
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -82,6 +95,10 @@ fun NewsArticleReaderSheet(
     onToggleBookmark: () -> Unit,
     onMuteSource: (String) -> Unit,
     onDismiss: () -> Unit,
+    isLiked: Boolean = false,
+    isDisliked: Boolean = false,
+    onToggleLike: (() -> Unit)? = null,
+    onToggleDislike: (() -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
     val cs = MaterialTheme.colorScheme
@@ -89,6 +106,7 @@ fun NewsArticleReaderSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var content by remember(article.url) { mutableStateOf<ExtractedArticleContent?>(null) }
     var loading by remember(article.url) { mutableStateOf(true) }
+    var retryTrigger by remember(article.url) { mutableIntStateOf(0) }
     var fontScale by remember { mutableFloatStateOf(1.0f) }
     var aiResult by remember(article.url) {
         mutableStateOf(
@@ -114,7 +132,7 @@ fun NewsArticleReaderSheet(
         }
     }
 
-    LaunchedEffect(article.url) {
+    LaunchedEffect(article.url, retryTrigger) {
         loading = true
         content = ArticleReaderExtractor.fetchAndExtract(
             articleUrl = article.url,
@@ -192,6 +210,15 @@ fun NewsArticleReaderSheet(
                     }
                     IconButton(
                         onClick = {
+                            val target = content?.sourceUrl?.takeIf { it.startsWith("http") } ?: article.url
+                            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            cm?.setPrimaryClip(ClipData.newPlainText("Article URL", target))
+                            Toast.makeText(ctx, if (german) "Link kopiert" else "Link copied", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.size(36.dp),
+                    ) { Icon(Icons.Rounded.ContentCopy, if (german) "Link kopieren" else "Copy link", modifier = Modifier.size(17.dp)) }
+                    IconButton(
+                        onClick = {
                             val send = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_SUBJECT, article.title)
@@ -200,7 +227,7 @@ fun NewsArticleReaderSheet(
                             runCatching { ctx.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         },
                         modifier = Modifier.size(36.dp),
-                    ) { Icon(Icons.Rounded.Share, "Share", modifier = Modifier.size(18.dp)) }
+                    ) { Icon(Icons.Rounded.Share, if (german) "Teilen" else "Share", modifier = Modifier.size(18.dp)) }
                 }
             }
 
@@ -303,17 +330,29 @@ fun NewsArticleReaderSheet(
             } else {
                 val body = content
                 if (body?.isFallbackOnly == true) {
+                    val hintText = formatReaderFailureHint(body.failureReason, german)
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = cs.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.4f)),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(
-                            text = if (german) "Dieser Artikel lässt sich nicht vollständig im Reader darstellen (z. B. Paywall oder dynamische Seite)." else "This article couldn't be fully extracted (paywall or dynamic page).",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant,
-                            modifier = Modifier.padding(12.dp),
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = hintText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedButton(onClick = { retryTrigger++ }) {
+                                Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(15.dp))
+                                Text(if (german) " Neu" else " Retry", fontSize = 12.sp)
+                            }
+                        }
                     }
                 }
                 body?.paragraphs?.forEach { para ->
@@ -325,25 +364,67 @@ fun NewsArticleReaderSheet(
                 }
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = { openInBrowser() }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.OpenInBrowser, null, modifier = Modifier.size(18.dp))
-                    Text(if (german) "  Im Browser öffnen" else "  Open in browser")
+            // Intuitive feedback & source management row (Expressive tonal pills)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (onToggleLike != null) {
+                    FilterChip(
+                        selected = isLiked,
+                        onClick = onToggleLike,
+                        label = { Text(if (german) "Mehr davon" else "More like this", fontSize = 12.sp) },
+                        leadingIcon = {
+                            Icon(if (isLiked) Icons.Rounded.ThumbUp else Icons.Rounded.ThumbUpOffAlt, null, modifier = Modifier.size(16.dp))
+                        },
+                    )
                 }
-                OutlinedButton(
+                if (onToggleDislike != null) {
+                    FilterChip(
+                        selected = isDisliked,
+                        onClick = onToggleDislike,
+                        label = { Text(if (german) "Weniger davon" else "Less like this", fontSize = 12.sp) },
+                        leadingIcon = {
+                            Icon(if (isDisliked) Icons.Rounded.ThumbDown else Icons.Rounded.ThumbDownOffAlt, null, modifier = Modifier.size(16.dp))
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = cs.errorContainer,
+                            selectedLabelColor = cs.onErrorContainer,
+                            selectedLeadingIconColor = cs.onErrorContainer,
+                        ),
+                    )
+                }
+                FilterChip(
+                    selected = false,
                     onClick = {
                         onMuteSource(article.sourceName)
                         Toast.makeText(
                             ctx,
-                            if (german) "${article.sourceName} stummgeschaltet" else "Muted ${article.sourceName}",
+                            if (german) "${article.sourceName} ausgeblendet" else "Hidden ${article.sourceName}",
                             Toast.LENGTH_SHORT,
                         ).show()
                         onDismiss()
                     },
-                ) {
-                    Icon(Icons.Rounded.VolumeOff, null, modifier = Modifier.size(18.dp))
-                }
+                    label = { Text(if (german) "${article.sourceName} ausblenden" else "Hide ${article.sourceName}", fontSize = 12.sp) },
+                    leadingIcon = { Icon(Icons.Rounded.VisibilityOff, null, modifier = Modifier.size(16.dp)) },
+                )
+            }
+
+            Button(onClick = { openInBrowser() }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.OpenInBrowser, null, modifier = Modifier.size(18.dp))
+                Text(if (german) "  Im Browser öffnen" else "  Open in browser")
             }
         }
     }
+}
+
+private fun formatReaderFailureHint(reason: String, german: Boolean): String = when (reason) {
+    "http_401", "http_403", "http_429" -> if (german) "Die Website blockiert den direkten Abruf (Bot-Schutz oder Login)." else "Website blocked direct extraction (bot protection or sign-in)."
+    "http_404", "http_410" -> if (german) "Der Artikel wurde auf der Zielseite nicht mehr gefunden." else "The article is no longer available on the publisher site."
+    "consent_wall" -> if (german) "Cookie- oder Einwilligungsseite verhindert den Reader-Abruf." else "A consent page blocked reader extraction."
+    "google_wrapper" -> if (german) "Google-News-Link konnte nicht aufgelöst werden." else "Could not unwrap the Google News redirect link."
+    "js_shell" -> if (german) "Diese Seite benötigt JavaScript zur Darstellung." else "This page requires JavaScript to render the article."
+    "timeout" -> if (german) "Zeitüberschreitung beim Laden der Seite." else "Timed out while loading the article."
+    else -> if (german) "Volltext im Reader nicht verfügbar (z. B. Paywall oder Vorschau)." else "Full text unavailable in reader (paywall or preview only)."
 }
