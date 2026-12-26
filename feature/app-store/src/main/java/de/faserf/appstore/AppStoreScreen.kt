@@ -4,11 +4,11 @@ package de.faserf.appstore
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,8 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +37,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -66,10 +67,14 @@ import de.faserf.appstore.feature.R
 import de.faserf.cast.handoff.HandoffContentKind
 import de.faserf.cast.handoff.UniversalHandoffPayload
 import de.faserf.common.FaserfLogger
+import de.faserf.common.M3ExpressiveTokens
 import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.designsystem.components.FaserfEmptyStateCard
 import de.faserf.designsystem.components.FaserfGlassChip
+import de.faserf.designsystem.components.FaserfGlassChipRow
 import de.faserf.designsystem.components.FaserfGlassSearchBar
+import de.faserf.designsystem.components.LocalBottomBarInsetDp
+import de.faserf.designsystem.glass.GlassSurface
 import de.faserf.updater.MorphePortalSource
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -97,6 +102,7 @@ fun AppStoreScreen(
     morpheClient: MorphePortalSource = remember { MorphePortalSource() },
     isMorpheActive: Boolean = MorpheAppStoreClient.isMorphePluginActive(),
     onInstallMorpheApp: ((MorpheAppEntry) -> Unit)? = null,
+    embedded: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -133,91 +139,162 @@ fun AppStoreScreen(
         }
     }
 
-    val bg = Brush.verticalGradient(listOf(Color(0xFF0A0F1C), Color(0xFF10192D)))
-    Column(modifier = modifier.fillMaxSize().background(bg).padding(20.dp)) {
+    val accent = M3ExpressiveTokens.AccentPrimary
+    val bottomInset = LocalBottomBarInsetDp.current
+    val containerModifier = if (embedded) {
+        modifier.fillMaxSize()
+    } else {
+        modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0A0F1C), Color(0xFF10192D)))).padding(16.dp)
+    }
+    Column(modifier = containerModifier) {
+        if (!embedded) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val compact = maxWidth < 460.dp
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Default.Storefront, contentDescription = null, tint = accent, modifier = Modifier.size(26.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.app_store_title),
+                                color = M3ExpressiveTokens.OnSurface,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            val modeRes = if (plugin.currentConfig().isGplayApiPermitted) R.string.app_store_mode_direct else R.string.app_store_mode_standard
+                            Text(
+                                stringResource(modeRes),
+                                color = M3ExpressiveTokens.OnSurfaceMuted,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = {
+                            val stateJson = JSONObject()
+                                .put("initialTab", "apps")
+                                .put("subTab", activeTab.name.lowercase())
+                                .put("initialAppId", selectedApp?.id.orEmpty())
+                                .toString()
+                            UniversalHandoffBridgeHost.instance?.requestHandoff(
+                                UniversalHandoffPayload(
+                                    kind = HandoffContentKind.VIRTUAL_APP,
+                                    title = selectedApp?.title ?: "App Store",
+                                    virtualAppId = "store",
+                                    virtualAppRoute = "faserf-app://store",
+                                    virtualAppStateJson = stateJson,
+                                ),
+                                selectedApp?.title ?: "App Store",
+                            )
+                        }) {
+                            Icon(Icons.Default.Cast, contentDescription = "Handoff Store", tint = accent)
+                        }
+                        if (compact) {
+                            IconButton(onClick = { showTosDialog = true }) {
+                                Icon(Icons.Default.Security, contentDescription = stringResource(R.string.app_store_power_user_api), tint = M3ExpressiveTokens.OnSurface)
+                            }
+                            IconButton(onClick = {
+                                scope.launch {
+                                    updates = plugin.checkAllUpdates()
+                                    statusMessage = resources.getString(R.string.app_store_updates_checked, updates.size)
+                                }
+                            }) {
+                                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.app_store_refresh), tint = M3ExpressiveTokens.OnSurface)
+                            }
+                        } else {
+                            OutlinedButton(onClick = { showTosDialog = true }) {
+                                Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.app_store_power_user_api), maxLines = 1, softWrap = false)
+                            }
+                            OutlinedButton(onClick = {
+                                scope.launch {
+                                    updates = plugin.checkAllUpdates()
+                                    statusMessage = resources.getString(R.string.app_store_updates_checked, updates.size)
+                                }
+                            }) {
+                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.app_store_refresh), maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+
+        val visibleTabs = remember(isMorpheActive) { StoreTab.entries.filter { it != StoreTab.MORPHE || isMorpheActive } }
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(Icons.Default.Storefront, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(28.dp))
-                Column {
-                    Text(stringResource(R.string.app_store_title), color = Color(0xFFEEF2F9), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    val modeRes = if (plugin.currentConfig().isGplayApiPermitted) R.string.app_store_mode_direct else R.string.app_store_mode_standard
-                    Text(stringResource(modeRes), color = Color(0xFF94A3B8), fontSize = 12.sp)
+            FaserfGlassChipRow(modifier = Modifier.weight(1f)) {
+                visibleTabs.forEach { tab ->
+                    val tabLabel = stringResource(tab.labelRes)
+                    FaserfGlassChip(
+                        label = if (tab == StoreTab.UPDATES && updates.isNotEmpty()) "$tabLabel (${updates.size})" else tabLabel,
+                        selected = activeTab == tab,
+                        onClick = { activeTab = tab },
+                        accentColor = accent,
+                    )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = {
-                    val stateJson = JSONObject()
-                        .put("initialTab", "apps")
-                        .put("subTab", activeTab.name.lowercase())
-                        .put("initialAppId", selectedApp?.id.orEmpty())
-                        .toString()
-                    UniversalHandoffBridgeHost.instance?.requestHandoff(
-                        UniversalHandoffPayload(
-                            kind = HandoffContentKind.VIRTUAL_APP,
-                            title = selectedApp?.title ?: "App Store",
-                            virtualAppId = "store",
-                            virtualAppRoute = "faserf-app://store",
-                            virtualAppStateJson = stateJson,
-                        ),
-                        selectedApp?.title ?: "App Store",
+            if (embedded) {
+                IconButton(onClick = { showTosDialog = true }) {
+                    Icon(
+                        Icons.Default.Security,
+                        contentDescription = stringResource(R.string.app_store_power_user_api),
+                        tint = if (plugin.currentConfig().isGplayApiPermitted) M3ExpressiveTokens.AccentPositive else M3ExpressiveTokens.OnSurfaceMuted,
                     )
-                }) {
-                    Icon(Icons.Default.Cast, contentDescription = "Handoff Store", tint = Color(0xFF7DD3FC))
                 }
-                OutlinedButton(onClick = { showTosDialog = true }) {
-                    Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.app_store_power_user_api))
-                }
-                OutlinedButton(onClick = {
+                IconButton(onClick = {
                     scope.launch {
                         updates = plugin.checkAllUpdates()
                         statusMessage = resources.getString(R.string.app_store_updates_checked, updates.size)
                     }
                 }) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.app_store_refresh))
+                    Icon(
+                        Icons.Default.Refresh,
+                        contentDescription = stringResource(R.string.app_store_refresh),
+                        tint = M3ExpressiveTokens.OnSurface,
+                    )
                 }
-            }
-        }
-
-        Spacer(Modifier.height(14.dp))
-
-        val visibleTabs = remember(isMorpheActive) { StoreTab.entries.filter { it != StoreTab.MORPHE || isMorpheActive } }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(visibleTabs) { tab ->
-                val tabLabel = stringResource(tab.labelRes)
-                FaserfGlassChip(label = if (tab == StoreTab.UPDATES && updates.isNotEmpty()) "$tabLabel (${updates.size})" else tabLabel, selected = activeTab == tab, onClick = { activeTab = tab }, accentColor = Color(0xFF38BDF8))
             }
         }
 
         if (statusMessage.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
-            Text(statusMessage, color = Color(0xFF56B6C2), fontSize = 12.sp)
+            Text(statusMessage, color = M3ExpressiveTokens.AccentPositive, fontSize = 12.sp)
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
 
         when (activeTab) {
-            StoreTab.FEATURED -> FeaturedTabContent(featuredApps, onSelect = { selectedApp = it })
+            StoreTab.FEATURED -> FeaturedTabContent(featuredApps, bottomInset = bottomInset, accent = accent, onSelect = { selectedApp = it })
             StoreTab.CATEGORIES -> {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item {
-                        FaserfGlassChip(label = stringResource(R.string.app_store_all), selected = selectedCategory == null, onClick = { selectedCategory = null }, accentColor = Color(0xFF38BDF8))
-                    }
-                    items(StoreCategory.entries) { cat ->
-                        FaserfGlassChip(label = cat.label, selected = selectedCategory == cat, onClick = { selectedCategory = cat }, accentColor = Color(0xFF38BDF8))
+                FaserfGlassChipRow(modifier = Modifier.fillMaxWidth()) {
+                    FaserfGlassChip(label = stringResource(R.string.app_store_all), selected = selectedCategory == null, onClick = { selectedCategory = null }, accentColor = accent)
+                    StoreCategory.entries.forEach { cat ->
+                        FaserfGlassChip(label = cat.label, selected = selectedCategory == cat, onClick = { selectedCategory = cat }, accentColor = accent)
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                AppListColumn(featuredApps, onSelect = { selectedApp = it })
+                AppListColumn(featuredApps, bottomInset = bottomInset, accent = accent, onSelect = { selectedApp = it })
             }
-            StoreTab.UPDATES -> UpdatesTabContent(updates) { notice ->
+            StoreTab.UPDATES -> UpdatesTabContent(updates, bottomInset = bottomInset) { notice ->
                 scope.launch {
                     val res = plugin.install(InstallRequest(notice.appId, notice.backend, notice.title, downloadUrl = notice.downloadUrl))
                     statusMessage = "${notice.title}: ${res.message}"
@@ -225,13 +302,13 @@ fun AppStoreScreen(
             }
             StoreTab.SEARCH -> {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FaserfGlassSearchBar(query = searchQuery, onQueryChange = { searchQuery = it }, onSubmit = { scope.launch { searchResults = plugin.searchCatalog(searchQuery) } }, placeholder = stringResource(R.string.app_store_search_placeholder), accentColor = Color(0xFF38BDF8), modifier = Modifier.weight(1f))
+                    FaserfGlassSearchBar(query = searchQuery, onQueryChange = { searchQuery = it }, onSubmit = { scope.launch { searchResults = plugin.searchCatalog(searchQuery) } }, placeholder = stringResource(R.string.app_store_search_placeholder), accentColor = accent, modifier = Modifier.weight(1f))
                     Button(onClick = { scope.launch { searchResults = plugin.searchCatalog(searchQuery) } }) {
-                        Text(stringResource(R.string.app_store_search_action))
+                        Text(stringResource(R.string.app_store_search_action), maxLines = 1, softWrap = false)
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                AppListColumn(searchResults, onSelect = { selectedApp = it })
+                AppListColumn(searchResults, bottomInset = bottomInset, accent = accent, onSelect = { selectedApp = it })
             }
             StoreTab.MORPHE -> MorpheAppStoreTab(
                 portalBaseUrl = morphePortalUrl, feedToken = morpheFeedToken, portalSource = morpheClient,
@@ -309,191 +386,4 @@ private fun openInGooglePlay(context: Context, packageId: String): Boolean {
             FaserfLogger.w("AppStoreScreen", "Play web fallback failed for $packageId", err)
         }.getOrDefault(false)
     }
-}
-
-@Composable
-private fun FeaturedTabContent(apps: List<StoreAppListing>, onSelect: (StoreAppListing) -> Unit) {
-    val spotlight = apps.filter { it.featured }.ifEmpty { apps }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item {
-            Text(stringResource(R.string.app_store_spotlight), color = Color(0xFFCBD5E1), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(8.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(spotlight, key = { it.id }) { app ->
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF131D33),
-                        border = BorderStroke(1.dp, Color(0x3338BDF8)),
-                        modifier = Modifier.width(240.dp).clickable { onSelect(app) },
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                AppIconBadge(app)
-                                Column(Modifier.weight(1f)) {
-                                    Text(app.title, color = Color(0xFFEEF2F9), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(app.backend.displayName, color = Color(0xFF38BDF8), fontSize = 11.sp)
-                                }
-                            }
-                            Text(app.summary, color = Color(0xFF94A3B8), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(if (app.isInstalled) stringResource(R.string.app_store_installed) else app.category.label, color = Color(0xFF34D399), fontSize = 11.sp)
-                        }
-                    }
-                }
-            }
-        }
-        item { Text(stringResource(R.string.app_store_all_available), color = Color(0xFFCBD5E1), fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
-        items(apps, key = { "row_${it.id}" }) { app -> AppListRow(app, onSelect) }
-    }
-}
-
-@Composable
-private fun AppListColumn(apps: List<StoreAppListing>, onSelect: (StoreAppListing) -> Unit) {
-    if (apps.isEmpty()) {
-        Box(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), contentAlignment = Alignment.Center) {
-            FaserfEmptyStateCard(title = stringResource(R.string.app_store_no_apps_found), icon = Icons.Default.Storefront, accentColor = Color(0xFF38BDF8), compact = true)
-        }
-        return
-    }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(apps, key = { it.id }) { app -> AppListRow(app, onSelect) }
-    }
-}
-
-@Composable
-private fun AppListRow(app: StoreAppListing, onSelect: (StoreAppListing) -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF0E1628),
-        border = BorderStroke(1.dp, Color(0x2294A3B8)),
-        modifier = Modifier.fillMaxWidth().clickable { onSelect(app) },
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
-                AppIconBadge(app)
-                Column(Modifier.weight(1f)) {
-                    Text(app.title, color = Color(0xFFEEF2F9), fontWeight = FontWeight.SemiBold)
-                    Text("${app.developer} · ${app.backend.displayName}", color = Color(0xFF94A3B8), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            Text(
-                text = stringResource(
-                    when {
-                        app.hasUpdate -> R.string.app_store_update
-                        app.isInstalled -> R.string.app_store_installed
-                        else -> R.string.app_store_get
-                    },
-                ),
-                color = if (app.hasUpdate) Color(0xFFFBBF24) else Color(0xFF38BDF8),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-    }
-}
-
-@Composable
-private fun UpdatesTabContent(updates: List<StoreUpdateNotice>, onUpdate: (StoreUpdateNotice) -> Unit) {
-    if (updates.isEmpty()) {
-        Box(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), contentAlignment = Alignment.Center) {
-            FaserfEmptyStateCard(title = stringResource(R.string.app_store_up_to_date), icon = Icons.Default.SystemUpdate, accentColor = Color(0xFF34D399), compact = true)
-        }
-        return
-    }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(updates, key = { "${it.backend.wireName}_${it.appId}" }) { u ->
-            Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF0E1628), border = BorderStroke(1.dp, Color(0x33FBBF24))) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = Color(0xFFFBBF24))
-                        Column {
-                            Text(u.title, color = Color(0xFFEEF2F9), fontWeight = FontWeight.SemiBold)
-                            Text("${u.currentVersion.ifBlank { stringResource(R.string.app_store_installed) }} → ${u.availableVersion} · ${u.detail}", color = Color(0xFF94A3B8), fontSize = 12.sp)
-                        }
-                    }
-                    Button(onClick = { onUpdate(u) }) { Text(stringResource(R.string.app_store_update)) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AppIconBadge(app: StoreAppListing) {
-    if (!app.iconUrl.isNullOrBlank()) {
-        AsyncImage(model = app.iconUrl, contentDescription = app.title, contentScale = ContentScale.Crop, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)))
-    } else {
-        Box(modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF1E3A8A)), contentAlignment = Alignment.Center) {
-            Text(app.title.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        }
-    }
-}
-
-@Composable
-private fun AppDetailDialog(
-    app: StoreAppListing,
-    showOpenInPlay: Boolean,
-    onDismiss: () -> Unit,
-    onOpenInPlay: () -> Unit,
-    onInstall: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(app.title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.app_store_package_label, app.id), fontSize = 12.sp, color = Color(0xFF94A3B8))
-                Text(stringResource(R.string.app_store_developer_source, app.developer.ifBlank { stringResource(R.string.app_store_unknown) }, app.backend.displayName), fontSize = 12.sp)
-                if (app.versionName.isNotBlank()) Text(stringResource(R.string.app_store_version_label, app.versionName), fontSize = 12.sp)
-                val installedVersion = app.installedVersionName
-                if (installedVersion != null) Text(stringResource(R.string.app_store_installed_version_label, installedVersion), fontSize = 12.sp, color = Color(0xFF34D399))
-                Spacer(Modifier.height(4.dp))
-                Text(app.description.ifBlank { app.summary }, fontSize = 13.sp)
-                if (showOpenInPlay) {
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = onOpenInPlay, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.app_store_open_in_play))
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = onInstall) {
-                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    stringResource(
-                        when {
-                            app.hasUpdate -> R.string.app_store_update
-                            app.isInstalled -> R.string.app_store_open_reinstall
-                            else -> R.string.app_store_install
-                        },
-                    ),
-                )
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.app_store_close)) } },
-    )
-}
-
-@Composable
-private fun GplayTosDialog(alreadyPermitted: Boolean, onDismiss: () -> Unit, onAccept: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.app_store_tos_title)) },
-        text = { Text(stringResource(if (alreadyPermitted) R.string.app_store_tos_active else R.string.app_store_tos_body), fontSize = 13.sp) },
-        confirmButton = {
-            if (!alreadyPermitted) Button(onClick = onAccept) { Text(stringResource(R.string.app_store_tos_accept)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.app_store_close)) } },
-    )
 }

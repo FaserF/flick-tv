@@ -60,6 +60,7 @@ import app.flick.tv.apps.AppEntry
 import de.faserf.designsystem.adaptive.CellLayoutMetrics
 import de.faserf.designsystem.launcher.AdaptiveAppIconRenderer
 import de.faserf.designsystem.launcher.CountBadgePill
+import de.faserf.designsystem.launcher.ExpressiveFolderPreviewGrid
 import de.faserf.designsystem.launcher.ExpressiveFolderTile
 import de.faserf.designsystem.launcher.TileBoundsHolder
 import kotlinx.coroutines.Dispatchers
@@ -379,55 +380,15 @@ fun PhoneFolderPreviewTile(
         },
         modifier = modifier.then(swipeModifier),
     ) { _ ->
-        val preview = entries.take(4)
-        if (preview.size in 1..2) {
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                preview.forEach { app ->
-                    Box(modifier = Modifier.weight(1f).fillMaxSize().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                        val bmp = rememberCachedPhoneIcon(app, config.iconShape, config.themedIcons)
-                        if (bmp != null) {
-                            Image(
-                                bitmap = bmp,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize().clip(shape),
-                            )
-                        }
-                    }
-                }
-            }
-        } else {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                for (rowIdx in 0..1) {
-                    Row(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        for (colIdx in 0..1) {
-                            val app = preview.getOrNull(rowIdx * 2 + colIdx)
-                            Box(modifier = Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
-                                if (app != null) {
-                                    val bmp = rememberCachedPhoneIcon(app, config.iconShape, config.themedIcons)
-                                    if (bmp != null) {
-                                        Image(
-                                            bitmap = bmp,
-                                            contentDescription = null,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize().clip(shape),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+        ExpressiveFolderPreviewGrid(items = entries) { app ->
+            val bmp = rememberCachedPhoneIcon(app, config.iconShape, config.themedIcons)
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(shape),
+                )
             }
         }
     }

@@ -305,6 +305,7 @@ internal fun FaserfOverlayHost(
                             val appStorePlugin = ecosystem.pluginRuntime.appStorePlugin
                             de.faserf.appstore.AppStoreScreen(
                                 plugin = appStorePlugin,
+                                embedded = true,
                                 initialAppId = target.initialAppId,
                                 morphePortalUrl = ecoCfg.morphePortalUrl.ifBlank { ecoCfg.mediaHubUrl },
                                 morpheFeedToken = ecoCfg.morphePortalToken,
