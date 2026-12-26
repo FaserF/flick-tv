@@ -212,7 +212,7 @@ jobs:
             APK_SUFFIX="-unsigned"
           fi
           mkdir -p out-apks
-          BT="$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -n 1)"
+          BT="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1)"
 
           APP_VER="$(grep -oE 'versionName\s*=.*"[0-9][^"]*"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)"/\1/' || true)"
           if [ -z "$APP_VER" ]; then APP_VER="0.5.7"; fi
