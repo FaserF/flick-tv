@@ -2,8 +2,13 @@
 package app.flick.tv
 
 import android.app.Application
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -122,8 +127,14 @@ internal fun TvShellCoordinator(
 
     LaunchedEffect(homeShortcutVersion) {
         if (homeShortcutVersion > 0) {
-            onSelectTab(LauncherTab.ForYou)
+            showGoogleTvSearch = false
+            showTvInputsDialog = false
             qrCard = null
+            selectedMediaDetail = null
+            mediaRequestStatus = ""
+            onShowNotificationsDrawer(false)
+            onShowNowPlaying(false)
+            onSelectTab(LauncherTab.ForYou)
             markUserActivity()
         }
     }
@@ -471,8 +482,18 @@ internal fun TvShellCoordinator(
             onSelectTab = onSelectTab, onUpdateMediaDetail = { selectedMediaDetail = it },
             onUpdateRequestStatus = { mediaRequestStatus = it }, onMessage = onMessage,
         )
-        if (showGoogleTvSearch) {
-            app.flick.tv.search.TvGoogleSearchScreen(ecosystem, ecoCfg, state.apps, actions.launchApp, onDismiss = { showGoogleTvSearch = false; markUserActivity() })
+        AnimatedVisibility(
+            visible = showGoogleTvSearch,
+            enter = fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.97f),
+            exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.98f),
+        ) {
+            app.flick.tv.search.TvGoogleSearchScreen(
+                ecosystem = ecosystem,
+                ecoCfg = ecoCfg,
+                installedApps = state.apps,
+                onLaunchApp = actions.launchApp,
+                onDismiss = { showGoogleTvSearch = false; markUserActivity() },
+            )
         }
         app.flick.tv.cast.HandoffOverlayCluster(ecosystem.universalHandoff, { b -> ecosystem.openSurfaceById(b.appId) }, onMessage)
         TvShellCameraPipAndPrompt(
