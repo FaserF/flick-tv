@@ -8,6 +8,8 @@ import re
 import shlex
 import shutil
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 from aiohttp import web
@@ -109,6 +111,75 @@ async def _run_adb_bytes(args: list[str], timeout: float = 12.0) -> tuple[int, b
         await proc.wait()
         return 124, b"", "adb command timed out"
     return proc.returncode or 0, out_b, err_b.decode("utf-8", errors="replace")
+
+
+ADB_LEASE_TTL_SECONDS = 15.0
+_ADB_LEASE_REFCOUNTS: dict[str, int] = {}
+_ADB_LEASE_TIMERS: dict[str, asyncio.Task[None]] = {}
+
+
+def active_adb_leases() -> dict[str, int]:
+    """Return active per-serial ADB lease refcounts (no adb devices polling)."""
+    return {serial: count for serial, count in _ADB_LEASE_REFCOUNTS.items() if count > 0 or serial in _ADB_LEASE_TIMERS}
+
+
+def _cancel_lease_timer(serial: str) -> None:
+    task = _ADB_LEASE_TIMERS.pop(serial, None)
+    if task is not None and not task.done():
+        task.cancel()
+
+
+async def release_adb_lease(serial: str) -> bool:
+    """Immediately disconnect an ADB serial and cancel any pending idle timer."""
+    _cancel_lease_timer(serial)
+    _ADB_LEASE_REFCOUNTS.pop(serial, None)
+    if not _SAFE_HOST_RE.match(serial):
+        return False
+    rc, _, _ = await _run_adb(["disconnect", serial], timeout=8.0)
+    return rc == 0
+
+
+def _schedule_idle_disconnect(serial: str, ttl_seconds: float) -> None:
+    _cancel_lease_timer(serial)
+
+    async def _expire() -> None:
+        try:
+            await asyncio.sleep(max(0.01, float(ttl_seconds)))
+            if _ADB_LEASE_REFCOUNTS.get(serial, 0) <= 0:
+                await _run_adb(["disconnect", serial], timeout=8.0)
+                _ADB_LEASE_REFCOUNTS.pop(serial, None)
+        except asyncio.CancelledError:
+            return
+        finally:
+            if _ADB_LEASE_TIMERS.get(serial) is asyncio.current_task():
+                _ADB_LEASE_TIMERS.pop(serial, None)
+
+    _ADB_LEASE_TIMERS[serial] = asyncio.create_task(_expire())
+
+
+@asynccontextmanager
+async def with_adb_lease(
+    serial: str,
+    *,
+    ttl_seconds: float = ADB_LEASE_TTL_SECONDS,
+    connect: bool = True,
+) -> AsyncIterator[str]:
+    """Acquire a 15-second ephemeral per-serial ADB lease with automatic idle disconnect."""
+    target = str(serial or "").removeprefix("adb:").strip()
+    if not _SAFE_HOST_RE.match(target):
+        raise ValueError(f"Invalid ADB serial: {serial}")
+    _cancel_lease_timer(target)
+    first_holder = _ADB_LEASE_REFCOUNTS.get(target, 0) == 0
+    _ADB_LEASE_REFCOUNTS[target] = _ADB_LEASE_REFCOUNTS.get(target, 0) + 1
+    if connect and first_holder and ":" in target:
+        await _run_adb(["connect", target], timeout=8.0)
+    try:
+        yield target
+    finally:
+        remaining = max(0, _ADB_LEASE_REFCOUNTS.get(target, 1) - 1)
+        _ADB_LEASE_REFCOUNTS[target] = remaining
+        if remaining == 0:
+            _schedule_idle_disconnect(target, ttl_seconds)
 
 
 async def list_adb_devices() -> list[dict[str, Any]]:

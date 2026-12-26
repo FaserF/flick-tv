@@ -23,6 +23,16 @@ features:
   morphe: true
   nexscore: true
 
+plugin_defaults:
+  omnidesk-peripherals: true
+  switchcraft: true
+  morphe: true
+  nexscore: true
+  ha-mydealz-deals: true
+  ha-foodsharing-alerts: true
+  ha-mail-hub-notify: true
+  ha-kadermanager-events: true
+
 integrations:
   home_assistant_url: "https://YOUR_HA_HOST:8123"
   home_assistant_token: "${HASS_TOKEN}"

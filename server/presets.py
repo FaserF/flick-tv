@@ -242,6 +242,10 @@ PRESETS: dict[str, dict[str, Any]] = {
             "switchcraft": True,
             "morphe": True,
             "nexscore": True,
+            "ha-mydealz-deals": True,
+            "ha-foodsharing-alerts": True,
+            "ha-mail-hub-notify": True,
+            "ha-kadermanager-events": True,
         },
         "client_defaults": {
             "common": {

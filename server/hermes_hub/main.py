@@ -42,6 +42,7 @@ from .interactive_chat_routes import interactive_routes
 from .jobs_routes import jobs_routes
 from .kanban_routes import kanban_routes
 from .launcher_insights_routes import launcher_insights_routes
+from .mcp_fleet_server import mcp_fleet_routes
 from .shorts_vector_routes import shorts_vector_routes
 from .live_sync import live_sync_routes
 from .media_backdrop import media_backdrop_routes
@@ -54,7 +55,9 @@ from .mobile_link_media_routes import mobile_media_routes
 from .news_engine import news_routes
 from .news_reader import news_reader_routes
 from .newsletter import newsletter_routes
+from .notification_mesh import notification_mesh_routes
 from .notification_router import notification_router_routes
+from .notification_source_registry import notification_source_routes
 from .notifications import notification_routes
 from .omni_hud import omni_hud_routes
 from .on_demand import (
@@ -104,6 +107,7 @@ from .webhooks import webhook_routes
 from .webhooks_extra import extra_webhook_routes
 from .webrtc_remote import webrtc_remote_routes
 from .webrtc_signaling import webrtc_routes
+from .wellbeing_routes import wellbeing_routes
 
 setup_logging()
 log = logging.getLogger("hub")
@@ -377,6 +381,10 @@ def create_app() -> web.Application:
     app.router.add_routes(updates_v1_routes)
     app.router.add_routes(notification_router_routes)
     app.router.add_routes(notification_routes)
+    app.router.add_routes(notification_mesh_routes)
+    app.router.add_routes(notification_source_routes)
+    app.router.add_routes(wellbeing_routes)
+    app.router.add_routes(mcp_fleet_routes)
     app.router.add_routes(surface_deliver_routes)
     app.router.add_routes(device_settings_routes)
     app.router.add_routes(telegram_sync_sse_routes)

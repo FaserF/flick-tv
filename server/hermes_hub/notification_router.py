@@ -142,6 +142,24 @@ async def route_user_notification(
     _save_json(INBOX_FILE, inbox_all)
 
     await publish_sync_event(uid, "notification.created", notif)
+    try:
+        from .notification_mesh import enqueue_mesh_ingest_background
+
+        enqueue_mesh_ingest_background(
+            {
+                "device_id": resolved_target if resolved_target != "all" else "hub",
+                "source": "hub",
+                "os_key": notif["id"],
+                "package_name": "hermes.hub",
+                "app_name": "Hermes Hub",
+                "title": notif["title"],
+                "body": notif["body"],
+                "category": notif["category"],
+                "priority": notif["priority"],
+            }
+        )
+    except Exception as exc:
+        log.debug("Mesh ingest enqueue skipped: %s", exc)
     return {"ok": True, "notification": notif}
 
 

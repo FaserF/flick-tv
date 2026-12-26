@@ -244,6 +244,7 @@ async def auth_middleware(request: web.Request, handler):
                     "/api/v1/updates/",
                     "/api/newsletter/",
                     "/api/media/",
+                    "/api/mcp",
                 )
             )
             and path

@@ -204,6 +204,13 @@ def handle_incoming_event(
         return {"ok": True, "event": event_type}
 
     if event_type == "notification_posted":
+        from .mobile_link_helpers import is_virtual_device_id
+
+        if is_virtual_device_id(device_id):
+            from .redroid_notifications import handle_redroid_notification
+
+            return handle_redroid_notification(device_id, data)
+
         ts_val = data.get("timestamp") or int(time.time())
         ts_str = time.strftime("%H:%M", time.localtime(ts_val)) if isinstance(ts_val, (int, float)) else str(ts_val)
         app_str = str(data.get("app") or data.get("app_name") or data.get("package", ""))
@@ -250,8 +257,19 @@ def handle_incoming_event(
             from .notification_store import save_notification
 
             save_notification(device_id, item)
-        except Exception:
-            pass
+        except Exception as exc:
+            log.debug("Notification store save skipped: %s", exc)
+        try:
+            from .notification_ai_assistant import compute_content_fingerprint
+            from .notification_mesh import enqueue_mesh_ingest_background
+
+            src_pid = "source-windows-os" if "windows" in device_id.lower() else "source-android-os"
+            fp = compute_content_fingerprint(src_pid, item["id"], item["title"], item["text"])
+            enqueue_mesh_ingest_background(
+                {**item, "source_plugin_id": src_pid, "dedup_key": item["id"], "content_fingerprint": fp, "os_key": item["id"], "body": item["text"]}
+            )
+        except Exception as exc:
+            log.debug("Notification mesh enqueue skipped: %s", exc)
 
         # Trigger real-time DHL tracking extraction & enrollment immediately
         try:
