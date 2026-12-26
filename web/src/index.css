@@ -6,40 +6,43 @@
 :root {
   color-scheme: light dark;
   --faserf-tap-min: 44px;
-  --faserf-settings-canvas: #f4f5f8;
-  --faserf-settings-card: #ffffff;
-  --faserf-settings-card-high: #eceff4;
+  --faserf-settings-canvas: var(--faserf-bg);
+  --faserf-settings-card: var(--faserf-surface);
+  --faserf-settings-card-high: var(--faserf-surface-2);
 }
 
-html[data-faserf-theme="light"],
 html[data-faserf-theme="light"] {
   color-scheme: light;
-  --faserf-settings-canvas: #f4f5f8;
-  --faserf-settings-card: #ffffff;
-  --faserf-settings-card-high: #eceff4;
+  --faserf-settings-canvas: var(--faserf-bg);
+  --faserf-settings-card: var(--faserf-surface);
+  --faserf-settings-card-high: var(--faserf-surface-2);
 }
 
-html[data-faserf-theme="dark"],
 html[data-faserf-theme="dark"] {
   color-scheme: dark;
-  --faserf-settings-canvas: #121316;
-  --faserf-settings-card: #1d2025;
-  --faserf-settings-card-high: #252830;
+  --faserf-settings-canvas: var(--faserf-bg);
+  --faserf-settings-card: var(--faserf-surface);
+  --faserf-settings-card-high: var(--faserf-surface-2);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-faserf-theme="light"]) {
-    --faserf-settings-canvas: #121316;
-    --faserf-settings-card: #1d2025;
-    --faserf-settings-card-high: #252830;
+    --faserf-settings-canvas: var(--faserf-bg);
+    --faserf-settings-card: var(--faserf-surface);
+    --faserf-settings-card-high: var(--faserf-surface-2);
   }
 }
 
 /* OLED_ZERO_BLUR: canonical v11 true-black tokens from @faserf/tokens/themes.css */
 html[data-faserf-theme="oled"],
-html[data-faserf-theme="oled"],
 html[data-faserf-oled] {
   color-scheme: dark;
+  --faserf-bg: oklch(0 0 0);
+  --faserf-surface: oklch(0.08 0 0);
+  --faserf-surface-2: oklch(0.14 0 0);
+  --faserf-settings-canvas: var(--faserf-bg);
+  --faserf-settings-card: var(--faserf-surface);
+  --faserf-settings-card-high: var(--faserf-surface-2);
   --faserf-glass-blur: 0px;
   --faserf-glass-blur-heavy: 0px;
 }

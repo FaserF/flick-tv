@@ -362,14 +362,35 @@ class DesktopMpvHost(
         const val OBS_CHAPTER_LIST = 5L
         const val OBS_EOF = 6L
 
-        /** Strips empty lines and forbidden script/shell hooks from custom desktop `mpv.conf` text. */
+        private val SAFE_MPV_PROPERTIES: Set<String> = setOf(
+            "vo", "gpu-api", "gpu-context", "hwdec", "hwdec-codecs",
+            "profile", "scale", "cscale", "dscale", "correct-downscaling", "linear-downscaling",
+            "sigmoid-upscaling", "deband", "deband-iterations", "deband-threshold",
+            "deband-range", "deband-grain", "dither-depth", "temporal-dither",
+            "target-peak", "target-prim", "target-trc", "target-colorspace-hint",
+            "tone-mapping", "tone-mapping-param", "hdr-compute-peak", "gamut-mapping-mode",
+            "interpolation", "tscale", "video-sync", "display-fps-override",
+            "deinterlace", "brightness", "contrast", "gamma", "saturation", "hue",
+            "speed", "volume", "volume-max", "mute", "audio-delay", "audio-pitch-correction",
+            "audio-channels", "audio-spdif", "audio-exclusive", "af", "vf",
+            "sub-delay", "sub-scale", "sub-pos", "sub-font", "sub-font-size",
+            "sub-color", "sub-border-color", "sub-border-size", "sub-shadow-offset",
+            "sub-auto", "slang", "alang", "vlang", "secondary-sid",
+            "cache", "demuxer-max-bytes", "demuxer-max-back-bytes", "demuxer-readahead-secs",
+            "keep-open", "loop-file", "loop-playlist", "hr-seek",
+        )
+
+        /** Keeps only comment lines and strict safe-property allowlist entries from `mpv.conf`. */
         fun sanitizeMpvConf(raw: String): String =
             raw.lineSequence()
                 .map { it.trim() }
                 .filter { line ->
-                    line.isNotEmpty() &&
-                        !line.startsWith("run", ignoreCase = true) &&
-                        !line.startsWith("script=", ignoreCase = true)
+                    if (line.isEmpty()) return@filter false
+                    if (line.startsWith("#")) return@filter true
+                    val eq = line.indexOf('=')
+                    if (eq <= 0) return@filter false
+                    val key = line.substring(0, eq).trim().lowercase(Locale.US)
+                    key in SAFE_MPV_PROPERTIES
                 }
                 .joinToString("\n")
 

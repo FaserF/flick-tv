@@ -4,6 +4,8 @@ package de.faserf.desktop.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,6 +47,26 @@ import de.faserf.tokens.FaserfEcoAccents
  * - Fleet (Nodes with quota bars, smart switch, Paseo task dispatch & worker controls)
  * - Node (Runtime & backend diagnostics)
  */
+internal enum class AgyExecutionMode(val label: String, val prefix: String) {
+    STANDARD("Standard", ""),
+    PLAN("Plan", "/plan"),
+    FSWARM("FSwarm", "/fswarm"),
+    SWARM_REVIEW("Swarm Review", "/swarm-review"),
+    DEEP_REVIEW("Deep Sharded", "/deep-review"),
+    GOAL("Goal", "/goal"),
+    RELAY_OMNIROUTE("Relay: OmniRoute", "/relay-omniroute"),
+    RELAY_AGX("Relay: AGX", "/relay-agx"),
+    RELAY_PASEO("Relay: Paseo", "/relay-paseo");
+
+    fun applyPrefix(rawPrompt: String): String {
+        val trimmed = rawPrompt.trim()
+        if (trimmed.isEmpty() || prefix.isEmpty()) return trimmed
+        if (trimmed == prefix || trimmed.startsWith("$prefix ")) return trimmed
+        return "$prefix $trimmed"
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DesktopAgentsSessionsTab(
     sessions: List<AgyChatSession>,
@@ -63,6 +85,7 @@ internal fun DesktopAgentsSessionsTab(
     val agentAccentText = if (palette.isDark) Color(FaserfEcoAccents.Jellyfin.accentTextDark) else Color(FaserfEcoAccents.Jellyfin.accentTextLight)
     var draft by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
+    var execMode by remember { mutableStateOf(AgyExecutionMode.STANDARD) }
     val filtered = remember(sessions, search) {
         if (search.isBlank()) sessions else sessions.filter { it.title.contains(search, true) }
     }
@@ -144,6 +167,11 @@ internal fun DesktopAgentsSessionsTab(
                     }
                 }
             }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                AgyExecutionMode.entries.forEach { mode ->
+                    ProviderPill(mode.label, execMode == mode) { execMode = mode }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = draft,
@@ -155,7 +183,7 @@ internal fun DesktopAgentsSessionsTab(
                 Button(
                     enabled = draft.isNotBlank() && !isSending,
                     onClick = {
-                        val txt = draft.trim()
+                        val txt = execMode.applyPrefix(draft)
                         draft = ""
                         onSendPrompt(txt)
                     },

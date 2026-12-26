@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Plus, RefreshCw, Trash2 } from "lucide-react";
+import { apiFetch } from "../lib/api";
 
 interface ExclusionsPayload {
   excluded_entities: string[];
@@ -7,7 +8,7 @@ interface ExclusionsPayload {
 }
 
 async function fetchExclusions(): Promise<ExclusionsPayload> {
-  const res = await fetch("/api/smarthome/exclusions", { credentials: "include" });
+  const res = await apiFetch("/api/smarthome/exclusions", { credentials: "include" });
   if (!res.ok) throw new Error("Failed loading exclusions");
   const data = (await res.json()) as Partial<ExclusionsPayload>;
   return {
@@ -17,7 +18,7 @@ async function fetchExclusions(): Promise<ExclusionsPayload> {
 }
 
 async function saveExclusions(payload: ExclusionsPayload): Promise<ExclusionsPayload> {
-  const res = await fetch("/api/smarthome/exclusions", {
+  const res = await apiFetch("/api/smarthome/exclusions", {
     method: "PUT",
     credentials: "include",
     headers: { "Content-Type": "application/json" },

@@ -4,6 +4,7 @@
  * (kept local until `@faserf/pwa-core@11.4.0` is published from FaserF/repo-template).
  */
 import catalogJson from "../../../server/subapps_catalog.json";
+import { apiFetch } from "./api";
 import type { AppRouteId, MediaSuiteTab } from "./routeResolver";
 
 export interface SubAppSpec {
@@ -169,7 +170,7 @@ export function resolveSubAppContext(options?: {
 
 export async function fetchSubAppConfig(): Promise<SubAppPublicConfig | null> {
   try {
-    const resp = await fetch("./api/v1/subapps/config", { credentials: "same-origin" });
+    const resp = await apiFetch("./api/v1/subapps/config");
     if (!resp.ok) return null;
     return (await resp.json()) as SubAppPublicConfig;
   } catch {

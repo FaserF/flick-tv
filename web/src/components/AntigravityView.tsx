@@ -6,6 +6,42 @@ import type { UniversalHandoffPayload } from "../lib/handoffTypes";
 
 type AntigravityTab = "sessions" | "fleet" | "node";
 
+type AgyExecutionMode =
+  | "standard"
+  | "plan"
+  | "fswarm"
+  | "swarm_review"
+  | "deep_review"
+  | "goal"
+  | "relay_omniroute"
+  | "relay_agx"
+  | "relay_paseo";
+
+const EXECUTION_MODES: ReadonlyArray<{ id: AgyExecutionMode; label: string; prefix: string }> = [
+  { id: "standard", label: "Standard", prefix: "" },
+  { id: "plan", label: "Plan", prefix: "/plan" },
+  { id: "fswarm", label: "FSwarm", prefix: "/fswarm" },
+  { id: "swarm_review", label: "Swarm Review", prefix: "/swarm-review" },
+  { id: "deep_review", label: "Deep Sharded", prefix: "/deep-review" },
+  { id: "goal", label: "Goal", prefix: "/goal" },
+  { id: "relay_omniroute", label: "Relay: OmniRoute", prefix: "/relay-omniroute" },
+  { id: "relay_agx", label: "Relay: AGX", prefix: "/relay-agx" },
+  { id: "relay_paseo", label: "Relay: Paseo", prefix: "/relay-paseo" },
+];
+
+function applyExecutionModePrefix(rawPrompt: string, mode: AgyExecutionMode): string {
+  const trimmed = rawPrompt.trim();
+  if (!trimmed) return "";
+  const spec = EXECUTION_MODES.find((m) => m.id === mode);
+  if (!spec || !spec.prefix) return trimmed;
+  if (trimmed === spec.prefix || trimmed.startsWith(`${spec.prefix} `)) return trimmed;
+  return `${spec.prefix} ${trimmed}`;
+}
+
+function formatErr(err: unknown): string {
+  return err instanceof Error && err.message ? err.message : String(err || "Unknown error");
+}
+
 interface AgyNode {
   id: string;
   name: string;
@@ -113,6 +149,7 @@ export function AntigravityView({
   const [sessions, setSessions] = useState<AgySessionSummary[]>([]);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [execMode, setExecMode] = useState<AgyExecutionMode>("standard");
   const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
 
@@ -141,33 +178,48 @@ export function AntigravityView({
   }, [refresh]);
 
   const dispatchTask = async () => {
-    const prompt = draft.trim();
+    const prompt = applyExecutionModePrefix(draft, execMode);
     if (!prompt) return;
     setDraft("");
     try {
       await apiJson("/api/hmas/dispatch", { method: "POST", body: JSON.stringify({ prompt }) });
       setStatusMsg("Task dispatched to Code Agents.");
       await refresh();
-    } catch {
-      setStatusMsg("Failed to dispatch task.");
+    } catch (err) {
+      setStatusMsg(`Failed to dispatch task: ${formatErr(err)}`);
     }
   };
 
   const stopWorker = async (id: string) => {
-    await apiJson(`/api/paseo/agents/${encodeURIComponent(id)}/stop`, { method: "POST", body: "{}" }).catch(() => undefined);
-    await refresh();
+    try {
+      await apiJson(`/api/paseo/agents/${encodeURIComponent(id)}/stop`, { method: "POST", body: "{}" });
+      setStatusMsg(`Stopped worker ${id}.`);
+      await refresh();
+    } catch (err) {
+      setStatusMsg(`Failed to stop worker ${id}: ${formatErr(err)}`);
+    }
   };
 
   const triggerNode = async (node: string, action: string) => {
-    await apiJson(`/api/agy/nodes/${encodeURIComponent(node)}/${action}`, { method: "POST", body: "{}" }).catch(() => undefined);
-    setStatusMsg(`Triggered ${action} on ${node}.`);
-    await refresh();
+    try {
+      await apiJson(`/api/agy/nodes/${encodeURIComponent(node)}/${action}`, { method: "POST", body: "{}" });
+      setStatusMsg(`Triggered ${action} on ${node}.`);
+      await refresh();
+    } catch (err) {
+      setStatusMsg(`Failed to trigger ${action} on ${node}: ${formatErr(err)}`);
+    }
   };
 
-  const switchAccount = async (email: string) => {
-    await apiJson("/api/agy/switch", { method: "POST", body: JSON.stringify({ account: email, email }) }).catch(() => undefined);
-    setStatusMsg(`Switched active account to ${email}.`);
-    await refresh();
+  const switchAccount = async (email: string, node?: string) => {
+    try {
+      const payload: Record<string, string> = { account: email, email };
+      if (node) payload.node = node;
+      await apiJson("/api/agy/switch", { method: "POST", body: JSON.stringify(payload) });
+      setStatusMsg(`Switched active account to ${email}${node ? ` on ${node}` : ""}.`);
+      await refresh();
+    } catch (err) {
+      setStatusMsg(`Failed to switch account to ${email}: ${formatErr(err)}`);
+    }
   };
 
   return (
@@ -268,24 +320,43 @@ export function AntigravityView({
                 Tasks are automatically routed across healthy Antigravity nodes and Paseo Code Agents via Hermes Hub.
               </p>
             </div>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") void dispatchTask(); }}
-                placeholder="Ask Antigravity or dispatch a Code Agent task…"
-                className="flex-1 rounded-xl border border-border bg-bg/60 px-3 py-2 text-xs text-text placeholder:text-text-muted focus:border-accent focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => void dispatchTask()}
-                disabled={!draft.trim()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40"
-              >
-                <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                Send
-              </button>
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Execution mode">
+                {EXECUTION_MODES.map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    aria-pressed={execMode === mode.id}
+                    onClick={() => setExecMode(mode.id)}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                      execMode === mode.id
+                        ? "border-accent bg-accent-soft text-accent-text"
+                        : "border-border bg-bg/50 text-text-muted hover:border-accent/40 hover:text-text"
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") void dispatchTask(); }}
+                  placeholder="Ask Antigravity or dispatch a Code Agent task…"
+                  className="flex-1 rounded-xl border border-border bg-bg/60 px-3 py-2 text-xs text-text placeholder:text-text-muted focus:border-accent focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => void dispatchTask()}
+                  disabled={!draft.trim()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40"
+                >
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                  Send
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -297,18 +368,21 @@ export function AntigravityView({
             <div className="rounded-2xl border border-accent/25 bg-accent-soft p-4">
               <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-accent-text">Quota Accounts</h2>
               <div className="flex flex-wrap gap-2">
-                {accounts.map((acc) => (
-                  <button
-                    key={acc.email}
-                    type="button"
-                    onClick={() => void switchAccount(acc.email)}
-                    className={`rounded-xl border px-3 py-1.5 text-xs transition ${
-                      acc.isActive ? "border-accent bg-accent/25 text-text" : "border-border bg-surface text-text-muted hover:text-text"
-                    }`}
-                  >
-                    {acc.email} · {acc.tierLabel} ({Math.round(acc.effectivePct ?? 0)}%)
-                  </button>
-                ))}
+                {accounts.map((acc) => {
+                  const targetNode = nodes.find((n) => n.activeAccount === acc.email)?.id ?? nodes.find((n) => n.online)?.id ?? nodes[0]?.id;
+                  return (
+                    <button
+                      key={acc.email}
+                      type="button"
+                      onClick={() => void switchAccount(acc.email, targetNode)}
+                      className={`rounded-xl border px-3 py-1.5 text-xs transition ${
+                        acc.isActive ? "border-accent bg-accent/25 text-text" : "border-border bg-surface text-text-muted hover:text-text"
+                      }`}
+                    >
+                      {acc.email} · {acc.tierLabel} ({Math.round(acc.effectivePct ?? 0)}%)
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

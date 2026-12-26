@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowDownToLine,
@@ -72,6 +72,15 @@ export function HandoffPickerModal({
     () => targets.filter((dev) => dev.id !== localDeviceId && (dev.active_app || dev.active_title)),
     [localDeviceId, targets],
   );
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   if (!open || !payload) return null;
 

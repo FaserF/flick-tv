@@ -193,9 +193,8 @@ object WindowsSystemControl {
     private fun setAudioOutput(deviceName: String): JSONObject {
         if (deviceName.isBlank()) return JSONObject().put("ok", false).put("error", "Missing device name")
         if (!isWindows()) return JSONObject().put("ok", false).put("error", "Windows only")
-        val safeName = deviceName.replace("'", "''")
-        val script = "Import-Module AudioDeviceCmdlets -ErrorAction Stop; Get-AudioDevice -List | Where-Object { ${'$'}_.Type -eq 'Playback' -and ${'$'}_.Name -like '*$safeName*' } | Select-Object -First 1 | Set-AudioDevice | Out-Null"
-        val ok = runPowerShellLines(script) != null
+        val script = "Import-Module AudioDeviceCmdlets -ErrorAction Stop; ${'$'}target = ${'$'}env:SHL_AUDIO_DEV; if ([string]::IsNullOrWhiteSpace(${'$'}target)) { exit 2 }; ${'$'}dev = Get-AudioDevice -List | Where-Object { ${'$'}_.Type -eq 'Playback' -and ${'$'}_.Name.IndexOf(${'$'}target, [StringComparison]::OrdinalIgnoreCase) -ge 0 } | Select-Object -First 1; if (-not ${'$'}dev) { exit 3 }; ${'$'}dev | Set-AudioDevice | Out-Null"
+        val ok = runPowerShellLines(script, mapOf("SHL_AUDIO_DEV" to deviceName)) != null
         return JSONObject().put("ok", ok).put("device", deviceName)
     }
 
@@ -210,16 +209,30 @@ object WindowsSystemControl {
         return JSONObject().put("ok", ok).put("action", action)
     }
 
-    private fun runPowerShellLines(script: String): List<String>? = runCatching {
-        val proc = ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script)
+    private fun runPowerShellLines(script: String, envOverrides: Map<String, String> = emptyMap()): List<String>? = runCatching {
+        val pb = ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script)
             .redirectErrorStream(true)
-            .start()
+        if (envOverrides.isNotEmpty()) pb.environment().putAll(envOverrides)
+        val proc = pb.start()
+        val output = StringBuilder()
+        val readerThread = Thread {
+            runCatching {
+                proc.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                    reader.lineSequence().forEach { line ->
+                        synchronized(output) { output.appendLine(line) }
+                    }
+                }
+            }
+        }.apply { isDaemon = true; start() }
         if (!proc.waitFor(5, TimeUnit.SECONDS)) {
             proc.destroyForcibly()
+            readerThread.join(500L)
             return null
         }
+        readerThread.join(1_000L)
         if (proc.exitValue() != 0) return null
-        proc.inputStream.bufferedReader(Charsets.UTF_8).readLines().map { it.trim() }.filter { it.isNotEmpty() }
+        val text = synchronized(output) { output.toString() }
+        text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
     }.getOrNull()
 
     @Structure.FieldOrder("acLineStatus", "batteryFlag", "batteryLifePercent", "systemStatusFlag", "batteryLifeTime", "batteryFullLifeTime")

@@ -57,12 +57,13 @@ export function MediaHubSuiteTabs({
       const detail = (ev as CustomEvent<{ tab?: MediaSuiteTab }>).detail;
       if (detail?.tab) {
         setCollection(null);
-        setTab(detail.tab);
+        setInternalTab(detail.tab);
+        onTabChange?.(detail.tab);
       }
     };
     window.addEventListener("shl:switch-media-tab", onSwitch);
     return () => window.removeEventListener("shl:switch-media-tab", onSwitch);
-  });
+  }, [onTabChange]);
 
   useEffect(() => {
     if (tab !== "vault" && tab !== "streaming") return;
@@ -73,52 +74,38 @@ export function MediaHubSuiteTabs({
 
   return (
     <section
-      style={
-        {
-          backgroundImage:
-            "radial-gradient(ellipse 85% 55% at 12% 8%, rgba(56,189,248,0.11) 0%, transparent 62%), radial-gradient(ellipse 75% 60% at 88% 18%, rgba(139,92,246,0.11) 0%, transparent 64%), linear-gradient(165deg, #070b14 0%, #0b1220 52%, #090e1a 100%)",
-          "--faserf-bg": "#070b14",
-          "--faserf-surface": "#0f172a",
-          "--faserf-surface-2": "#1e293b",
-          "--faserf-border": "rgba(255,255,255,0.12)",
-          "--faserf-glass-surface-1": "rgba(15,23,42,0.78)",
-          "--faserf-glass-surface-2": "rgba(30,41,59,0.78)",
-          "--faserf-glass-surface-3": "rgba(51,65,85,0.88)",
-          "--faserf-glass-border": "rgba(255,255,255,0.14)",
-          "--faserf-text": "#f1f5f9",
-          "--faserf-text-muted": "#94a3b8",
-        } as React.CSSProperties
-      }
-      className="space-y-6 rounded-3xl border border-[var(--faserf-glass-border)] p-4 text-[#f1f5f9] shadow-[0_24px_60px_rgba(0,0,0,0.42)] sm:p-5"
+      className="space-y-6 rounded-3xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-bg)] p-4 text-[var(--faserf-text)] shadow-[var(--faserf-shadow-spatial-card)] sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div
-          role="tablist"
-          aria-label="Super Media Hub sections"
-          className="no-scrollbar flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-1 backdrop-blur-xl"
-        >
-          {TABS.map(([id, label, Icon]) => {
-            const active = tab === id;
-            return (
-              <button
-                key={id}
-                role="tab"
-                aria-selected={active}
-                type="button"
-                onClick={() => {
-                  setCollection(null);
-                  setTab(id);
-                }}
-                className={`flex min-h-[38px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition ${
-                  active
-                    ? "bg-[var(--faserf-accent)] text-white shadow-[0_6px_18px_color-mix(in_oklch,var(--faserf-accent)_35%,transparent)]"
-                    : "text-[var(--faserf-text-muted)] hover:bg-[var(--faserf-glass-surface-2)] hover:text-[var(--faserf-text)]"
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5 shrink-0" /> {label}
-              </button>
-            );
-          })}
+        <div className="flex max-w-full items-center gap-2 overflow-x-auto no-scrollbar">
+          <div
+            role="tablist"
+            aria-label="Super Media Hub sections"
+            className="no-scrollbar flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1)] p-1 backdrop-blur-xl"
+          >
+            {TABS.map(([id, label, Icon]) => {
+              const active = tab === id;
+              return (
+                <button
+                  key={id}
+                  role="tab"
+                  aria-selected={active}
+                  type="button"
+                  onClick={() => {
+                    setCollection(null);
+                    setTab(id);
+                  }}
+                  className={`flex min-h-[38px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition ${
+                    active
+                      ? "bg-[var(--faserf-accent)] text-white shadow-[0_6px_18px_color-mix(in_oklch,var(--faserf-accent)_35%,transparent)]"
+                      : "text-[var(--faserf-text-muted)] hover:bg-[var(--faserf-glass-surface-2)] hover:text-[var(--faserf-text)]"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" /> {label}
+                </button>
+              );
+            })}
+          </div>
           <button
             type="button"
             onClick={() => {

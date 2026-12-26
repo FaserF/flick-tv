@@ -24,6 +24,8 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
   const activeDeckRef = useRef<DeckId>("A");
   const deckMachineRef = useRef(new DualDeckStateMachine());
   const dspRef = useRef(new WebAudioDspGraph());
+  const playReqGenRef = useRef(0);
+  const metaReqGenRef = useRef(0);
 
   const getActiveAudio = () => (activeDeckRef.current === "A" ? deckARef.current : deckBRef.current);
   const getStandbyAudio = () => (activeDeckRef.current === "A" ? deckBRef.current : deckARef.current);
@@ -124,6 +126,7 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
   }, [audioLab.speedRate]);
 
   const loadMetadata = useCallback(async (track: MediaTrack) => {
+    const reqGen = ++metaReqGenRef.current;
     if (track.type === "radio") {
       setLyrics({ synced: [] });
       setMeaning(null);
@@ -135,6 +138,7 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
       fetchSongMeaning(track.title, track.artist),
       fetchTrackInfo(track),
     ]);
+    if (metaReqGenRef.current !== reqGen) return;
     if (lyr.status === "fulfilled") {
       setLyrics(lyr.value);
       setLyricsOffsetMs(lyr.value.offsetMs ?? 0);
@@ -145,6 +149,7 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
 
   const playTrack = useCallback(
     async (track: MediaTrack, newQueue?: MediaTrack[], startSec = 0) => {
+      const reqGen = ++playReqGenRef.current;
       setCurrentTrack(track);
       setLiveFft(null);
       if (newQueue && newQueue.length > 0) {
@@ -172,6 +177,7 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
         let streamUrl = track.stream_url ? proxiedStreamUrl(track.stream_url) : "";
         if (!streamUrl) {
           const resolved = await resolveAudioStream(track);
+          if (playReqGenRef.current !== reqGen) return;
           streamUrl = proxiedStreamUrl(resolved.source?.result?.url ?? "");
         }
 
@@ -185,6 +191,7 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
           targetEl.src = streamUrl;
           if (startSec > 0) targetEl.currentTime = startSec;
           await targetEl.play().catch(() => undefined);
+          if (playReqGenRef.current !== reqGen) return;
 
           if (canCrossfade && curEl) {
             const sm = deckMachineRef.current;
@@ -204,9 +211,9 @@ export function MediaPlayerProvider({ children }: { children: React.ReactNode })
           setIsPlaying(false);
         }
       } catch {
-        setIsPlaying(false);
+        if (playReqGenRef.current === reqGen) setIsPlaying(false);
       } finally {
-        setIsLoading(false);
+        if (playReqGenRef.current === reqGen) setIsLoading(false);
       }
     },
     [audioLab, automixMode, crossfadeSec, loadMetadata],

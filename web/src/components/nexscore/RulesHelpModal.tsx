@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Download, HelpCircle, Upload, Volume2, X } from "lucide-react";
 import { getRulesModalEntries } from "../../lib/nexscore/engines";
@@ -22,6 +22,15 @@ export function RulesHelpModal({
 }) {
   const [importText, setImportText] = useState("");
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 

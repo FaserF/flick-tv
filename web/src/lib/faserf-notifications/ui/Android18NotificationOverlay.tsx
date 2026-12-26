@@ -28,8 +28,16 @@ export function Android18NotificationOverlay({ envelope, onAction, onDismiss, on
     };
   }, []);
 
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && envelope) onDismiss?.(envelope);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [envelope, onDismiss]);
+
   if (!envelope) return null;
-  const accent = envelope.accent_hex || (envelope.triage_tier === 'critical' ? '#EF4444' : envelope.triage_tier === 'urgent' ? '#F97316' : '#38BDF8');
+  const accent = envelope.accent_hex || (envelope.triage_tier === 'critical' ? 'var(--faserf-err)' : envelope.triage_tier === 'urgent' ? 'var(--faserf-warn)' : 'var(--faserf-accent)');
   const isCritical = envelope.escalation?.tier === 'critical_overlay';
   const isNagging = envelope.escalation?.tier === 'nagging';
   const holdMs = envelope.escalation?.hold_to_dismiss_ms ?? 0;
@@ -41,12 +49,14 @@ export function Android18NotificationOverlay({ envelope, onAction, onDismiss, on
       onDismiss?.(envelope);
       return;
     }
+    if (holdTimer.current) window.clearInterval(holdTimer.current);
     const started = Date.now();
     holdTimer.current = window.setInterval(() => {
       const pct = Math.min(100, Math.round(((Date.now() - started) / holdMs) * 100));
       setHoldPct(pct);
       if (pct >= 100) {
         if (holdTimer.current) window.clearInterval(holdTimer.current);
+        holdTimer.current = null;
         onDismiss?.(envelope);
       }
     }, 40);
@@ -66,9 +76,9 @@ export function Android18NotificationOverlay({ envelope, onAction, onDismiss, on
           position: 'fixed', top: 16, right: 16, zIndex: 9999,
           display: 'inline-flex', alignItems: 'center', gap: 8,
           padding: '8px 16px', borderRadius: 999,
-          background: 'rgba(11, 18, 32, 0.9)', backdropFilter: 'blur(16px)',
-          border: `1px solid ${accent}88`, color: '#F1F5F9', fontSize: 13,
-          boxShadow: '0 8px 30px rgba(0,0,0,0.45)',
+          background: 'color-mix(in oklch, var(--faserf-surface) 92%, transparent)',
+          border: `1px solid color-mix(in oklch, ${accent} 55%, transparent)`, color: 'var(--faserf-text)', fontSize: 13,
+          boxShadow: 'var(--faserf-shadow-spatial-card)',
         }}
       >
         {envelope.badge ? <span style={{ color: accent, fontWeight: 700, fontSize: 11 }}>{envelope.badge}</span> : null}
@@ -81,12 +91,13 @@ export function Android18NotificationOverlay({ envelope, onAction, onDismiss, on
   const card = (
     <div
       role={isCritical ? 'alertdialog' : 'status'}
+      aria-modal={isCritical ? 'true' : undefined}
       style={{
         width: isCritical ? 'min(440px, 92vw)' : 'min(380px, 92vw)',
         borderRadius: 24, padding: 18,
-        background: 'rgba(11, 18, 32, 0.94)', backdropFilter: 'blur(22px)',
-        border: `1.5px solid ${accent}${isNagging || isCritical ? 'EE' : '88'}`,
-        color: '#F1F5F9', boxShadow: '0 16px 48px rgba(0,0,0,0.55)',
+        background: 'color-mix(in oklch, var(--faserf-surface) 95%, transparent)',
+        border: `1.5px solid color-mix(in oklch, ${accent} ${isNagging || isCritical ? '92%' : '55%'}, transparent)`,
+        color: 'var(--faserf-text)', boxShadow: 'var(--faserf-shadow-spatial-hero)',
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
@@ -94,32 +105,33 @@ export function Android18NotificationOverlay({ envelope, onAction, onDismiss, on
           {(envelope.source ?? 'native').toUpperCase()}{envelope.badge ? ` · ${envelope.badge}` : ''}
         </span>
         {!isCritical && (
-          <button type="button" onClick={() => onDismiss?.(envelope)} style={{ background: 'transparent', border: 'none', color: '#94A3B8', cursor: 'pointer', fontSize: 16 }} aria-label="Dismiss">×</button>
+          <button type="button" onClick={() => onDismiss?.(envelope)} style={{ background: 'transparent', border: 'none', color: 'var(--faserf-text-muted)', cursor: 'pointer', fontSize: 16 }} aria-label="Dismiss">×</button>
         )}
       </div>
       {envelope.title ? <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>{envelope.title}</div> : null}
-      <div style={{ fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.45 }}>{envelope.message}</div>
+      <div style={{ fontSize: 13.5, color: 'var(--faserf-text-muted)', lineHeight: 1.45 }}>{envelope.message}</div>
       {envelope.media_url ? (
-        <img src={envelope.media_url} alt="" style={{ width: '100%', maxHeight: 180, objectFit: 'cover', borderRadius: 14, marginTop: 10 }} />
+        <img src={envelope.media_url} alt="" style={{ width: '100%', aspectRatio: '16 / 9', maxHeight: 180, objectFit: 'cover', borderRadius: 14, marginTop: 10 }} />
       ) : null}
       {progress !== null ? (
-        <div style={{ height: 6, borderRadius: 999, background: 'rgba(255,255,255,0.12)', marginTop: 10, overflow: 'hidden' }}>
+        <div style={{ height: 6, borderRadius: 999, background: 'var(--faserf-surface-3)', marginTop: 10, overflow: 'hidden' }}>
           <div style={{ width: `${Math.min(100, Math.max(0, progress))}%`, height: '100%', background: accent, borderRadius: 999 }} />
         </div>
       ) : null}
       {hasInlineReply ? (
         <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
           <input
+            aria-label="Reply"
             value={replyText}
             onChange={(e) => setReplyText(e.target.value)}
             placeholder="Reply…"
-            style={{ flex: 1, borderRadius: 12, padding: '6px 10px', background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.16)', color: '#F1F5F9', fontSize: 13 }}
+            style={{ flex: 1, borderRadius: 12, padding: '6px 10px', background: 'var(--faserf-surface-2)', border: '1px solid var(--faserf-border-strong)', color: 'var(--faserf-text)', fontSize: 13 }}
           />
           <button
             type="button"
             disabled={!replyText.trim()}
             onClick={() => { onReply?.(envelope, replyText.trim()); setReplyText(''); }}
-            style={{ borderRadius: 12, padding: '6px 12px', background: accent, color: '#0B1220', fontWeight: 700, border: 'none', cursor: 'pointer' }}
+            style={{ borderRadius: 12, padding: '6px 12px', background: accent, color: 'var(--faserf-on-accent)', fontWeight: 700, border: 'none', cursor: 'pointer' }}
           >Send</button>
         </div>
       ) : null}
@@ -131,8 +143,8 @@ export function Android18NotificationOverlay({ envelope, onAction, onDismiss, on
             onClick={() => onAction?.(envelope, act)}
             style={{
               flex: 1, padding: '8px 12px', borderRadius: 14, fontWeight: 600, fontSize: 13, cursor: 'pointer',
-              background: act.destructive ? '#EF444433' : `${accent}2A`,
-              border: `1px solid ${act.destructive ? '#EF4444' : accent}`, color: '#F1F5F9',
+              background: act.destructive ? 'var(--faserf-err-soft)' : `color-mix(in oklch, ${accent} 18%, transparent)`,
+              border: `1px solid ${act.destructive ? 'var(--faserf-err)' : accent}`, color: 'var(--faserf-text)',
             }}
           >{act.label}</button>
         ))}
@@ -142,10 +154,23 @@ export function Android18NotificationOverlay({ envelope, onAction, onDismiss, on
             onPointerDown={startHold}
             onPointerUp={stopHold}
             onPointerLeave={stopHold}
+            onPointerCancel={stopHold}
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
+                e.preventDefault();
+                startHold();
+              } else if (e.key === 'Escape') {
+                stopHold();
+                onDismiss?.(envelope);
+              }
+            }}
+            onKeyUp={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') stopHold();
+            }}
             style={{
               flex: 1, padding: '8px 12px', borderRadius: 14, fontWeight: 700, fontSize: 13, cursor: 'pointer',
-              background: `linear-gradient(90deg, ${accent} ${holdPct}%, rgba(255,255,255,0.08) ${holdPct}%)`,
-              border: `1px solid ${accent}`, color: '#F1F5F9',
+              background: `linear-gradient(90deg, ${accent} ${holdPct}%, var(--faserf-surface-2) ${holdPct}%)`,
+              border: `1px solid ${accent}`, color: 'var(--faserf-text)',
             }}
           >{holdMs > 0 ? `Hold (${Math.ceil(holdMs / 1000)}s)` : 'Dismiss'}</button>
         ) : null}
@@ -155,7 +180,7 @@ export function Android18NotificationOverlay({ envelope, onAction, onDismiss, on
 
   if (isCritical) {
     return (
-      <div style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(2, 6, 23, 0.78)', backdropFilter: 'blur(10px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'var(--faserf-overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         {card}
       </div>
     );

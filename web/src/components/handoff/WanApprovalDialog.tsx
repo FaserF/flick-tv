@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { ShieldAlert, Check, X } from "lucide-react";
 import { useI18n } from "../../i18n";
@@ -13,6 +14,14 @@ export function WanApprovalDialog({
   onReject: () => void;
 }) {
   const { t } = useI18n();
+  useEffect(() => {
+    if (!request) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") onReject();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [request, onReject]);
   if (!request || typeof document === "undefined") return null;
 
   return createPortal(

@@ -26,11 +26,18 @@ if ($Target -eq "android" -or $Target -eq "all") { $flows += "e2e/flows/android"
 
 $mockProc = $null
 try {
+    $haPort = if ($env:FASERF_E2E_HA_PORT) { $env:FASERF_E2E_HA_PORT } else { "18123" }
+    $jellyfinPort = if ($env:FASERF_E2E_JELLYFIN_PORT) { $env:FASERF_E2E_JELLYFIN_PORT } else { "18096" }
+    $hubPort = if ($env:FASERF_E2E_HUB_PORT) { $env:FASERF_E2E_HUB_PORT } else { "18198" }
+
     if ($Profile -eq "mock") {
         $readyFile = Join-Path $OutDir "mock_endpoints.json"
         if (Test-Path $readyFile) { Remove-Item $readyFile -Force }
         $mockProc = Start-Process -FilePath "python" -ArgumentList @(
             "-m", "e2e.fixtures.mock_servers.run_mocks",
+            "--ha-port", $haPort,
+            "--jellyfin-port", $jellyfinPort,
+            "--hub-port", $hubPort,
             "--ready-file", $readyFile
         ) -PassThru -NoNewWindow
         $deadline = (Get-Date).AddSeconds(15)
@@ -54,10 +61,10 @@ try {
     if ($Profile -eq "docker") {
         docker compose -f e2e/fixtures/docker-compose.yml up -d --wait
         $env:FASERF_E2E_PROFILE = "docker"
-        $env:FASERF_E2E_HA_URL = "http://127.0.0.1:18123"
-        $env:FASERF_E2E_HA_OIDC_ISSUER = "http://127.0.0.1:18123/oidc"
-        $env:FASERF_E2E_JELLYFIN_URL = "http://127.0.0.1:18096"
-        $env:FASERF_E2E_HUB_URL = "http://127.0.0.1:18198"
+        $env:FASERF_E2E_HA_URL = "http://127.0.0.1:$haPort"
+        $env:FASERF_E2E_HA_OIDC_ISSUER = "http://127.0.0.1:$haPort/oidc"
+        $env:FASERF_E2E_JELLYFIN_URL = "http://127.0.0.1:$jellyfinPort"
+        $env:FASERF_E2E_HUB_URL = "http://127.0.0.1:$hubPort"
         $env:FASERF_E2E_SKIP_SPOTIFY = "true"
         & faserf-ctl run @flows --target $Target --out $OutDir --junit (Join-Path $OutDir "junit-$Target.xml")
         exit $LASTEXITCODE

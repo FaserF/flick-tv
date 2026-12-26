@@ -27,6 +27,7 @@ internal class CompanionWsRouter(
     listenPort: Int,
     private val upstreamPort: Int,
     private val authorizeToken: (String) -> Boolean,
+    private val approvalTokenVerifier: (String) -> Boolean = { false },
     private val bridgeProvider: () -> RemoteCompanionBridge?,
     private val framePushProvider: (() -> ByteArray?)?,
 ) : Closeable {
@@ -98,7 +99,9 @@ internal class CompanionWsRouter(
             return
         }
         val caller = headers["x-remote-caller"]?.takeIf { it.isNotBlank() } ?: "ws-remote"
-        val telegramApproved = queryParam(query, "approved") == "1"
+        val approvalToken = headers["x-approval-token"]?.trim().orEmpty()
+            .ifEmpty { queryParam(query, "approval_token") }
+        val telegramApproved = approvalToken.isNotEmpty() && approvalTokenVerifier(approvalToken)
         bridge.handleWsUpgrade(
             socket = client,
             headers = headers,

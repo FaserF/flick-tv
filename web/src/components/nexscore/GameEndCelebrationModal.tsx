@@ -68,6 +68,15 @@ export function GameEndCelebrationModal({
     return () => window.clearTimeout(t);
   }, [award, targetPct, reduced, leveledUp]);
 
+  useEffect(() => {
+    if (!award || award.skipped) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [award, onClose]);
+
   if (!award || award.skipped) return null;
 
   const flavor = getRankFlavor(award.level_after);

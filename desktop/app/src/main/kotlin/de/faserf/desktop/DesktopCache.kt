@@ -56,12 +56,15 @@ object DesktopCache {
         osName: String = System.getProperty("os.name"),
         env: (String) -> String? = System::getenv,
         home: String = System.getProperty("user.home"),
-    ): File = cacheDirectory(osName, env, home).resolve("artwork").toFile()
+    ): File = createPrivateDirectories(cacheDirectory(osName, env, home).resolve("artwork"), osName).toFile()
 
     /** Creates [directory] restricted to the current user on POSIX platforms. */
-    fun createPrivateDirectories(directory: Path): Path {
+    fun createPrivateDirectories(
+        directory: Path,
+        osName: String = System.getProperty("os.name"),
+    ): Path {
         Files.createDirectories(directory)
-        if (!System.getProperty("os.name").startsWith("Windows")) {
+        if (!osName.startsWith("Windows")) {
             try {
                 Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("rwx------"))
             } catch (_: UnsupportedOperationException) {

@@ -13,7 +13,10 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import javax.jmdns.JmDNS
 import javax.jmdns.ServiceInfo
 
@@ -50,6 +53,8 @@ class DesktopCompanionServer(
     private val onAmbilightStatus: () -> JSONObject = { JSONObject().put("ok", true) },
     private val onAmbilightConfig: (JSONObject) -> JSONObject = { JSONObject().put("ok", true) },
     private val telegramApprovalRequiredProvider: () -> Boolean = { true },
+    private val approvalTokenVerifier: (String) -> Boolean = { false },
+    private val interactiveApprovalProvider: (String, JSONObject) -> Boolean = { _, _ -> false },
     private val onPermissionsQuery: () -> JSONObject = {
         de.faserf.desktop.windows.LauncherWindowsSupport.inspectPermissions().toJson()
     },
@@ -77,9 +82,12 @@ class DesktopCompanionServer(
     private val random = SecureRandom()
     private val tokens = ConcurrentHashMap.newKeySet<String>()
     private var server: HttpServer? = null
+    private var serverExecutor: ExecutorService? = null
     private var wsRouter: CompanionWsRouter? = null
     private var jmdns: JmDNS? = null
     @Volatile private var activePin: String = rotatePin()
+    private val failedPinAttempts = AtomicInteger(0)
+    private val pinLockoutUntilMs = AtomicLong(0L)
     @Volatile var nativeHaConnected: Boolean = false
     @Volatile var boundPort: Int = port
         private set
@@ -87,19 +95,37 @@ class DesktopCompanionServer(
     fun rotatePin(): String {
         val code = (100000 + random.nextInt(900000)).toString()
         activePin = code
+        failedPinAttempts.set(0)
         return code
+    }
+
+    private fun isApprovalVerified(ex: HttpExchange, body: JSONObject, action: String): Boolean {
+        val headerTok = ex.requestHeaders.getFirst("X-Approval-Token").orEmpty().trim()
+        val bodyTok = body.optString("approval_token").trim()
+        val queryTok = ex.requestURI.rawQuery.orEmpty()
+            .split('&')
+            .firstOrNull { it.startsWith("approval_token=") }
+            ?.substringAfter('=')
+            ?.let { java.net.URLDecoder.decode(it, Charsets.UTF_8) }
+            .orEmpty()
+            .trim()
+        val token = headerTok.ifEmpty { bodyTok.ifEmpty { queryTok } }
+        if (token.isNotEmpty() && approvalTokenVerifier(token)) return true
+        return interactiveApprovalProvider(action, body)
     }
 
     fun start() {
         if (server != null) return
         val srv = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
-        srv.executor = Executors.newCachedThreadPool()
+        val exec = Executors.newCachedThreadPool()
+        srv.executor = exec
         srv.createContext("/") { ex -> handle(ex) }
         srv.start()
         val router = CompanionWsRouter(
             listenPort = port,
             upstreamPort = srv.address.port,
             authorizeToken = ::isTokenAuthorized,
+            approvalTokenVerifier = approvalTokenVerifier,
             bridgeProvider = remoteBridgeProvider,
             framePushProvider = framePushProvider,
         )
@@ -107,10 +133,12 @@ class DesktopCompanionServer(
             router.start()
         } catch (err: Exception) {
             srv.stop(0)
+            exec.shutdownNow()
             router.close()
             throw err
         }
         server = srv
+        serverExecutor = exec
         wsRouter = router
         boundPort = router.boundPort
         registerMdns()
@@ -124,6 +152,8 @@ class DesktopCompanionServer(
         wsRouter = null
         server?.stop(0)
         server = null
+        serverExecutor?.shutdownNow()
+        serverExecutor = null
     }
 
     private fun registerMdns() {
@@ -220,12 +250,27 @@ class DesktopCompanionServer(
             return
         }
         if (method == "POST" && path == "/api/v1/pair") {
-            val body = readJson(ex)
-            val pin = body.optString("pin").trim()
-            if (pin != activePin) {
-                sendJson(ex, 401, JSONObject().put("ok", false).put("error", "Invalid PIN"))
+            val now = System.currentTimeMillis()
+            val lockUntil = pinLockoutUntilMs.get()
+            if (now < lockUntil) {
+                sendJson(ex, 429, JSONObject().put("ok", false).put("error", "PIN locked; retry later"))
                 return
             }
+            val body = readJson(ex)
+            val pin = body.optString("pin").trim()
+            if (!CompanionWsRouter.constantTimeEquals(activePin, pin)) {
+                val attempts = failedPinAttempts.incrementAndGet()
+                if (attempts >= MAX_PIN_ATTEMPTS) {
+                    pinLockoutUntilMs.set(now + PIN_LOCKOUT_MS)
+                    rotatePin()
+                    sendJson(ex, 429, JSONObject().put("ok", false).put("error", "Too many invalid PIN attempts; PIN rotated"))
+                } else {
+                    sendJson(ex, 401, JSONObject().put("ok", false).put("error", "Invalid PIN"))
+                }
+                return
+            }
+            failedPinAttempts.set(0)
+            pinLockoutUntilMs.set(0L)
             val buf = ByteArray(32)
             random.nextBytes(buf)
             val token = buf.joinToString("") { "%02x".format(it) }
@@ -273,7 +318,7 @@ class DesktopCompanionServer(
                 }
                 val action = path.removePrefix("/api/v1/system/").trim('/')
                 val body = readJson(ex)
-                if (telegramApprovalRequiredProvider() && !body.optBoolean("telegram_approved", false)) {
+                if (telegramApprovalRequiredProvider() && !isApprovalVerified(ex, body, "system:$action")) {
                     sendJson(
                         ex,
                         403,
@@ -354,8 +399,7 @@ class DesktopCompanionServer(
                     bridge.handleHttpExchange(BufferedBodyHttpExchange(ex, rawBytes))
                     return
                 }
-                val approved = body.optBoolean("telegram_approved", false)
-                if (!approved) {
+                if (telegramApprovalRequiredProvider() && !isApprovalVerified(ex, body, "remote_input")) {
                     sendJson(ex, 403, JSONObject().put("ok", false).put("blocked", true).put("status", "TELEGRAM_APPROVAL_REQUIRED"))
                     return
                 }
@@ -366,8 +410,7 @@ class DesktopCompanionServer(
                 sendJson(ex, if (ok) 200 else 400, JSONObject().put("ok", ok))
             }
             method == "GET" && path == "/api/v1/remote/frame" -> {
-                val approved = ex.requestURI.query.orEmpty().contains("approved=1")
-                if (!approved) {
+                if (telegramApprovalRequiredProvider() && !isApprovalVerified(ex, JSONObject(), "remote_frame")) {
                     sendJson(ex, 403, JSONObject().put("ok", false).put("blocked", true).put("status", "TELEGRAM_APPROVAL_REQUIRED"))
                     return
                 }
@@ -412,5 +455,7 @@ class DesktopCompanionServer(
         const val DEFAULT_PORT = 8765
         const val DEVICE_CLASS = "windows_desktop"
         private const val TAG = "DesktopCompanionServer"
+        private const val MAX_PIN_ATTEMPTS = 5
+        private const val PIN_LOCKOUT_MS = 60_000L
     }
 }

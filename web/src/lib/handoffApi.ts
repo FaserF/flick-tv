@@ -1,4 +1,4 @@
-import { apiJson, apiUrl, isPreviewMode } from "./api";
+import { apiFetch, apiJson, isPreviewMode } from "./api";
 import {
   normalizeClipboardEntry,
   normalizeHandoffTarget,
@@ -149,10 +149,9 @@ export async function uploadHandoffFile(file: File): Promise<FileUploadResponse>
   const body = new FormData();
   body.append("file", file);
   try {
-    const resp = await fetch(apiUrl("/api/v1/handoff/file"), {
+    const resp = await apiFetch("/api/v1/handoff/file", {
       method: "POST",
       body,
-      credentials: "same-origin",
     });
     if (!resp.ok) return { ok: false };
     const data = (await resp.json()) as FileUploadResponse;
@@ -239,9 +238,8 @@ export async function pushClipboardEntry(entry: {
   is_sensitive?: boolean;
 }): Promise<{ ok: boolean; entry?: ClipboardEntry; blocked?: boolean; reason?: string }> {
   try {
-    const resp = await fetch(apiUrl("/api/v1/handoff/clipboard"), {
+    const resp = await apiFetch("/api/v1/handoff/clipboard", {
       method: "POST",
-      credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...entry, content: entry.text }),
     });

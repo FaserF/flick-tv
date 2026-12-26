@@ -1,4 +1,4 @@
-import { apiJson, apiUrl } from "./api";
+import { apiFetch, apiJson, apiUrl } from "./api";
 import type { ChatMessageDTO, ChatThreadDTO, ThreadActionResponse } from "./chatTypes";
 
 export async function fetchChatThreads(): Promise<ChatThreadDTO[]> {
@@ -34,9 +34,8 @@ export async function sendThreadMessage(
   onDraft?: (draftText: string) => void,
 ): Promise<ChatMessageDTO | null> {
   const url = apiUrl(`/api/v1/chats/threads/${encodeURIComponent(threadId)}/messages?stream=true`);
-  const resp = await fetch(url, {
+  const resp = await apiFetch(url, {
     method: "POST",
-    credentials: "same-origin",
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
     body: JSON.stringify({ message, stream: true }),
   });

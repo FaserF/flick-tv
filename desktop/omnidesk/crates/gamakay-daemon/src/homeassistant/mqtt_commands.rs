@@ -1,0 +1,369 @@
+use super::*;
+
+pub(super) async fn handle_mqtt_command(
+    ctx: &ApiContext,
+    client: &AsyncClient,
+    base: &str,
+    topic: &str,
+    payload: &str,
+) {
+    let suffix = topic.strip_prefix(base).unwrap_or("");
+    match suffix {
+        "/owner/set" => {
+            if let Some(mode) = LightingOwnerMode::from_name(payload) {
+                if let Ok(mut g) = ctx.state.write() {
+                    g.requested_mode = mode;
+                }
+                publish_full_mqtt_state(ctx, client, base).await;
+            }
+        }
+        "/profile/set" => {
+            if let Some(num_ch) = payload.chars().last()
+                && let Some(d) = num_ch.to_digit(10)
+                && (1..=4).contains(&d)
+            {
+                if let Ok(mut g) = ctx.state.write() {
+                    g.active_profile = (d - 1) as u8;
+                }
+                let _ = ctx.cmd_tx.send(HardwareCommand::SetProfile((d - 1) as u8));
+                let _ = client
+                    .publish(
+                        format!("{base}/profile/state"),
+                        QoS::AtLeastOnce,
+                        true,
+                        payload,
+                    )
+                    .await;
+            }
+        }
+        "/polling/set" => {
+            if let Some(hz_str) = payload.split_whitespace().next()
+                && let Ok(hz) = hz_str.parse::<u16>()
+                && let Some(rate) = PollingRate::from_hz(hz)
+            {
+                if let Ok(mut g) = ctx.state.write() {
+                    g.polling_hz = rate.as_hz();
+                }
+                let _ = ctx.cmd_tx.send(HardwareCommand::SetPollingRate(rate));
+                let _ = client
+                    .publish(
+                        format!("{base}/polling/state"),
+                        QoS::AtLeastOnce,
+                        true,
+                        payload,
+                    )
+                    .await;
+            }
+        }
+        "/main_rgb/set" => {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(payload) {
+                let state_on = v.get("state").and_then(|s| s.as_str()) != Some("OFF");
+                if !state_on {
+                    let off_cfg = LightSetting {
+                        effect: MainLightEffect::Off,
+                        ..LightSetting::default()
+                    };
+                    if let Ok(mut g) = ctx.state.write() {
+                        g.requested_mode = LightingOwnerMode::Hardware;
+                        g.main_light = off_cfg;
+                    }
+                    let _ = ctx.cmd_tx.send(HardwareCommand::ClearRamFrame);
+                    let _ = ctx.cmd_tx.send(HardwareCommand::SetMainLight(off_cfg));
+                    publish_full_mqtt_state(ctx, client, base).await;
+                    return;
+                }
+                if let Some(eff) = v.get("effect").and_then(|e| e.as_str())
+                    && let Some(host_mode) = LightingOwnerMode::from_name(eff)
+                    && host_mode != LightingOwnerMode::Hardware
+                {
+                    if let Ok(mut g) = ctx.state.write() {
+                        g.requested_mode = host_mode;
+                    }
+                    publish_full_mqtt_state(ctx, client, base).await;
+                    return;
+                }
+                let prev = ctx.state.read().expect("state lock").main_light;
+                let r = v
+                    .pointer("/color/r")
+                    .and_then(|x| x.as_u64())
+                    .map(|x| x as u8)
+                    .unwrap_or(prev.color.r);
+                let g_c = v
+                    .pointer("/color/g")
+                    .and_then(|x| x.as_u64())
+                    .map(|x| x as u8)
+                    .unwrap_or(prev.color.g);
+                let b = v
+                    .pointer("/color/b")
+                    .and_then(|x| x.as_u64())
+                    .map(|x| x as u8)
+                    .unwrap_or(prev.color.b);
+                let bri_step = v
+                    .get("brightness")
+                    .and_then(|x| x.as_u64())
+                    .map(|x| ((x * 4 + 127) / 255) as u8)
+                    .unwrap_or(prev.brightness.max(1));
+                let is_rainbow = v
+                    .get("effect")
+                    .and_then(|e| e.as_str())
+                    .map(|e| e.starts_with("rainbow_"))
+                    .unwrap_or(prev.dazzle);
+                let eff = v
+                    .get("effect")
+                    .and_then(|e| e.as_str())
+                    .map(|e| e.strip_prefix("rainbow_").unwrap_or(e))
+                    .and_then(MainLightEffect::from_name)
+                    .unwrap_or(
+                        if prev.effect == MainLightEffect::Off
+                            || prev.effect == MainLightEffect::ScreenColor
+                        {
+                            MainLightEffect::AlwaysOn
+                        } else {
+                            prev.effect
+                        },
+                    );
+
+                let next_cfg = LightSetting {
+                    effect: eff,
+                    speed: prev.speed,
+                    brightness: bri_step.min(4),
+                    option: 0,
+                    dazzle: is_rainbow,
+                    color: Rgb::new(r, g_c, b),
+                };
+                if let Ok(mut g) = ctx.state.write() {
+                    g.requested_mode = LightingOwnerMode::Hardware;
+                    g.main_light = next_cfg;
+                }
+                let _ = ctx.cmd_tx.send(HardwareCommand::ClearRamFrame);
+                let _ = ctx.cmd_tx.send(HardwareCommand::SetMainLight(next_cfg));
+                publish_full_mqtt_state(ctx, client, base).await;
+            }
+        }
+        "/side_bar/set" => {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(payload) {
+                let prev = ctx.state.read().expect("state lock").side_light;
+                let state_on = v.get("state").and_then(|s| s.as_str()) != Some("OFF");
+                let r = v
+                    .pointer("/color/r")
+                    .and_then(|x| x.as_u64())
+                    .map(|x| x as u8)
+                    .unwrap_or(prev.color.r);
+                let g_c = v
+                    .pointer("/color/g")
+                    .and_then(|x| x.as_u64())
+                    .map(|x| x as u8)
+                    .unwrap_or(prev.color.g);
+                let b = v
+                    .pointer("/color/b")
+                    .and_then(|x| x.as_u64())
+                    .map(|x| x as u8)
+                    .unwrap_or(prev.color.b);
+                let bri_step = v
+                    .get("brightness")
+                    .and_then(|x| x.as_u64())
+                    .map(|x| ((x * 4 + 127) / 255) as u8)
+                    .unwrap_or(prev.brightness.max(1));
+                let eff = if !state_on {
+                    SideLightEffect::Off
+                } else {
+                    v.get("effect")
+                        .and_then(|e| e.as_str())
+                        .and_then(SideLightEffect::from_name)
+                        .unwrap_or(if prev.effect == SideLightEffect::Off {
+                            SideLightEffect::AlwaysOn
+                        } else {
+                            prev.effect
+                        })
+                };
+                let next_cfg = SideLightSetting {
+                    effect: eff,
+                    speed: prev.speed,
+                    brightness: bri_step.min(4),
+                    option: 0,
+                    dazzle: false,
+                    color: Rgb::new(r, g_c, b),
+                };
+                if let Ok(mut g) = ctx.state.write() {
+                    g.side_light = next_cfg;
+                }
+                let _ = ctx.cmd_tx.send(HardwareCommand::SetSideLight(next_cfg));
+                publish_full_mqtt_state(ctx, client, base).await;
+            }
+        }
+        "/alert_overlay/set" => {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(payload) {
+                let state_on = v.get("state").and_then(|s| s.as_str()) != Some("OFF");
+                let eff_str = v.get("effect").and_then(|e| e.as_str()).unwrap_or("pulse");
+                let effect = if !state_on {
+                    HaOverlayEffect::Clear
+                } else {
+                    match eff_str {
+                        "blink" => HaOverlayEffect::Blink,
+                        "solid" => HaOverlayEffect::Solid,
+                        _ => HaOverlayEffect::Pulse,
+                    }
+                };
+                let r = v
+                    .pointer("/color/r")
+                    .and_then(|x| x.as_u64())
+                    .unwrap_or(255) as u8;
+                let g_c = v.pointer("/color/g").and_then(|x| x.as_u64()).unwrap_or(30) as u8;
+                let b = v.pointer("/color/b").and_then(|x| x.as_u64()).unwrap_or(0) as u8;
+                let ov = HaZoneOverlay::from_slots(
+                    0,
+                    effect,
+                    Rgb::new(r, g_c, b),
+                    0,
+                    &[0, 6, 12, 18, 24],
+                );
+                if let Ok(mut g) = ctx.state.write() {
+                    g.upsert_overlay(ov);
+                }
+                let bri = v.get("brightness").and_then(|x| x.as_u64()).unwrap_or(255) as u8;
+                let echo = json!({
+                    "state": if state_on { "ON" } else { "OFF" },
+                    "color_mode": "rgb",
+                    "brightness": bri,
+                    "color": { "r": r, "g": g_c, "b": b },
+                    "effect": eff_str,
+                });
+                let _ = client
+                    .publish(
+                        format!("{base}/alert_overlay/state"),
+                        QoS::AtLeastOnce,
+                        true,
+                        echo.to_string(),
+                    )
+                    .await;
+            }
+        }
+        "/main_speed/set" => {
+            if let Ok(val) = payload.parse::<u8>() {
+                let speed_step = 5u8.saturating_sub(val).min(4);
+                let mut prev = ctx.state.read().expect("state lock").main_light;
+                prev.speed = speed_step;
+                if let Ok(mut g) = ctx.state.write() {
+                    g.requested_mode = LightingOwnerMode::Hardware;
+                    g.main_light = prev;
+                }
+                let _ = ctx.cmd_tx.send(HardwareCommand::ClearRamFrame);
+                let _ = ctx.cmd_tx.send(HardwareCommand::SetMainLight(prev));
+                let _ = client
+                    .publish(
+                        format!("{base}/main_speed/state"),
+                        QoS::AtLeastOnce,
+                        true,
+                        val.to_string(),
+                    )
+                    .await;
+            }
+        }
+        "/side_speed/set" => {
+            if let Ok(val) = payload.parse::<u8>() {
+                let speed_step = 5u8.saturating_sub(val).min(4);
+                let mut prev = ctx.state.read().expect("state lock").side_light;
+                prev.speed = speed_step;
+                if let Ok(mut g) = ctx.state.write() {
+                    g.side_light = prev;
+                }
+                let _ = ctx.cmd_tx.send(HardwareCommand::SetSideLight(prev));
+                let _ = client
+                    .publish(
+                        format!("{base}/side_speed/state"),
+                        QoS::AtLeastOnce,
+                        true,
+                        val.to_string(),
+                    )
+                    .await;
+            }
+        }
+        "/tft_date_format/set" => {
+            let fmt = payload.trim().to_string();
+            if let Ok(mut g) = ctx.state.write() {
+                g.tft_date_format = fmt.clone();
+            }
+            let _ = client
+                .publish(
+                    format!("{base}/tft_date_format/state"),
+                    QoS::AtLeastOnce,
+                    true,
+                    fmt.clone(),
+                )
+                .await;
+
+            let date_code = match fmt.as_str() {
+                "YYYY-MM-DD" => 0,
+                "MM/DD/YYYY" => 1,
+                "DD.MM.YY" => 2,
+                "DD.MM.YYYY" => 3,
+                _ => 2,
+            };
+            let mut ts = crate::lighting_bridge::now_rtc_timestamp();
+            ts.date_format = date_code;
+            let _ = ctx.cmd_tx.send(HardwareCommand::SyncClock(ts));
+            info!(
+                "Updated TFT date format to {} and synchronized RTC clock",
+                fmt
+            );
+        }
+        "/sync_clock/set" => {
+            let fmt = ctx
+                .state
+                .read()
+                .map(|g| g.tft_date_format.clone())
+                .unwrap_or_else(|_| String::from("DD.MM.YY"));
+            let date_code = match fmt.as_str() {
+                "YYYY-MM-DD" => 0,
+                "MM/DD/YYYY" => 1,
+                "DD.MM.YY" => 2,
+                "DD.MM.YYYY" => 3,
+                _ => 2,
+            };
+            let mut ts = crate::lighting_bridge::now_rtc_timestamp();
+            ts.date_format = date_code;
+            let _ = ctx.cmd_tx.send(HardwareCommand::SyncClock(ts));
+            info!(
+                "Synchronized TFT RTC clock with host OS timestamp ({})",
+                fmt
+            );
+        }
+        "/screen_power/set" => {
+            let on = payload == "ON" || payload == "true";
+            let _ = ctx.cmd_tx.send(HardwareCommand::SetScreenPower(on));
+            let _ = client
+                .publish(
+                    format!("{base}/screen_power/state"),
+                    QoS::AtLeastOnce,
+                    true,
+                    if on { "ON" } else { "OFF" },
+                )
+                .await;
+        }
+        "/screen_card_title/set" => {
+            let val = payload.to_string();
+            let card = ScreenCard {
+                title: val.clone(),
+                value: String::from("HA Push"),
+                subtitle: String::from("Home Assistant"),
+                footer: String::from("gaming-pc"),
+                accent_color: Rgb::new(0, 190, 255),
+                ..ScreenCard::default()
+            };
+            let _ = ctx.cmd_tx.send(HardwareCommand::UploadScreenCard {
+                card,
+                slot: 0,
+                orientation: ScreenOrientation::Normal,
+            });
+            let _ = client
+                .publish(
+                    format!("{base}/screen_card_title/state"),
+                    QoS::AtLeastOnce,
+                    true,
+                    val,
+                )
+                .await;
+        }
+        _ => handle_mqtt_command_ext(ctx, client, base, suffix, payload).await,
+    }
+}

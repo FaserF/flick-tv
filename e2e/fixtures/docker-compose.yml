@@ -10,9 +10,9 @@ services:
       - e2e_media:/media
 
   jellyfin:
-    image: jellyfin/jellyfin:latest
+    image: jellyfin/jellyfin:10.10.7
     ports:
-      - "${FASERF_E2E_JELLYFIN_PORT:-18096}:8096"
+      - "127.0.0.1:${FASERF_E2E_JELLYFIN_PORT:-18096}:8096"
     environment:
       JELLYFIN_PublishedServerUrl: "http://127.0.0.1:${FASERF_E2E_JELLYFIN_PORT:-18096}"
     volumes:
@@ -35,7 +35,7 @@ services:
       sh -c "pip install --no-cache-dir aiohttp cryptography &&
       python -m e2e.fixtures.mock_servers.ha_oidc_server --host 0.0.0.0 --port 8123"
     ports:
-      - "${FASERF_E2E_HA_PORT:-18123}:8123"
+      - "127.0.0.1:${FASERF_E2E_HA_PORT:-18123}:8123"
     volumes:
       - ../../:/workspace:ro
     healthcheck:
@@ -49,7 +49,7 @@ services:
       context: ../..
       dockerfile: Dockerfile
     ports:
-      - "${FASERF_E2E_HUB_PORT:-18198}:8198"
+      - "127.0.0.1:${FASERF_E2E_HUB_PORT:-18198}:8198"
     environment:
       HUB_HOST: "0.0.0.0"
       HUB_PORT: "8198"

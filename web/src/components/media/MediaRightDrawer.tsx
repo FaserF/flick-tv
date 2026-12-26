@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { X, Trash2, ArrowUp, ArrowDown } from "lucide-react";
 import { useMediaPlayer } from "../../media/MediaPlayerContext";
 import type { DrawerTab } from "../../media/mediaTypes";
@@ -14,10 +15,23 @@ const TABS: ReadonlyArray<{ id: DrawerTab; label: string }> = [
 
 export function MediaRightDrawer() {
   const mp = useMediaPlayer();
+  useEffect(() => {
+    if (!mp.drawerOpen) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") mp.setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mp.drawerOpen, mp.setDrawerOpen]);
   if (!mp.drawerOpen) return null;
 
   return (
-    <aside className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-[var(--faserf-glass-border)] bg-[var(--faserf-surface)]/95 text-[var(--faserf-text)] shadow-2xl backdrop-blur-xl">
+    <aside
+      role="dialog"
+      aria-modal="true"
+      aria-label="Media drawer"
+      className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-[var(--faserf-glass-border)] bg-[var(--faserf-surface)]/95 text-[var(--faserf-text)] shadow-2xl backdrop-blur-xl"
+    >
       <div className="flex items-center justify-between border-b border-border px-3 py-2.5">
         <div className="flex gap-1">
           {TABS.map((tab) => (

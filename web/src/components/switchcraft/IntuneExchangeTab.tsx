@@ -280,7 +280,7 @@ export function IntuneExchangeTab({ disabled = false }: { disabled?: boolean }) 
               ))}
               <form onSubmit={(e) => void handleSearchUsers(e)} className="flex gap-1.5">
                 <input value={userQuery} onChange={(e) => setUserQuery(e.target.value)} disabled={disabled} placeholder="Search Entra users…" className={`flex-1 ${inputCls}`} />
-                <button type="submit" disabled={disabled || !userQuery.trim()} className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs text-text">
+                <button type="submit" aria-label="Search Entra users" disabled={disabled || !userQuery.trim()} className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs text-text">
                   <Search className="h-3 w-3" aria-hidden="true" />
                 </button>
               </form>

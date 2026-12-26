@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { apiJson } from "./api";
+import { apiJson, buildApiHeaders } from "./api";
 import type {
   CreateSessionRequest,
   GuestCatalogSearchItem,
@@ -40,12 +40,9 @@ async function guestFetchJson<T>(
   path: string,
   init?: RequestInit & { guestToken?: string },
 ): Promise<T> {
-  const headers = new Headers(init?.headers);
-  if (init?.guestToken) headers.set("X-Session-Guest-Token", init.guestToken);
-  if (init?.body && !headers.has("Content-Type")) {
-    headers.set("Content-Type", "application/json");
-  }
-  const { guestToken: _ignored, ...rest } = init ?? {};
+  const { guestToken, ...rest } = init ?? {};
+  const headers = buildApiHeaders(rest);
+  if (guestToken) headers.set("X-Session-Guest-Token", guestToken);
   const resp = await fetch(guestApiUrl(path), { ...rest, headers });
   if (!resp.ok) {
     let detail = `HTTP ${resp.status}`;

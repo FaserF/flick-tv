@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { apiJson, apiUrl } from "../api";
+import { apiFetch, apiJson } from "../api";
 import type {
   NexScoreActiveSave,
   NexScoreGroup,
@@ -401,10 +401,9 @@ export async function exportVolleyballPdf(match: VolleyballMatchState): Promise<
   offline?: boolean;
 }> {
   const payload = buildVolleyballPdfPayload(match);
-  const resp = await fetch(apiUrl("/api/v1/nexscore/volleyball/pdf"), {
+  const resp = await apiFetch("/api/v1/nexscore/volleyball/pdf", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    credentials: "same-origin",
     body: JSON.stringify(payload),
   });
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);

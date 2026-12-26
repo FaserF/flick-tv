@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { apiFetch } from "./api";
 import {
   FaserfPerformanceEngine,
   NetworkSupervisor,
@@ -78,11 +79,10 @@ export function usePwaRuntime(options: {
     setFlushingQueue(true);
     try {
       await sharedOfflineQueue.flush(async (item) => {
-        const res = await fetch(item.url, {
+        const res = await apiFetch(item.url, {
           method: item.method,
           headers: { "Content-Type": "application/json", ...item.headers },
           body: item.data !== undefined ? JSON.stringify(item.data) : undefined,
-          credentials: "same-origin",
         });
         return { ok: res.ok, status: res.status };
       });
@@ -105,7 +105,7 @@ export function usePwaRuntime(options: {
     const supervisor = new NetworkSupervisor({
       probe: async () => {
         if (healthCheck) return healthCheck();
-        const r = await fetch("./api/health", { credentials: "same-origin" });
+        const r = await apiFetch("./api/health");
         return r.ok;
       },
       onStatusChange: (snap) => {

@@ -18,29 +18,40 @@ export function ShareableScorecard({
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!open) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  useEffect(() => {
     if (!open || !canvasRef.current) return;
     const canvas = canvasRef.current;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    const cs = typeof window !== "undefined" ? window.getComputedStyle(document.documentElement) : null;
+    const tok = (name: string, fallback: string) => cs?.getPropertyValue(name).trim() || fallback;
     const w = canvas.width;
     const h = canvas.height;
     const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, "#0f172a");
-    grad.addColorStop(1, "#1e293b");
+    grad.addColorStop(0, tok("--faserf-bg", "oklch(0.141 0.005 286)"));
+    grad.addColorStop(1, tok("--faserf-surface-2", "oklch(0.21 0.006 286)"));
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    ctx.fillStyle = "#38bdf8";
+    ctx.fillStyle = tok("--faserf-accent", "oklch(0.72 0.14 235)");
     ctx.font = "bold 22px sans-serif";
     ctx.fillText("NexScore Match Result", 24, 42);
-    ctx.fillStyle = "#f8fafc";
+    ctx.fillStyle = tok("--faserf-text", "oklch(0.985 0 0)");
     ctx.font = "600 18px sans-serif";
     ctx.fillText(title, 24, 70);
 
     const sorted = [...scores].sort((a, b) => b.score - a.score).slice(0, 8);
     sorted.forEach((row, idx) => {
       const y = 112 + idx * 30;
-      ctx.fillStyle = idx === 0 ? "#fbbf24" : "#cbd5e1";
+      ctx.fillStyle = idx === 0 ? tok("--faserf-warn", "oklch(0.79 0.16 75)") : tok("--faserf-text-muted", "oklch(0.712 0.012 286)");
       ctx.font = idx === 0 ? "bold 16px sans-serif" : "15px sans-serif";
       ctx.fillText(`#${idx + 1} ${row.name}`, 28, y);
       ctx.textAlign = "right";
@@ -48,7 +59,7 @@ export function ShareableScorecard({
       ctx.textAlign = "left";
     });
 
-    ctx.fillStyle = "#64748b";
+    ctx.fillStyle = tok("--faserf-text-subtle", "oklch(0.64 0.012 286)");
     ctx.font = "12px sans-serif";
     ctx.fillText(new Date().toISOString().slice(0, 16).replace("T", " "), 24, h - 18);
   }, [open, title, scores]);

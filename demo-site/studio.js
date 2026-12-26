@@ -95,12 +95,14 @@
         { id: 'web', btn: document.getElementById('tab-web'), panel: document.getElementById('panel-web') },
       ];
 
-      function selectTab(nextId) {
+      function selectTab(nextId, moveFocus) {
         activeTab = nextId;
         tabMap.forEach(function (t) {
           var on = t.id === nextId;
           t.btn.setAttribute('aria-selected', on ? 'true' : 'false');
+          t.btn.setAttribute('tabindex', on ? '0' : '-1');
           t.panel.hidden = !on;
+          if (on && moveFocus) t.btn.focus();
         });
         if (nextId === 'web' && iframe && !iframe.getAttribute('src')) {
           iframe.setAttribute('src', iframe.getAttribute('data-src'));
@@ -109,13 +111,27 @@
         if (nextId === 'phone') phoneSim.refresh();
       }
 
-      tabMap.forEach(function (t) {
-        t.btn.addEventListener('click', function () { selectTab(t.id); });
+      tabMap.forEach(function (t, idx) {
+        t.btn.setAttribute('tabindex', t.id === activeTab ? '0' : '-1');
+        t.btn.addEventListener('click', function () { selectTab(t.id, false); });
+        t.btn.addEventListener('keydown', function (ev) {
+          var nextIdx = -1;
+          if (ev.key === 'ArrowRight') nextIdx = (idx + 1) % tabMap.length;
+          else if (ev.key === 'ArrowLeft') nextIdx = (idx - 1 + tabMap.length) % tabMap.length;
+          else if (ev.key === 'Home') nextIdx = 0;
+          else if (ev.key === 'End') nextIdx = tabMap.length - 1;
+          if (nextIdx >= 0) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            selectTab(tabMap[nextIdx].id, true);
+          }
+        });
       });
 
       document.addEventListener('keydown', function (ev) {
         if (activeTab !== 'tv') return;
         if (dialog && dialog.open) return;
+        if (ev.target && typeof ev.target.closest === 'function' && ev.target.closest('[role="tablist"]')) return;
         if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape'].includes(ev.key)) {
           var tag = (ev.target && ev.target.tagName) || '';
           if (ev.key === 'Enter' && (tag === 'BUTTON' || tag === 'A')) return;

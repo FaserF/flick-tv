@@ -26,6 +26,54 @@ function copyDir(src, dest) {
   }
 }
 
+function ensureDemoRuntime(outDir) {
+  const candidates = [
+    path.join(__dirname, "faserf-demo-runtime.js"),
+    path.join(WEB_DIR, "node_modules", "@faserf", "demo-runtime", "faserf-demo-runtime.js"),
+    path.join(WEB_DIR, "node_modules", "@faserf", "pwa-core", "dist", "faserf-demo-runtime.js"),
+  ];
+  const dest = path.join(outDir, "faserf-demo-runtime.js");
+  for (const src of candidates) {
+    if (fs.existsSync(src)) {
+      fs.copyFileSync(src, dest);
+      return;
+    }
+  }
+  const shim = `/* Lightweight synthetic fetch shim emitted by demo-site/build.mjs */
+(function () {
+  "use strict";
+  var cfg = window.__FASERF_DEMO_CONFIG__ || {};
+  var fixtures = cfg.fixtures || {};
+  if (typeof window.fetch !== "function" || window.__FASERF_DEMO_RUNTIME_LOADED__) return;
+  window.__FASERF_DEMO_RUNTIME_LOADED__ = true;
+  var origFetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    try {
+      var rawUrl = typeof input === "string" ? input : (input && input.url) || "";
+      var u = new URL(rawUrl, location.href);
+      var key = u.pathname.replace(/^.*\\/api\\//, "/api/");
+      if (Object.prototype.hasOwnProperty.call(fixtures, key)) {
+        return Promise.resolve(new Response(JSON.stringify(fixtures[key]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }));
+      }
+      if (key === "/api/health") {
+        return Promise.resolve(new Response(JSON.stringify({
+          status: "ok",
+          service: "smarthome-launcher-web-preview",
+          features: {},
+          upstreams: {},
+        }), { status: 200, headers: { "Content-Type": "application/json" } }));
+      }
+    } catch (_) { /* fall through to native fetch */ }
+    return origFetch(input, init);
+  };
+})();
+`;
+  fs.writeFileSync(dest, shim, "utf-8");
+}
+
 function main() {
   fs.rmSync(DIST_DIR, { recursive: true, force: true });
   fs.mkdirSync(DIST_DIR, { recursive: true });
@@ -46,6 +94,7 @@ function main() {
   execSync("npm run build", { cwd: WEB_DIR, stdio: "inherit" });
 
   copyDir(path.join(WEB_DIR, "dist"), WEB_HUB_OUT);
+  ensureDemoRuntime(DIST_DIR);
 
   const fixturePath = path.join(__dirname, "demo-fixture.json");
   const fixtureJson = fs.existsSync(fixturePath)
@@ -54,12 +103,13 @@ function main() {
 
   const webIndexPath = path.join(WEB_HUB_OUT, "index.html");
   if (fs.existsSync(webIndexPath)) {
-    const cfgScript = `<style>html.is-embedded #faserf-demo-bar{display:none!important}html:not(.is-embedded) body{padding-bottom:5.5rem}#faserf-demo-bar a{white-space:nowrap}</style><script>if(location.search.includes("embed=1"))document.documentElement.classList.add("is-embedded");window.__FASERF_DEMO_CONFIG__=${JSON.stringify({
+    const safeCfg = JSON.stringify({
       backUrl: "../",
       fixtures: fixtureJson.fixtures || {},
       initialState: fixtureJson.initialState || {},
       scenarios: fixtureJson.scenarios || ["living_room"],
-    })};</script><script src="../faserf-demo-runtime.js"></script>`;
+    }).replace(/</g, "\\u003c");
+    const cfgScript = `<style>html.is-embedded #faserf-demo-bar{display:none!important}html:not(.is-embedded) body{padding-bottom:5.5rem}#faserf-demo-bar a{white-space:nowrap}</style><script>if(location.search.includes("embed=1"))document.documentElement.classList.add("is-embedded");window.__FASERF_DEMO_CONFIG__=${safeCfg};</script><script src="../faserf-demo-runtime.js"></script>`;
     let html = fs.readFileSync(webIndexPath, "utf-8");
     html = html.includes("</head>") ? html.replace("</head>", `${cfgScript}</head>`) : `${cfgScript}${html}`;
     fs.writeFileSync(webIndexPath, html, "utf-8");

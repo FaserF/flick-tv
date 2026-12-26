@@ -69,15 +69,29 @@ export function apiUrl(path: string): string {
   return `./${clean}`;
 }
 
-export async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
+export function buildApiHeaders(init?: RequestInit): Headers {
   const headers = new Headers(init?.headers);
   const initData = getTelegramInitData();
   if (initData) headers.set("X-Telegram-Init-Data", initData);
-  if (init?.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const isFormData = typeof FormData !== "undefined" && init?.body instanceof FormData;
+  if (init?.body && !isFormData && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  return headers;
+}
+
+export async function apiFetch(pathOrUrl: string, init?: RequestInit): Promise<Response> {
+  const headers = buildApiHeaders(init);
+  const isAbs = /^(?:https?:\/\/|\.\/)/i.test(pathOrUrl);
+  const url = isAbs ? pathOrUrl : apiUrl(pathOrUrl);
+  return fetch(url, { credentials: "same-origin", ...init, headers });
+}
+
+export async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
   const method = (init?.method ?? "GET").toUpperCase();
   const url = apiUrl(path);
   try {
-    const resp = await fetch(url, { ...init, headers, credentials: "same-origin" });
+    const resp = await apiFetch(url, init);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     return (await resp.json()) as T;
   } catch (err) {

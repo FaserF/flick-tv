@@ -1,4 +1,4 @@
-import { apiJson, apiUrl } from "./api";
+import { apiFetch, apiJson, apiUrl } from "./api";
 import { APP_IDENTITY } from "../config/appIdentity";
 
 export interface NotificationItem {
@@ -151,9 +151,8 @@ export async function createLauncherBackupSnapshot(deviceId = "default", note = 
     type: "application/zip",
   });
   form.append("archive", blob, `snapshot_${Date.now()}.zip`);
-  const resp = await fetch(apiUrl("/api/v1/launcher/backups"), {
+  const resp = await apiFetch("/api/v1/launcher/backups", {
     method: "POST",
-    credentials: "same-origin",
     body: form,
   });
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -200,9 +199,8 @@ export async function uploadLauncherConfigBackup(
   form.append("auto", String(Boolean(opts?.auto)));
   const blob = new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" });
   form.append("archive", blob, "latest.json");
-  const resp = await fetch(apiUrl("/api/v1/launcher/backups"), {
+  const resp = await apiFetch("/api/v1/launcher/backups", {
     method: "POST",
-    credentials: "same-origin",
     body: form,
   });
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -210,9 +208,7 @@ export async function uploadLauncherConfigBackup(
 }
 
 export async function downloadLatestLauncherBackup(deviceId: string): Promise<string> {
-  const resp = await fetch(apiUrl(`/api/v1/launcher/backups/latest?device_id=${encodeURIComponent(deviceId)}`), {
-    credentials: "same-origin",
-  });
+  const resp = await apiFetch(`/api/v1/launcher/backups/latest?device_id=${encodeURIComponent(deviceId)}`);
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   return resp.text();
 }

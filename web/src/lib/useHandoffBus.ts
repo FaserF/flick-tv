@@ -43,11 +43,13 @@ export interface UseHandoffBusOptions {
 function buildPlaybackWsUrl(): string | null {
   if (typeof window === "undefined" || typeof WebSocket === "undefined") return null;
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+  const pathname = window.location.pathname || "/";
+  const baseDir = pathname.endsWith("/") ? pathname : `${pathname.slice(0, pathname.lastIndexOf("/") + 1)}`;
   const rel = apiUrl("/api/ws/playback");
   try {
-    return new URL(rel, `${proto}//${window.location.host}`).toString();
+    return new URL(rel, `${proto}//${window.location.host}${baseDir}`).toString();
   } catch {
-    return `${proto}//${window.location.host}/api/ws/playback`;
+    return `${proto}//${window.location.host}${baseDir}api/ws/playback`;
   }
 }
 
@@ -65,17 +67,23 @@ export function attachRemotePlayback(
   }).remote;
   if (!remote?.watchAvailability) return undefined;
   let watchId: number | undefined;
+  let cancelled = false;
   remote
     .watchAvailability(() => {
       // Availability observed for Remote Playback capable outputs
     })
     .then((id) => {
-      watchId = id;
+      if (cancelled) {
+        remote.cancelWatchAvailability?.(id).catch(() => {});
+      } else {
+        watchId = id;
+      }
     })
     .catch(() => {
-      onPromptFallback?.();
+      if (!cancelled) onPromptFallback?.();
     });
   return () => {
+    cancelled = true;
     if (watchId !== undefined) remote.cancelWatchAvailability?.(watchId).catch(() => {});
   };
 }
@@ -160,10 +168,13 @@ export function useHandoffBus(options: UseHandoffBusOptions) {
     [activeApp, deviceId, resolvedDeviceName, room],
   );
 
+  const sendRegistrationRef = useRef(sendRegistration);
+  sendRegistrationRef.current = sendRegistration;
+
   useEffect(() => {
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) {
-      sendRegistration(ws);
+      sendRegistrationRef.current(ws);
     }
   }, [activeApp, room, sendRegistration]);
 
@@ -263,7 +274,7 @@ export function useHandoffBus(options: UseHandoffBusOptions) {
         ws.onopen = () => {
           attempts = 0;
           setConnected(true);
-          sendRegistration(ws);
+          sendRegistrationRef.current(ws);
         };
         ws.onmessage = (ev) => handleMessage(String(ev.data ?? ""));
         ws.onerror = () => {
@@ -313,7 +324,7 @@ export function useHandoffBus(options: UseHandoffBusOptions) {
       wsRef.current?.close();
       wsRef.current = null;
     };
-  }, [deviceId, sendRegistration]);
+  }, [deviceId]);
 
   const sendControl = useCallback(
     async (

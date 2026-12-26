@@ -5,7 +5,14 @@ import { useI18n } from "../../i18n";
 import { computeLeaderboards } from "../../lib/nexscore/engines";
 import type { NexScoreGroup, NexScorePlayer, NexScoreSession } from "../../lib/nexscore/types";
 
-const COLORS = ["#38bdf8", "#34d399", "#f59e0b", "#a78bfa", "#fb7185", "#22d3ee"];
+const COLORS = [
+  "var(--faserf-accent)",
+  "var(--faserf-ok)",
+  "var(--faserf-warn)",
+  "var(--faserf-info)",
+  "var(--faserf-err)",
+  "var(--faserf-accent-400)",
+];
 
 function formatDuration(sec?: number): string | null {
   if (!sec || sec <= 0) return null;

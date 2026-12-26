@@ -31,18 +31,15 @@
   --faserf-spring-fluid-duration: 468ms;
 }
 
-:root[data-faserf-theme="light"],
 :root[data-faserf-theme="light"] {
   color-scheme: light;
 }
 
-:root[data-faserf-theme="dark"],
 :root[data-faserf-theme="dark"] {
   color-scheme: dark;
 }
 
 /* OLED_ZERO_BLUR: matches @faserf/tokens v11.0.0 */
-:root[data-faserf-theme="oled"],
 :root[data-faserf-theme="oled"],
 :root[data-faserf-oled] {
   color-scheme: dark;

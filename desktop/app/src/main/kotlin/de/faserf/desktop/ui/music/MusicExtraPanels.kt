@@ -23,9 +23,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -186,14 +189,24 @@ fun MusicVaultPanel(state: DesktopUiState, controller: DesktopAppController) {
     var selectedProvider by remember { mutableStateOf("spotify") }
     var tokenInput by remember { mutableStateOf("") }
     var savedMsg by remember { mutableStateOf("") }
-    val providers = listOf("spotify" to "Spotify", "youtube_music" to "YouTube Music", "soundcloud" to "SoundCloud", "jellyfin" to "Jellyfin")
+    var refreshTick by remember { mutableIntStateOf(0) }
+    var configuredMap by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    val providers = remember {
+        listOf("spotify" to "Spotify", "youtube_music" to "YouTube Music", "soundcloud" to "SoundCloud", "jellyfin" to "Jellyfin")
+    }
+
+    LaunchedEffect(refreshTick) {
+        configuredMap = withContext(Dispatchers.IO) {
+            providers.associate { (id, _) -> id to controller.getSecret("music_vault_$id").isNotBlank() }
+        }
+    }
 
     FaserfGlassCard(modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Provider Vault", color = DesktopColors.TextPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 providers.forEach { (id, label) ->
-                    val configured = controller.getSecret("music_vault_$id").isNotBlank()
+                    val configured = configuredMap[id] == true
                     ProviderPill(if (configured) "$label ✓" else label, selectedProvider == id) { selectedProvider = id }
                 }
             }
@@ -208,10 +221,12 @@ fun MusicVaultPanel(state: DesktopUiState, controller: DesktopAppController) {
                 Button(enabled = tokenInput.isNotBlank(), onClick = {
                     controller.saveSecret("music_vault_$selectedProvider", tokenInput)
                     tokenInput = ""
+                    refreshTick++
                     savedMsg = "Saved $selectedProvider credential in Desktop DPAPI vault"
                 }) { Text("Save to Vault") }
                 OutlinedButton(onClick = {
                     controller.saveSecret("music_vault_$selectedProvider", "")
+                    refreshTick++
                     savedMsg = "Cleared $selectedProvider credential"
                 }) { Text("Clear") }
             }

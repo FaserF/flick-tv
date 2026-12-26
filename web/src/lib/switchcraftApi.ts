@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { apiJson, apiUrl } from "./api";
+import { apiFetch, apiJson } from "./api";
 
 export interface WindowsAgentInfo {
   agent_id?: string; agent_name?: string; hostname?: string; platform?: string;
@@ -168,7 +168,7 @@ export async function analyzeInstaller(
   if (opts?.osv_packages) {
     form.append("osv_packages", typeof opts.osv_packages === "string" ? opts.osv_packages : JSON.stringify(opts.osv_packages));
   }
-  const resp = await fetch(apiUrl("/api/v1/switchcraft/analyze"), { method: "POST", body: form, credentials: "same-origin" });
+  const resp = await apiFetch("/api/v1/switchcraft/analyze", { method: "POST", body: form });
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   const raw = (await resp.json()) as Record<string, unknown>;
   const nested = (raw.analysis && typeof raw.analysis === "object" ? raw.analysis : {}) as Record<string, unknown>;
@@ -244,7 +244,7 @@ export async function buildIntunewinPackage(
   if (opts?.package_name) form.append("package_name", opts.package_name);
   if (opts?.output_filename) form.append("output_filename", opts.output_filename);
   if (opts?.return_base64 !== undefined) form.append("return_base64", String(opts.return_base64));
-  const resp = await fetch(apiUrl("/api/v1/switchcraft/intunewin"), { method: "POST", body: form, credentials: "same-origin" });
+  const resp = await apiFetch("/api/v1/switchcraft/intunewin", { method: "POST", body: form });
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   const raw = (await resp.json()) as Record<string, unknown>;
   return {
@@ -269,7 +269,7 @@ export const fetchIntuneApps = async (): Promise<IntuneAppItem[]> =>
   asArray<IntuneAppItem>((await apiJson<{ apps?: IntuneAppItem[] }>("/api/v1/switchcraft/intune/apps")).apps);
 
 export async function uploadIntuneApp(form: FormData): Promise<Record<string, unknown>> {
-  const resp = await fetch(apiUrl("/api/v1/switchcraft/intune/apps/upload"), { method: "POST", body: form, credentials: "same-origin" });
+  const resp = await apiFetch("/api/v1/switchcraft/intune/apps/upload", { method: "POST", body: form });
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   return (await resp.json()) as Record<string, unknown>;
 }

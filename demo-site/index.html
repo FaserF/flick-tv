@@ -9,7 +9,7 @@
       (function () {
         try {
           var saved = localStorage.getItem("faserf-theme");
-          var mode = (saved === "light" || saved === "dark")
+          var mode = (saved === "light" || saved === "dark" || saved === "oled")
             ? saved
             : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
           document.documentElement.dataset.faserfTheme = mode;

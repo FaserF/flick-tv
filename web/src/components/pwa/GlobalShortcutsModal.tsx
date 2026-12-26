@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Keyboard, X } from "lucide-react";
 import { ShortcutRegistry, formatShortcutKeycaps, type ShortcutDefinition } from "@faserf/pwa-core";
@@ -38,6 +38,15 @@ export function GlobalShortcutsModal({
     });
     return out;
   }, [extraShortcuts, query]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   if (!open || typeof document === "undefined") return null;
 

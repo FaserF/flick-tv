@@ -1,4 +1,4 @@
-import { apiJson, apiUrl } from "../lib/api";
+import { apiFetch, apiJson, apiUrl } from "../lib/api";
 import type { MediaTrack } from "./mediaTypes";
 
 export type LyricsDisplayStyle = "classic" | "spicy" | "karaoke";
@@ -156,7 +156,7 @@ export async function updateContentFilter(patch: Partial<ContentFilterState>): P
 }
 
 export async function exportPlaylistM3u(name: string, tracks: MediaTrack[]): Promise<string> {
-  const res = await fetch(apiUrl("/api/v1/playlists/m3u/export"), {
+  const res = await apiFetch("/api/v1/playlists/m3u/export", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name, tracks }),

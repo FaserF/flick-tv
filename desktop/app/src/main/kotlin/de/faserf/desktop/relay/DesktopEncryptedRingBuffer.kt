@@ -9,6 +9,8 @@ import org.json.JSONObject
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.PosixFilePermissions
 import java.security.SecureRandom
 import java.util.Base64
 import javax.crypto.Cipher
@@ -152,11 +154,11 @@ class DesktopEncryptedRingBuffer(
 
     private fun persistLocked() {
         try {
-            DesktopCache.createPrivateDirectories(dataDir)
+            DesktopCache.createPrivateDirectories(dataDir, if (isWindows) "Windows" else "Linux")
             val arr = JSONArray()
             entries.forEach { arr.put(it.toJson()) }
             val blob = encrypt(arr.toString().toByteArray(Charsets.UTF_8))
-            Files.write(bufferFile, blob)
+            writePrivateAtomic(bufferFile, blob)
         } catch (ex: Exception) {
             DesktopLog.w(TAG, ex) { "Failed to persist encrypted relay ring buffer" }
         }
@@ -175,10 +177,37 @@ class DesktopEncryptedRingBuffer(
         }
         val keyGen = KeyGenerator.getInstance("AES").apply { init(AES_KEY_BYTES * 8, random) }
         val keyBytes = keyGen.generateKey().encoded
-        DesktopCache.createPrivateDirectories(dataDir)
+        DesktopCache.createPrivateDirectories(dataDir, if (isWindows) "Windows" else "Linux")
         val persisted = if (isWindows) dpapiProtect(keyBytes) else Base64.getEncoder().encode(keyBytes)
-        Files.write(keyFile, persisted)
+        writePrivateAtomic(keyFile, persisted)
         return SecretKeySpec(keyBytes, "AES")
+    }
+
+    private fun writePrivateAtomic(target: Path, bytes: ByteArray) {
+        val tmp = Files.createTempFile(target.parent ?: dataDir, ".${target.fileName}.", ".tmp")
+        try {
+            if (!isWindows) {
+                runCatching {
+                    Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-------"))
+                }
+            }
+            Files.write(tmp, bytes)
+            try {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: UnsupportedOperationException) {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING)
+            }
+            if (!isWindows) {
+                runCatching {
+                    Files.setPosixFilePermissions(target, PosixFilePermissions.fromString("rw-------"))
+                }
+            }
+        } catch (ex: Exception) {
+            runCatching { Files.deleteIfExists(tmp) }
+            throw ex
+        }
     }
 
     companion object {

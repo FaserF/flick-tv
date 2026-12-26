@@ -10,6 +10,7 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.TimeUnit
 
 /**
  * Manages the Windows-exclusive `gamakay-daemon.exe` sidecar lifecycle (`127.0.0.1:17890`).
@@ -25,6 +26,10 @@ class OmniDeskSidecarManager(
     val baseUrl: String get() = "http://127.0.0.1:$port"
 
     fun ensureStarted(): Boolean {
+        if (!System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)) {
+            _running.value = false
+            return false
+        }
         if (isPortReachable("127.0.0.1", port)) {
             _running.value = true
             DesktopLog.i(TAG) { "Adopted existing OmniDesk daemon on :$port" }
@@ -39,7 +44,8 @@ class OmniDeskSidecarManager(
         return runCatching {
             val pb = ProcessBuilder(exe.toAbsolutePath().toString())
                 .directory(exe.parent.toFile())
-                .redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
             managedProcess = pb.start()
             Thread.sleep(600L)
             val reachable = isPortReachable("127.0.0.1", port)
@@ -74,6 +80,9 @@ class OmniDeskSidecarManager(
         managedProcess?.let { proc ->
             runCatching {
                 proc.destroy()
+                if (!proc.waitFor(2, TimeUnit.SECONDS)) {
+                    proc.destroyForcibly()
+                }
                 DesktopLog.i(TAG) { "Stopped managed OmniDesk sidecar" }
             }
         }

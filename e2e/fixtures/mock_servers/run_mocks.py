@@ -7,6 +7,7 @@ import argparse
 import asyncio
 import json
 import logging
+import os
 import signal
 from pathlib import Path
 
@@ -48,8 +49,11 @@ async def run_all_mocks(
         "FASERF_E2E_HUB_URL": f"http://{host}:{hub_port}",
     }
     if ready_file:
-        Path(ready_file).parent.mkdir(parents=True, exist_ok=True)
-        Path(ready_file).write_text(json.dumps(endpoints, indent=2), encoding="utf-8")
+        ready_path = Path(ready_file)
+        ready_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = ready_path.with_name(f".{ready_path.name}.{os.getpid()}.tmp")
+        tmp_path.write_text(json.dumps(endpoints, indent=2), encoding="utf-8")
+        os.replace(tmp_path, ready_path)
     print(json.dumps(endpoints), flush=True)
 
     stop_event = asyncio.Event()
