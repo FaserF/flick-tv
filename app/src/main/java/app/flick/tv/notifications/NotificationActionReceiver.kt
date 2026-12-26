@@ -37,6 +37,12 @@ class NotificationActionReceiver : BroadcastReceiver() {
             .orEmpty()
 
         val eventKey = if (replyText.isNotBlank()) "reply:$actionId:$replyText" else "action:$actionId:$payload"
+        val handledWellbeing = actionId.startsWith("wb:") &&
+            ((context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.eyeCare?.handleWellbeingAction(actionId) == true)
+        if (handledWellbeing && notifId >= 0) {
+            RichNotificationDispatcher.cancel(context, notifId, tag)
+            return
+        }
         if (actionId.isNotBlank()) {
             AutomationRuntimeBridge.dispatchNotificationActionButton(actionId)
             AutomationRuntimeBridge.dispatchCustomBroadcast("faserf.notify.$actionId")
@@ -44,7 +50,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         if (replyText.isNotBlank()) {
             AutomationRuntimeBridge.dispatchNotification(context.packageName, eventKey)
         }
-        if (notifId >= 0 && actionId.equals("dismiss", ignoreCase = true)) {
+        if (notifId >= 0 && (actionId.equals("dismiss", ignoreCase = true) || actionId.equals("dismiss_ok", ignoreCase = true))) {
             RichNotificationDispatcher.cancel(context, notifId, tag)
         }
     }

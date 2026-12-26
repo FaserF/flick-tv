@@ -7,20 +7,13 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.PixelFormat
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.os.PowerManager
-import android.provider.Settings
 import android.view.WindowManager
 import app.flick.tv.BuildConfig
 import app.flick.tv.FaserfEcosystemHost
 import de.faserf.common.DeviceModeHelper
 import de.faserf.common.FaserfLogger
 import de.faserf.notify.NotificationEnvelope
-import de.faserf.notify.NotifyAction
-import de.faserf.notify.android.OverlayCallbacks
-import de.faserf.notify.android.RichNotificationDispatcher
-import de.faserf.notify.android.UnifiedOverlayRenderer
 import de.faserf.notify.android.eyecare.AndroidUsageBreakMonitor
 import de.faserf.notify.android.eyecare.HybridEyeCareDriver
 import de.faserf.notify.android.eyecare.Peripheral202020Overlay
@@ -64,7 +57,6 @@ class EyeCareEcosystemCoordinator(
 ) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val mainHandler = Handler(Looper.getMainLooper())
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val power = appContext.getSystemService(PowerManager::class.java)
     private val windowManager = appContext.getSystemService(WindowManager::class.java)
@@ -121,8 +113,28 @@ class EyeCareEcosystemCoordinator(
     private val _enrichment = MutableStateFlow(LauncherEnrichmentProfile())
     val enrichment: StateFlow<LauncherEnrichmentProfile> = _enrichment.asStateFlow()
 
-    private var activeBreakView: android.view.View? = null
-    private var breakAutoDismiss: Runnable? = null
+    private val breakPresenter by lazy {
+        EyeCareBreakOverlayPresenter(
+            appContext = appContext,
+            windowManager = windowManager,
+            isTvProvider = { isTv },
+            onAcknowledge = { _, kind, isSnooze ->
+                tracker.onDismissed(System.currentTimeMillis())
+                if (kind != null) {
+                    if (isSnooze) snoozeWellbeing(kind, 5) else acknowledgeWellbeing(kind)
+                }
+            },
+            onSnoozeTopic = { env, preset -> snoozeTopic(env.effectiveSnoozeTopic, preset) },
+            onQuickDismissInsight = { env ->
+                if (ecosystem.tuning.current.pgvectorEnrichmentEnabled) {
+                    val zdt = Instant.now().atZone(ZoneId.systemDefault())
+                    distiller.recordWellnessFeedback("quick_dismissed", tracker.sessionMinutes, zdt.dayOfWeek.value - 1, zdt.hour, topic = env.effectiveSnoozeTopic)
+                }
+            },
+        )
+    }
+    private var lastWellbeingTickMs: Long = 0L
+    private var lastAnyBreakPromptMs: Long = 0L
     private var loopJob: Job? = null
     private var lastEnrichmentSyncMs: Long = 0L
     private var lastInsightFlushMs: Long = 0L
@@ -268,18 +280,28 @@ class EyeCareEcosystemCoordinator(
             distiller.recordWellnessFeedback("break_accepted", res.sessionMinutes, zdt.dayOfWeek.value - 1, zdt.hour)
         }
         if (res.pulse202020Dot) edgeDot.pulse()
-        res.reminder?.let { showBreakOverlay(it) }
+        val canPromptNow = !breakPresenter.hasActiveOverlay && (lastAnyBreakPromptMs == 0L || nowMs - lastAnyBreakPromptMs >= MIN_GLOBAL_PROMPT_GAP_MS)
+        if (canPromptNow && res.reminder != null) {
+            lastAnyBreakPromptMs = nowMs
+            showBreakOverlay(res.reminder!!)
+        }
         if (tuning.eyeCareEnabled && tuning.eyeCareBreakReminders) {
-            val suppression = PresenceSuppression(
-                cinema = state.cinemaPaused,
-                quietHours = zdt.hour >= 23 || zdt.hour < 6,
-            )
-            wellbeingSync.evaluateTick(
-                deltaMinutes = 1,
-                nowMs = nowMs,
-                suppression = suppression,
-                isGerman = Locale.getDefault().language.equals("de", ignoreCase = true),
-            ).forEach { env -> showBreakOverlay(env) }
+            if (lastWellbeingTickMs == 0L) lastWellbeingTickMs = nowMs
+            val deltaMin = ((nowMs - lastWellbeingTickMs) / 60_000L).toInt()
+            if (deltaMin > 0) {
+                lastWellbeingTickMs += deltaMin * 60_000L
+                val suppression = PresenceSuppression(
+                    cinema = state.cinemaPaused || (isTv && usage?.suppressedByContext == true),
+                    quietHours = zdt.hour >= 23 || zdt.hour < 6,
+                )
+                val dueEnvs = wellbeingSync.evaluateTick(deltaMin, nowMs, suppression, Locale.getDefault().language.equals("de", ignoreCase = true))
+                if (!breakPresenter.hasActiveOverlay && (lastAnyBreakPromptMs == 0L || nowMs - lastAnyBreakPromptMs >= MIN_GLOBAL_PROMPT_GAP_MS)) {
+                    dueEnvs.firstOrNull()?.let { env ->
+                        lastAnyBreakPromptMs = nowMs
+                        showBreakOverlay(env)
+                    }
+                }
+            }
         }
 
         biasController.evaluateDarkRoomBias(
@@ -348,50 +370,21 @@ class EyeCareEcosystemCoordinator(
         showBreakOverlay(env)
     }
 
-    fun showBreakOverlay(envelope: NotificationEnvelope) {
-        if (!Settings.canDrawOverlays(appContext)) {
-            if (!isTv) runCatching { RichNotificationDispatcher.publish(appContext, RichNotificationDispatcher.toRequest(envelope)) }
-            return
-        }
-        mainHandler.post {
-            dismissBreakOverlay()
-            val callbacks = OverlayCallbacks(
-                onAction = { env, _ ->
-                    dismissBreakOverlay()
-                    tracker.onDismissed(System.currentTimeMillis())
-                    if (ecosystem.tuning.current.pgvectorEnrichmentEnabled) {
-                        val zdt = Instant.now().atZone(ZoneId.systemDefault())
-                        distiller.recordWellnessFeedback("quick_dismissed", tracker.sessionMinutes, zdt.dayOfWeek.value - 1, zdt.hour, topic = env.effectiveSnoozeTopic)
-                    }
-                },
-                onDismiss = {
-                    dismissBreakOverlay()
-                    tracker.onDismissed(System.currentTimeMillis())
-                },
-                onSnooze = { env, preset ->
-                    dismissBreakOverlay()
-                    tracker.onDismissed(System.currentTimeMillis())
-                    snoozeTopic(env.effectiveSnoozeTopic, preset)
-                },
-            )
-            val model = UnifiedOverlayRenderer.buildModel(envelope)
-            val view = UnifiedOverlayRenderer.buildView(appContext, envelope, callbacks)
-            val params = UnifiedOverlayRenderer.createWindowLayoutParams(appContext, model)
-            runCatching {
-                windowManager.addView(view, params)
-                activeBreakView = view
-                val auto = Runnable { dismissBreakOverlay() }
-                breakAutoDismiss = auto
-                mainHandler.postDelayed(auto, model.durationMs)
-            }
-        }
+    fun handleWellbeingAction(actionId: String): Boolean {
+        val parsed = de.faserf.notify.wellbeing.WellbeingReminderEngine.parseAction(actionId) ?: return false
+        val (verb, kind) = parsed
+        if (verb == "ack") acknowledgeWellbeing(kind) else snoozeWellbeing(kind, 5)
+        tracker.onDismissed(System.currentTimeMillis())
+        dismissBreakOverlay()
+        return true
     }
 
-    fun dismissBreakOverlay() {
-        breakAutoDismiss?.let { mainHandler.removeCallbacks(it) }
-        breakAutoDismiss = null
-        activeBreakView?.let { v -> runCatching { windowManager.removeViewImmediate(v) } }
-        activeBreakView = null
+    fun showBreakOverlay(envelope: NotificationEnvelope) {
+        breakPresenter.show(envelope)
+    }
+
+    fun dismissBreakOverlay(immediate: Boolean = false) {
+        breakPresenter.dismiss(immediate)
     }
 
     suspend fun flushInsightsAsync(): JSONObject {
@@ -476,6 +469,7 @@ class EyeCareEcosystemCoordinator(
         private const val KEY_SNOOZES = "topic_snoozes_json"
         private const val KEY_ENRICHMENT = "enrichment_profile_json"
         private const val TICK_INTERVAL_MS = 30_000L
+        private const val MIN_GLOBAL_PROMPT_GAP_MS = 15L * 60_000L
         private const val FLUSH_INTERVAL_MS = 15L * 60_000L
         private const val ENRICHMENT_SYNC_INTERVAL_MS = 4L * 3_600_000L
     }

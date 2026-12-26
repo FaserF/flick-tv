@@ -5,6 +5,7 @@ import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.text.TextUtils
@@ -26,10 +27,11 @@ import app.flick.tv.platform.isNavigationFeedback
 internal class NoticeOverlay(private val context: Context, private val onNavigationFeedback: () -> Unit) {
     private val windows = context.getSystemService(WindowManager::class.java)
     private val density = context.resources.displayMetrics.density
-    private val foreground = Color.rgb(237, 240, 245)
-    private val secondary = Color.rgb(183, 191, 202)
-    private val surface = Color.rgb(27, 35, 46)
-    private val typeface = context.resources.getFont(R.font.google_sans_flex_tv)
+    private val foreground = Color.rgb(241, 245, 249)
+    private val secondary = Color.rgb(203, 213, 225)
+    private val surface = Color.argb(227, 20, 24, 33)
+    private val hairline = Color.argb(32, 255, 255, 255)
+    private val typeface = Typeface.SANS_SERIF
     private var root: View? = null
     private var image: ImageView? = null
     private var bitmap: Bitmap? = null
@@ -55,9 +57,9 @@ internal class NoticeOverlay(private val context: Context, private val onNavigat
         }.apply {
             isSoundEffectsEnabled = false
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-            background = shape(surface, 20)
-            elevation = dp(8).toFloat()
+            setPadding(dp(22), dp(18), dp(22), dp(18))
+            background = shape(surface, 24, strokeColor = hairline)
+            elevation = dp(14).toFloat()
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
@@ -130,6 +132,7 @@ internal class NoticeOverlay(private val context: Context, private val onNavigat
         try {
             if (picture != null) updateImage(picture)
             windows.addView(card, layout)
+            de.faserf.notify.android.GoogleTv16OverlayViews.animateEnter(card, isPhone = false)
             dismissButton?.let { button -> button.post { if (root === card) button.requestFocus() } }
         } catch (failure: RuntimeException) {
             dismiss()
@@ -208,9 +211,10 @@ internal class NoticeOverlay(private val context: Context, private val onNavigat
         }
     }
 
-    private fun shape(color: Int, radius: Int) = GradientDrawable().apply {
+    private fun shape(color: Int, radius: Int, strokeColor: Int = Color.TRANSPARENT) = GradientDrawable().apply {
         setColor(color)
         cornerRadius = dp(radius).toFloat()
+        if (strokeColor != Color.TRANSPARENT) setStroke(dp(1).coerceAtLeast(1), strokeColor)
     }
     private fun dp(value: Int) = (value * density + 0.5f).toInt()
 }

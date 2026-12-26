@@ -12,8 +12,8 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 import android.widget.TextView
 
-private val SCENARIO_GLASS_FILL = Color.argb(72, 11, 17, 32)
-private val SCENARIO_GLASS_BORDER = Color.argb(36, 255, 255, 255)
+private val SCENARIO_GLASS_FILL = Color.argb(46, 11, 17, 32)
+private val SCENARIO_GLASS_BORDER = Color.argb(31, 255, 255, 255)
 private val ENERGY_GREEN_BORDER = Color.argb(115, 52, 211, 153)
 private val LIGHTS_AMBER_BORDER = Color.argb(102, 251, 191, 36)
 
@@ -38,8 +38,7 @@ internal fun Context.renderDreamEnergyBody(
     powerCard.addView(TextView(this).apply {
         text = "⚡ ENERGY LIVE"
         textSize = 10f
-        typeface = Typeface.MONOSPACE
-        setTypeface(typeface, Typeface.BOLD)
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         letterSpacing = 0.08f
         setTextColor(Color.parseColor("#34D399"))
     })
@@ -67,8 +66,7 @@ internal fun Context.renderDreamEnergyBody(
     lightsCard.addView(TextView(this).apply {
         text = "💡 ACTIVE LIGHTS & DEVICES"
         textSize = 10f
-        typeface = Typeface.MONOSPACE
-        setTypeface(typeface, Typeface.BOLD)
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         letterSpacing = 0.08f
         setTextColor(Color.parseColor("#FBBF24"))
     })

@@ -16,9 +16,9 @@ import android.widget.LinearLayout
 import android.widget.Space
 import android.widget.TextView
 
-private val GLASS_FILL = Color.argb(72, 15, 23, 42) // rgba(15, 23, 42, 0.28)
-private val GLASS_BORDER = Color.argb(28, 255, 255, 255) // white/11%
-private val PINNED_KPI_FILL = Color.argb(82, 15, 23, 42) // rgba(15, 23, 42, 0.32)
+private val GLASS_FILL = Color.argb(46, 15, 23, 42) // rgba(15, 23, 42, 0.18) matching HA airy glass
+private val GLASS_BORDER = Color.argb(31, 255, 255, 255) // white/12%
+private val PINNED_KPI_FILL = Color.argb(51, 11, 17, 32) // rgba(11, 17, 32, 0.20)
 private val PINNED_KPI_BORDER = Color.argb(66, 56, 189, 248)
 private val DWD_WARNING_FILL = Color.argb(194, 185, 28, 28) // rgba(185, 28, 28, 0.76)
 private val DWD_WARNING_BORDER = Color.argb(199, 248, 113, 113) // rgba(248, 113, 113, 0.78)
@@ -133,7 +133,7 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
     val clockTv = TextView(this).apply {
         textSize = 72f
         setTextColor(Color.WHITE)
-        typeface = Typeface.DEFAULT_BOLD
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         letterSpacing = -0.04f
         fontFeatureSettings = "tnum"
         setShadowLayer(dreamDp(18).toFloat(), 0f, dreamDp(4).toFloat(), Color.argb(145, 0, 0, 0))
@@ -141,6 +141,7 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
     }
     val secTv = TextView(this).apply {
         textSize = 24f
+        typeface = Typeface.SANS_SERIF
         setTextColor(Color.argb(217, 203, 213, 225))
         fontFeatureSettings = "tnum"
         setPadding(dreamDp(6), 0, 0, dreamDp(10))
@@ -150,7 +151,7 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
     clockRow.addView(secTv)
     val dateTv = TextView(this).apply {
         textSize = 17f
-        setTypeface(null, Typeface.BOLD)
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         setTextColor(Color.argb(235, 226, 232, 240))
         setShadowLayer(dreamDp(10).toFloat(), 0f, dreamDp(2).toFloat(), Color.argb(128, 0, 0, 0))
         setPadding(dreamDp(2), dreamDp(6), 0, 0)
@@ -165,8 +166,7 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
     val scenarioBadgeTv = TextView(this).apply {
         text = getString(R.string.dream_badge_auto)
         textSize = 10.5f
-        typeface = Typeface.MONOSPACE
-        setTypeface(typeface, Typeface.BOLD)
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         letterSpacing = 0.10f
         setTextColor(Color.argb(217, 226, 232, 240))
         background = dreamRoundedBg(GLASS_FILL, 99, 1f, GLASS_BORDER)
@@ -183,7 +183,7 @@ internal fun Context.buildTvDreamViews(settings: TvDreamSettings): TvDreamViews 
             TextView(this@buildTvDreamViews).apply {
                 text = getString(R.string.dream_ha_offline_fallback)
                 textSize = 10.5f
-                setTypeface(null, Typeface.BOLD)
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 setTextColor(AMBER_DOT_COLOR)
                 maxLines = 1
             },
@@ -330,10 +330,10 @@ internal fun Context.renderDreamIntelligence(
     ui.weatherMainTv.text = intelligence.weatherFormatted
 
     val (condLabel, subDetails) = splitDreamWeatherMeta(intelligence.weatherSubtitle, intelligence.location)
-    ui.weatherCondTv.text = condLabel
-    ui.weatherCondTv.visibility = if (condLabel.isNotBlank()) View.VISIBLE else View.GONE
-    ui.weatherSubTv.text = if (vis.showAmbientExtras) subDetails else ""
-    ui.weatherSubTv.visibility = if (vis.showAmbientExtras && subDetails.isNotBlank()) View.VISIBLE else View.GONE
+    ui.weatherCondTv.visibility = View.GONE
+    val combinedSub = listOf(condLabel, subDetails).filter(String::isNotBlank).joinToString(" · ")
+    ui.weatherSubTv.text = if (vis.showAmbientExtras) combinedSub else ""
+    ui.weatherSubTv.visibility = if (vis.showAmbientExtras && combinedSub.isNotBlank()) View.VISIBLE else View.GONE
 
     ui.hourlyRow.removeAllViews()
     if (vis.showHourlyForecast) {
@@ -476,18 +476,20 @@ internal fun Context.renderDreamKpis(kpiStripRow: LinearLayout, kpis: List<Strin
     visiblePills.forEach { (item, isPinned) ->
         val tv = TextView(this).apply {
             text = item
-            textSize = 11f
+            textSize = 11.5f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             setTextColor(Color.parseColor(if (isPinned) "#F8FAFC" else "#E2E8F0"))
+            setShadowLayer(dreamDp(6).toFloat(), 0f, dreamDp(1).toFloat(), Color.argb(140, 0, 0, 0))
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            maxWidth = dreamDp(220)
+            maxWidth = dreamDp(260)
             background = dreamSpatialPillBg(
                 fillColor = if (isPinned) PINNED_KPI_FILL else GLASS_FILL,
-                radiusDp = 99,
+                radiusDp = 11,
                 strokeWidthDp = 1f,
                 strokeColor = if (isPinned) PINNED_KPI_BORDER else GLASS_BORDER,
             )
-            setPadding(dreamDp(12), dreamDp(5), dreamDp(12), dreamDp(5))
+            setPadding(dreamDp(14), dreamDp(6), dreamDp(14), dreamDp(6))
         }
         kpiStripRow.addView(tv, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dreamDp(8) })
     }

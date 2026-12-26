@@ -21,10 +21,10 @@ import de.faserf.notify.feed.ScreensaverStageSelection
 import de.faserf.notify.feed.UnifiedSurfaceFeedEngine
 import java.util.Calendar
 
-private val SPOTLIGHT_GLASS_FILL = Color.argb(84, 15, 23, 42)
-private val SPOTLIGHT_GLASS_BORDER = Color.argb(38, 255, 255, 255)
-private val SPOTLIGHT_URGENT_FILL = Color.argb(108, 69, 10, 10)
-private val SPOTLIGHT_URGENT_BORDER = Color.argb(140, 248, 113, 113)
+private val SPOTLIGHT_GLASS_FILL = Color.argb(48, 15, 23, 42) // ~19% matching HA airy glass
+private val SPOTLIGHT_GLASS_BORDER = Color.argb(31, 255, 255, 255)
+private val SPOTLIGHT_URGENT_FILL = Color.argb(96, 69, 10, 10)
+private val SPOTLIGHT_URGENT_BORDER = Color.argb(128, 248, 113, 113)
 
 internal fun buildDreamSpotlightStage(
     context: Context,
@@ -32,7 +32,10 @@ internal fun buildDreamSpotlightStage(
 ): ScreensaverStageSelection {
     val cfg = EcosystemConfigStore.get(context).current
     val toggles = LauncherNotificationHub.sourceToggles(cfg)
-    val extraItems = intelligence.insights.mapIndexed { idx, card ->
+    val hasCommuteKpi = intelligence.kpis.any { it.contains("🚆") || it.contains("→") }
+    val extraItems = intelligence.insights
+        .filterNot { hasCommuteKpi && (it.category.contains("COMMUTE", true) || it.category.contains("TRANSIT", true) || it.category.contains("PENDEL", true)) }
+        .mapIndexed { idx, card ->
         AmbientSurfaceItem(
             id = "dream_ins_${idx}_${card.category.lowercase()}",
             kind = UnifiedSurfaceFeedEngine.inferKind(card.category),
@@ -80,8 +83,8 @@ internal fun Context.renderDreamSpotlightStage(
             orientation = LinearLayout.VERTICAL
             background = dreamSpatialCardBg(
                 fillColor = if (isUrgent) SPOTLIGHT_URGENT_FILL else SPOTLIGHT_GLASS_FILL,
-                radiusDp = 18,
-                strokeWidthDp = 1.1f,
+                radiusDp = 20,
+                strokeWidthDp = 1f,
                 strokeColor = if (isUrgent) SPOTLIGHT_URGENT_BORDER else SPOTLIGHT_GLASS_BORDER,
             )
             setPadding(dreamDp(18), dreamDp(14), dreamDp(18), dreamDp(12))
@@ -96,15 +99,14 @@ internal fun Context.renderDreamSpotlightStage(
         textCol.addView(TextView(this).apply {
             text = "${item.icon}  ${item.badge}$etaSuffix"
             textSize = 10f
-            typeface = Typeface.MONOSPACE
-            setTypeface(typeface, Typeface.BOLD)
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             letterSpacing = 0.08f
             setTextColor(accent)
         })
         textCol.addView(TextView(this).apply {
             text = item.title
             textSize = 15.5f
-            setTypeface(null, Typeface.BOLD)
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             setTextColor(Color.WHITE)
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END

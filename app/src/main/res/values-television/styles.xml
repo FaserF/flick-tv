@@ -1,6 +1,6 @@
 <resources>
     <style name="Theme.Flick" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:fontFamily">@font/google_sans_flex_tv</item>
+        <item name="android:fontFamily">sans-serif</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

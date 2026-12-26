@@ -18,10 +18,15 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.VoiceChat
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -51,6 +56,8 @@ import de.faserf.common.M3ExpressiveTokens
 import de.faserf.common.handoff.UniversalHandoffBridgeHost
 import de.faserf.designsystem.components.FaserfEmptyStateCard
 import de.faserf.designsystem.components.FaserfGlassChip
+import de.faserf.designsystem.components.FaserfPromptCard
+import de.faserf.designsystem.components.FaserfStatusActionHeader
 import de.faserf.designsystem.shell.FaserfVirtualAppShell
 import de.faserf.designsystem.stage.FaserfGlassAmbientStage
 import de.faserf.designsystem.tokens.FaserfEcoAccents
@@ -139,6 +146,12 @@ fun GoogleHomeScreen(
         else rooms.firstOrNull { it.id == selectedRoomId }?.devices.orEmpty()
     }
     val padding = if (isTv) 28.dp else 16.dp
+    val driverLabel = when (caps.driverKind.lowercase()) {
+        "relay_host", "relay" -> "Home Relay"
+        "google_home_sdk", "sdk" -> "Google Home SDK"
+        "home_assistant", "ha" -> "Home Assistant"
+        else -> caps.driverKind.replace('_', ' ').replaceFirstChar { it.uppercase() }
+    }
     FaserfGlassAmbientStage(
         modifier = modifier.fillMaxSize(),
         accentPrimary = FaserfEcoAccents.Ha.accent,
@@ -161,15 +174,20 @@ fun GoogleHomeScreen(
         ) {
             LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = padding, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.google_home_subtitle, caps.driverKind, allDevices.size), color = M3ExpressiveTokens.OnSurfaceSubtle, fontSize = 12.sp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { showCreateDialog = true }) { Text(stringResource(R.string.google_home_help_create), maxLines = 1) }
-                            Button(onClick = { scope.launch { statusMessage = driver.startCommissioning().message } }) {
-                                Text(stringResource(R.string.google_home_add_device), maxLines = 1)
+                    FaserfStatusActionHeader(
+                        statusText = stringResource(R.string.google_home_subtitle, driverLabel, allDevices.size),
+                        leadingDotColor = if (allDevices.isNotEmpty()) Color(0xFF34D399) else M3ExpressiveTokens.OnSurfaceSubtle,
+                        actions = {
+                            FilledTonalButton(onClick = { showCreateDialog = true }) {
+                                Text(stringResource(R.string.google_home_help_create), maxLines = 1)
                             }
-                        }
-                    }
+                            if (allDevices.isNotEmpty()) {
+                                Button(onClick = { scope.launch { statusMessage = driver.startCommissioning().message } }) {
+                                    Text(stringResource(R.string.google_home_add_device), maxLines = 1)
+                                }
+                            }
+                        },
+                    )
                 }
 
         if (relayDriver != null) {
@@ -252,7 +270,7 @@ fun GoogleHomeScreen(
             item {
                 FaserfEmptyStateCard(
                     title = stringResource(R.string.google_home_devices),
-                    subtitle = stringResource(R.string.google_home_subtitle, caps.driverKind, 0),
+                    subtitle = stringResource(R.string.google_home_subtitle, driverLabel, 0),
                     icon = Icons.Rounded.Home,
                     actionLabel = stringResource(R.string.google_home_add_device),
                     onAction = { scope.launch { statusMessage = driver.startCommissioning().message } },
@@ -350,31 +368,33 @@ private fun AskHomeBar(
     onLive: () -> Unit,
     onLens: () -> Unit,
 ) {
-    Surface(
-        shape = RoundedCornerShape(M3ExpressiveTokens.RadiusLg),
-        color = M3ExpressiveTokens.SurfaceContainer,
-        border = BorderStroke(1.dp, M3ExpressiveTokens.GlassHairlineStrong),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.google_home_gemini_title), color = M3ExpressiveTokens.AccentPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = prompt,
-                    onValueChange = onPromptChange,
-                    placeholder = { Text(stringResource(R.string.google_home_ask_placeholder)) },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-                Button(onClick = onSubmit) { Text(stringResource(R.string.google_home_ask)) }
-                OutlinedButton(onClick = onVoice) { Text(stringResource(if (isListening) R.string.google_home_listening else R.string.google_home_mic)) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onLive) { Text(stringResource(R.string.google_home_live)) }
-                TextButton(onClick = onLens) { Text(stringResource(R.string.google_home_camera_lens)) }
-            }
-            if (responseText.isNotBlank()) Text(responseText, color = M3ExpressiveTokens.AccentSecondary, fontSize = 13.sp)
-        }
-    }
+    FaserfPromptCard(
+        title = stringResource(R.string.google_home_gemini_title),
+        titleIcon = Icons.Rounded.AutoAwesome,
+        prompt = prompt,
+        onPromptChange = onPromptChange,
+        placeholder = stringResource(R.string.google_home_ask_placeholder),
+        onSubmit = onSubmit,
+        accentColor = M3ExpressiveTokens.AccentPrimary,
+        isListening = isListening,
+        onVoice = onVoice,
+        voiceContentDescription = stringResource(if (isListening) R.string.google_home_listening else R.string.google_home_mic),
+        submitContentDescription = stringResource(R.string.google_home_ask),
+        responseText = responseText,
+        responseColor = M3ExpressiveTokens.AccentSecondary,
+        quickActions = {
+            AssistChip(
+                onClick = onLive,
+                label = { Text(stringResource(R.string.google_home_live), maxLines = 1) },
+                leadingIcon = { Icon(Icons.Rounded.VoiceChat, contentDescription = null) },
+            )
+            AssistChip(
+                onClick = onLens,
+                label = { Text(stringResource(R.string.google_home_camera_lens), maxLines = 1) },
+                leadingIcon = { Icon(Icons.Rounded.PhotoCamera, contentDescription = null) },
+            )
+        },
+    )
 }
 
 @Composable
