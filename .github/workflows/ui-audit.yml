@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   ui-audit:
-    uses: FaserF/repo-template/.github/workflows/reusable-ui-audit.yml@v11
+    uses: FaserF/repo-template/.github/workflows/reusable-ui-audit.yml@v12
     with:
       working_dir: web
       dist_dir: web/dist

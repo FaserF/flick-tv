@@ -31,12 +31,12 @@ concurrency:
 
 jobs:
   website:
-    uses: FaserF/repo-template/.github/workflows/reusable-website.yml@v11.5.0
+    uses: FaserF/repo-template/.github/workflows/reusable-website.yml@c640572e227ebf63ded88e5691de612267c2f36e # v12.0.2
     with:
       deploy_target: "github-pages"
       config_path: ".website.yml"
       live_url: "https://faserf.github.io/smarthome-launcher/"
-      template_ref: "v11.5.0"
+      template_ref: "v12"
       node_version: "26"
     # Inherits LEGAL_IMPRESSUM_ADDRESS and other repository secrets
     secrets: inherit

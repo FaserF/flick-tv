@@ -69,6 +69,7 @@ MEDIA_HUB_PREFIXES: tuple[str, ...] = (
     "/api/v1/status",
     "/api/v1/system/info",
     "/api/v1/extensions/",
+    "/api/v1/launcher/plugins/",
     "/api/v1/auth/",
     "/api/v1/playback/",
     "/api/v1/audio/",

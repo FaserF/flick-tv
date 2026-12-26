@@ -27,6 +27,6 @@ jobs:
       fail-fast: false
       matrix:
         language: ["python", "javascript-typescript"]
-    uses: FaserF/repo-template/.github/workflows/reusable-codeql.yml@v11
+    uses: FaserF/repo-template/.github/workflows/reusable-codeql.yml@v12
     with:
       language: ${{ matrix.language }}
