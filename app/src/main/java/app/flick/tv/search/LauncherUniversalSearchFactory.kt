@@ -75,6 +75,13 @@ object LauncherUniversalSearchFactory {
                 haLiveRepo = haRepo,
                 coroutineScope = scope,
                 entitiesSnapshot = haEntitiesProvider,
+                excludedPatternsProvider = {
+                    val t = ecosystem?.tuning?.current
+                    if (t == null) emptySet()
+                    else app.flick.tv.home.HaEntityFilter.parseCsv(t.haHiddenEntities) +
+                        app.flick.tv.home.HaEntityFilter.parseCsv(t.haExcludedPatterns)
+                },
+                showHiddenProvider = { ecosystem?.tuning?.current?.haShowHidden == true },
             ),
             ecosystem?.let { eco ->
                 PhoneLauncherSettingsSearchProvider(

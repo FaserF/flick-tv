@@ -33,4 +33,21 @@ class PhoneSmartHomeSearchProviderTest {
         assertTrue(nameScore > areaScore)
         assertTrue(areaScore > synScore)
     }
+
+    @Test
+    fun excludesHiddenDisabledRestoredAndPatterns() {
+        val sample = listOf(
+            HaLiveEntity("light.visible", "light", "Visible", "on", "ON"),
+            HaLiveEntity("light.hidden", "light", "Hidden", "on", "ON", hiddenBy = "user"),
+            HaLiveEntity("switch.disabled", "switch", "Disabled", "on", "ON", disabledBy = "user"),
+            HaLiveEntity("switch.orphan", "switch", "Orphan", "on", "ON", restored = true),
+            HaLiveEntity("switch.node_route_0", "switch", "Route", "on", "ON"),
+        )
+        val filtered = PhoneSmartHomeSearchProvider.filterInteractiveDevices(
+            sample,
+            excludedPatterns = setOf("switch.*_route_*"),
+            showHidden = false,
+        )
+        assertEquals(listOf("light.visible"), filtered.map { it.entityId })
+    }
 }

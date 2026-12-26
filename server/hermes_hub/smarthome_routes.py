@@ -54,6 +54,44 @@ async def query_ha_lifestyle_snapshot() -> dict[str, Any]:
     }
 
 
+@smarthome_routes.get("/api/smarthome/exclusions")
+async def get_smarthome_exclusions_endpoint(_request: web.Request) -> web.Response:
+    """Return configured exact entity IDs and glob exclusion patterns."""
+    from server.bootstrap_config import get_configured_smarthome_exclusions
+
+    return web.json_response({"ok": True, **get_configured_smarthome_exclusions()})
+
+
+@smarthome_routes.put("/api/smarthome/exclusions")
+async def put_smarthome_exclusions_endpoint(request: web.Request) -> web.Response:
+    """Persist exact entity IDs and glob exclusion patterns, notify clients, and refresh catalog."""
+    from server.bootstrap_config import save_configured_smarthome_exclusions
+
+    from .auth import request_user
+    from .live_sync import publish_sync_event
+    from .smart_home import sync_ha_entities_from_mcp
+
+    try:
+        body: dict[str, Any] = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON body"}, status=400)
+    if not isinstance(body, dict):
+        return web.json_response({"error": "JSON object required"}, status=400)
+
+    saved = save_configured_smarthome_exclusions(
+        body.get("excluded_entities", []),
+        body.get("excluded_patterns", []),
+    )
+    uid = request_user(request)
+    if uid:
+        await publish_sync_event(uid, "smarthome.exclusions_updated", saved)
+    try:
+        await sync_ha_entities_from_mcp()
+    except Exception as exc:
+        log.debug("Post-exclusion HA catalog refresh skipped: %s", exc)
+    return web.json_response({"ok": True, **saved})
+
+
 @smarthome_routes.get("/api/smarthome/ecosystem")
 async def smarthome_ecosystem_endpoint(request: web.Request) -> web.Response:
     """Return live states of HA custom integrations with a 15s single-flight TTL cache."""

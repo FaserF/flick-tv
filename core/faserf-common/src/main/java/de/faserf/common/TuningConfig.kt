@@ -119,6 +119,7 @@ data class TuningConfig(
     val haSyncedEntities: String = "",
     val haPinnedEntities: String = "",
     val haHiddenEntities: String = "",
+    val haExcludedPatterns: String = "",
     val haShowHidden: Boolean = false,
     val eyeCareEnabled: Boolean = false,
     val eyeCareProfile: String = "circadian_3stage",
@@ -173,6 +174,7 @@ data class TuningConfig(
         "ha_synced_entities" -> haSyncedEntities
         "ha_pinned_entities" -> haPinnedEntities
         "ha_hidden_entities" -> haHiddenEntities
+        "ha_excluded_patterns" -> haExcludedPatterns
         "ha_show_hidden" -> haShowHidden
         "eye_care_enabled" -> eyeCareEnabled
         "eye_care_profile" -> eyeCareProfile
@@ -219,6 +221,7 @@ data class TuningConfig(
         "ha_synced_entities" -> copy(haSyncedEntities = (value as ParsedSettingValue.StringVal).value)
         "ha_pinned_entities" -> copy(haPinnedEntities = (value as ParsedSettingValue.StringVal).value)
         "ha_hidden_entities" -> copy(haHiddenEntities = (value as ParsedSettingValue.StringVal).value)
+        "ha_excluded_patterns" -> copy(haExcludedPatterns = (value as ParsedSettingValue.StringVal).value)
         "ha_show_hidden" -> copy(haShowHidden = (value as ParsedSettingValue.BoolVal).value)
         "eye_care_enabled" -> copy(eyeCareEnabled = (value as ParsedSettingValue.BoolVal).value)
         "eye_care_profile" -> copy(eyeCareProfile = (value as ParsedSettingValue.StringVal).value)
@@ -269,6 +272,7 @@ data class TuningConfig(
             SettingSpec("ha_synced_entities", SettingType.String, "", description = "Comma-separated curated HA entity allowlist for TV dashboard"),
             SettingSpec("ha_pinned_entities", SettingType.String, "", description = "Comma-separated HA entities pinned to top of dashboard"),
             SettingSpec("ha_hidden_entities", SettingType.String, "", description = "Comma-separated HA entities hidden from TV dashboard"),
+            SettingSpec("ha_excluded_patterns", SettingType.String, "", description = "Comma-separated HA entity IDs or glob patterns (*, ?) excluded across launcher & search"),
             SettingSpec("ha_show_hidden", SettingType.Bool, "false", description = "Show hidden HA entities and Hidden filter chip"),
             SettingSpec("eye_care_enabled", SettingType.Bool, "false", description = "Opt-in circadian eye-care blue-light filter"),
             SettingSpec("eye_care_profile", SettingType.Enum, "circadian_3stage", enumValues = listOf("circadian_3stage", "fixed_evening", "all_day_mild"), description = "Eye-care circadian profile"),

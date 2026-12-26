@@ -164,7 +164,13 @@ def load_server_config_state(data_dir: str | Path | None = None) -> dict[str, An
         "features": preset["features"],
         "plugin_defaults": dict(preset.get("plugin_defaults") or {}),
         "integrations": {},
-        "smarthome": {"entities": preset["smarthome_entities"], "custom_integrations": [], "systemd_allowlist": []},
+        "smarthome": {
+            "entities": preset["smarthome_entities"],
+            "custom_integrations": [],
+            "systemd_allowlist": [],
+            "excluded_entities": [],
+            "excluded_patterns": [],
+        },
         "fleet": [],
         "client_defaults": preset["client_defaults"],
         "automations": preset["automations"],
@@ -260,6 +266,16 @@ def run_startup_bootstrap_import(
                 "entities": merged_entities,
                 "custom_integrations": smarthome_patch.get("custom_integrations") or prev.get("smarthome", {}).get("custom_integrations", []),
                 "systemd_allowlist": smarthome_patch.get("systemd_allowlist") or prev.get("smarthome", {}).get("systemd_allowlist", []),
+                "excluded_entities": _clean_str_list(
+                    smarthome_patch.get("excluded_entities")
+                    if "excluded_entities" in smarthome_patch
+                    else prev.get("smarthome", {}).get("excluded_entities", [])
+                ),
+                "excluded_patterns": _clean_str_list(
+                    smarthome_patch.get("excluded_patterns")
+                    if "excluded_patterns" in smarthome_patch
+                    else prev.get("smarthome", {}).get("excluded_patterns", [])
+                ),
             },
             "fleet": fleet_nodes if isinstance(fleet_nodes, list) else [],
             "client_defaults": _deep_merge(preset_data["client_defaults"], expanded.get("client_defaults") or {}),
@@ -284,6 +300,50 @@ def get_configured_smarthome_entities(data_dir: str | Path | None = None) -> dic
     state = load_server_config_state(data_dir)
     entities = (state.get("smarthome") or {}).get("entities") or {}
     return {str(k): str(v) for k, v in entities.items() if k and v}
+
+
+def _clean_str_list(raw: Any) -> list[str]:
+    if isinstance(raw, str):
+        items = raw.replace("\n", ",").replace(";", ",").split(",")
+    elif isinstance(raw, (list, tuple, set)):
+        items = [str(x) for x in raw]
+    else:
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+    for item in items:
+        clean = item.strip().lower()
+        if clean and clean not in seen:
+            seen.add(clean)
+            out.append(clean)
+    return out
+
+
+def get_configured_smarthome_exclusions(data_dir: str | Path | None = None) -> dict[str, list[str]]:
+    state = load_server_config_state(data_dir)
+    sh = state.get("smarthome") or {}
+    return {
+        "excluded_entities": _clean_str_list(sh.get("excluded_entities")),
+        "excluded_patterns": _clean_str_list(sh.get("excluded_patterns")),
+    }
+
+
+def save_configured_smarthome_exclusions(
+    excluded_entities: Any,
+    excluded_patterns: Any,
+    data_dir: str | Path | None = None,
+) -> dict[str, list[str]]:
+    dd = Path(data_dir) if data_dir is not None else _default_data_dir()
+    state = load_server_config_state(dd)
+    sh = dict(state.get("smarthome") or {})
+    cleaned_entities = _clean_str_list(excluded_entities)
+    cleaned_patterns = _clean_str_list(excluded_patterns)
+    sh["excluded_entities"] = cleaned_entities
+    sh["excluded_patterns"] = cleaned_patterns
+    state["smarthome"] = sh
+    state["updated_at"] = int(time.time())
+    _atomic_write_json(dd / STATE_FILENAME, state)
+    return {"excluded_entities": cleaned_entities, "excluded_patterns": cleaned_patterns}
 
 
 def get_configured_custom_integrations(data_dir: str | Path | None = None) -> list[str]:
@@ -329,6 +389,7 @@ def build_client_bootstrap_payload(
         "plugin_defaults": {str(k): bool(v) for k, v in plugin_defaults.items()},
         "client_defaults": _strip_secrets_recursive(state.get("client_defaults") or {}),
         "smarthome_entities": get_configured_smarthome_entities(data_dir),
+        "smarthome_exclusions": get_configured_smarthome_exclusions(data_dir),
         "automation_templates": _strip_secrets_recursive(state.get("automations") or []),
         "updated_at": state.get("updated_at", 0),
     }

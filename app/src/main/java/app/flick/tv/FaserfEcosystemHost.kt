@@ -125,6 +125,13 @@ class FaserfEcosystemHost(private val context: Context) {
                 )
             }
         }
+        ioScope.launch {
+            tuning.state.collect { t ->
+                val combined = app.flick.tv.home.HaEntityFilter.parseCsv(t.haHiddenEntities) +
+                    app.flick.tv.home.HaEntityFilter.parseCsv(t.haExcludedPatterns)
+                haLiveRepo.setExclusionConfig(combined, includeHidden = t.haShowHidden)
+            }
+        }
     }
     val googleCastBridge: GoogleCastNsdBridge by lazy { GoogleCastNsdBridge(context.applicationContext) }
     val universalHandoff: UniversalHandoffCoordinator by lazy {
@@ -312,11 +319,18 @@ class FaserfEcosystemHost(private val context: Context) {
     /** Converts live HA entities into [HaControl] items for phone Universal Search. */
     fun liveHaControls(): List<HaControl> = haLiveRepo.state.value.entities.map { it.toHaControl() }
 
-    /** Interactive physical HA devices only (excludes automations, scenes, scripts, sensors). */
-    fun liveHaDeviceEntities(): List<de.faserf.ecosystem.ha.HaLiveEntity> =
-        haLiveRepo.state.value.entities.filter {
-            it.domain in de.faserf.ecosystem.ha.HaLiveStateRepository.INTERACTIVE_DEVICE_DOMAINS
+    /** Interactive physical HA devices only (excludes automations, scenes, scripts, sensors, hidden & excluded). */
+    fun liveHaDeviceEntities(): List<de.faserf.ecosystem.ha.HaLiveEntity> {
+        val t = tuning.current
+        val excluded = app.flick.tv.home.HaEntityFilter.parseCsv(t.haHiddenEntities) +
+            app.flick.tv.home.HaEntityFilter.parseCsv(t.haExcludedPatterns)
+        return haLiveRepo.state.value.entities.filter { entity ->
+            entity.domain in de.faserf.ecosystem.ha.HaLiveStateRepository.INTERACTIVE_DEVICE_DOMAINS &&
+                !entity.restored &&
+                entity.disabledBy.isBlank() &&
+                (t.haShowHidden || (!entity.hiddenBy.equals("user", ignoreCase = true) && !app.flick.tv.home.HaEntityFilter.matchesAnyPattern(entity.entityId, excluded)))
         }
+    }
 
     fun answerCastPairing(accepted: Boolean) = castHost.answerPairing(accepted)
 

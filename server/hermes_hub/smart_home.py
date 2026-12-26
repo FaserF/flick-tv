@@ -30,6 +30,7 @@ from .smart_home_catalog import (  # noqa: F401
     IGNORED_SWITCH_PATTERNS,
     SMARTHOME_INTENT_RE,
     build_aliases_and_catalog,
+    is_excluded_entity,
     normalize_key,
     select_relevant_entities_for_gemma,
 )
@@ -53,9 +54,16 @@ _SYNC_LOCK = asyncio.Lock()
 
 
 def _populate_aliases_from_pairs(pairs: list[tuple[str, str, str]]) -> dict[str, str]:
-    """Build normalized alias dictionary and update module entity catalog."""
+    """Build normalized alias dictionary and update module entity catalog using configured exclusions."""
     global _ENTITY_CATALOG
-    aliases, catalog = build_aliases_and_catalog(pairs)
+    from server.bootstrap_config import get_configured_smarthome_exclusions
+
+    excl = get_configured_smarthome_exclusions()
+    aliases, catalog = build_aliases_and_catalog(
+        pairs,
+        excluded_entities=set(excl["excluded_entities"]),
+        excluded_patterns=excl["excluded_patterns"],
+    )
     _ENTITY_CATALOG = catalog
     return aliases
 
@@ -89,8 +97,11 @@ async def sync_ha_entities_from_mcp() -> dict[str, str]:
                     if resp.status == 200:
                         for s in await resp.json():
                             eid = str(s.get("entity_id") or "")
+                            attrs = s.get("attributes") or {}
+                            if attrs.get("restored"):
+                                continue
                             if eid.split(".", 1)[0] in controllable_domains:
-                                fn = str((s.get("attributes") or {}).get("friendly_name") or eid)
+                                fn = str(attrs.get("friendly_name") or eid)
                                 pairs.append((eid, fn, str(s.get("state") or "unknown")))
         except Exception as exc:
             log.debug("Direct HA REST entity sync fallback: %s", exc)
@@ -98,7 +109,8 @@ async def sync_ha_entities_from_mcp() -> dict[str, str]:
     if not pairs:
         template_code = (
             "{% for s in states %}"
-            "{% if s.domain in ['light', 'cover', 'fan', 'vacuum', 'scene', 'input_boolean', 'input_button', 'switch', 'climate', 'media_player'] %}"
+            "{% if s.domain in ['light', 'cover', 'fan', 'vacuum', 'scene', 'input_boolean', 'input_button', 'switch', 'climate', 'media_player'] "
+            "and not is_hidden_entity(s.entity_id) and not s.attributes.get('restored', False) %}"
             "{{ s.entity_id }}|||{{ s.name }}|||{{ s.state }}\n"
             "{% endif %}"
             "{% endfor %}"

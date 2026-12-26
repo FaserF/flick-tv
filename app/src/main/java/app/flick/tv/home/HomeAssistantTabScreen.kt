@@ -90,6 +90,7 @@ fun HomeAssistantTabScreen(
         de.faserf.ambilight.RoomPresets.resolveLamps(tuning.ambilightRoomProfile, tuning.ambilightLampsJson)
     }
     var showSpatialConfig by remember { mutableStateOf(false) }
+    var showExclusionConfig by remember { mutableStateOf(false) }
     var showPcOmniDesk by remember { mutableStateOf(false) }
     var showGoogleHomeSource by remember { mutableStateOf(false) }
     val pcPeers = remember { mutableStateOf<List<ConnectedPcEndpoint>>(emptyList()) }
@@ -128,7 +129,7 @@ fun HomeAssistantTabScreen(
             if (tuning.haShowHidden) add(HaTabFilter.Hidden)
         }
     }
-    val filtered = remember(liveEntities, filter, tuning.haSyncedEntities, tuning.haPinnedEntities, tuning.haHiddenEntities, tuning.haShowHidden) {
+    val filtered = remember(liveEntities, filter, tuning.haSyncedEntities, tuning.haPinnedEntities, tuning.haHiddenEntities, tuning.haExcludedPatterns, tuning.haShowHidden) {
         val domainFiltered = when (val f = filter) {
             HaTabFilter.Pinned -> liveEntities.filter { it.entityId.lowercase() in pinnedSet || tuning.haSyncedEntities.isNotBlank() }
             HaTabFilter.Active -> liveEntities.filter { it.state == "on" || it.state == "playing" || it.state == "open" }
@@ -148,6 +149,8 @@ fun HomeAssistantTabScreen(
             showHidden = tuning.haShowHidden,
             ignoreSyncedAllowlist = filter == HaTabFilter.All || filter == HaTabFilter.Hidden,
             onlyHidden = filter == HaTabFilter.Hidden,
+            excludedPatternsCsv = tuning.haExcludedPatterns,
+            isHaHiddenOf = { it.hiddenBy.equals("user", ignoreCase = true) },
         ).take(60)
     }
 
@@ -200,6 +203,7 @@ fun HomeAssistantTabScreen(
                 HaActionPill(Icons.Default.Lightbulb, if (ambilightEnabled) "Ambilight ON" else "Ambilight OFF", onClick = onToggleAmbilight)
                 if (tuningStore != null) {
                     HaActionPill(Icons.Default.Tune, "Lampen") { showSpatialConfig = true }
+                    HaActionPill(Icons.Default.VisibilityOff, "Exclusions") { showExclusionConfig = true }
                 }
                 HaActionPill(Icons.Default.Computer, "PC & OmniDesk") { showPcOmniDesk = true }
                 HaActionPill(Icons.Default.Refresh, "Refresh") { refreshKey++ }
@@ -440,6 +444,14 @@ fun HomeAssistantTabScreen(
             tuningStore = tuningStore,
             availableLights = liveEntities.filter { it.domain == "light" }.map { it.entityId to it.name },
             onClose = { showSpatialConfig = false },
+        )
+    }
+
+    if (showExclusionConfig && tuningStore != null) {
+        app.flick.tv.settings.HaExclusionListDialog(
+            tuningStore = tuningStore,
+            configStore = configStore,
+            onClose = { showExclusionConfig = false },
         )
     }
 

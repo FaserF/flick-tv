@@ -285,7 +285,9 @@ async def update_setup(request: web.Request) -> web.Response:
         if isinstance(body.get("integrations"), dict):
             state["integrations"] = _deep_merge(state.get("integrations") or {}, body["integrations"])
         if isinstance(body.get("smarthome"), dict):
-            state["smarthome"] = _deep_merge(state.get("smarthome") or {"entities": preset_data["smarthome_entities"]}, body["smarthome"])
+            prev_sh = state.get("smarthome") or {"entities": preset_data["smarthome_entities"]}
+            merged_sh = _deep_merge(prev_sh, body["smarthome"])
+            state["smarthome"] = merged_sh
         state["client_defaults"] = _deep_merge(preset_data["client_defaults"], state.get("client_defaults") or {})
         state["updated_at"] = int(time.time())
         _atomic_write_json(Path(DATA_DIR) / STATE_FILENAME, state)

@@ -94,22 +94,39 @@ fun PhoneSmartHomeSheet(
     val scope = rememberCoroutineScope()
     var activeTab by remember { mutableStateOf(SmartHomeTab.PINNED) }
 
-    val filtered = remember(entities, activeTab) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val tuning = remember(context) {
+        (context.applicationContext as? app.flick.tv.FlickApplication)?.ecosystem?.tuning?.current
+    }
+    val visibleEntities = remember(entities, tuning) {
+        app.flick.tv.home.HaEntityFilter.curate(
+            items = entities,
+            entityIdOf = { it.entityId },
+            stateOf = { it.state },
+            syncedCsv = "",
+            pinnedCsv = tuning?.haPinnedEntities.orEmpty(),
+            hiddenCsv = tuning?.haHiddenEntities.orEmpty(),
+            showHidden = tuning?.haShowHidden == true,
+            excludedPatternsCsv = tuning?.haExcludedPatterns.orEmpty(),
+            isHaHiddenOf = { it.hiddenBy.equals("user", ignoreCase = true) },
+        )
+    }
+    val filtered = remember(visibleEntities, activeTab) {
         when (activeTab) {
-            SmartHomeTab.PINNED -> entities.filter {
+            SmartHomeTab.PINNED -> visibleEntities.filter {
                 it.domain in setOf("light", "switch", "climate", "scene", "media_player")
             }.take(16)
-            SmartHomeTab.LIGHTS -> entities.filter { it.domain == "light" }
-            SmartHomeTab.CLIMATE -> entities.filter { it.domain == "climate" }
-            SmartHomeTab.SCENES -> entities.filter { it.domain == "scene" || it.domain == "script" }
-            SmartHomeTab.AMBILIGHT -> entities.filter {
+            SmartHomeTab.LIGHTS -> visibleEntities.filter { it.domain == "light" }
+            SmartHomeTab.CLIMATE -> visibleEntities.filter { it.domain == "climate" }
+            SmartHomeTab.SCENES -> visibleEntities.filter { it.domain == "scene" || it.domain == "script" }
+            SmartHomeTab.AMBILIGHT -> visibleEntities.filter {
                 it.domain == "light" && (
                     it.entityId.contains("ambi", true) ||
                         it.entityId.contains("strip", true) ||
                         it.entityId.contains("wled", true) ||
                         it.name.contains("ambi", true)
                     )
-            }.ifEmpty { entities.filter { it.domain == "light" }.take(6) }
+            }.ifEmpty { visibleEntities.filter { it.domain == "light" }.take(6) }
             SmartHomeTab.WIDGETS -> emptyList()
         }
     }

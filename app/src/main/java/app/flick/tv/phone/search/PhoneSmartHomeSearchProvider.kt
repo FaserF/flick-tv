@@ -23,6 +23,8 @@ class PhoneSmartHomeSearchProvider(
     private val haLiveRepo: HaLiveStateRepository,
     private val coroutineScope: CoroutineScope,
     private val entitiesSnapshot: () -> List<HaLiveEntity> = { haLiveRepo.state.value.entities },
+    private val excludedPatternsProvider: () -> Set<String> = { emptySet() },
+    private val showHiddenProvider: () -> Boolean = { false },
 ) : UniversalSearchProvider {
     override val id: String = "smart_home_devices"
     override val scope: SearchScope = SearchScope.SMART_HOME
@@ -32,7 +34,11 @@ class PhoneSmartHomeSearchProvider(
         val q = query.cleanQuery.trim().lowercase(Locale.ROOT)
         if (q.isEmpty() && !query.isExplicitCommand) return emptyList()
 
-        val devices = filterInteractiveDevices(entitiesSnapshot())
+        val devices = filterInteractiveDevices(
+            entitiesSnapshot(),
+            excludedPatterns = excludedPatternsProvider(),
+            showHidden = showHiddenProvider(),
+        )
         if (devices.isEmpty()) return emptyList()
 
         val matched = devices.mapNotNull { entity ->
@@ -122,8 +128,16 @@ class PhoneSmartHomeSearchProvider(
             "vacuum" to listOf("vacuum", "staubsauger", "sauger", "roborock", "valetudo"),
         )
 
-        fun filterInteractiveDevices(entities: List<HaLiveEntity>): List<HaLiveEntity> =
-            entities.filter { it.domain in HaLiveStateRepository.INTERACTIVE_DEVICE_DOMAINS }
+        fun filterInteractiveDevices(
+            entities: List<HaLiveEntity>,
+            excludedPatterns: Set<String> = emptySet(),
+            showHidden: Boolean = false,
+        ): List<HaLiveEntity> = entities.filter { entity ->
+            entity.domain in HaLiveStateRepository.INTERACTIVE_DEVICE_DOMAINS &&
+                !entity.restored &&
+                entity.disabledBy.isBlank() &&
+                (showHidden || (!entity.hiddenBy.equals("user", ignoreCase = true) && !app.flick.tv.home.HaEntityFilter.matchesAnyPattern(entity.entityId, excludedPatterns)))
+        }
 
         internal fun scoreDevice(entity: HaLiveEntity, ql: String, explicit: Boolean): Int? {
             if (ql.isEmpty()) return if (explicit) (if (entity.state == "on") 95 else 72) else null

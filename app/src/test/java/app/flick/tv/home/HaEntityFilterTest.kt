@@ -57,4 +57,44 @@ class HaEntityFilterTest {
         assertFalse(removed.contains("light.a"))
         assertTrue(removed.contains("light.b"))
     }
+
+    @Test
+    fun filtersGlobPatternsAndHaUserHiddenFlags() {
+        data class RichEnt(val id: String, val state: String, val haHidden: Boolean = false)
+        val items = listOf(
+            RichEnt("light.keep", "on"),
+            RichEnt("light.user_hidden", "on", haHidden = true),
+            RichEnt("switch.node_route_0", "on"),
+            RichEnt("switch.mcp_server_enabled", "on"),
+        )
+        val curated = HaEntityFilter.curate(
+            items = items,
+            entityIdOf = { it.id },
+            stateOf = { it.state },
+            syncedCsv = "",
+            pinnedCsv = "",
+            hiddenCsv = "",
+            showHidden = false,
+            excludedPatternsCsv = "switch.*_route_*,*.mcp_*",
+            isHaHiddenOf = { it.haHidden },
+        )
+        assertEquals(listOf("light.keep"), curated.map { it.id })
+
+        val hiddenOnly = HaEntityFilter.curate(
+            items = items,
+            entityIdOf = { it.id },
+            stateOf = { it.state },
+            syncedCsv = "",
+            pinnedCsv = "",
+            hiddenCsv = "",
+            showHidden = true,
+            onlyHidden = true,
+            excludedPatternsCsv = "switch.*_route_*,*.mcp_*",
+            isHaHiddenOf = { it.haHidden },
+        )
+        assertEquals(
+            setOf("light.user_hidden", "switch.node_route_0", "switch.mcp_server_enabled"),
+            hiddenOnly.map { it.id }.toSet(),
+        )
+    }
 }

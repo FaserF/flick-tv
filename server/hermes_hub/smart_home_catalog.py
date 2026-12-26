@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import fnmatch
 import re
 from typing import Any
 
 IGNORED_SWITCH_PATTERNS = (
     "internetzugang",
+    "internetzugriff",
     "physical_radio",
     "adaptive_lighting",
+    "_route_",
+    "port_forward",
     "group_",
     "cloudflare",
     "github_runners",
@@ -27,6 +31,32 @@ IGNORED_SWITCH_PATTERNS = (
     "always_use_https",
     "automatic_https",
 )
+
+
+def is_excluded_entity(
+    entity_id: str,
+    excluded_entities: set[str] | frozenset[str] = frozenset(),
+    excluded_patterns: list[str] | tuple[str, ...] = (),
+    hidden: bool = False,
+) -> bool:
+    """Return True when an entity is user-hidden or matches exact/glob exclusions."""
+    if hidden:
+        return True
+    eid = entity_id.strip().lower()
+    if not eid:
+        return True
+    if eid in excluded_entities:
+        return True
+    for raw_pat in excluded_patterns:
+        pat = raw_pat.strip().lower()
+        if not pat:
+            continue
+        if "*" in pat or "?" in pat:
+            if fnmatch.fnmatchcase(eid, pat):
+                return True
+        elif eid == pat:
+            return True
+    return False
 
 COLLOQUIAL_FALLBACKS: dict[str, str] = {
     "handy suchen": "input_button.find_primary_phone",
@@ -107,7 +137,11 @@ def normalize_key(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def build_aliases_and_catalog(pairs: list[tuple[str, str, str]]) -> tuple[dict[str, str], list[dict[str, str]]]:
+def build_aliases_and_catalog(
+    pairs: list[tuple[str, str, str]],
+    excluded_entities: set[str] | frozenset[str] = frozenset(),
+    excluded_patterns: list[str] | tuple[str, ...] = (),
+) -> tuple[dict[str, str], list[dict[str, str]]]:
     """Build normalized alias dictionary and entity catalog from (entity_id, friendly_name, state) tuples."""
     aliases: dict[str, str] = {}
     catalog: list[dict[str, str]] = []
@@ -119,7 +153,9 @@ def build_aliases_and_catalog(pairs: list[tuple[str, str, str]]) -> tuple[dict[s
 
     for eid, fn, st in pairs:
         domain = eid.split(".", 1)[0]
-        if domain == "switch" and any(ign in eid for ign in IGNORED_SWITCH_PATTERNS):
+        if is_excluded_entity(eid, excluded_entities, excluded_patterns):
+            continue
+        if domain == "switch" and any(ign in eid.lower() for ign in IGNORED_SWITCH_PATTERNS):
             continue
         catalog.append({"entity_id": eid, "name": fn, "state": st, "domain": domain})
         obj_id = eid.split(".", 1)[1]
@@ -133,7 +169,7 @@ def build_aliases_and_catalog(pairs: list[tuple[str, str, str]]) -> tuple[dict[s
             _add_alias(clean_fn, eid)
         if domain == "cover":
             for stem in (fn, obj_id.replace("_", " "), clean_obj):
-                base = re.sub(r"\b(rolladen|rollaeden|rollo|rollos|jalousie)\b", "", stem, flags=re.I).strip()
+                base = re.sub(r"\b(rolladen|rollaeden|rollo|rollos|jalousie)\b", "", stem, flags=re.IGNORECASE).strip()
                 nb = normalize_key(base)
                 if nb:
                     for suf in ("rolladen", "rollo", "rollos"):
@@ -141,7 +177,7 @@ def build_aliases_and_catalog(pairs: list[tuple[str, str, str]]) -> tuple[dict[s
                         _add_alias(f"{nb}{suf}", eid)
         elif domain == "light":
             for stem in (fn, obj_id.replace("_", " "), clean_obj):
-                base = re.sub(r"\b(licht|lampe|leuchte|leds|led)\b", "", stem, flags=re.I).strip()
+                base = re.sub(r"\b(licht|lampe|leuchte|leds|led)\b", "", stem, flags=re.IGNORECASE).strip()
                 nb = normalize_key(base)
                 if nb:
                     for suf in ("licht", "lampe", "led"):
@@ -149,7 +185,7 @@ def build_aliases_and_catalog(pairs: list[tuple[str, str, str]]) -> tuple[dict[s
                         _add_alias(f"{nb}{suf}", eid)
         elif domain in ("switch", "input_boolean"):
             for stem in (fn, obj_id.replace("_", " "), clean_obj):
-                base = re.sub(r"\b(strom|steckdose|schalter)\b", "", stem, flags=re.I).strip()
+                base = re.sub(r"\b(strom|steckdose|schalter)\b", "", stem, flags=re.IGNORECASE).strip()
                 nb = normalize_key(base)
                 if nb:
                     _add_alias(f"{nb} strom", eid)
