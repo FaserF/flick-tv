@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -73,12 +74,14 @@ import org.json.JSONObject
 fun PluginStoreTvScreen(
     state: PluginStoreUiState,
     onSelectTab: (PluginStoreTab) -> Unit,
+    onSelectCategory: (PluginStoreCategoryFilter) -> Unit = {},
     onSelectPlugin: (String?) -> Unit,
     onTogglePluginEnabled: (String, Boolean) -> Unit,
     onSavePluginConfig: (String, Map<String, Any?>, Map<String, String?>) -> Unit,
     onResetPluginConfig: (String) -> Unit,
     onExportPluginConfig: (String) -> Unit,
     onUninstallPlugin: (String) -> Unit,
+    onReinstallPlugin: (String) -> Unit = {},
     onRefreshAudioExtensions: () -> Unit,
     onToggleAudioExtension: (String, Boolean) -> Unit,
     onAddGitHubRepo: (String) -> Unit,
@@ -226,9 +229,33 @@ fun PluginStoreTvScreen(
                         PluginStoreTab.APPS -> Unit
 
                         PluginStoreTab.OFFICIAL -> {
+                            item {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(PluginStoreCategoryFilter.entries, key = { it.id }) { cat ->
+                                        val label = when (cat) {
+                                            PluginStoreCategoryFilter.ALL -> stringResource(R.string.plugin_store_cat_all)
+                                            PluginStoreCategoryFilter.VIRTUAL_APPS -> stringResource(R.string.plugin_store_cat_virtual_apps)
+                                            PluginStoreCategoryFilter.INTERFACES -> stringResource(R.string.plugin_store_cat_interfaces)
+                                            PluginStoreCategoryFilter.SYSTEM -> stringResource(R.string.plugin_store_cat_system)
+                                            PluginStoreCategoryFilter.MEDIA_AUDIO -> stringResource(R.string.plugin_store_cat_media_audio)
+                                            PluginStoreCategoryFilter.COMMUNITY_AI -> stringResource(R.string.plugin_store_cat_community_ai)
+                                        }
+                                        TvPillButton(label, Icons.Default.Extension, state.selectedCategory == cat) { onSelectCategory(cat) }
+                                    }
+                                }
+                            }
                             item { Text(stringResource(R.string.plugin_store_section_official), color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp) }
-                            items(state.officialPlugins, key = { it.slug }) { item ->
-                                TvPluginCard(item, { onSelectPlugin(item.slug) }, { onTogglePluginEnabled(item.slug, !item.isEnabled) }, { onPersonalizeAiPlugin(item.slug, "Optimize defaults for TV") }, null)
+                            items(state.filteredOfficialPlugins, key = { it.slug }) { item ->
+                                TvPluginCard(
+                                    item = item,
+                                    onConfigure = { onSelectPlugin(item.slug) },
+                                    onToggle = { onTogglePluginEnabled(item.slug, !item.isEnabled) },
+                                    onAiCustomize = { onPersonalizeAiPlugin(item.slug, "Optimize defaults for TV") },
+                                    onUninstall = if (PluginStoreCardHelpers.showsUninstallReinstallButton(item)) {
+                                        { onUninstallPlugin(item.slug) }
+                                    } else null,
+                                    onReinstall = { onReinstallPlugin(item.slug) },
+                                )
                             }
                             if (unifiedMode) {
                                 item { Text(stringResource(R.string.plugin_store_section_third_party), color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
@@ -241,7 +268,7 @@ fun PluginStoreTvScreen(
                                     TvRemotePackageCard(pkg, pkg.repo.htmlUrl, onRequestInstallRemote)
                                 }
                                 items(state.installedThirdPartyPlugins, key = { "u_tp_${it.slug}" }) { item ->
-                                    TvPluginCard(item, { onSelectPlugin(item.slug) }, { onTogglePluginEnabled(item.slug, !item.isEnabled) }, { onPersonalizeAiPlugin(item.slug, "Refine labels for TV") }, { onUninstallPlugin(item.slug) })
+                                    TvPluginCard(item, { onSelectPlugin(item.slug) }, { onTogglePluginEnabled(item.slug, !item.isEnabled) }, { onPersonalizeAiPlugin(item.slug, "Refine labels for TV") }, { onUninstallPlugin(item.slug) }, { onReinstallPlugin(item.slug) })
                                 }
                             }
                         }
@@ -343,25 +370,29 @@ private fun TvPluginCard(
     onToggle: () -> Unit,
     onAiCustomize: () -> Unit,
     onUninstall: (() -> Unit)?,
+    onReinstall: (() -> Unit)? = null,
 ) {
-    GlassSurface(tier = FaserfGlassTier.TV_TONAL_GLASS, shape = RoundedCornerShape(PluginStoreDesign.CardRadius), modifier = Modifier.fillMaxWidth()) {
+    val cardAlpha = if (item.isSupportedOnCurrentPlatform && item.installed) 1f else 0.58f
+    GlassSurface(tier = FaserfGlassTier.TV_TONAL_GLASS, shape = RoundedCornerShape(PluginStoreDesign.CardRadius), modifier = Modifier.fillMaxWidth().alpha(cardAlpha)) {
         Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(item.displayTitle, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    if (item.isProtected) {
-                        Icon(Icons.Default.Lock, contentDescription = stringResource(R.string.plugin_store_builtin_protected), tint = PluginStoreDesign.AccentSecondary, modifier = Modifier.size(14.dp))
-                    }
-                }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(item.displayTitle, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(item.manifest.description, color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                PluginMetaBadgesRow(item = item)
             }
             Spacer(modifier = Modifier.size(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TvPillButton(stringResource(R.string.plugin_store_configure), Icons.Default.Settings, false, onConfigure)
-                TvPillButton(stringResource(if (item.isEnabled) R.string.plugin_store_on else R.string.plugin_store_off), Icons.Default.Extension, item.isEnabled, onToggle)
-                TvPillButton("AI", Icons.Default.AutoAwesome, false, onAiCustomize)
-                if (onUninstall != null && !item.isProtected) {
-                    TvPillButton(stringResource(R.string.plugin_store_remove), Icons.Default.Delete, false, onUninstall)
+                if (!item.installed && onReinstall != null) {
+                    TvPillButton(stringResource(R.string.plugin_store_reinstall), Icons.Default.Extension, true, onReinstall)
+                } else {
+                    TvPillButton(stringResource(R.string.plugin_store_configure), Icons.Default.Settings, false, onConfigure)
+                    if (!item.coreProtected) {
+                        TvPillButton(stringResource(if (item.isEnabled) R.string.plugin_store_on else R.string.plugin_store_off), Icons.Default.Extension, item.isEnabled, onToggle)
+                    }
+                    TvPillButton("AI", Icons.Default.AutoAwesome, false, onAiCustomize)
+                    if (onUninstall != null && !item.coreProtected) {
+                        TvPillButton(stringResource(R.string.plugin_store_uninstall), Icons.Default.Delete, false, onUninstall)
+                    }
                 }
             }
         }

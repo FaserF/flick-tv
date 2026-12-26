@@ -47,6 +47,7 @@ import de.faserf.cast.handoff.UniversalHandoffPayload
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material.icons.rounded.CloudOff
 import de.faserf.common.FeatureAvailabilityResolver
+import de.faserf.common.minios.MiniOsProviderBridge
 import java.util.Locale
 import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
@@ -86,6 +87,7 @@ fun IntegrationsHubScreen(
     val isDe = remember { Locale.getDefault().language.equals("de", ignoreCase = true) }
     val connectors = remember(registry, cfg) {
         registry.all().filter { conn ->
+            if (!MiniOsProviderBridge.isPluginActive(pluginSlugForIntegration(conn.id.slug))) return@filter false
             if (!cfg.hideUnavailableFeatures) true
             else FeatureAvailabilityResolver.forFeature(cfg, integrationFeatureIdForSlug(conn.id.slug)).available
         }
@@ -279,6 +281,24 @@ fun IntegrationsHubScreen(
         }
             }
         }
+    }
+}
+
+private fun pluginSlugForIntegration(slug: String): String {
+    val s = slug.lowercase()
+    return when {
+        "paperless" in s -> "paperless"
+        "shield" in s -> "shielddns"
+        "aegis" in s -> "aegisbot"
+        "tailscale" in s -> "tailscale"
+        "dbf" in s || "transit" in s -> "dbf-transit"
+        "virtual" in s -> "virtual-android"
+        "openwrt" in s -> "openwrt"
+        "finance" in s -> "finance-hub"
+        "morphe" in s -> "morphe"
+        "mqtt" in s -> "mqtt-bridge"
+        "omni" in s -> "omniroute"
+        else -> s
     }
 }
 

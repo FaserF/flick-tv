@@ -88,8 +88,13 @@ object BundledOfficialPluginsLoader {
                 FaserfLogger.w(TAG, "Failed parsing config.yaml for '${entry.slug}'", e)
                 return@mapNotNull null
             }
-            // Enforce official built-in protection invariant regardless of file edits.
-            val protectedManifest = parsed.copy(builtin = true, removable = false)
+            // Preserve v2 soft-uninstall flags; only core-protected plugins (e.g. app-store) are locked.
+            val coreProtected = parsed.coreProtected || entry.slug == BuiltinPluginConfigBridge.SLUG_APP_STORE
+            val normalizedManifest = parsed.copy(
+                builtin = true,
+                coreProtected = coreProtected,
+                removable = !coreProtected,
+            )
             val docs = readText("${slugDir}DOCS.md").orEmpty()
             val en = readText("${slugDir}translations/en.yaml")?.let {
                 runCatching { PluginYamlParser.parseTranslations(it, "en") }.getOrNull()
@@ -98,7 +103,7 @@ object BundledOfficialPluginsLoader {
                 runCatching { PluginYamlParser.parseTranslations(it, "de") }.getOrNull()
             }
             BundledOfficialPluginAsset(
-                manifest = protectedManifest,
+                manifest = normalizedManifest,
                 docsMarkdown = docs,
                 translationsEn = en,
                 translationsDe = de,

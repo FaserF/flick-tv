@@ -77,6 +77,7 @@ if (localPackagesDir.resolve("settings.gradle.kts").exists()) {
             substitute(module("de.faserf:app-control-core")).using(project(":app-control-core"))
             substitute(module("de.faserf:video-bridge-core")).using(project(":video-bridge-core"))
             substitute(module("de.faserf:plugin-core")).using(project(":plugin-core"))
+            substitute(module("de.faserf:mini-os-kernel")).using(project(":mini-os-kernel"))
             substitute(module("de.faserf:agy-core")).using(project(":agy-core"))
             substitute(module("de.faserf:integration-core")).using(project(":integration-core"))
             substitute(module("de.faserf:privatedns-core")).using(project(":privatedns-core"))

@@ -73,10 +73,12 @@ class FlickApplication : Application(), ImageLoaderFactory {
         // so Android 12-16 background starts never crash with ForegroundServiceStartNotAllowedException.
         appScope.launch {
             delay(1_200L)
-            if (ecosystem.tuning.current.ambilightEnabled) {
+            if (ecosystem.tuning.current.ambilightEnabled && ecosystem.isPluginActive("ambilight-spatial")) {
                 runCatching { ecosystem.ensureAmbilight() }
             }
-            runCatching { ecosystem.eyeCare.start() }
+            if (ecosystem.isPluginActive("eye-care-wellbeing")) {
+                runCatching { ecosystem.eyeCare.start() }
+            }
             runCatching { CinemaWatchNextSyncWorker.schedulePeriodic(this@FlickApplication) }
             runCatching { app.flick.tv.diagnostics.LauncherIssueReporterBridge.processPendingAsync(this@FlickApplication) }
             runCatching { PwaLauncherBridge.startMediaBridge(appScope) }

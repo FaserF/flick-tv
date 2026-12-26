@@ -31,6 +31,15 @@
     <string name="plugin_store_configure">Configure</string>
     <string name="plugin_store_ai_customize">AI Customize</string>
     <string name="plugin_store_uninstall">Uninstall</string>
+    <string name="plugin_store_reinstall">Reinstall</string>
+    <string name="plugin_store_uninstalled">Uninstalled</string>
+    <string name="plugin_store_core_os">Core OS</string>
+    <string name="plugin_store_cat_all">All</string>
+    <string name="plugin_store_cat_virtual_apps">Virtual Apps</string>
+    <string name="plugin_store_cat_interfaces">Interfaces</string>
+    <string name="plugin_store_cat_system">System</string>
+    <string name="plugin_store_cat_media_audio">Media &amp; Audio</string>
+    <string name="plugin_store_cat_community_ai">Community / AI</string>
     <string name="plugin_store_remove">Remove</string>
     <string name="plugin_store_enable">Enable</string>
     <string name="plugin_store_disable">Disable</string>

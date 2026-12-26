@@ -38,8 +38,10 @@ object LauncherSoundscapeHost {
         return eng
     }
 
-    fun play(context: Context, cue: SoundCue, surface: LauncherSoundSurface): Boolean =
-        engine(context).play(cue, surface)
+    fun play(context: Context, cue: SoundCue, surface: LauncherSoundSurface): Boolean {
+        if (!de.faserf.common.minios.MiniOsProviderBridge.isPluginActive("soundscapes")) return false
+        return engine(context).play(cue, surface)
+    }
 
     fun preview(context: Context, profileId: String, volumePct: Int) {
         engine(context).preview(SoundscapeProfile.fromId(profileId), volumePct.coerceIn(10, 100))

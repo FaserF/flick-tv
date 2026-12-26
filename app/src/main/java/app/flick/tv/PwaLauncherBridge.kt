@@ -31,6 +31,7 @@ object PwaLauncherBridge {
     fun pwaIdFromPackage(packageName: String): String = packageName.removePrefix(PKG_PREFIX)
 
     fun buildAppEntries(context: Context): List<AppEntry> {
+        if (!de.faserf.common.minios.MiniOsProviderBridge.isPluginActive("pwa-apps")) return emptyList()
         PwaRegistryStore.ensureLoaded(context)
         return PwaRegistryStore.apps.value.map { pwa ->
             val iconDrawable = pwa.iconPath
@@ -72,6 +73,7 @@ object PwaLauncherBridge {
     fun startMediaBridge(scope: CoroutineScope) {
         scope.launch {
             PwaMediaBus.activeMedia.collectLatest { media ->
+                if (!de.faserf.common.minios.MiniOsProviderBridge.isPluginActive("pwa-apps")) return@collectLatest
                 if (media == null || media.title.isBlank()) {
                     NowPlayingDreamBus.markSourceStopped(MediaWallpaperSource.LOCAL_MEDIA_SESSION)
                     return@collectLatest

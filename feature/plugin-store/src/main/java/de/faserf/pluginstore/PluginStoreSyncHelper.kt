@@ -88,7 +88,7 @@ internal object PluginStoreSyncHelper {
             val cfg = configStore.load(manifest)
             val meta = metaMap[manifest.slug]
             val kind = when {
-                manifest.isProtected -> PluginSyncKind.BUILTIN
+                manifest.builtin -> PluginSyncKind.BUILTIN
                 meta != null -> meta.kind
                 else -> PluginSyncKind.GITHUB
             }
@@ -107,14 +107,16 @@ internal object PluginStoreSyncHelper {
                 slug = manifest.slug,
                 kind = kind,
                 version = manifest.version,
-                installed = true,
+                installed = cfg.installed,
                 enabled = cfg.enabled,
+                platformOverrides = cfg.platformOverrides,
                 sourceUrl = meta?.sourceUrl.orEmpty(),
                 approvedDomains = approved,
                 requestedDomains = manifest.allowedDomains.map { it.lowercase() }.toSet(),
                 permissionApprovalToken = meta?.permissionApprovalToken,
                 encryptedSecrets = encryptedSecrets,
                 updatedAtEpochMs = if (cfg.updatedAtEpochMs > 0L) cfg.updatedAtEpochMs else (meta?.installedAtEpochMs ?: now),
+                deletedAtEpochMs = if (!cfg.installed) cfg.updatedAtEpochMs.takeIf { it > 0L } ?: now else null,
                 deviceId = deviceId,
             )
         }
@@ -226,12 +228,36 @@ internal object PluginStoreSyncHelper {
                     }
                 }
                 SyncActionType.UNINSTALL_FROM_REMOTE -> {
-                    if (target.kind != PluginSyncKind.BUILTIN) {
+                    val existing = registry.get(target.slug)
+                    if (existing != null && existing.manifest.builtin && !existing.manifest.isProtected) {
+                        configStore.softUninstall(existing.manifest)
+                        recordTombstone(storageDir, target.slug, PluginSyncKind.BUILTIN, target.version, target.deviceId)
+                        merged[target.slug] = target
+                        appliedCount++
+                    } else if (target.kind != PluginSyncKind.BUILTIN) {
                         onUninstallRemote(target.slug)
                         recordTombstone(storageDir, target.slug, target.kind, target.version, target.deviceId)
                         merged[target.slug] = target
                         appliedCount++
                     }
+                }
+                SyncActionType.UPDATE_STATE_FROM_REMOTE -> {
+                    val existing = registry.get(target.slug)
+                    if (existing != null && !existing.manifest.coreProtected) {
+                        val cur = configStore.load(existing.manifest)
+                        configStore.save(
+                            manifest = existing.manifest,
+                            enabled = target.enabled,
+                            options = cur.options,
+                            personalization = cur.personalization,
+                            legacyMigrated = cur.legacyMigrated,
+                            installed = target.installed,
+                            platformOverrides = target.platformOverrides.ifEmpty { cur.platformOverrides },
+                        )
+                        applyRemoteSecrets(configStore, loginToken, target)
+                        appliedCount++
+                    }
+                    merged[target.slug] = target
                 }
                 SyncActionType.PROPAGATE_APPROVAL -> {
                     applyRemoteSecrets(configStore, loginToken, target)

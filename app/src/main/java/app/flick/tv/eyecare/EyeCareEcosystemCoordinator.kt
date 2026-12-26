@@ -161,6 +161,11 @@ class EyeCareEcosystemCoordinator(
     }
 
     fun evaluateAndApplyFilter(): CircadianTargetState {
+        if (!ecosystem.isPluginActive("eye-care-wellbeing")) {
+            _targetState.value = CircadianTargetState.INACTIVE
+            applyDriverRouting(CircadianTargetState.INACTIVE)
+            return CircadianTargetState.INACTIVE
+        }
         val tuning = ecosystem.tuning.current
         val nowMs = System.currentTimeMillis()
         val nowTime = LocalTime.now()

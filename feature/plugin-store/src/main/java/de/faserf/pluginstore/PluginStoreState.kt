@@ -6,6 +6,7 @@ import de.faserf.plugin.PermissionEscalationDiff
 import de.faserf.plugin.PluginHealthReport
 import de.faserf.plugin.PluginManifest
 import de.faserf.plugin.PluginPersonalizationOverride
+import de.faserf.plugin.PluginPlatform
 import de.faserf.plugin.PluginTranslations
 import de.faserf.plugin.PluginUiDocument
 import de.faserf.plugin.PluginValidationError
@@ -14,8 +15,6 @@ import de.faserf.plugin.StoredPluginConfig
 
 /**
  * Top-level tabs inside the SmartHome Launcher Unified Store Hub (`faserf-app://store`).
- * When embedded with `appsTabContent`, the hub surfaces 4 unified tabs:
- * [APPS], [OFFICIAL] ("Launcher Plugins"), [AUDIO_EXTENSIONS], and [AI_STUDIO].
  */
 enum class PluginStoreTab(
     val id: String,
@@ -48,7 +47,19 @@ enum class PluginStoreTab(
 }
 
 /**
- * Aggregated view model for an installed or built-in plugin card.
+ * Category filter chips for the Official Plugins Mini-OS catalog.
+ */
+enum class PluginStoreCategoryFilter(val id: String, val label: String) {
+    ALL("all", "All"),
+    VIRTUAL_APPS("virtual_apps", "Virtual Apps"),
+    INTERFACES("interfaces", "Interfaces"),
+    SYSTEM("system", "System"),
+    MEDIA_AUDIO("media_audio", "Media & Audio"),
+    COMMUNITY_AI("community_ai", "Community / AI"),
+}
+
+/**
+ * Aggregated view model for an installed, soft-uninstalled, or built-in plugin card.
  */
 data class PluginCardItem(
     val manifest: PluginManifest,
@@ -56,12 +67,37 @@ data class PluginCardItem(
     val health: PluginHealthReport? = null,
     val docsMarkdown: String = "",
     val translations: PluginTranslations? = null,
+    val installed: Boolean = config.installed,
+    val isSupportedOnCurrentPlatform: Boolean = true,
 ) {
     val slug: String get() = manifest.slug
+    val isBuiltin: Boolean get() = manifest.builtin
+    val coreProtected: Boolean get() = manifest.coreProtected
+    val removable: Boolean get() = manifest.removable
     val isProtected: Boolean get() = manifest.isProtected
     val isEnabled: Boolean get() = config.enabled
+    val isEffectivelyActive: Boolean get() = installed && config.enabled && isSupportedOnCurrentPlatform
     val displayTitle: String
         get() = config.personalization?.titleOverride?.takeIf { it.isNotBlank() } ?: manifest.name
+
+    fun unsupportedPlatformHint(): String {
+        val supported = manifest.platforms
+        return when {
+            supported == listOf(PluginPlatform.WINDOWS) -> "Windows Desktop only"
+            supported == listOf(PluginPlatform.ANDROID_PHONE) -> "Android Phone only"
+            supported == listOf(PluginPlatform.ANDROID_TV) -> "Android TV only"
+            supported == listOf(PluginPlatform.WEB) -> "Web only"
+            supported.isEmpty() -> "Unsupported on this device"
+            else -> "Available on: ${supported.joinToString(", ") { it.shortLabel() }}"
+        }
+    }
+}
+
+internal fun PluginPlatform.shortLabel(): String = when (this) {
+    PluginPlatform.ANDROID_TV -> "TV"
+    PluginPlatform.ANDROID_PHONE -> "Phone"
+    PluginPlatform.WINDOWS -> "Win"
+    PluginPlatform.WEB -> "Web"
 }
 
 /**
@@ -105,6 +141,8 @@ data class AiStudioUiState(
  */
 data class PluginStoreUiState(
     val activeTab: PluginStoreTab = PluginStoreTab.OFFICIAL,
+    val selectedCategory: PluginStoreCategoryFilter = PluginStoreCategoryFilter.ALL,
+    val currentPlatform: PluginPlatform = PluginPlatform.ANDROID_PHONE,
     val plugins: List<PluginCardItem> = emptyList(),
     val selectedPluginSlug: String? = null,
     val validationErrors: List<PluginValidationError> = emptyList(),
@@ -122,11 +160,15 @@ data class PluginStoreUiState(
     val statusMessage: String? = null,
     val errorMessage: String? = null,
 ) {
+    /** All official bundled plugins, including soft-uninstalled ones so users can 1-tap reinstall. */
     val officialPlugins: List<PluginCardItem>
-        get() = plugins.filter { it.manifest.isProtected }
+        get() = plugins.filter { it.manifest.builtin }
+
+    val filteredOfficialPlugins: List<PluginCardItem>
+        get() = officialPlugins.filter { PluginStoreLifecycleHelper.matchesCategory(it, selectedCategory) }
 
     val installedThirdPartyPlugins: List<PluginCardItem>
-        get() = plugins.filterNot { it.manifest.isProtected }
+        get() = plugins.filterNot { it.manifest.builtin }
 
     val selectedPlugin: PluginCardItem?
         get() = selectedPluginSlug?.let { slug -> plugins.firstOrNull { it.slug == slug } }

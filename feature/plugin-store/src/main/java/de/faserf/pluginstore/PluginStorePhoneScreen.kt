@@ -44,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -72,12 +73,14 @@ import org.json.JSONObject
 fun PluginStorePhoneScreen(
     state: PluginStoreUiState,
     onSelectTab: (PluginStoreTab) -> Unit,
+    onSelectCategory: (PluginStoreCategoryFilter) -> Unit = {},
     onSelectPlugin: (String?) -> Unit,
     onTogglePluginEnabled: (String, Boolean) -> Unit,
     onSavePluginConfig: (String, Map<String, Any?>, Map<String, String?>) -> Unit,
     onResetPluginConfig: (String) -> Unit,
     onExportPluginConfig: (String) -> Unit,
     onUninstallPlugin: (String) -> Unit,
+    onReinstallPlugin: (String) -> Unit = {},
     onRefreshAudioExtensions: () -> Unit,
     onToggleAudioExtension: (String, Boolean) -> Unit,
     onAddGitHubRepo: (String) -> Unit,
@@ -199,9 +202,29 @@ fun PluginStorePhoneScreen(
 
                     PluginStoreTab.OFFICIAL -> {
                         item {
+                            FaserfGlassChipRow(modifier = Modifier.fillMaxWidth()) {
+                                PluginStoreCategoryFilter.entries.forEach { cat ->
+                                    val label = when (cat) {
+                                        PluginStoreCategoryFilter.ALL -> stringResource(R.string.plugin_store_cat_all)
+                                        PluginStoreCategoryFilter.VIRTUAL_APPS -> stringResource(R.string.plugin_store_cat_virtual_apps)
+                                        PluginStoreCategoryFilter.INTERFACES -> stringResource(R.string.plugin_store_cat_interfaces)
+                                        PluginStoreCategoryFilter.SYSTEM -> stringResource(R.string.plugin_store_cat_system)
+                                        PluginStoreCategoryFilter.MEDIA_AUDIO -> stringResource(R.string.plugin_store_cat_media_audio)
+                                        PluginStoreCategoryFilter.COMMUNITY_AI -> stringResource(R.string.plugin_store_cat_community_ai)
+                                    }
+                                    FaserfGlassChip(
+                                        label = label,
+                                        selected = state.selectedCategory == cat,
+                                        accentColor = M3ExpressiveTokens.AccentPrimary,
+                                        onClick = { onSelectCategory(cat) },
+                                    )
+                                }
+                            }
+                        }
+                        item {
                             Text(stringResource(R.string.plugin_store_section_official), color = M3ExpressiveTokens.OnSurfaceMuted, style = MaterialTheme.typography.labelMedium)
                         }
-                        if (state.officialPlugins.isEmpty()) {
+                        if (state.filteredOfficialPlugins.isEmpty()) {
                             item {
                                 FaserfEmptyStateCard(
                                     title = stringResource(R.string.plugin_store_section_official),
@@ -213,13 +236,16 @@ fun PluginStorePhoneScreen(
                                 )
                             }
                         }
-                        items(state.officialPlugins, key = { it.slug }) { item ->
+                        items(state.filteredOfficialPlugins, key = { it.slug }) { item ->
                             PhonePluginCard(
                                 item = item,
                                 onConfigure = { onSelectPlugin(item.slug) },
                                 onToggle = { checked -> onTogglePluginEnabled(item.slug, checked) },
                                 onAiCustomize = { onPersonalizeAiPlugin(item.slug, "Polish mobile defaults") },
-                                onUninstall = null,
+                                onUninstall = if (PluginStoreCardHelpers.showsUninstallReinstallButton(item)) {
+                                    { onUninstallPlugin(item.slug) }
+                                } else null,
+                                onReinstall = { onReinstallPlugin(item.slug) },
                             )
                         }
                         if (unifiedMode) {
@@ -244,7 +270,7 @@ fun PluginStorePhoneScreen(
                                 PhoneRemotePackageCard(pkg, pkg.repo.htmlUrl, onRequestInstallRemote)
                             }
                             items(state.installedThirdPartyPlugins, key = { "u_tp_${it.slug}" }) { item ->
-                                PhonePluginCard(item, { onSelectPlugin(item.slug) }, { onTogglePluginEnabled(item.slug, it) }, { onPersonalizeAiPlugin(item.slug, "Polish mobile defaults") }, { onUninstallPlugin(item.slug) })
+                                PhonePluginCard(item, { onSelectPlugin(item.slug) }, { onTogglePluginEnabled(item.slug, it) }, { onPersonalizeAiPlugin(item.slug, "Polish mobile defaults") }, { onUninstallPlugin(item.slug) }, { onReinstallPlugin(item.slug) })
                             }
                         }
                     }
@@ -421,24 +447,28 @@ private fun PhonePluginCard(
     onToggle: (Boolean) -> Unit,
     onAiCustomize: () -> Unit,
     onUninstall: (() -> Unit)?,
+    onReinstall: (() -> Unit)? = null,
 ) {
-    Surface(color = M3ExpressiveTokens.SurfaceContainer, shape = RoundedCornerShape(M3ExpressiveTokens.RadiusMd), modifier = Modifier.fillMaxWidth()) {
+    val cardAlpha = if (item.isSupportedOnCurrentPlatform && item.installed) 1f else 0.58f
+    Surface(color = M3ExpressiveTokens.SurfaceContainer, shape = RoundedCornerShape(M3ExpressiveTokens.RadiusMd), modifier = Modifier.fillMaxWidth().alpha(cardAlpha)) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(item.displayTitle, color = Color.White, fontWeight = FontWeight.SemiBold)
-                    if (item.isProtected) {
-                        Icon(Icons.Default.Lock, stringResource(R.string.plugin_store_builtin_protected), tint = M3ExpressiveTokens.AccentSecondary, modifier = Modifier.size(14.dp))
-                    }
+                Text(item.displayTitle, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (item.installed && item.isSupportedOnCurrentPlatform) {
+                    Switch(checked = item.isEnabled, onCheckedChange = onToggle, enabled = !item.coreProtected)
                 }
-                Switch(checked = item.isEnabled, onCheckedChange = onToggle)
             }
             Text(item.manifest.description, color = M3ExpressiveTokens.OnSurfaceMuted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            PluginMetaBadgesRow(item = item)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(onClick = onConfigure, colors = pluginGlassChipColors(), border = pluginGlassChipBorder(), label = { Text(stringResource(R.string.plugin_store_configure)) })
-                AssistChip(onClick = onAiCustomize, colors = pluginGlassChipColors(), border = pluginGlassChipBorder(), label = { Text(stringResource(R.string.plugin_store_ai_customize)) })
-                if (onUninstall != null && !item.isProtected) {
-                    AssistChip(onClick = onUninstall, colors = pluginGlassChipColors(), border = pluginGlassChipBorder(), label = { Text(stringResource(R.string.plugin_store_uninstall)) })
+                if (!item.installed && onReinstall != null) {
+                    Button(onClick = onReinstall, colors = pluginPrimaryButtonColors()) { Text(stringResource(R.string.plugin_store_reinstall)) }
+                } else {
+                    AssistChip(onClick = onConfigure, colors = pluginGlassChipColors(), border = pluginGlassChipBorder(), label = { Text(stringResource(R.string.plugin_store_configure)) })
+                    AssistChip(onClick = onAiCustomize, colors = pluginGlassChipColors(), border = pluginGlassChipBorder(), label = { Text(stringResource(R.string.plugin_store_ai_customize)) })
+                    if (onUninstall != null && !item.coreProtected) {
+                        AssistChip(onClick = onUninstall, colors = pluginGlassChipColors(), border = pluginGlassChipBorder(), label = { Text(stringResource(R.string.plugin_store_uninstall)) })
+                    }
                 }
             }
         }

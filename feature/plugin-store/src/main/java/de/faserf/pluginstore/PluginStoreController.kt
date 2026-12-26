@@ -4,19 +4,21 @@ import de.faserf.common.EcosystemConfigStore
 import de.faserf.common.FaserfLogger
 import de.faserf.common.FaserfRuntimeConfig
 import de.faserf.mediacore.sync.MediaHubApi
+import de.faserf.minios.MiniOsKernel
 import de.faserf.plugin.AiPluginStudioClient
 import de.faserf.plugin.AiStudioConfig
 import de.faserf.plugin.GeneratedPluginBundle
 import de.faserf.plugin.GitHubPluginRepositoryClient
 import de.faserf.plugin.PluginConfigStore
 import de.faserf.plugin.PluginHealthReport
-import de.faserf.plugin.PluginHealthStatus
 import de.faserf.plugin.PluginManifest
+import de.faserf.plugin.PluginPlatform
 import de.faserf.plugin.PluginRegistry
 import de.faserf.plugin.PluginTranslations
 import de.faserf.plugin.PluginYamlParser
 import de.faserf.plugin.RemotePluginPackage
 import de.faserf.plugin.SandboxedPluginRuntime
+import de.faserf.plugin.StoredPluginConfig
 import de.faserf.plugin.sync.PluginFleetSyncEngine
 import de.faserf.plugin.sync.PluginSyncKind
 import kotlinx.coroutines.CoroutineScope
@@ -28,8 +30,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /**
- * Coordinates the SmartHome Launcher Unified Store Hub tabs:
- * Apps & Updates (slot), Official/Launcher Plugins, Audio Extensions, GitHub Plugins, and AI Plugin Studio.
+ * Coordinates the SmartHome Launcher Unified Store Hub and its underlying [MiniOsKernel].
  */
 class PluginStoreController(
     val registry: PluginRegistry,
@@ -46,6 +47,7 @@ class PluginStoreController(
     private val deviceIdProvider: () -> String = { runtimeConfigProvider().deviceId },
     private val autoSyncScope: CoroutineScope? = null,
     private val onPluginsSyncChanged: (deviceId: String, reason: String) -> Unit = { _, _ -> },
+    val currentPlatform: PluginPlatform = PluginPlatform.ANDROID_PHONE,
 ) {
     constructor(
         ecosystemConfigStore: EcosystemConfigStore,
@@ -54,13 +56,11 @@ class PluginStoreController(
         mediaHubApiProvider: () -> MediaHubApi? = {
             val cur = ecosystemConfigStore.current
             if (cur.mediaHubUrl.isBlank()) null
-            else MediaHubApi(
-                baseUrlProvider = { ecosystemConfigStore.current.mediaHubUrl },
-                tokenProvider = { ecosystemConfigStore.current.mediaHubToken },
-            )
+            else MediaHubApi({ ecosystemConfigStore.current.mediaHubUrl }, { ecosystemConfigStore.current.mediaHubToken })
         },
         autoSyncScope: CoroutineScope? = null,
         onPluginsSyncChanged: (deviceId: String, reason: String) -> Unit = { _, _ -> },
+        currentPlatform: PluginPlatform = PluginPlatform.ANDROID_PHONE,
     ) : this(
         registry = PluginRegistry(),
         configStore = PluginConfigStore(storageDir, secretVault),
@@ -70,9 +70,12 @@ class PluginStoreController(
         thirdPartyStorageDir = File(storageDir, "installed"),
         autoSyncScope = autoSyncScope,
         onPluginsSyncChanged = onPluginsSyncChanged,
+        currentPlatform = currentPlatform,
     )
 
-    private val _uiState = MutableStateFlow(PluginStoreUiState())
+    val kernel: MiniOsKernel = PluginStoreLifecycleHelper.createKernel(currentPlatform, registry, configStore)
+
+    private val _uiState = MutableStateFlow(PluginStoreUiState(currentPlatform = currentPlatform))
     val uiState: StateFlow<PluginStoreUiState> = _uiState.asStateFlow()
 
     private val docsBySlug = mutableMapOf<String, String>()
@@ -82,23 +85,23 @@ class PluginStoreController(
     fun bootstrapCatalog(catalog: BundledPluginCatalog) {
         val runtime = runtimeConfigProvider()
         catalog.officialPlugins.forEach { asset ->
-            val manifest = asset.manifest.copy(builtin = true, removable = false)
+            val manifest = BuiltinPluginConfigBridge.normalizeOfficialManifest(asset.manifest)
             docsBySlug[manifest.slug] = asset.docsMarkdown
-            val preferred = asset.translationsEn ?: asset.translationsDe
-            if (preferred != null) translationsBySlug[manifest.slug] = preferred
+            (asset.translationsEn ?: asset.translationsDe)?.let { translationsBySlug[manifest.slug] = it }
             BuiltinPluginConfigBridge.migrateFromRuntimeConfig(manifest, configStore, runtime)
-            registry.register(
-                BuiltinPluginConfigBridge.createBuiltinPlugin(manifest, configStore, runtimeConfigProvider),
-            )
+            val plugin = if (manifest.slug == BuiltinPluginConfigBridge.SLUG_PWA_APPS) {
+                BuiltinPluginConfigBridge.createPwaLauncherPlugin(manifest)
+            } else {
+                BuiltinPluginConfigBridge.createBuiltinPlugin(manifest, configStore, runtimeConfigProvider)
+            }
+            registry.register(plugin)
         }
         loadInstalledThirdPartyPlugins()
-        _uiState.update { it.copy(audioCatalog = catalog.audioExtensions) }
+        kernel.boot()
+        _uiState.update { it.copy(audioCatalog = catalog.audioExtensions, currentPlatform = currentPlatform) }
         refreshPluginCards()
     }
 
-    /**
-     * Reloads persisted GitHub & AI-generated plugin bundles from [thirdPartyStorageDir].
-     */
     fun loadInstalledThirdPartyPlugins(): Int {
         val loaded = PluginStoreRemoteAndAi.loadPersistedPackages(thirdPartyStorageDir)
         var count = 0
@@ -107,19 +110,17 @@ class PluginStoreController(
                 PluginStoreRemoteAndAi.validateSandboxSource(bundle.pluginJs)
                 docsBySlug[bundle.manifest.slug] = bundle.docsMarkdown
                 registry.register(
-                    PluginStoreRemoteAndAi.createSandboxedPlugin(
-                        manifest = bundle.manifest,
-                        configStore = configStore,
-                        source = bundle.pluginJs,
-                        sandboxRuntime = sandboxRuntime,
-                    ),
+                    PluginStoreRemoteAndAi.createSandboxedPlugin(bundle.manifest, configStore, bundle.pluginJs, sandboxRuntime),
                 )
                 count++
             } catch (e: RuntimeException) {
                 FaserfLogger.w(TAG, "Skipping invalid persisted plugin '${bundle.manifest.slug}'", e)
             }
         }
-        if (count > 0) refreshPluginCards()
+        if (count > 0) {
+            kernel.refreshState()
+            refreshPluginCards()
+        }
         return count
     }
 
@@ -127,24 +128,86 @@ class PluginStoreController(
         _uiState.update { it.copy(activeTab = tab, errorMessage = null, statusMessage = null) }
     }
 
+    fun selectCategory(category: PluginStoreCategoryFilter) {
+        _uiState.update { it.copy(selectedCategory = category) }
+    }
+
     fun selectPlugin(slug: String?) {
         _uiState.update { it.copy(selectedPluginSlug = slug, validationErrors = emptyList(), errorMessage = null) }
     }
 
-    fun setEnabled(slug: String, enabled: Boolean): Boolean {
-        val plugin = registry.get(slug) ?: return false
-        configStore.setEnabled(plugin.manifest, enabled)
-        syncIfBuiltin(plugin.manifest)
-        refreshPluginCards()
-        triggerBackgroundSync()
-        return true
+    fun isPluginActive(slug: String): Boolean {
+        val plugin = registry.get(slug) ?: return slug == BuiltinPluginConfigBridge.SLUG_APP_STORE
+        return configStore.isEffectivelyActive(plugin.manifest, currentPlatform)
     }
 
-    fun savePluginConfig(
+    fun setEnabled(slug: String, enabled: Boolean): Boolean = applyLifecycle(slug) {
+        PluginStoreLifecycleHelper.setEnabled(kernel, slug, enabled)
+    }
+
+    fun setPlatformEnabled(slug: String, platform: PluginPlatform, enabled: Boolean): Boolean =
+        applyLifecycle(slug, syncRuntime = platform == currentPlatform) {
+            PluginStoreLifecycleHelper.setPlatformEnabled(kernel, slug, platform, enabled)
+        }
+
+    private fun applyLifecycle(
         slug: String,
-        options: Map<String, Any?>,
-        secrets: Map<String, String?> = emptyMap(),
+        syncRuntime: Boolean = true,
+        op: () -> Result<StoredPluginConfig>,
     ): Boolean {
+        val plugin = registry.get(slug) ?: return false
+        return op().fold(
+            onSuccess = {
+                if (syncRuntime) syncIfBuiltin(plugin.manifest)
+                refreshPluginCards(); triggerBackgroundSync(); true
+            },
+            onFailure = { err ->
+                _uiState.update { it.copy(errorMessage = err.message ?: "Core OS plugin cannot be modified.") }
+                false
+            },
+        )
+    }
+
+    /** Soft-uninstalls a removable official plugin while retaining manifest & secrets for 1-tap reinstall. */
+    fun softUninstallPlugin(slug: String): Result<StoredPluginConfig> {
+        val plugin = registry.get(slug)
+            ?: return Result.failure(NoSuchElementException("Plugin '$slug' is not registered"))
+        val result = PluginStoreLifecycleHelper.softUninstall(kernel, slug)
+        return result.onSuccess {
+            val kind = if (plugin.manifest.builtin) PluginSyncKind.BUILTIN else PluginSyncKind.GITHUB
+            PluginStoreSyncHelper.recordTombstone(thirdPartyStorageDir, slug, kind, plugin.manifest.version, deviceIdProvider())
+            syncIfBuiltin(plugin.manifest)
+            _uiState.update { st ->
+                st.copy(
+                    selectedPluginSlug = st.selectedPluginSlug.takeUnless { it == slug },
+                    statusMessage = "Uninstalled ${plugin.manifest.name}. Tap Reinstall to restore.",
+                    errorMessage = null,
+                )
+            }
+            refreshPluginCards()
+            triggerBackgroundSync()
+        }.onFailure { err ->
+            _uiState.update { it.copy(errorMessage = err.message ?: "Core OS plugin cannot be uninstalled.") }
+        }
+    }
+
+    /** Restores a previously soft-uninstalled plugin (`installed = true, enabled = true`) and clears its tombstone. */
+    fun reinstallPlugin(slug: String): Result<StoredPluginConfig> {
+        val plugin = registry.get(slug)
+            ?: return Result.failure(NoSuchElementException("Plugin '$slug' is not registered"))
+        val result = PluginStoreLifecycleHelper.reinstall(kernel, slug)
+        return result.onSuccess {
+            PluginStoreSyncHelper.clearTombstone(thirdPartyStorageDir, slug)
+            syncIfBuiltin(plugin.manifest)
+            _uiState.update { it.copy(statusMessage = "Reinstalled ${plugin.manifest.name}.", errorMessage = null) }
+            refreshPluginCards()
+            triggerBackgroundSync()
+        }.onFailure { err ->
+            _uiState.update { it.copy(errorMessage = err.message ?: "Failed to reinstall ${plugin.manifest.name}.") }
+        }
+    }
+
+    fun savePluginConfig(slug: String, options: Map<String, Any?>, secrets: Map<String, String?> = emptyMap()): Boolean {
         val plugin = registry.get(slug) ?: return false
         val errors = PluginYamlParser.validateOptions(plugin.manifest, options)
         if (errors.isNotEmpty()) {
@@ -152,77 +215,56 @@ class PluginStoreController(
             return false
         }
         configStore.updateOptions(plugin.manifest, options)
-        secrets.forEach { (key, value) ->
-            if (!value.isNullOrEmpty()) configStore.putSecret(slug, key, value)
-        }
-        syncIfBuiltin(plugin.manifest)
-        _uiState.update {
-            it.copy(
-                validationErrors = emptyList(),
-                errorMessage = null,
-                statusMessage = "Saved ${plugin.manifest.name} configuration.",
-            )
-        }
-        refreshPluginCards()
-        triggerBackgroundSync()
-        return true
+        secrets.forEach { (key, value) -> if (!value.isNullOrEmpty()) configStore.putSecret(slug, key, value) }
+        syncIfBuiltin(plugin.manifest); kernel.refreshState()
+        _uiState.update { it.copy(validationErrors = emptyList(), errorMessage = null, statusMessage = "Saved ${plugin.manifest.name} configuration.") }
+        refreshPluginCards(); triggerBackgroundSync(); return true
     }
 
-    fun exportPluginConfigJson(slug: String, includeSecrets: Boolean = false): String? {
-        val plugin = registry.get(slug) ?: return null
-        return configStore.exportConfigJson(slug, plugin.manifest, includeSecrets)
-    }
+    fun exportPluginConfigJson(slug: String, includeSecrets: Boolean = false): String? =
+        registry.get(slug)?.let { configStore.exportConfigJson(slug, it.manifest, includeSecrets) }
 
     fun importPluginConfigJson(slug: String, rawJson: String): Boolean {
         val plugin = registry.get(slug) ?: return false
         return try {
-            configStore.importConfigJson(plugin.manifest, rawJson)
-            refreshPluginCards()
+            configStore.importConfigJson(plugin.manifest, rawJson); kernel.refreshState(); refreshPluginCards()
             _uiState.update { it.copy(statusMessage = "Imported config for ${plugin.manifest.name}.", errorMessage = null) }
-            triggerBackgroundSync()
-            true
+            triggerBackgroundSync(); true
         } catch (e: RuntimeException) {
             FaserfLogger.w(TAG, "Failed importing config JSON for '$slug'", e)
-            _uiState.update { it.copy(errorMessage = "Invalid config JSON: ${e.message}") }
-            false
+            _uiState.update { it.copy(errorMessage = "Invalid config JSON: ${e.message}") }; false
         }
     }
 
     fun resetPluginToDefaults(slug: String, clearSecrets: Boolean = false): Boolean {
         val plugin = registry.get(slug) ?: return false
-        configStore.resetToDefaults(plugin.manifest, clearSecrets)
-        refreshPluginCards()
+        configStore.resetToDefaults(plugin.manifest, clearSecrets); kernel.refreshState(); refreshPluginCards()
         _uiState.update { it.copy(statusMessage = "Reset ${plugin.manifest.name} to defaults.", errorMessage = null) }
-        triggerBackgroundSync()
-        return true
+        triggerBackgroundSync(); return true
     }
 
     fun uninstallPlugin(slug: String): Result<PluginManifest> {
+        val existing = registry.get(slug)
+            ?: return Result.failure(NoSuchElementException("Plugin '$slug' is not installed"))
+        if (existing.manifest.builtin) {
+            return softUninstallPlugin(slug).map { existing.manifest }
+        }
         val meta = PluginStoreRemoteAndAi.loadMetaMap(thirdPartyStorageDir)[slug]
         val result = registry.uninstall(slug)
         result.onSuccess { removed ->
             PluginStoreRemoteAndAi.deletePersistedPackage(thirdPartyStorageDir, removed.slug)
-            PluginStoreSyncHelper.recordTombstone(
-                storageDir = thirdPartyStorageDir,
-                slug = removed.slug,
-                kind = meta?.kind ?: PluginSyncKind.GITHUB,
-                version = removed.version,
-                deviceId = deviceIdProvider(),
-            )
+            PluginStoreSyncHelper.recordTombstone(thirdPartyStorageDir, removed.slug, meta?.kind ?: PluginSyncKind.GITHUB, removed.version, deviceIdProvider())
             docsBySlug.remove(removed.slug)
             translationsBySlug.remove(removed.slug)
             healthBySlug.remove(removed.slug)
-            _uiState.update { state ->
-                state.copy(
-                    selectedPluginSlug = state.selectedPluginSlug.takeUnless { it == removed.slug },
-                    statusMessage = "Uninstalled ${removed.name}.",
-                    errorMessage = null,
-                )
+            kernel.refreshState()
+            _uiState.update { st ->
+                st.copy(selectedPluginSlug = st.selectedPluginSlug.takeUnless { it == removed.slug }, statusMessage = "Uninstalled ${removed.name}.", errorMessage = null)
             }
             refreshPluginCards()
             triggerBackgroundSync()
         }.onFailure { err ->
-            _uiState.update { it.copy(errorMessage = err.message ?: "Built-in plugins cannot be uninstalled.") }
+            _uiState.update { it.copy(errorMessage = err.message ?: "Core OS plugin cannot be uninstalled.") }
         }
         return result
     }
@@ -249,10 +291,7 @@ class PluginStoreController(
     suspend fun toggleLiveAudioExtension(extId: String, enabled: Boolean): Boolean {
         val api = mediaHubApiProvider() ?: return false
         val ok = api.toggleExtension(extId, enabled).ok
-        if (ok) {
-            refreshLiveAudioExtensions()
-            triggerBackgroundSync()
-        }
+        if (ok) { refreshLiveAudioExtensions(); triggerBackgroundSync() }
         return ok
     }
 
@@ -266,13 +305,8 @@ class PluginStoreController(
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         return try {
             val (repoName, packages) = PluginStoreRemoteAndAi.fetchRemotePackages(repoClient, clean)
-            _uiState.update { state ->
-                state.copy(
-                    githubRepoUrls = (state.githubRepoUrls + clean).distinct(),
-                    availableRemotePackages = (state.availableRemotePackages + packages).distinctBy { it.manifest.slug },
-                    isLoading = false,
-                    statusMessage = "Loaded ${packages.size} plugin(s) from $repoName.",
-                )
+            _uiState.update { st ->
+                st.copy(githubRepoUrls = (st.githubRepoUrls + clean).distinct(), availableRemotePackages = (st.availableRemotePackages + packages).distinctBy { it.manifest.slug }, isLoading = false, statusMessage = "Loaded ${packages.size} plugin(s) from $repoName.")
             }
             packages
         } catch (e: RuntimeException) {
@@ -283,32 +317,19 @@ class PluginStoreController(
     }
 
     fun requestInstallRemotePackage(repoUrl: String, pkg: RemotePluginPackage) {
-        val baseline = registry.get(pkg.manifest.slug)?.manifest ?: PluginManifest(
-            slug = pkg.manifest.slug,
-            name = pkg.manifest.name,
-            version = "0.0.0",
-        )
+        val baseline = registry.get(pkg.manifest.slug)?.manifest ?: PluginManifest(slug = pkg.manifest.slug, name = pkg.manifest.name, version = "0.0.0")
         val diff = GitHubPluginRepositoryClient.computePermissionDiff(baseline, pkg.manifest)
-        if (diff.hasEscalation) {
-            _uiState.update { it.copy(pendingApproval = PendingInstallApproval(repoUrl, pkg, diff)) }
-        } else {
-            installRemotePackage(pkg, sourceUrl = repoUrl)
-        }
+        if (diff.hasEscalation) _uiState.update { it.copy(pendingApproval = PendingInstallApproval(repoUrl, pkg, diff)) }
+        else installRemotePackage(pkg, sourceUrl = repoUrl)
     }
 
     fun confirmPendingInstall() {
         val pending = _uiState.value.pendingApproval ?: return
         _uiState.update { it.copy(pendingApproval = null) }
-        installRemotePackage(
-            pkg = pending.pkg,
-            sourceUrl = pending.repoUrl,
-            approvalToken = "approved_${System.currentTimeMillis()}",
-        )
+        installRemotePackage(pending.pkg, pending.repoUrl, approvalToken = "approved_${System.currentTimeMillis()}")
     }
 
-    fun dismissPendingInstall() {
-        _uiState.update { it.copy(pendingApproval = null) }
-    }
+    fun dismissPendingInstall() { _uiState.update { it.copy(pendingApproval = null) } }
 
     fun installRemotePackage(
         pkg: RemotePluginPackage,
@@ -330,16 +351,13 @@ class PluginStoreController(
         PluginStoreSyncHelper.clearTombstone(thirdPartyStorageDir, manifest.slug)
         docsBySlug[manifest.slug] = pkg.docsMd.orEmpty()
         registry.register(PluginStoreRemoteAndAi.createSandboxedPlugin(manifest, configStore, pkg.pluginJs.orEmpty(), sandboxRuntime))
+        kernel.refreshState()
         _uiState.update { it.copy(activeDslDocument = pkg.uiDocument ?: it.activeDslDocument, statusMessage = "Installed ${manifest.name} v${manifest.version}.", errorMessage = null) }
         refreshPluginCards()
         triggerBackgroundSync()
         return true
     }
 
-    /**
-     * Executes bidirectional fleet sync against `/api/v1/launcher/plugins/sync` via Media Hub.
-     * Applies highest SemVer upgrades, tombstone uninstalls, options, audio extensions, and E2EE secrets.
-     */
     suspend fun syncWithMediaHub(loginTokenOverride: (() -> String)? = null): Result<Int> {
         val url = runtimeConfigProvider().mediaHubUrl.trim()
         val token = (loginTokenOverride?.invoke() ?: loginTokenProvider()).trim()
@@ -363,10 +381,9 @@ class PluginStoreController(
             },
         )
         return result.onSuccess { count ->
+            kernel.refreshState()
             refreshPluginCards()
-            if (count > 0) {
-                runCatching { onPluginsSyncChanged(deviceIdProvider(), "sync") }
-            }
+            if (count > 0) runCatching { onPluginsSyncChanged(deviceIdProvider(), "sync") }
             _uiState.update { it.copy(isSyncing = false, lastSyncEpochMs = System.currentTimeMillis(), statusMessage = "Plugin sync complete ($count updated).", errorMessage = null) }
         }.onFailure { err ->
             _uiState.update { it.copy(isSyncing = false, errorMessage = "Sync failed: ${err.message}") }
@@ -379,11 +396,7 @@ class PluginStoreController(
         return try {
             val bundle = PluginStoreRemoteAndAi.generateBundle(client, prompt, preferredSlug)
             _uiState.update {
-                it.copy(
-                    aiStudio = it.aiStudio.copy(isGenerating = false, generatedBundle = bundle, previewDocument = bundle.uiDocument),
-                    activeDslDocument = bundle.uiDocument,
-                    statusMessage = "Generated plugin '${bundle.manifest.name}'. Preview ready.",
-                )
+                it.copy(aiStudio = it.aiStudio.copy(isGenerating = false, generatedBundle = bundle, previewDocument = bundle.uiDocument), activeDslDocument = bundle.uiDocument, statusMessage = "Generated plugin '${bundle.manifest.name}'. Preview ready.")
             }
             bundle
         } catch (e: RuntimeException) {
@@ -395,21 +408,13 @@ class PluginStoreController(
 
     suspend fun personalizePluginWithAi(slug: String, prompt: String): Boolean {
         val plugin = registry.get(slug) ?: return false
-        val client = buildAiClient() ?: run {
-            missingAiEndpoint()
-            return false
-        }
+        val client = buildAiClient() ?: run { missingAiEndpoint(); return false }
         val current = configStore.load(plugin.manifest).personalization
         _uiState.update { it.copy(aiStudio = it.aiStudio.copy(isGenerating = true), errorMessage = null) }
         return try {
             val override = PluginStoreRemoteAndAi.personalize(client, plugin.manifest, current, prompt)
             configStore.savePersonalization(plugin.manifest, override)
-            _uiState.update {
-                it.copy(
-                    aiStudio = it.aiStudio.copy(isGenerating = false, personalizationPreview = override),
-                    statusMessage = "Applied AI customization to ${plugin.manifest.name}.",
-                )
-            }
+            _uiState.update { it.copy(aiStudio = it.aiStudio.copy(isGenerating = false, personalizationPreview = override), statusMessage = "Applied AI customization to ${plugin.manifest.name}.") }
             refreshPluginCards()
             true
         } catch (e: RuntimeException) {
@@ -419,16 +424,8 @@ class PluginStoreController(
         }
     }
 
-    fun installGeneratedBundle(
-        bundle: GeneratedPluginBundle? = _uiState.value.aiStudio.generatedBundle,
-    ): Boolean {
-        val target = bundle ?: return false
-        return installRemotePackage(
-            pkg = PluginStoreRemoteAndAi.toRemotePackage(target),
-            sourceUrl = "local://ai-studio/${target.slug}",
-            kind = PluginSyncKind.AI_BUNDLE,
-        )
-    }
+    fun installGeneratedBundle(bundle: GeneratedPluginBundle? = _uiState.value.aiStudio.generatedBundle): Boolean =
+        bundle?.let { installRemotePackage(PluginStoreRemoteAndAi.toRemotePackage(it), "local://ai-studio/${it.slug}", PluginSyncKind.AI_BUNDLE) } ?: false
 
     fun exportGeneratedBundleZip(targetZip: File? = null): File? {
         val bundle = _uiState.value.aiStudio.generatedBundle ?: return null
@@ -449,24 +446,18 @@ class PluginStoreController(
         return registry.evaluateDependencies(slug, configStore) { dep ->
             if (dep == BuiltinPluginConfigBridge.SLUG_HOME_ASSISTANT && (runtime.haUrl.isBlank() || runtime.haToken.isBlank())) {
                 "Configure Home Assistant URL and access token first."
-            } else {
-                null
-            }
+            } else null
         }
     }
 
     private fun triggerBackgroundSync() {
         val scope = autoSyncScope ?: return
         if (runtimeConfigProvider().mediaHubUrl.isBlank() || loginTokenProvider().isBlank()) return
-        scope.launch {
-            syncWithMediaHub().onSuccess {
-                runCatching { onPluginsSyncChanged(deviceIdProvider(), "update") }
-            }
-        }
+        scope.launch { syncWithMediaHub().onSuccess { runCatching { onPluginsSyncChanged(deviceIdProvider(), "update") } } }
     }
 
     private fun syncIfBuiltin(manifest: PluginManifest) {
-        if (!manifest.isProtected) return
+        if (!manifest.builtin) return
         val resolved = configStore.getResolvedOptions(manifest)
         val secrets = manifest.allSecretKeys().associateWith { configStore.getSecret(manifest.slug, it) }
         runtimeConfigUpdater { cur -> BuiltinPluginConfigBridge.applyPluginToRuntimeConfig(manifest.slug, resolved, secrets, cur) }
@@ -483,13 +474,9 @@ class PluginStoreController(
         return null
     }
 
-    private fun refreshPluginCards() {
-        val cards = registry.list().map { plugin ->
-            val deps = unmetDependencies(plugin.manifest.slug)
-            val health = if (deps.isNotEmpty()) PluginHealthReport(plugin.manifest.slug, PluginHealthStatus.DEGRADED, deps.first()) else healthBySlug[plugin.manifest.slug]
-            PluginCardItem(plugin.manifest, configStore.load(plugin.manifest), health, docsBySlug[plugin.manifest.slug].orEmpty(), translationsBySlug[plugin.manifest.slug])
-        }
-        _uiState.update { it.copy(plugins = cards) }
+    fun refreshPluginCards() {
+        val cards = PluginStoreLifecycleHelper.buildCards(registry, configStore, currentPlatform, docsBySlug, translationsBySlug, healthBySlug, ::unmetDependencies)
+        _uiState.update { it.copy(plugins = cards, currentPlatform = currentPlatform) }
     }
 
     private companion object {

@@ -180,16 +180,31 @@ internal fun featureIdForLauncherTab(tab: LauncherTab): String? = when (tab) {
     LauncherTab.Widgets -> "tab_widgets"
 }
 
-/** Filters tabs strictly by live availability when [de.faserf.common.FaserfRuntimeConfig.hideUnavailableFeatures] is enabled. */
+internal fun pluginSlugForLauncherTab(tab: LauncherTab): String? = when (tab) {
+    LauncherTab.ForYou, LauncherTab.Widgets -> null
+    LauncherTab.Movies,
+    LauncherTab.Series,
+    LauncherTab.Collections,
+    LauncherTab.LiveTv,
+    -> "jellyfin"
+    LauncherTab.Seerr -> "seerr"
+    LauncherTab.Music -> "media-hub"
+    LauncherTab.HomeAssistant -> "homeassistant"
+    LauncherTab.Hermes -> "hermes-ai"
+    LauncherTab.Agents -> "antigravity"
+}
+
+/** Filters tabs strictly by live availability and active Mini-OS plugin state. */
 internal fun filterHeaderTabsByAvailability(
     tabs: List<LauncherTab>,
     cfg: de.faserf.common.FaserfRuntimeConfig,
-): List<LauncherTab> {
-    if (!cfg.hideUnavailableFeatures) return tabs
-    return tabs.filter { tab ->
-        val fid = featureIdForLauncherTab(tab) ?: return@filter true
-        de.faserf.common.FeatureAvailabilityResolver.forFeature(cfg, fid).available
-    }
+    isPluginActive: (String) -> Boolean = de.faserf.common.minios.MiniOsProviderBridge::isPluginActive,
+): List<LauncherTab> = tabs.filter { tab ->
+    val slug = pluginSlugForLauncherTab(tab)
+    if (slug != null && !isPluginActive(slug)) return@filter false
+    if (!cfg.hideUnavailableFeatures) return@filter true
+    val fid = featureIdForLauncherTab(tab) ?: return@filter true
+    de.faserf.common.FeatureAvailabilityResolver.forFeature(cfg, fid).available
 }
 
 /** Returns localized requirement hints for currently unconfigured tabs (empty when hidden). */

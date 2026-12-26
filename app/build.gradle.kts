@@ -194,6 +194,7 @@ dependencies {
     implementation("de.faserf:shorts-core:11.1.0")
     implementation("de.faserf:media-core:11.1.0")
     implementation("de.faserf:plugin-core:11.1.0")
+    implementation("de.faserf:mini-os-kernel:11.1.0")
     implementation("de.faserf:wallpaper-style-core:11.1.0")
     implementation("de.faserf:notify-core:11.1.0")
     implementation("de.faserf:notify-android:11.1.0")

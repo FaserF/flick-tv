@@ -31,6 +31,15 @@
     <string name="plugin_store_configure">Konfigurieren</string>
     <string name="plugin_store_ai_customize">KI anpassen</string>
     <string name="plugin_store_uninstall">Deinstallieren</string>
+    <string name="plugin_store_reinstall">Neu installieren</string>
+    <string name="plugin_store_uninstalled">Deinstalliert</string>
+    <string name="plugin_store_core_os">Core-OS</string>
+    <string name="plugin_store_cat_all">Alle</string>
+    <string name="plugin_store_cat_virtual_apps">Virtuelle Apps</string>
+    <string name="plugin_store_cat_interfaces">Schnittstellen</string>
+    <string name="plugin_store_cat_system">System</string>
+    <string name="plugin_store_cat_media_audio">Medien &amp; Audio</string>
+    <string name="plugin_store_cat_community_ai">Community / KI</string>
     <string name="plugin_store_remove">Entfernen</string>
     <string name="plugin_store_enable">Aktivieren</string>
     <string name="plugin_store_disable">Deaktivieren</string>

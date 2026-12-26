@@ -20,9 +20,11 @@ object VirtualAppCatalogueBuilder {
         context: Context,
         cfg: FaserfRuntimeConfig,
         isTv: Boolean = false,
+        isPluginActive: (String) -> Boolean = de.faserf.common.minios.MiniOsProviderBridge::isPluginActive,
     ): List<AppEntry> = VirtualAppRegistry.allApps
         .filter { app ->
             if (!app.supportsFormFactor(isTv)) return@filter false
+            if (!isPluginActive(app.pluginSlug)) return@filter false
             if (app.id == VirtualAppRegistry.CORE_AGENTS && !cfg.agyPluginEnabled) return@filter false
             if (cfg.hideUnavailableFeatures && !de.faserf.common.FeatureAvailabilityResolver.forVirtualApp(cfg, app.id).available) {
                 return@filter false

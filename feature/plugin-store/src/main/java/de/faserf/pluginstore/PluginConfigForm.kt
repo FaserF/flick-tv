@@ -76,8 +76,11 @@ fun PluginConfigForm(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "v${manifest.version} · ${manifest.engine}" +
-                            if (manifest.isProtected) " · Built-in (protected)" else "",
+                        text = "v${manifest.version} · ${manifest.engine}" + when {
+                            manifest.coreProtected -> " · Core OS (protected)"
+                            manifest.builtin -> " · Official"
+                            else -> ""
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = PluginStoreDesign.AccentPrimary,
                     )

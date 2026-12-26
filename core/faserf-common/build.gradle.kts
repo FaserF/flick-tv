@@ -32,6 +32,7 @@ dependencies {
     api("de.faserf:ecosystem-core:11.1.0")
     api("de.faserf:recommendation-core:11.1.0")
     api("de.faserf:wallpaper-style-core:11.1.0")
+    api("de.faserf:plugin-core:11.1.0")
     implementation("de.faserf:ai-transport-core:11.1.0")
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.ui:ui-graphics")

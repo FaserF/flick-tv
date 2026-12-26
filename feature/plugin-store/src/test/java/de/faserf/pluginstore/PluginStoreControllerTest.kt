@@ -29,8 +29,10 @@ class PluginStoreControllerTest {
         slug = "media-hub",
         name = "Media Hub",
         version = "1.0.0",
+        schemaVersion = "2.0",
         builtin = true,
-        removable = false,
+        removable = true,
+        coreProtected = false,
         engine = "native:media-hub",
         options = mapOf("enabled" to true, "server_url" to "https://media.example.org"),
         schema = mapOf(
@@ -38,6 +40,17 @@ class PluginStoreControllerTest {
             "server_url" to PluginOptionSpec("server_url", PluginOptionType.URL),
         ),
         secrets = listOf("api_token"),
+    )
+
+    private fun sampleCoreStore() = PluginManifest(
+        slug = "app-store",
+        name = "Native App Store",
+        version = "1.0.0",
+        schemaVersion = "2.0",
+        builtin = true,
+        removable = false,
+        coreProtected = true,
+        engine = "native:app-store",
     )
 
     private fun newController(runtimeRef: Array<FaserfRuntimeConfig>): PluginStoreController {
@@ -52,16 +65,28 @@ class PluginStoreControllerTest {
     }
 
     @Test
-    fun builtinPluginsCannotBeUninstalledAndSyncUpdatesToRuntimeConfig() = runTest {
+    fun coreProtectedCannotBeUninstalledAndRemovableBuiltinSoftUninstallsAndSyncs() = runTest {
         val runtime = arrayOf(FaserfRuntimeConfig())
         val controller = newController(runtime)
         controller.registry.register(
             BuiltinPluginConfigBridge.createBuiltinPlugin(sampleBuiltin(), controller.configStore) { runtime[0] },
         )
+        controller.registry.register(
+            BuiltinPluginConfigBridge.createBuiltinPlugin(sampleCoreStore(), controller.configStore) { runtime[0] },
+        )
 
-        val uninstallResult = controller.uninstallPlugin("media-hub")
-        assertTrue(uninstallResult.isFailure)
+        val coreUninstall = controller.uninstallPlugin("app-store")
+        assertTrue(coreUninstall.isFailure)
+        assertNotNull(controller.registry.get("app-store"))
+
+        val softUninstall = controller.softUninstallPlugin("media-hub")
+        assertTrue(softUninstall.isSuccess)
         assertNotNull(controller.registry.get("media-hub"))
+        assertFalse(controller.isPluginActive("media-hub"))
+
+        val reinstall = controller.reinstallPlugin("media-hub")
+        assertTrue(reinstall.isSuccess)
+        assertTrue(controller.isPluginActive("media-hub"))
 
         val saved = controller.savePluginConfig(
             slug = "media-hub",

@@ -234,7 +234,9 @@ internal fun TvShellCoordinator(
         kotlinx.coroutines.delay(2_200L)
         app.flick.tv.platform.TvIdlePowerController.awaitActive()
         app.flick.tv.platform.TvLowRamInteractionGuard.awaitIdleWindow(context, 3_000L)
-        ecosystem.pluginRuntime.isKidsProfileProvider = { activeProfile.child }
+        ecosystem.pluginRuntime.isKidsProfileProvider = {
+            ecosystem.isPluginActive("kids-profiles") && activeProfile.child
+        }
         ecosystem.pluginRuntime.refreshShelves()
         ecosystem.pluginRuntime.shelves.collect { pluginShelvesFlow.value = it }
     }
@@ -413,6 +415,7 @@ internal fun TvShellCoordinator(
         val hideUnavail = ecoCfg.hideUnavailableFeatures
         val tabAvailHints = remember(ecoCfg, isDe) { app.flick.tv.home.unavailableTabHintsFor(ecoCfg, isDe) }
         val tabAvailOk: (String) -> Boolean = { fid -> !hideUnavail || de.faserf.common.FeatureAvailabilityResolver.forFeature(ecoCfg, fid).available }
+        val pActive: (String) -> Boolean = ecosystem::isPluginActive
         GoogleTvTopTabs(
             selected = selectedTab, onSelect = navigateLauncherTab,
             onOpenSettings = { ecosystem.openOverlay(EcosystemOverlay.LauncherSettings()) },
@@ -421,13 +424,13 @@ internal fun TvShellCoordinator(
             onOpenAiAssistant = { DeviceModeHelper.launchAiAssistant(context, ecoCfg) { onSelectTab(LauncherTab.Hermes) } },
             activeProfile = activeProfile, onOpenProfiles = { onSelectTab(LauncherTab.ForYou) },
             isIdle = isSoftIdle, isScrolled = selectedTab == LauncherTab.ForYou && !heroMetaVisible,
-            showMoviesTab = ecoCfg.modularNav.moviesTabEnabled && tabAvailOk("tab_media"),
-            showSeriesTab = ecoCfg.modularNav.seriesTabEnabled && tabAvailOk("tab_media"),
-            showCollectionsTab = ecoCfg.modularNav.collectionsTabEnabled && tabAvailOk("tab_media"),
-            showSeerrTab = ecoCfg.modularNav.seerrTabEnabled && tabAvailOk("streaming"),
-            showLiveTvTab = ecoCfg.modularNav.liveTvTabEnabled && tabAvailOk("tab_media"),
-            showMusicTab = musicEnabled && tabAvailOk("music"), showHomeTab = ecoCfg.tvHomeTabEnabled && tabAvailOk("tab_home"),
-            showHermesTab = ecoCfg.tvHermesTabEnabled && tabAvailOk("tab_hermes"), showAgentsTab = ecoCfg.agyPluginEnabled && tabAvailOk("tab_agents"), showWidgetsTab = ecoCfg.tvWidgetsTabEnabled,
+            showMoviesTab = ecoCfg.modularNav.moviesTabEnabled && tabAvailOk("tab_media") && pActive("jellyfin"),
+            showSeriesTab = ecoCfg.modularNav.seriesTabEnabled && tabAvailOk("tab_media") && pActive("jellyfin"),
+            showCollectionsTab = ecoCfg.modularNav.collectionsTabEnabled && tabAvailOk("tab_media") && pActive("jellyfin"),
+            showSeerrTab = ecoCfg.modularNav.seerrTabEnabled && tabAvailOk("streaming") && pActive("seerr"),
+            showLiveTvTab = ecoCfg.modularNav.liveTvTabEnabled && tabAvailOk("tab_media") && pActive("jellyfin"),
+            showMusicTab = musicEnabled && tabAvailOk("music") && pActive("media-hub"), showHomeTab = ecoCfg.tvHomeTabEnabled && tabAvailOk("tab_home") && pActive("homeassistant"),
+            showHermesTab = ecoCfg.tvHermesTabEnabled && tabAvailOk("tab_hermes") && pActive("hermes-ai"), showAgentsTab = ecoCfg.agyPluginEnabled && tabAvailOk("tab_agents") && pActive("antigravity"), showWidgetsTab = ecoCfg.tvWidgetsTabEnabled,
             unavailableTabHints = tabAvailHints,
             onUnavailableTabClick = { t ->
                 app.flick.tv.home.featureIdForLauncherTab(t)?.let { fid ->

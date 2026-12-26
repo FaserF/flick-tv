@@ -19,6 +19,7 @@ import de.faserf.plugin.PluginManifest
 import de.faserf.plugin.PluginSearchHit
 import de.faserf.plugin.PluginShelf
 import de.faserf.pluginstore.BuiltinPluginConfigBridge
+import de.faserf.pluginstore.BuiltinPluginConfigMappings
 import de.faserf.streaminghub.StreamingHubController
 import de.faserf.streaminghub.StreamingHubPlugin
 import kotlinx.coroutines.CoroutineScope
@@ -53,8 +54,8 @@ internal class PluginRuntimeBinder(
         get() = BuildConfig.TV_ONLY || !DeviceModeHelper.isPhoneMode(context, ecosystem.configStore.current.formFactorOverride)
 
     private fun manifestOrDefault(slug: String, fallback: PluginManifest): PluginManifest =
-        ecosystem.pluginStoreController.registry.get(slug)?.manifest?.copy(builtin = true, removable = false)
-            ?: fallback
+        ecosystem.pluginStoreController.registry.get(slug)?.manifest?.let(BuiltinPluginConfigBridge::normalizeOfficialManifest)
+            ?: BuiltinPluginConfigBridge.normalizeOfficialManifest(fallback)
 
     val streamingHubController: StreamingHubController by lazy {
         StreamingHubController(
@@ -200,32 +201,67 @@ internal class PluginRuntimeBinder(
         )
     }
 
+    fun isPluginActive(slug: String): Boolean {
+        val store = ecosystem.pluginStoreController
+        val clean = slug.trim().lowercase()
+        if (clean == BuiltinPluginConfigBridge.SLUG_APP_STORE || clean == "settings") return true
+        val plugin = store.registry.get(clean) ?: return true
+        return store.configStore.isEffectivelyActive(plugin.manifest, store.currentPlatform)
+    }
+
+    fun bindProviderBridge() {
+        val kernel = ecosystem.pluginStoreController.kernel
+        de.faserf.common.minios.MiniOsProviderBridge.bind(
+            isPluginActive = ::isPluginActive,
+            mediaCatalogs = kernel::mediaCatalogs,
+            audioSources = kernel::audioSources,
+            smartHomeInterfaces = kernel::smartHomeInterfaces,
+            connectorInterfaces = kernel::connectorInterfaces,
+            automationProviders = kernel::automationProviders,
+        )
+    }
+
+    fun onCatalogBootstrapped() {
+        val store = ecosystem.pluginStoreController
+        listOf(streamingHubPlugin, messagingHubPlugin, appStorePlugin, googleHomePlugin).forEach { native ->
+            BuiltinPluginConfigBridge.migrateFromRuntimeConfig(native.manifest, store.configStore, ecosystem.configStore.current)
+            store.registry.register(native)
+        }
+        store.kernel.boot()
+        bindProviderBridge()
+        store.refreshPluginCards()
+    }
+
     fun bindAll() {
         if (!bound.compareAndSet(false, true)) return
         val store = ecosystem.pluginStoreController
         try {
-            // Ensure all 9 built-in plugins are uniformly tracked & migrated in PluginStoreController.
-            val coreBuiltins = listOf(
-                BuiltinPluginConfigBridge.SLUG_MEDIA_HUB to "Media Hub",
-                BuiltinPluginConfigBridge.SLUG_JELLYFIN to "Jellyfin & Emby",
-                BuiltinPluginConfigBridge.SLUG_SEERR to "Seerr",
-                BuiltinPluginConfigBridge.SLUG_HOME_ASSISTANT to "Home Assistant",
-                BuiltinPluginConfigBridge.SLUG_ANTIGRAVITY to "Antigravity Agents",
-            )
-            coreBuiltins.forEach { (slug, name) ->
-                if (store.registry.get(slug) == null) {
-                    val m = PluginManifest(slug = slug, name = name, version = "1.0.0", builtin = true, removable = false, engine = "native:$slug")
-                    val builtin = BuiltinPluginConfigBridge.createBuiltinPlugin(m, store.configStore) { ecosystem.configStore.current }
+            // Ensure all 36 official plugins are registered in MiniOsKernel.
+            BuiltinPluginConfigMappings.ALL_OFFICIAL_PLUGINS.forEach { entry ->
+                if (store.registry.get(entry.slug) == null) {
+                    val m = BuiltinPluginConfigMappings.fallbackManifest(entry)
+                    val plugin = if (entry.slug == BuiltinPluginConfigBridge.SLUG_PWA_APPS) {
+                        BuiltinPluginConfigBridge.createPwaLauncherPlugin(m)
+                    } else {
+                        BuiltinPluginConfigBridge.createBuiltinPlugin(m, store.configStore) { ecosystem.configStore.current }
+                    }
                     BuiltinPluginConfigBridge.migrateFromRuntimeConfig(m, store.configStore, ecosystem.configStore.current)
-                    store.registry.register(builtin)
+                    store.registry.register(plugin)
                 }
             }
             listOf(streamingHubPlugin, messagingHubPlugin, appStorePlugin, googleHomePlugin).forEach { native ->
-                BuiltinPluginConfigBridge.migrateFromRuntimeConfig(native.manifest.copy(builtin = true, removable = false), store.configStore, ecosystem.configStore.current)
+                BuiltinPluginConfigBridge.migrateFromRuntimeConfig(
+                    BuiltinPluginConfigBridge.normalizeOfficialManifest(native.manifest),
+                    store.configStore,
+                    ecosystem.configStore.current,
+                )
                 store.registry.register(native)
             }
             runCatching { store.loadInstalledThirdPartyPlugins() }
                 .onFailure { FaserfLogger.w(TAG, "Failed loading persisted third-party plugins", it) }
+            store.kernel.boot()
+            bindProviderBridge()
+            store.refreshPluginCards()
             messagingRelayDriver.start()
             googleHomeRelayDriver.start()
             appStorePlugin.registerRelayHandler()
@@ -243,7 +279,7 @@ internal class PluginRuntimeBinder(
                 runCatching { googleHomeRelayDriver.refreshStructures() }
                     .onFailure { FaserfLogger.w(TAG, "Initial Google Home refresh failed", it) }
             }
-            FaserfLogger.i(TAG, "Bound all 9 native built-in plugins to PluginStoreController")
+            FaserfLogger.i(TAG, "Bound ${store.registry.list().size} plugins to MiniOsKernel")
         } catch (e: RuntimeException) {
             FaserfLogger.w(TAG, "Failed binding native built-in plugins", e)
         }
@@ -252,8 +288,7 @@ internal class PluginRuntimeBinder(
     suspend fun refreshShelves(): List<PluginShelf> {
         bindAll()
         val store = ecosystem.pluginStoreController
-        val collected = store.registry.list().flatMap { plugin ->
-            if (!store.configStore.load(plugin.manifest).enabled) return@flatMap emptyList()
+        val collected = store.registry.activePlugins(store.configStore, store.currentPlatform).flatMap { plugin ->
             runCatching { plugin.homeShelves() }
                 .onFailure { FaserfLogger.w(TAG, "Failed collecting shelves for '${plugin.manifest.slug}'", it) }
                 .getOrDefault(emptyList())
@@ -266,13 +301,11 @@ internal class PluginRuntimeBinder(
         bindAll()
         val clean = query.trim()
         if (clean.isEmpty()) return emptyList()
-        val store = ecosystem.pluginStoreController
-        return store.registry.list().flatMap { plugin ->
-            if (!store.configStore.load(plugin.manifest).enabled) return@flatMap emptyList()
-            runCatching { plugin.search(clean) }
-                .onFailure { FaserfLogger.w(TAG, "Failed searching plugin '${plugin.manifest.slug}'", it) }
-                .getOrDefault(emptyList())
-        }.sortedByDescending { it.score }
+        val result = ecosystem.pluginStoreController.kernel.universalSearch(clean)
+        result.errors.forEach { (slug, msg) ->
+            FaserfLogger.w(TAG, "MiniOsKernel search error for '$slug': $msg")
+        }
+        return (result.hits + result.connectorHits).sortedByDescending { it.score }
     }
 
     fun messagingThreads(): List<de.faserf.messaginghub.core.ConversationThread> =

@@ -166,16 +166,18 @@ class FaserfEcosystemHost(private val context: Context) {
     }
 
     val pluginStoreController: PluginStoreController by lazy {
+        val plat = if (BuildConfig.TV_ONLY || de.faserf.common.DeviceModeHelper.isTvHardware(context)) de.faserf.plugin.PluginPlatform.ANDROID_TV else de.faserf.plugin.PluginPlatform.ANDROID_PHONE
         PluginStoreController(
             ecosystemConfigStore = configStore,
             storageDir = File(context.applicationContext.filesDir, "plugins_config"),
             secretVault = AndroidPluginSecretVault(context.applicationContext),
             autoSyncScope = ioScope,
-            onPluginsSyncChanged = { devId, reason ->
-                de.faserf.hamqtt.PluginRelayRouter.notifyPluginsSyncChanged(devId, reason)
-            },
+            onPluginsSyncChanged = { devId, reason -> de.faserf.hamqtt.PluginRelayRouter.notifyPluginsSyncChanged(devId, reason) },
+            currentPlatform = plat,
         )
     }
+
+    fun isPluginActive(slug: String): Boolean = pluginRuntime.isPluginActive(slug)
 
     /** Schedules bundled YAML plugin manifest loading on [Dispatchers.IO] without blocking the main thread. */
     fun bootstrapBundledPlugins() {
@@ -183,8 +185,8 @@ class FaserfEcosystemHost(private val context: Context) {
         val appContext = context.applicationContext
         ioScope.launch {
             runCatching {
-                val ctrl = pluginStoreController
-                BundledOfficialPluginsLoader.loadFromAssets(appContext.assets)?.let { ctrl.bootstrapCatalog(it) }
+                BundledOfficialPluginsLoader.loadFromAssets(appContext.assets)?.let { pluginStoreController.bootstrapCatalog(it) }
+                pluginRuntime.onCatalogBootstrapped()
             }.onFailure { err ->
                 bundledPluginsBootstrapped.set(false)
                 if (err is CancellationException) throw err
@@ -305,7 +307,7 @@ class FaserfEcosystemHost(private val context: Context) {
         startCastReceiver()
     }
 
-    fun startCastReceiver() = castHost.start()
+    fun startCastReceiver() { if (isPluginActive("cast-handoff")) castHost.start() }
 
     /** Converts live HA entities into [HaControl] items for phone Universal Search. */
     fun liveHaControls(): List<HaControl> = haLiveRepo.state.value.entities.map { it.toHaControl() }
@@ -453,7 +455,7 @@ class FaserfEcosystemHost(private val context: Context) {
     fun virtualEntries(installed: List<AppEntry>): List<AppEntry> {
         val cfg = configStore.current
         val isPhone = !BuildConfig.TV_ONLY && de.faserf.common.DeviceModeHelper.isPhoneMode(context, cfg.formFactorOverride)
-        val registryEntries = app.flick.tv.apps.VirtualAppCatalogueBuilder.buildAll(context, cfg, isTv = !isPhone)
+        val registryEntries = app.flick.tv.apps.VirtualAppCatalogueBuilder.buildAll(context, cfg, isTv = !isPhone, isPluginActive = ::isPluginActive)
         val all = registryEntries + SystemLauncherBridge.buildVirtualEntry(context) + PwaLauncherBridge.buildAppEntries(context)
         return all.distinctBy { it.packageName }
     }
