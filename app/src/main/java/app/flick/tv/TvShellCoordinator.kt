@@ -472,38 +472,22 @@ internal fun TvShellCoordinator(
             )
         }
         TvShellOverlays(
-            context = context, scope = scope, ecosystem = ecosystem, ecoCfg = ecoCfg,
-            smartFeed = smartFeed, connectedTvInputs = connectedTvInputs,
-            showTvInputsDialog = showTvInputsDialog, qrCard = qrCard,
-            showNotificationsDrawer = showNotificationsDrawer, showNowPlaying = showNowPlaying,
-            selectedMediaDetail = selectedMediaDetail, mediaRequestStatus = mediaRequestStatus,
-            onDismissTvInputs = { showTvInputsDialog = false }, onDismissQrCard = { qrCard = null },
-            onDismissNotifications = { onShowNotificationsDrawer(false) }, onShowNowPlaying = onShowNowPlaying,
-            onSelectTab = onSelectTab, onUpdateMediaDetail = { selectedMediaDetail = it },
-            onUpdateRequestStatus = { mediaRequestStatus = it }, onMessage = onMessage,
+            context, scope, ecosystem, ecoCfg, smartFeed, connectedTvInputs,
+            showTvInputsDialog, qrCard, showNotificationsDrawer, showNowPlaying,
+            selectedMediaDetail, mediaRequestStatus, { showTvInputsDialog = false },
+            { qrCard = null }, { onShowNotificationsDrawer(false) }, onShowNowPlaying,
+            onSelectTab, { selectedMediaDetail = it }, { mediaRequestStatus = it }, onMessage,
         )
-        AnimatedVisibility(
-            visible = showGoogleTvSearch,
-            enter = fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.97f),
-            exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.98f),
-        ) {
-            app.flick.tv.search.TvGoogleSearchScreen(
-                ecosystem = ecosystem,
-                ecoCfg = ecoCfg,
-                installedApps = state.apps,
-                onLaunchApp = actions.launchApp,
-                onDismiss = { showGoogleTvSearch = false; markUserActivity() },
-            )
+        app.flick.tv.search.TvGoogleSearchOverlayHost(showGoogleTvSearch, ecosystem, ecoCfg, state.apps, actions.launchApp) {
+            showGoogleTvSearch = false; markUserActivity()
         }
         app.flick.tv.cast.HandoffOverlayCluster(ecosystem.universalHandoff, { b -> ecosystem.openSurfaceById(b.appId) }, onMessage)
         TvShellCameraPipAndPrompt(
             activeCameraPip, tvPipMode, cameraPipCorner, cameraPipPlaying, tvTier, configurePromptTarget,
-            onOpenHomeCamera = onOpenHomeCamera, onToggleCameraPipPlaying = { cameraPipPlaying = !cameraPipPlaying },
-            onCycleCameraPipCorner = { cameraPipCorner = cameraPipCorner.next() }, onDismissCameraPip = onDismissCameraPip,
-            onRunCameraPipAction = onRunCameraPipAction,
-            onConfigureSection = { sec -> ecosystem.openOverlay(EcosystemOverlay.LauncherSettings(initialSectionId = sec)) },
-            onHideUnavailable = { ecosystem.configStore.update { it.copy(hideUnavailableFeatures = true) }; ecosystem.configStore.markLocalOverride("hide_unavailable_features") },
-            onDismissPrompt = { configurePromptTarget = null }, modifier = Modifier.align(Alignment.TopEnd),
+            onOpenHomeCamera, { cameraPipPlaying = !cameraPipPlaying }, { cameraPipCorner = cameraPipCorner.next() },
+            onDismissCameraPip, onRunCameraPipAction, { sec -> ecosystem.openOverlay(EcosystemOverlay.LauncherSettings(initialSectionId = sec)) },
+            { ecosystem.configStore.update { it.copy(hideUnavailableFeatures = true) }; ecosystem.configStore.markLocalOverride("hide_unavailable_features") },
+            { configurePromptTarget = null }, Modifier.align(Alignment.TopEnd),
         )
         Box(modifier = Modifier.align(Alignment.TopEnd).padding(top = 88.dp, end = 44.dp)) {
             if (selectedTab == LauncherTab.ForYou) AgyConditionalAlertPill(ecosystem, ecoCfg) { onSelectTab(LauncherTab.Agents) }

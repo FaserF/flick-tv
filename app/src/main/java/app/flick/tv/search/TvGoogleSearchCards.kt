@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -340,5 +341,90 @@ internal fun TvSearchCategoryTile(
                 Text(subtitle, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+    }
+}
+
+@Composable
+internal fun SectionTitle(label: String, count: Int?) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White)
+        if (count != null && count > 0) {
+            Text(
+                count.toString(),
+                color = Color.White.copy(alpha = 0.78f),
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.14f))
+                    .padding(horizontal = 7.dp, vertical = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun SearchCircleAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.size(46.dp),
+        shape = ClickableSurfaceDefaults.shape(CircleShape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color.White.copy(alpha = 0.12f),
+            contentColor = Color.White,
+            focusedContainerColor = Color.White,
+            focusedContentColor = Color(0xFF070C18),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+internal fun TvSearchEmptyCard(german: Boolean, query: String, ambientGlow: Color) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color.White.copy(alpha = 0.06f))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(22.dp))
+            .padding(vertical = 36.dp, horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(androidx.compose.material.icons.Icons.Rounded.SearchOff, null, tint = ambientGlow, modifier = Modifier.size(34.dp))
+        Text(
+            if (german) "Keine Treffer für \"$query\"" else "No results for \"$query\"",
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White,
+        )
+        Text(
+            if (german) "Versuche /ai oder einen anderen Filter." else "Try /ai or switch category filter.",
+            color = Color.White.copy(alpha = 0.62f),
+            fontSize = 12.5.sp,
+        )
+    }
+}
+
+@Composable
+internal fun TvGoogleSearchOverlayHost(
+    visible: Boolean,
+    ecosystem: app.flick.tv.FaserfEcosystemHost,
+    ecoCfg: de.faserf.common.FaserfRuntimeConfig,
+    installedApps: List<app.flick.tv.apps.AppEntry>,
+    onLaunchApp: (app.flick.tv.apps.AppEntry) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible,
+        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) +
+            androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(220), initialScale = 0.97f),
+        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)) +
+            androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(140), targetScale = 0.98f),
+    ) {
+        TvGoogleSearchScreen(ecosystem, ecoCfg, installedApps, onLaunchApp, onDismiss)
     }
 }
