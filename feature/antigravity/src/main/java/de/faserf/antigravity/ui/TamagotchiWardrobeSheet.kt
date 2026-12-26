@@ -19,12 +19,18 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import de.faserf.agy.mascot.MascotHat
+import de.faserf.agy.mascot.MascotReaction
 import de.faserf.agy.mascot.TamagotchiSoulState
 import de.faserf.agy.mascot.ZeroGSeason
 import de.faserf.agy.mascot.ZeroGWeather
@@ -47,7 +53,11 @@ fun TamagotchiWardrobeSheet(
 ) {
     val cs = MaterialTheme.colorScheme
     val de = lang.startsWith("de", ignoreCase = true)
+    var reaction by remember { mutableStateOf(MascotReaction.NONE) }
+    var reactionNonce by remember { mutableIntStateOf(0) }
     val progress = if (soul.xpToNextLevel <= 0) 1f else (soul.xpIntoLevel.toFloat() / soul.xpToNextLevel).coerceIn(0f, 1f)
+    val triggerPet = { reaction = MascotReaction.PET; reactionNonce++; onPet() }
+    val triggerFeed = { reaction = MascotReaction.FEED; reactionNonce++; onFeedCube() }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -58,12 +68,14 @@ fun TamagotchiWardrobeSheet(
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ZeroGMascotView(
-                        modifier = Modifier.size(72.dp),
+                        modifier = Modifier.size(72.dp).clickable(onClick = triggerPet),
                         mood = soul.mood,
                         hat = soul.equippedHat,
                         season = season,
                         weather = weather,
                         patrolAmplitude = 0.08f,
+                        reaction = reaction,
+                        reactionNonce = reactionNonce,
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
                         Text("Zero-G Buddy · Lv. ${soul.level}", color = cs.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
@@ -81,8 +93,8 @@ fun TamagotchiWardrobeSheet(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onPet, modifier = Modifier.weight(1f)) { Text(if (de) "Streicheln" else "Pet (+12 XP)", maxLines = 1) }
-                    OutlinedButton(onClick = onFeedCube, modifier = Modifier.weight(1f)) { Text(if (de) "Cube (+25)" else "Cube (+25)", maxLines = 1) }
+                    Button(onClick = triggerPet, modifier = Modifier.weight(1f)) { Text(if (de) "Streicheln +12" else "Pet (+12 XP)", maxLines = 1) }
+                    OutlinedButton(onClick = triggerFeed, modifier = Modifier.weight(1f)) { Text(if (de) "Cube +25" else "Cube (+25)", maxLines = 1) }
                 }
                 Text(if (de) "Hüte & Accessoires (Level 1–10)" else "Hats & Accessories (Lv. 1–10)", color = cs.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

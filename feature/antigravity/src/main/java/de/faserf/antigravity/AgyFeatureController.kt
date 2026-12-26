@@ -423,7 +423,9 @@ class AgyFeatureController(
                 cfg.haUrl, cfg.haToken, cur.soul.mood.wire,
                 "running=${cur.snapshot.runningCount}, attention=${cur.snapshot.attentionCount}, music=${cur.musicPlaying}, cinema=${cur.cinemaPlaying}",
                 lang, cfg.omniRouteUrl, cfg.omniRouteApiKey,
-            ).onSuccess { quip -> _state.update { it.copy(aiQuip = quip) } }
+            ).onSuccess { quip ->
+                if (!quip.isNullOrBlank()) _state.update { it.copy(aiQuip = quip.trim()) }
+            }
         }
     }
 

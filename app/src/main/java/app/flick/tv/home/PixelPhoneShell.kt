@@ -488,23 +488,9 @@ fun PixelPhoneShell(
                         PhoneSmartHomeSheet(cfg, haEntities, { e -> scope.launch { ecosystem?.haLiveRepo?.toggle(e.entityId) } }, { ecosystem?.openOverlay(EcosystemOverlay.LauncherThreeWay) }, onOpenHermes, onOpenMediaHub, { showSmartHomeSheet = false })
                     }
                     if (ecosystem != null) {
-                        val navBarDp = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
-                        val dockMeasuredDp = with(density) { (dockRootRect?.height ?: 0f).toDp() }
-                        val buddyBottomClearance = maxOf(180.dp, dockMeasuredDp + navBarDp + 16.dp)
+                        val clearance = maxOf(180.dp, with(density) { ((dockRootRect?.height ?: 0f) + WindowInsets.navigationBars.getBottom(density)).toDp() } + 16.dp)
                         app.flick.tv.cast.HandoffOverlayCluster(ecosystem.universalHandoff, { b -> ecosystem.openSurfaceById(b.appId) })
-                        AgyCompanionHost(
-                            ecosystem = ecosystem,
-                            ecoCfg = cfg,
-                            isTv = false,
-                            cinemaPlaying = false,
-                            weatherCondition = weather?.condition?.label,
-                            bottomClearanceDp = buddyBottomClearance,
-                            onOpenAi = { DeviceModeHelper.launchAiAssistant(context, cfg, onOpenHermes) },
-                            onOpenSmartHome = { showSmartHomeSheet = true },
-                            onOpenSettings = onOpenSettings,
-                            onDisableCompanion = { ecosystem.configStore.update { it.copy(agyGlobalCompanionEnabled = false) } },
-                            onOpenAgents = { ecosystem.openOverlay(EcosystemOverlay.Agents()) },
-                        )
+                        AgyCompanionHost(ecosystem, cfg, false, false, weather?.condition?.label, clearance, { DeviceModeHelper.launchAiAssistant(context, cfg, onOpenHermes) }, { showSmartHomeSheet = true }, onOpenSettings, { ecosystem.configStore.update { it.copy(agyGlobalCompanionEnabled = false) } }) { ecosystem.openOverlay(EcosystemOverlay.Agents()) }
                     }
                 }
             },
