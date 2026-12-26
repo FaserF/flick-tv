@@ -4,6 +4,7 @@ import {
   type PluginAvailability,
   type PluginCatalogMeta,
   type PluginCategory,
+  type PluginChangelogEntry,
   type PluginKind,
   type PluginPlatformCapability,
   type PluginPlatformId,
